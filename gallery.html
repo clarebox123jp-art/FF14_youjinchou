@@ -56,6 +56,34 @@
            增減照片＝在對應 <div class="car-track"> 內複製或刪一個 <figure class="photo">，計數自動更新。
            JS 會自動初始化頁面上「每個」.carousel（見 js/main.js 第 6 段）。-->
 
+      <!-- ── ★ 2026-12-21 新增：聖誕特輯（季節限定區，放在最上面；過季可整段搬到下方或刪除） ── -->
+      <div class="reveal" style="text-align:center;margin-bottom:2px">
+        <p class="eyebrow">Christmas · 2026 聖誕特輯</p>
+      </div>
+      <div class="carousel reveal" id="galleryXmas" style="margin-bottom:46px">
+        <button class="car-arrow prev" aria-label="上一張">‹</button>
+        <div class="car-track" data-imglist="gallery-xmas">
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-xmas-2026-house.webp" alt="2026 公會小屋聖誕節布置" loading="lazy" /></div>
+            <figcaption class="cap">2026 年的聖誕夜，小屋塞滿了彩燈、禮物和一棵比誰都閃的聖誕樹。大家在暖爐前排排坐，還有人坐上了壁爐頂——別問，那是聖誕老人的 VIP 座。謝謝這一年有你們。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-xmas-fireplace-night.webp" alt="熄燈後的聖誕樹與壁爐" loading="lazy" /></div>
+            <figcaption class="cap">燈都關了，只剩聖誕樹和壁爐還醒著。有人靜靜坐著放空，小小的身影在一旁陪著——不用說話，也一點都不覺得孤單。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-xmas-little-santa.webp" alt="壁爐前的聖誕小紅帽" loading="lazy" /></div>
+            <figcaption class="cap">壁爐前的聖誕小紅帽，身邊還跟著一位兔耳小助手。這麼乖巧，聖誕老人的「好孩子名單」應該不用核對第二次了。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-xmas-bar-chainsaw.webp" alt="聖誕吧檯的打工人阿九" loading="lazy" /></div>
+            <figcaption class="cap">木柴蛋糕才剛上桌，打工人阿九就扛著電鋸登場。請放心，這是用來切蛋糕的……應該啦。</figcaption>
+          </figure>
+        </div>
+        <button class="car-arrow next" aria-label="下一張">›</button>
+        <p class="car-counter"><span class="cur">1</span> / <span class="total">4</span></p>
+      </div>
+
       <!-- ── 上排：成員互動的回憶 ── -->
       <div class="reveal" style="text-align:center;margin-bottom:2px">
         <p class="eyebrow">Moments · 成員互動的回憶</p>
@@ -103,9 +131,30 @@
             <div class="photo-frame"><img src="images/gallery-2026-countdown.webp" alt="2026 跨年合照" loading="lazy" /></div>
             <figcaption class="cap">倒數三、二、一——2026 的第一秒，是和你們一起跨過的。</figcaption>
           </figure>
+          <!-- ★ 2026-12-21 新增 -->
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-bedroom-night-talk.webp" alt="臥室裡的深夜談心" loading="lazy" /></div>
+            <figcaption class="cap">夜深了，大家窩在臥室地板上聊天，圓窗外燈火點點。明明各自在螢幕前，卻像真的擠在同一間房裡過夜。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-lawn-party.webp" alt="草地上的熱鬧小聚" loading="lazy" /></div>
+            <figcaption class="cap">草地派對開始！螢光棒舉起來、舞步跳起來，泳裝和正裝混搭也毫不違和。一聲「集合」，大家就從四面八方跑來一起瘋。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-campfire-party.webp" alt="營火旁的夜之舞會" loading="lazy" /></div>
+            <figcaption class="cap">夜裡的營火旁，兔耳們穿著泳裝跳起舞，連小貓都來湊熱鬧。旁邊的泳池表示：所以今天到底有沒有人要下水？</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-alexander-a4-clear.webp" alt="亞歷山大零式機神城 啟動之章 挑戰成功" loading="lazy" /></div>
+            <figcaption class="cap">「挑戰成功！」金色大字跳出來的那一刻，所有的滅團、重來、深夜檢討全都值得了。這份成就感，要記一輩子。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-enshrouded-ff14-ship.webp" alt="跨界出差蓋出的 FF14 帆船" loading="lazy" /></div>
+            <figcaption class="cap">公會成員跨界出差中！到了別的遊戲也不忘本，硬是蓋出一艘寫著大大「FF14」的帆船。人可以離開艾歐澤亞，艾歐澤亞永遠不會離開你的心（還有你的船）。</figcaption>
+          </figure>
         </div>
         <button class="car-arrow next" aria-label="下一張">›</button>
-        <p class="car-counter"><span class="cur">1</span> / <span class="total">10</span></p>
+        <p class="car-counter"><span class="cur">1</span> / <span class="total">15</span></p>
       </div>
 
       <!-- ── 下排：公會小屋的景緻 ── -->
@@ -169,9 +218,26 @@
             <div class="photo-frame"><img src="images/gallery-house-seaview.webp" alt="能望見大海的露天溫泉" loading="lazy" /></div>
             <figcaption class="cap">隔著一池暖湯望出去，是連著天邊的海。晨昏更迭、潮色深淺，這片海景每個時辰都換上不同的表情。</figcaption>
           </figure>
+          <!-- ★ 2026-12-21 新增 -->
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-house-pumpkin-carriage.webp" alt="庭院裡的南瓜馬車" loading="lazy" /></div>
+            <figcaption class="cap">庭院停著一輛南瓜馬車，櫻花和紫藤一起盛開，還有人站在高高的金球上俯瞰全場。午夜十二點會不會變回南瓜？不知道，但小屋的童話感不會消失。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-house-stage-show.webp" alt="公會舞台的表演之夜" loading="lazy" /></div>
+            <figcaption class="cap">紅色布幕拉開、燈光就位，今晚的主秀即將開演！觀眾請就座，手機請靜音，打賞請……咳，自由心證。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-house-open-bath.webp" alt="溫泉別墅的露天澡堂" loading="lazy" /></div>
+            <figcaption class="cap">竹籬笆圍出一方小天地，兩位泡湯客已經舒服到不想說話了。打完副本的疲勞，就交給這池熱水吧。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-house-onion-garden.webp" alt="會長的薩維奈圓蔥菜園" loading="lazy" /></div>
+            <figcaption class="cap">會長小克瑞爾的日常：澆水、施肥，然後張開雙手對菜園歡呼。圓蔥能長這麼好，大概還靠每天這份滿滿的熱情。</figcaption>
+          </figure>
         </div>
         <button class="car-arrow next" aria-label="下一張">›</button>
-        <p class="car-counter"><span class="cur">1</span> / <span class="total">13</span></p>
+        <p class="car-counter"><span class="cur">1</span> / <span class="total">17</span></p>
       </div>
 
       <!-- ============================================================
@@ -189,9 +255,30 @@
       <div class="carousel reveal" id="galleryArt">
         <button class="car-arrow prev" aria-label="上一張">‹</button>
         <div class="car-track" data-imglist="gallery-art">
+          <!-- ★ 2026-12-21 新增 -->
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-art-clair-watercolor.webp" alt="小克瑞爾水彩畫像" loading="lazy" /></div>
+            <figcaption class="cap">把小克瑞爾畫成水彩：藍色星空、眨眼的笑容、指尖輕抵下巴。遊戲裡已經夠可愛了，畫到紙上之後，可愛程度直接溢出畫框。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-art-clair-yukata.webp" alt="小克瑞爾的火鳥浴衣照" loading="lazy" /></div>
+            <figcaption class="cap">穿上浴衣、頭頂一隻紅色小火鳥，小克瑞爾說這是今年最潮的髮飾。拍立得一按，夏日祭典的味道就收進相框裡了。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-art-yumu-halo.webp" alt="光環加身的 Yumu 拓界司" loading="lazy" /></div>
+            <figcaption class="cap">光環加身、手托金色法器，Yumu 拓界司這一擊帶著神明降臨的氣勢。至於背景為什麼這麼閃？藝術，不需要解釋。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-art-kyu-bunny.webp" alt="兔男阿九與電鋸劍" loading="lazy" /></div>
+            <figcaption class="cap">兔耳、敞開的白襯衫、一把比人還大的電鋸劍——兔男阿九今晚營業模式全開。這是誘惑還是威脅？我們決定兩個都收下。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-art-rakko-chef.webp" alt="主廚拉可帕萩琴" loading="lazy" /></div>
+            <figcaption class="cap">戴著墨鏡、身後一整排剛捏好的壽司，腰間還掛著一把刀。放心，那把是切生魚片用的（大概）。</figcaption>
+          </figure>
         </div>
         <button class="car-arrow next" aria-label="下一張">›</button>
-        <p class="car-counter"><span class="cur">1</span> / <span class="total">0</span></p>
+        <p class="car-counter"><span class="cur">1</span> / <span class="total">5</span></p>
         <p class="car-empty">快門已就位，光影正在路上——藝術攝影作品即將上架，敬請期待。</p>
       </div>
 
@@ -203,9 +290,26 @@
       <div class="carousel reveal" id="galleryKuso">
         <button class="car-arrow prev" aria-label="上一張">‹</button>
         <div class="car-track" data-imglist="gallery-kuso">
+          <!-- ★ 2026-12-21 新增 -->
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-kuso-emil-red.webp" alt="紅光下的埃米爾" loading="lazy" /></div>
+            <figcaption class="cap">紅光之下，我們的花魁埃米爾抬起頭，用「你確定要繼續看下去嗎」的眼神望著鏡頭。溫馨提醒：本照片熱度偏高，請自備冰飲觀賞。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-kuso-oiran-bed.webp" alt="花魁枕" loading="lazy" /></div>
+            <figcaption class="cap">花魁的枕邊時光：三個人橫七豎八睡在庭院大床上，有人當枕頭、有人當抱枕，還有人腳已經伸出床外。累了就睡，才是最真實的優雅。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-kuso-yumu-study.webp" alt="Yumu 拓界司的讀書日常" loading="lazy" /></div>
+            <figcaption class="cap">Yumu 拓界司的讀書日常：書才翻開第一頁，頭就先痛起來了。我們都懂，看到新版本攻略的文字量，大家也都是這個表情。</figcaption>
+          </figure>
+          <figure class="photo">
+            <div class="photo-frame"><img src="images/gallery-kuso-apple-room.webp" alt="捧著紅蘋果的神秘訪客" loading="lazy" /></div>
+            <figcaption class="cap">站在大電視和肖像畫前，手裡捧著一顆紅蘋果。這是要獻給校長的禮物，還是準備自己偷偷吃掉？從眼神判斷，我們押後者。</figcaption>
+          </figure>
         </div>
         <button class="car-arrow next" aria-label="下一張">›</button>
-        <p class="car-counter"><span class="cur">1</span> / <span class="total">0</span></p>
+        <p class="car-counter"><span class="cur">1</span> / <span class="total">4</span></p>
         <p class="car-empty">沙雕名場面搜集中——公會的爆笑瞬間即將在此公開處刑，敬請期待。</p>
       </div>
 

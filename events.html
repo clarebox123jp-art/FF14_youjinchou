@@ -10,11 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <meta name="robots" content="noindex" />
   <style>
-    .ev-gate { display: grid; justify-items: center; gap: 18px; max-width: 460px; margin: 0 auto; padding: 44px 28px; text-align: center; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); }
-    .ev-btn { min-height: 48px; padding: 8px 34px; border: 0; border-radius: 10px; background: var(--shu); color: #faf4e8; font: 700 1.1rem var(--font-display); cursor: pointer; }
-    .ev-gate [hidden], .ev-list[hidden], .ev-gate[hidden] { display: none; }
+    .ev-lock { display: inline-block; padding: 2px 10px; border-radius: 6px; background: var(--shu); color: #faf4e8; font-style: normal; font-size: 0.9rem; vertical-align: 4px; }
     .ev-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 460px)); justify-content: center; gap: 26px; }
     .ev-card { display: block; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 26px rgba(44,38,32,0.16); transition: transform 0.25s ease; }
     .ev-card:hover, .ev-card:focus-visible { transform: translateY(-5px); }
@@ -60,22 +57,16 @@
 
   <section class="section" style="padding-top:20px">
     <div class="wrap">
-      <!-- 未登入時顯示；GM 登入後由頁尾程式切換成活動列表 -->
-      <div class="ev-gate" id="gate">
-        <span class="hanko">友</span>
-        <p>這一區只有 GM 可以開啟。</p>
-        <button type="button" class="ev-btn" id="gateBtn">GM 登入</button>
-        <p id="gateMsg" role="status"></p>
-      </div>
-      <div class="ev-list" id="evList" hidden></div>
-      <!-- ★ 想新增活動：在 template 裡複製一整個 <a class="ev-card">，改連結、圖片和文字 -->
-      <template id="evTpl">
-        <a class="ev-card" href="lottery/index.html">
+      <!-- ★ 本頁所有人都能開啟。想新增活動：在下面註記處貼上一整個 <a class="ev-card">，改連結、圖片（16:9）和文字；
+           只限 GM 的活動加上 <i class="ev-lock">限 GM</i>（真正的登入檢查寫在該活動自己的頁面裡） -->
+      <div class="ev-list">
+        <a class="ev-card sfx" href="lottery/index.html">
           <img src="lottery/preview.webp" alt="新井式回轉抽選器" />
-          <span class="ev-txt"><b>友人帳福引抽獎</b>
-          <span>轉動抽選器，一次吐出 1～10 顆珠子。獎項、機率和參加名單都能自己設定。</span></span>
+          <span class="ev-txt"><b>友人帳福引抽獎 <i class="ev-lock">限 GM</i></b>
+          <span>轉動抽選器，一次吐出 1～10 顆珠子，看看今天的手氣如何。</span></span>
         </a>
-      </template>
+        <!-- ▼▼ 新活動卡片貼在這一行下面 ▼▼ -->
+      </div>
     </div>
   </section>
 
@@ -100,34 +91,5 @@
   <script src="main.js"></script>
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
-<script type="module">
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-const firebaseConfig = {
-  apiKey: "AIzaSyBHMKHLRjeQVcEqnnhgY_qmZOH4SZP3sM4",
-  authDomain: "ff14-youjinchou.firebaseapp.com",
-  projectId: "ff14-youjinchou",
-  storageBucket: "ff14-youjinchou.firebasestorage.app",
-  messagingSenderId: "912716178706",
-  appId: "1:912716178706:web:180a4c43ce4b8455207fcb"
-};
-const ADMIN_EMAIL = "clarebox123@gmail.com";
-const auth = getAuth(getApps().length ? getApp() : initializeApp(firebaseConfig));
-const $ = (i) => document.getElementById(i);
-$("gateBtn").onclick = async () => {
-  $("gateMsg").textContent = "";
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-  catch (e) { if (e?.code !== "auth/popup-closed-by-user") $("gateMsg").textContent = "登入失敗：" + (e.message || e); }
-};
-onAuthStateChanged(auth, (user) => {
-  const ok = !!user && user.email === ADMIN_EMAIL;
-  if (user && !ok) { $("gateMsg").textContent = "這個 Google 帳號不是 GM，無法開啟。"; signOut(auth).catch(() => {}); }
-  $("gateBtn").hidden = ok;
-  $("gate").hidden = ok;
-  const list = $("evList");
-  list.hidden = !ok;
-  list.replaceChildren(...(ok ? [$("evTpl").content.cloneNode(true)] : []));
-});
-</script>
 </body>
 </html>

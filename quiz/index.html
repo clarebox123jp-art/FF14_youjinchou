@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>友人帳知識王 | 幻想友人帳</title>
+<meta name="description" content="幻想友人帳公會活動「知識王」題目，任何人都能來挑戰。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--paper:#faf4e8;--ink:#2c2620;--soft:#6f6353;--gold:#f3cd6b;--shu:#b83a31;--ai:#2f4b6e;--night:#121a30}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:linear-gradient(#121a3099,#121a3066),url(assets/bg-night.webp) center/cover var(--night);color:#fff;font:17px/1.5 'LXGW WenKai TC','DFKai-SB','BiauKai','Noto Serif TC',serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,p{margin:0}button,a.b{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+header{flex:none;display:flex;align-items:center;gap:8px 14px;padding:clamp(6px,1.4vh,14px) clamp(10px,2vw,24px);text-shadow:0 2px 8px #0b1020}
+header h1{font-size:clamp(18px,3.2vh,28px);white-space:nowrap;margin-right:auto;overflow:hidden;text-overflow:ellipsis}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 16px;border-radius:10px;border:1px solid #ffffff55;background:#121a30cc;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap}
+.b:hover{filter:brightness(1.15)}.b:disabled{opacity:.45;cursor:default}
+.main{background:var(--gold);border-color:var(--gold);color:#35200c;font-size:20px;padding:8px 34px}
+main{flex:1;min-height:0;position:relative;padding:0 clamp(10px,2vw,24px) clamp(8px,1.6vh,18px)}
+.scr{height:100%;overflow:auto}
+/* 選期別 */
+#home{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.4vh,24px)}
+#home>*:first-child{margin-top:auto}#home>*:last-child{margin-bottom:auto}
+#home .lead{text-align:center;max-width:36em;text-shadow:0 0 6px #0b1020,0 2px 10px #0b1020}
+#sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),380px));justify-content:center;gap:clamp(12px,2.4vw,26px);width:100%}
+.set{padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--paper);color:var(--ink);text-align:left;box-shadow:0 12px 30px #0008;transition:transform .2s;display:flex;flex-direction:column}
+.set:hover{transform:translateY(-4px)}.set img{display:block;width:100%;height:clamp(90px,26vh,200px);object-fit:contain;background:#fff}
+.set span{display:block;padding:10px 16px 14px}.set b{display:block;font-size:22px;line-height:1.3}.set small{display:block;font-size:16px;color:var(--soft)}.set .best{color:var(--shu);font-weight:700}
+/* 答題 */
+#play{display:grid;gap:clamp(6px,1.4vh,14px);height:100%;overflow:hidden;grid-template:"q" auto "o" minmax(0,1fr) "f" auto/minmax(0,1fr)}
+#play.pic{grid-template:"q" auto "i" minmax(0,1fr) "o" auto "f" auto/minmax(0,1fr)}
+#q{grid-area:q;background:var(--paper);color:var(--ink);border-radius:14px;padding:.45em .9em;text-align:center;font-weight:700;font-size:calc(var(--f)*1.15);line-height:1.4;box-shadow:0 5px 0 #0005}
+#pic{grid-area:i;padding:0;border:0;background:none;min-height:0;display:flex;align-items:center;justify-content:center}
+#pic img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 8px 24px #0009;object-fit:contain}#pic.sm img{height:min(100%,200px);width:auto}
+#opts{grid-area:o;display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,1.2vh,14px);min-height:0;align-content:center;position:relative}
+#play:not(.pic) #opts{grid-auto-rows:minmax(min-content,clamp(64px,22vh,170px))}
+.opt{position:relative;display:flex;align-items:center;gap:.5em;min-height:52px;border:0;border-radius:14px;padding:.4em .7em;color:#fff;text-align:left;font-weight:700;font-size:var(--f);line-height:1.3;box-shadow:0 4px 0 #0006;overflow-wrap:anywhere}
+.opt i{flex:none;width:1.75em;height:1.75em;border-radius:50%;background:#ffffff40;display:grid;place-items:center;font-style:normal}.opt span{flex:1}
+.o0{background:linear-gradient(135deg,#c9443f,#9c2a2a)}.o1{background:linear-gradient(135deg,#3f6fb0,#27497c)}.o2{background:linear-gradient(135deg,#eab64a,#cf922a);color:#2b1a00}.o3{background:linear-gradient(135deg,#3d8b62,#24603f)}
+.opt:not(:disabled):hover{filter:brightness(1.1)}
+.opt.cut,.opt.dim{opacity:.5;filter:grayscale(1)}.opt.pick{outline:4px solid #fff;outline-offset:-4px}
+.opt.hint{outline:4px solid #fff7a8;box-shadow:0 0 26px 8px #ffff8ccc}
+.opt.right{outline:5px solid #fff;outline-offset:-5px;opacity:1;filter:none}.opt .mk{flex:none;font-size:1.3em}
+#lead{grid-column:1/-1;text-align:center;font-size:clamp(20px,3.4vh,30px);text-shadow:0 2px 10px #0b1020}#lead b{display:block;font-size:clamp(44px,12vh,110px);line-height:1.1;color:var(--gold)}
+#foot{grid-area:f;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;min-height:50px}
+#msg{font-size:clamp(17px,2.8vh,24px);font-weight:700;text-shadow:0 2px 8px #0b1020}.good{color:#a8f0c4}.bad{color:#ffc4bc}
+#bar{flex:none;height:8px;background:#ffffff2e;margin:0 clamp(10px,2vw,24px) clamp(6px,1vh,10px);border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;width:100%;background:var(--gold);transform-origin:left}#bar.low i{background:#ff8a78}
+.st{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;font-size:18px}#sec{display:inline-block;min-width:2.2em;text-align:right;color:var(--gold);font-size:24px}
+@media (min-aspect-ratio:1/1){#play.pic{grid-template:"q q" auto "i o" minmax(0,1fr) "f f" auto/minmax(0,1.25fr) minmax(0,1fr)}#play.pic #opts{grid-template-columns:1fr;grid-auto-rows:minmax(min-content,clamp(52px,16vh,130px))}}
+@media (max-width:560px){header{gap:6px 8px}header .b{padding:6px 9px;font-size:16px}header h1{font-size:19px}header.on h1{display:none}#no{margin-right:auto}#play:not(.pic) #opts{grid-template-columns:1fr;grid-auto-rows:minmax(min-content,clamp(56px,12vh,110px))}}
+@media (max-height:480px){header{padding:4px 10px}.opt{min-height:44px}#foot{min-height:46px}#play.pic{grid-template:"q q" auto "i o" minmax(0,1fr) "f o" auto/minmax(0,1fr) minmax(0,1.15fr)}#play.pic #foot .b{padding:6px 10px;font-size:16px}#play.pic #opts{gap:5px}}
+/* 結算 */
+#end .card{background:var(--paper);color:var(--ink);border-radius:14px;max-width:820px;margin:0 auto;padding:clamp(16px,3vh,32px) clamp(16px,3vw,36px);box-shadow:0 14px 36px #0009}
+#end .sum{text-align:center}#pts{font-size:clamp(44px,9vh,80px);font-weight:700;line-height:1.15;color:var(--shu);font-variant-numeric:tabular-nums}#ttl{font-size:clamp(22px,4vh,34px);line-height:1.3}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0 4px}#end .b:not(.main){background:var(--ai)}
+#rev{list-style:none;margin:22px 0 0;padding:0}#rev li{display:flex;gap:14px;padding:14px 0;border-top:1px solid #dccfb6}#rev img{flex:none;width:clamp(90px,22vw,170px);aspect-ratio:16/9;object-fit:contain;align-self:flex-start;border-radius:6px;background:#2c2620}
+#rev b{display:block}#rev .a{color:#24603f;font-weight:700}#rev .m{color:#a32d25}
+#zoom{position:fixed;inset:0;z-index:30;background:#0b1020f0;border:0;padding:10px;display:grid;place-items:center;cursor:zoom-out}#zoom img{max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:20}
+.cf{position:absolute;top:-20px;width:11px;height:15px;animation:cf linear forwards}@keyframes cf{to{transform:translate(var(--dx),108vh) rotate(var(--r))}}
+.pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-weight:700;font-size:clamp(38px,9vmin,90px);color:var(--gold);text-shadow:0 0 8px #0b1020,0 4px 16px #0b1020;animation:pop 1.5s ease-out forwards;white-space:nowrap}
+@keyframes pop{0%{opacity:0;scale:.4}18%{opacity:1;scale:1.1}70%{opacity:1;scale:1}100%{opacity:0;translate:0 -60px}}
+@media (prefers-reduced-motion:reduce){.cf{display:none}.set{transition:none}.pop{animation-duration:1.5s;animation-timing-function:step-end}}
+</style></head><body>
+<header><h1 id="hd">友人帳知識王</h1><span class="st" id="no" hidden></span><span class="st" id="sc" hidden></span><span class="st" id="sec" hidden></span>
+<button class="b" id="snd" type="button"></button><a class="b" id="back" href="../events.html">活動專區</a><button class="b" id="quit" type="button" hidden>離開</button></header>
+<div id="bar" hidden><i></i></div>
+<main>
+<section id="home" class="scr"><div class="lead"><p>公會活動用過的題目都收在這裡，不用登入就能挑戰。答得越快分數越高。</p></div><div id="sets"></div></section>
+<section id="play" hidden><h2 id="q"></h2><button id="pic" type="button" aria-label="放大圖片"><img alt="題目圖片"></button><div id="opts"></div><div id="foot"></div></section>
+<section id="end" class="scr" hidden><div class="card"><div class="sum"><p id="nm"></p><h2 id="ttl"></h2><div id="pts"></div><p id="dt"></p><div class="acts"><button class="b main" id="again" type="button">再挑戰一次</button><button class="b" id="other" type="button">選其他期</button></div></div><ul id="rev"></ul></div></section>
+</main><div id="fx" aria-hidden="true"></div><button id="zoom" type="button" aria-label="關閉放大圖片" hidden><img alt="題目圖片放大"></button>
+<script>window.QUIZ_SETS=[];</script>
+<!-- ★ 新增一期：在 data/ 放一個新的題庫檔（照 p1.js 的格式），圖片放 img/，再加一行 script -->
+<script src="data/p1.js"></script>
+<script src="data/p2.js"></script>
+<script>
+/* 計分與玩法沿用小英雄「搶答擂台」（live_quiz.js）：先看題 3 秒、答對 500 分＋速度分最多 500 分、
+   斬卻／天啟每場各用一次，沒用掉的每個讓總分 +5%。這裡改成單人版，不連線、不需登入。 */
+(()=>{'use strict';
+const $=i=>document.getElementById(i),LEAD=3000,BASE=500,SPEED=500,PCT=5,L='ABCD';
+const store={get(k){try{return localStorage.getItem('ff14quiz_'+k)}catch{return null}},set(k,v){try{localStorage.setItem('ff14quiz_'+k,v)}catch{}}};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const fmt=n=>n.toLocaleString('en-US');
+/* 聲音 */
+let mute=store.get('mute')==='1';const au={};
+const bgm=new Audio('assets/bgm.mp3');bgm.loop=true;bgm.volume=.3;bgm.preload='none';
+const snd=(k,v=.6)=>{if(mute)return;try{const a=au[k]||=new Audio('assets/'+k+'.mp3');a.currentTime=0;a.volume=v;a.play().catch(()=>{})}catch{}};
+const music=on=>{if(on&&!mute)bgm.play().catch(()=>{});else bgm.pause()};
+const drawSnd=()=>{$('snd').textContent=mute?'聲音：關':'聲音：開';$('snd').setAttribute('aria-pressed',String(!mute))};
+$('snd').onclick=()=>{mute=!mute;store.set('mute',mute?'1':'0');drawSnd();music(!!S&&S.ph!=='end')};drawSnd();
+document.addEventListener('visibilitychange',()=>music(!document.hidden&&!!S&&S.ph!=='end'));
+/* 特效 */
+const pop=(t,c)=>{const d=el('div','pop',t);if(c)d.style.color=c;$('fx').append(d);setTimeout(()=>d.remove(),1500)};
+const conf=n=>{const C=['#f3cd6b','#c9443f','#3f6fb0','#3d8b62','#e7a6b6','#fff'];while(n--){const d=el('i','cf');d.style.cssText=`left:${Math.random()*100}vw;background:${C[n%6]};animation-duration:${2.2+Math.random()*2}s;animation-delay:${Math.random()*.6}s;--dx:${(Math.random()-.5)*30}vw;--r:${Math.random()*1080-540}deg`;$('fx').append(d);setTimeout(()=>d.remove(),5000)}};
+/* 狀態 */
+let S=null,timer=0;
+const show=n=>{for(const i of['home','play','end'])$(i).hidden=i!==n;const p=n==='play';for(const i of['no','sc','sec','bar','quit'])$(i).hidden=!p;$('back').hidden=p;document.querySelector('header').classList.toggle('on',p)};
+function home(){clearInterval(timer);S=null;music(false);show('home');$('hd').textContent='友人帳知識王';
+ $('sets').replaceChildren(...window.QUIZ_SETS.map(s=>{const b=el('button','set');b.type='button';
+  if(s.cover){const m=el('img');m.src=s.cover;m.alt='';b.append(m)}
+  const t=el('span');t.append(el('b','',s.name),el('small','',`${s.qs.length} 題，每題 ${s.qs[0].t} 秒`));
+  const r=+store.get('best_'+s.id);if(r)t.append(el('small','best','你的最高分 '+fmt(r)));b.append(t);b.onclick=()=>start(s);return b}))}
+function start(s){S={s,i:-1,base:0,ok:0,streak:0,max:0,cut:0,hint:0,log:[],ph:'lead'};show('play');$('hd').textContent=s.name;music(true);next()}
+const bonus=()=>((S.cut?0:1)+(S.hint?0:1))*PCT,total=()=>Math.round(S.base*(1+bonus()/100));
+const heads=()=>{$('no').textContent=`${S.i+1} / ${S.s.qs.length}`;$('sc').textContent=fmt(S.base)+' 分'};
+function pre(i){const q=S.s.qs[i];if(q&&q.img)new Image().src=q.img}
+function next(){S.i++;if(S.i>=S.s.qs.length)return end();const q=S.s.qs[S.i];S.ph='lead';S.pick=null;S.rm=-1;S.hi=-1;heads();
+ $('q').textContent=q.q;$('play').classList.toggle('pic',!!q.img);$('pic').hidden=!q.img;
+ clearInterval(timer);const my=S,at=S.i;
+ const go=()=>{if(S!==my||S.i!==at||S.ph!=='lead'||S.t0)return;S.t0=performance.now();timer=setInterval(tick,100);tick()};
+ S.t0=0;S.n=0;draw();snd('gong',.4);
+ if(q.img){const m=$('pic').firstElementChild;$('pic').classList.remove('sm');m.onload=m.onerror=()=>{$('pic').classList.toggle('sm',m.naturalWidth>0&&m.naturalWidth<320);fit();go()};m.src=q.img;setTimeout(go,6000)}else go();
+ pre(S.i+1)}
+function tick(){const q=S.s.qs[S.i],e=performance.now()-S.t0;
+ if(S.ph==='lead'){const n=Math.ceil((LEAD-e)/1000);if(n<=0){S.ph='ask';S.t0=performance.now();S.last=99;draw()}else if(n!==S.n){S.n=n;const b=$('lead')?.querySelector('b');if(b)b.textContent=n}return}
+ if(S.ph!=='ask')return;const lim=q.t*1000,left=Math.max(0,lim-e),n=Math.ceil(left/1000);
+ $('sec').textContent=n;$('bar').firstElementChild.style.transform=`scaleX(${left/lim})`;$('bar').classList.toggle('low',n<=5);
+ if(n!==S.last){S.last=n;if(n>0&&n<=5)snd('tick',.6)}
+ if(left<=0)answer(null)}
+function answer(c){if(S.ph!=='ask')return;clearInterval(timer);const q=S.s.qs[S.i],lim=q.t*1000,ms=Math.min(lim,performance.now()-S.t0),ok=c===q.a;
+ S.ph='show';S.pick=c;S.gain=ok?BASE+Math.round(SPEED*(1-ms/lim)):0;S.log.push({c,ok});
+ if(ok){S.base+=S.gain;S.ok++;S.streak++;S.max=Math.max(S.max,S.streak);snd('ok',.7);pop('+'+S.gain,'#a8f0c4');conf(S.streak>=3?50:22);
+  if(S.streak>=3){const k=S.streak;setTimeout(()=>{if(S){snd('streak');pop(k+' 連對！')}},900)}}
+ else{S.streak=0;snd(c==null?'timeup':'ng')}
+ heads();draw()}
+function draw(){const q=S.s.qs[S.i],ask=S.ph==='ask',end=S.ph==='show',f=$('foot');f.replaceChildren();
+ if(S.ph==='lead'){$('sec').textContent=q.t;$('bar').firstElementChild.style.transform='none';$('bar').classList.remove('low')}
+ $('opts').replaceChildren(...q.o.map((t,i)=>{const b=el('button','opt o'+i);b.type='button';b.append(el('i','',L[i]),el('span','',t));
+  if(S.ph==='lead')b.style.visibility='hidden';
+  if(i===S.rm)b.classList.add('cut');if(ask&&i===S.hi)b.classList.add('hint');
+  if(end){if(i===q.a){b.classList.add('right');b.append(el('span','mk','✔'))}else b.classList.add('dim');if(i===S.pick)b.classList.add('pick')}
+  b.disabled=!ask||i===S.rm;b.onclick=()=>{snd('pick');answer(i)};return b}));
+ if(S.ph==='lead'){const d=el('div','','先看清楚題目');d.id='lead';d.append(el('b','','3'));d.style.cssText='position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center';$('opts').append(d)}
+ const pw=(n,used,fn)=>{const b=el('button','b',used?n+'（已使用）':n);b.type='button';b.disabled=!ask||used;b.onclick=fn;f.append(b)};
+ if(!end){pw('斬卻：刪掉一個錯的',S.cut,()=>{const w=q.o.map((_,i)=>i).filter(i=>i!==q.a);S.rm=w[Math.random()*w.length|0];S.cut=1;snd('cut');draw()});
+  pw('天啟：看答案',S.hint,()=>{S.hi=q.a;S.hint=1;snd('hint');draw()})}
+ else{const c=S.pick,ok=c===q.a,m=el('span',ok?'good':'bad',ok?`答對了！+${S.gain} 分`:c==null?'時間到，這題沒有作答':'答錯了，下一題加油');m.id='msg';m.setAttribute('role','status');
+  const b=el('button','b main',S.i+1<S.s.qs.length?'下一題':'看成績');b.type='button';b.onclick=next;f.append(m,b);b.focus({preventScroll:true})}
+ fit()}
+/* 整題塞進一個畫面：字從大縮到剛好放得下；圖片至少保留約三成高度 */
+function fit(){if($('play').hidden)return;const p=$('play'),o=$('opts'),im=$('pic');let f=Math.min(30,Math.max(18,innerHeight*.036));
+ for(;;f-=1){p.style.setProperty('--f',f+'px');const bad=p.scrollHeight>p.clientHeight+1||o.scrollHeight>o.clientHeight+1||(!im.hidden&&im.clientHeight<innerHeight*.27);if(!bad||f<=14)break}}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
+function end(){clearInterval(timer);S.ph='end';music(false);const n=S.s.qs.length,t=total(),r=S.ok/n,k='best_'+S.s.id,old=+store.get(k)||0;if(t>old)store.set(k,t);show('end');$('end').scrollTop=0;$('hd').textContent='友人帳知識王';
+ $('ttl').textContent=r===1?'全部答對，你就是知識王！':r>=.8?'艾歐澤亞的活字典':r>=.6?'見多識廣的冒險者':r>=.4?'漸入佳境的冒險者':'剛踏上旅途的新芽';
+ $('pts').textContent=fmt(t)+' 分';$('nm').textContent=S.s.name;
+ $('dt').textContent=`答對 ${S.ok} / ${n} 題，最高 ${S.max} 連對`+(bonus()?`，保留招式加成 +${bonus()}%`:'')+(t>old&&old?'。刷新了你的最高分！':'。');
+ $('rev').replaceChildren(...S.log.flatMap((g,i)=>{if(g.ok)return[];const q=S.s.qs[i],li=el('li'),d=el('div');d.append(el('b','',`${i+1}. ${q.q}`),el('div','a','正確答案：'+q.o[q.a]),el('div','m',g.c==null?'你沒有作答':'你的答案：'+q.o[g.c]));if(q.img){const m=el('img');m.src=q.img;m.alt='';m.loading='lazy';li.append(m)}li.append(d);return[li]}));
+ snd('medal',.7);if(r>=.6){setTimeout(()=>snd('applause',.5),700);conf(110)}}
+$('again').onclick=()=>start(S.s);$('other').onclick=home;$('quit').onclick=home;
+$('pic').onclick=()=>{$('zoom').firstElementChild.src=$('pic').firstElementChild.src;$('zoom').hidden=false;$('zoom').focus()};
+$('zoom').onclick=()=>{$('zoom').hidden=true};
+addEventListener('keydown',e=>{if(!$('zoom').hidden){if(e.key==='Escape')$('zoom').hidden=true;return}if(!S||S.ph!=='ask'||e.repeat)return;const i='1234'.indexOf(e.key),j='abcd'.indexOf(e.key.toLowerCase()),k=i>=0?i:j;if(e.key.length===1&&k>=0&&k!==S.rm&&S.s.qs[S.i].o[k]!=null){snd('pick');answer(k)}});
+home()})();
+</script></body></html>

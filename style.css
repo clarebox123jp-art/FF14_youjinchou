@@ -232,7 +232,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
     border-bottom: 1px solid var(--line);
     max-height: 0; overflow: hidden; transition: max-height 0.35s ease;
   }
-  .nav-links.open { max-height: 320px; }
+  .nav-links.open { max-height: 400px; }
   .nav-links a { padding: 14px 24px; width: 100%; }
   .portals { grid-template-columns: 1fr; }
   .grid-members { grid-template-columns: repeat(2, 1fr); }

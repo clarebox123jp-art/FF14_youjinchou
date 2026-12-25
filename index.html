@@ -21,6 +21,32 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="style.css" />
+
+  <!-- ★ 首頁一週年影片區塊的樣式（只有首頁用到，所以直接寫在這裡） -->
+  <style>
+    .anniv { text-align: center; margin: 0 auto 72px; }
+    .anniv p.body { margin: 0 auto 26px; }
+    .anniv-video {
+      position: relative; display: block; width: 100%; max-width: 860px; aspect-ratio: 16 / 9;
+      margin: 0 auto; overflow: hidden; border-radius: var(--radius);
+      border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(44,38,32,0.28);
+      background: #2c2620 center / cover no-repeat;
+    }
+    .anniv-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .anniv-play {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 84px; height: 84px; border-radius: 50%; background: var(--shu);
+      border: 2px solid rgba(250,244,232,0.9); box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      transition: transform 0.25s ease;
+    }
+    .anniv-play::after {
+      content: ""; position: absolute; top: 50%; left: 54%; transform: translate(-50%, -50%);
+      border-style: solid; border-width: 15px 0 15px 25px; border-color: transparent transparent transparent #faf4e8;
+    }
+    .anniv-video:hover .anniv-play, .anniv-video:focus-visible .anniv-play { transform: translate(-50%, -50%) scale(1.08); }
+    .anniv-link { display: inline-block; margin-top: 18px; color: var(--aether); }
+    @media (max-width: 560px) { .anniv { margin-bottom: 48px; } .anniv-play { width: 64px; height: 64px; } }
+  </style>
 </head>
 <body class="home">
 
@@ -79,6 +105,26 @@
   <!-- ============ 導覽卡片 ============ -->
   <section class="section">
     <div class="wrap">
+      <!-- ★ 2026-12-25 一週年紀念影片（YouTube）。
+           想換影片：把這一區裡的影片代碼 a-wgIm7xt3Q 全部換成新的即可。
+           點封面才載入播放器，並自動關掉背景音樂（程式在頁尾 annivVideo 那段）。 -->
+      <div class="anniv reveal" id="anniversary">
+        <p class="eyebrow">1st Anniversary</p>
+        <h2>一週年紀念影片</h2>
+        <p class="body">
+          謝謝每一位把名字寫進友人帳的你。<br />
+          泡杯茶、戴上耳機，<br />
+          一起翻翻我們這一年的回憶吧！
+        </p>
+        <a class="anniv-video" id="annivVideo" data-yt="a-wgIm7xt3Q"
+           href="https://www.youtube.com/watch?v=a-wgIm7xt3Q" target="_blank" rel="noopener"
+           aria-label="播放幻想友人帳一週年紀念影片"
+           style="background-image:url('https://i.ytimg.com/vi/a-wgIm7xt3Q/maxresdefault.jpg'),url('https://i.ytimg.com/vi/a-wgIm7xt3Q/hqdefault.jpg')">
+          <span class="anniv-play" aria-hidden="true"></span>
+        </a>
+        <a class="anniv-link" href="https://youtu.be/a-wgIm7xt3Q" target="_blank" rel="noopener">到 YouTube 觀看 →</a>
+      </div>
+
       <!-- ★ 羽化大圖：四邊柔邊漸隱透明（樣式在 css/style.css 檔尾 .feather-img；想改大小改 max-width，想改羽化強弱改 mask 的 14%） -->
       <figure class="feather-img reveal">
         <img src="images/home-house-watercolor.webp" alt="公會小屋溫馨合照（水彩畫風）" loading="lazy" />
@@ -171,6 +217,28 @@
   </button>
 
   <script src="main.js"></script>
+  <!-- ★ 一週年影片：點封面才載入 YouTube 播放器，並關掉背景音樂，避免兩首歌疊在一起 -->
+  <script>
+    (function () {
+      const cover = document.getElementById("annivVideo");
+      if (!cover) return;
+      cover.addEventListener("click", function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // 想另開分頁的人照常開 YouTube
+        e.preventDefault();
+        musicOn = false; bgm.pause(); refreshAudioBtn();    // 只關這一次，不改訪客記住的音樂設定
+        const box = document.createElement("div");
+        box.className = "anniv-video";
+        const f = document.createElement("iframe");
+        f.src = "https://www.youtube-nocookie.com/embed/" + cover.dataset.yt + "?autoplay=1&rel=0&playsinline=1";
+        f.title = "幻想友人帳一週年紀念影片";
+        f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        f.allowFullscreen = true;
+        f.referrerPolicy = "strict-origin-when-cross-origin";
+        box.appendChild(f);
+        cover.replaceWith(box);
+      });
+    })();
+  </script>
   <!-- ★ Firebase（訪客計數）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
 </body>

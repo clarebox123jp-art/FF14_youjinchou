@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>公會活動行事曆 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳 公會活動行事曆：團本、藏寶團、RP 店與聚會，會員都能填寫與報名。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="calendar/cal.css" />
+</head>
+<body class="has-bg cal-body">
+  <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
+
+  <nav class="nav">
+    <a href="index.html" class="brand sfx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="index.html" class="sfx" data-short="門">首頁</a>
+      <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
+      <a href="members.html" class="sfx" data-short="司">幹部成員</a>
+      <a href="gallery.html" class="sfx" data-short="影">相簿</a>
+      <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
+      <a href="events.html" class="active sfx" data-short="祭">活動專區</a>
+    </div>
+  </nav>
+
+  <main class="cal-main">
+    <div class="cal-demo" id="demoNote" hidden>試玩版：這裡填的內容只存在你自己的瀏覽器，其他人看不到。</div>
+
+    <div class="cal-bar">
+      <div class="cal-views" role="group" aria-label="檢視方式">
+        <button type="button" data-view="month">月</button><button type="button" data-view="week">週</button><button type="button" data-view="list">清單</button>
+      </div>
+      <input type="search" id="calSearch" placeholder="搜尋活動" aria-label="搜尋活動" />
+      <button type="button" class="cal-who" id="whoBtn">會員填寫請先登記</button>
+      <button type="button" class="cal-add" id="addBtn">＋ 新增活動</button>
+    </div>
+
+    <section class="cal-scroll" id="scroll" aria-label="活動行事曆">
+      <div class="cal-cord" aria-hidden="true"></div>
+      <div class="cal-rod" aria-hidden="true"></div>
+      <div class="cal-silk" id="silk">
+        <div class="cal-paper" id="paper">
+          <div class="cal-art" id="art" aria-hidden="true"><canvas id="gl"></canvas></div>
+          <div class="cal-foot" id="foot" aria-hidden="true"></div>
+          <canvas class="cal-fx" id="fx" aria-hidden="true"></canvas>
+
+          <header class="cal-head">
+            <button type="button" class="cal-arrow" id="prev" aria-label="往前">‹</button>
+            <button type="button" class="cal-title" id="title" aria-label="選擇年月" aria-live="polite"></button>
+            <button type="button" class="cal-arrow" id="next" aria-label="往後">›</button>
+            <button type="button" class="cal-today" id="today">今天</button>
+          </header>
+          <div class="cal-walk" id="walk"><button type="button" class="cal-pet" id="pet" aria-label="和小妖怪打招呼"><img alt="" /></button><p class="cal-say" id="say" role="status"></p></div>
+          <div class="cal-view" id="view"></div>
+        </div>
+      </div>
+      <div class="cal-rod cal-rod-b" id="rodB" aria-hidden="true"></div>
+    </section>
+
+    <p class="cal-next" id="nextUp"></p>
+    <div class="cal-cats" id="cats" role="group" aria-label="篩選活動類型"></div>
+    <p class="cal-tools">
+      <button type="button" id="fxBtn"></button><button type="button" id="icsBtn">下載全部活動（.ics）</button><button type="button" id="gmBtn">GM 管理</button>
+    </p>
+    <p class="cal-tz">時間皆為台灣時間</p>
+  </main>
+
+  <dialog class="cal-dlg" id="dlg"></dialog>
+  <div class="cal-toast" id="toast" role="status"></div>
+
+  <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
+  <footer class="footer">
+    <div class="wrap">
+      <span class="sigil">✦</span>
+      <h3>幻想友人帳</h3>
+      <p>Final Fantasy XIV · 鳳凰伺服器 開服公會</p>
+      <p class="copyright">© 2026 幻想友人帳. 本站為 FF14 玩家自製，與 SQUARE ENIX 無關。</p>
+    </div>
+  </footer>
+  <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>
+
+  <script src="main.js"></script>
+  <script type="module" src="calendar/app.js"></script>
+</body>
+</html>

@@ -10,6 +10,22 @@
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <style>
+    /* 大事記：左邊日期、中間墨線與朱印、右邊內容 */
+    .annals { list-style: none; max-width: 760px; margin: 34px auto 0; }
+    .annals li { position: relative; display: grid; grid-template-columns: 150px 1fr; gap: 0 44px; padding-bottom: 26px; }
+    .annals li::before { content: ""; position: absolute; left: 171px; top: 12px; bottom: -12px; width: 2px; background: linear-gradient(rgba(44,38,32,.5), rgba(44,38,32,.22)); }
+    .annals li:last-child::before { display: none; }
+    .annals li::after { content: ""; position: absolute; left: 165px; top: 9px; width: 14px; height: 14px; border-radius: 3px; background: var(--shu); transform: rotate(45deg); }
+    .annals time { text-align: right; font: 700 1.08rem/1.7 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .annals h3 { font-size: 1.28rem; line-height: 1.5; }
+    .annals p { color: #54483a; line-height: 1.85; }
+    @media (max-width: 640px) {
+      .annals li { grid-template-columns: 1fr; padding-left: 32px; }
+      .annals time { text-align: left; }
+      .annals li::before { left: 7px; } .annals li::after { left: 1px; }
+    }
+  </style>
 </head>
 <body class="has-bg" data-bgm="audio/絆の帳 - 友人帳 FC Theme.mp3">
 
@@ -129,6 +145,35 @@
         <img src="images/about-notebook-cover.webp" alt="幻想友人帳 手帳封面書法字" loading="lazy" />
         <figcaption>親手寫下的「幻想友人帳」——把名字，寫進帳裡。</figcaption>
       </figure>
+    </div>
+  </section>
+
+  <!-- ============ 大事記 ============
+       ★ 新增一筆：複製一整個 <li>，改日期、標題、說明（舊的在上、新的在下）。樣式在本頁最上面的 <style> -->
+  <section class="section" style="padding-top:0" id="history">
+    <div class="wrap">
+      <p class="eyebrow">Our Journey · 大事記</p>
+      <h2>友人帳寫過的每一頁</h2>
+      <ol class="annals">
+        <li class="reveal"><time>2025.11.27</time><div><h3>公會成立</h3><p>繁中服搶先體驗開服第一天，幾位元老解了一整晚任務，湊出 15,000 Gil，當晚就把「幻想友人帳」創立起來。</p></div></li>
+        <li class="reveal"><time>2025.11.29</time><div><h3>公會特效點亮</h3><p>開服第三天，大家輪流爆肝，公會第一次發動特效。</p></div></li>
+        <li class="reveal"><time>2025.12.10</time><div><h3>公開招生</h3><p>公會升上 21 級，開始在遊戲裡喊人入帳，名字一個接一個寫了進來。</p></div></li>
+        <li class="reveal"><time>2025.12.17</time><div><h3>主題曲〈絆の帳〉</h3><p>有了自己的招生主題曲，風吹過艾歐澤亞，也吹進友人帳。</p></div></li>
+        <li class="reveal"><time>2026.01.08</time><div><h3>第一期 FF14 知識王</h3><p>第一場線上有獎活動，自製考題，獎品由會員一起贊助。</p></div></li>
+        <li class="reveal"><time>2026.02.11</time><div><h3>買地基金達標</h3><p>從開服存到農曆年前，大家一筆一筆湊出 4,500 萬 Gil。</p></div></li>
+        <li class="reveal"><time>2026.02.14</time><div><h3>第二期 FF14 知識王</h3><p>情人節晚上十點，一起在副本篇的考題裡互相傷害。</p></div></li>
+        <li class="reveal"><time>2026.03.10</time><div><h3>參加土地抽選</h3><p>看上白銀鄉 9 區 30 號溫泉旁的大型地，屏息抽籤。</p></div></li>
+        <li class="reveal"><time>2026.03.15</time><div><h3>公會小屋落成</h3><p>土地購買成功、房屋搭建完成，友人帳從此有了家。</p></div></li>
+        <li class="reveal"><time>2026.04.11</time><div><h3>第一次網聚・台北</h3><p>中午吃日本料理，下午連玩將近六小時桌遊，螢幕裡的名字變成眼前的人。</p></div></li>
+        <li class="reveal"><time>2026.07.08</time><div><h3>RP 店開始籌備</h3><p>從裝潢、菜單到店員，大家各自認領，慢慢把店做出來。</p></div></li>
+        <li class="reveal"><time>2026.07.09</time><div><h3>第一艘改造潛水艇完成</h3><p>收集許久的材料終於湊齊，第一艘完全改造的潛水艇出航。</p></div></li>
+        <li class="reveal"><time>2026.07.10</time><div><h3>公會網站上線</h3><p>把照片、故事和歌都收在這裡，也就是你現在看的這一頁。</p></div></li>
+        <li class="reveal"><time>2026.08.07</time><div><h3>你畫我猜大賽</h3><p>第三期線上活動，題目全是 FF14，靈魂畫手輩出。</p></div></li>
+        <li class="reveal"><time>2026.10.09</time><div><h3>第二次網聚・台中</h3><p>中午聚餐、下午續攤、晚上逛夜市，臭豆腐和綠豆沙獲得一致好評。</p></div></li>
+        <li class="reveal"><time>2026.10.30</time><div><h3>萬聖節扮裝「來自魔界」</h3><p>妖魔鬼怪齊聚兩晚拍照，還加開直播抽出人氣獎。</p></div></li>
+        <li class="reveal"><time>2026.11.27</time><div><h3>成立滿一週年</h3><p>第一年寫滿了，換下一頁繼續寫。</p></div></li>
+        <li class="reveal"><time>2026.12.25</time><div><h3>一週年網聚・台北</h3><p>聖誕節相聚慶生，一週年紀念影片也在這天公開。</p></div></li>
+      </ol>
     </div>
   </section>
 

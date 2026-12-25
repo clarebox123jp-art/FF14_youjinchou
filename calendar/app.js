@@ -1,0 +1,431 @@
+import { WD, add, dow, diff, ymd, parts, today, stamp, nice, expand, dayInfo } from "./dates.js";
+import { openStore } from "./store.js";
+import { createFx } from "./fx.js";
+
+const $ = (id) => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "list" && k !== "style") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.flat().filter((x) => x != null && x !== false));
+  return el;
+}
+
+/* ★ 活動類型：想改名稱、字印、顏色改這裡（key 不要改，資料庫規則會檢查） */
+const CATS = {
+  raid:  { n: "團本",   s: "戰", c: "#a8322a" },
+  map:   { n: "藏寶團", s: "寶", c: "#9a6a12" },
+  rp:    { n: "RP 店",  s: "茶", c: "#6c4a94" },
+  meet:  { n: "聚會",   s: "宴", c: "#b4506e" },
+  game:  { n: "競賽",   s: "祭", c: "#2f5f8f" },
+  help:  { n: "互助",   s: "助", c: "#3c6e4d" },
+  birth: { n: "生日",   s: "壽", c: "#b85c1e" },
+  other: { n: "其他",   s: "記", c: "#5c5347" }
+};
+/* ★ 每月：絹布邊的顏色、小妖怪的招呼 */
+const MONTHS = [
+  ["#8e2f2b", "鏡餅還熱著，新年快樂。"], ["#6b3550", "福豆是我的，鬼在外面！…咦？"], ["#a4506a", "小船載著願望，漂走囉。"], ["#b0607a", "糰子分你一串，花下坐。"],
+  ["#4d4a86", "鯉魚飛起來了，抓好！"], ["#3f5f7f", "下雨天，最適合打團本。"], ["#26375f", "短冊寫好了嗎？"], ["#2b2f5c", "煙火要開始了！"],
+  ["#5a4a2a", "麻糬搗好，月亮也圓了。"], ["#8a3a1e", "我提燈，你跟緊。"], ["#8a6414", "番薯燙手，等一下。"], ["#274058", "除夕鐘響前，回公會吧。"]
+];
+const REPEAT = { none: "不重複", weekly: "每週", biweekly: "每兩週", monthly: "每月", yearly: "每年" };
+const JOBS = { T: "坦克", H: "治療", D: "輸出", A: "都可以" };
+const SAY = { yes: "參加", maybe: "看情況", no: "不克參加" };
+
+const S = {
+  view: localStorage.getItem("yjcCalView") || (innerWidth < 560 ? "list" : "month"),
+  day: today(), events: null, error: false, rsvp: [], user: null, off: new Set(), q: "", min: "", fxOn: localStorage.getItem("yjcCalFx") !== "0" && !matchMedia("(prefers-reduced-motion: reduce)").matches
+};
+let store, stopEv = null, stopRs = null, rsRange = "", fx, shown = -1, busy = false;
+
+const catOf = (ev) => CATS[ev.cat] || CATS.other;
+const canEdit = (ev) => S.user && (S.user.admin || S.user.uid === ev.uid);
+const timeText = (ev) => ev.allDay ? "整天" : ev.time + (ev.endTime ? "–" + ev.endTime : "");
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 3200); };
+const errText = (e) => /permission|PERMISSION/.test(e?.code || e?.message || "") ? "資料庫沒有接受這次變更，請確認通行碼或權限。" : "連不上資料庫，請檢查網路後再試一次。";
+
+/* ---------- 資料 ---------- */
+const match = (ev) => !S.off.has(ev.cat) && (!S.q || `${ev.title} ${ev.place} ${ev.host} ${ev.note}`.toLowerCase().includes(S.q));
+const between = (a, b, all) => (S.events || []).filter((e) => all || match(e)).flatMap((e) => expand(e, a, b))
+  .sort((x, y) => (x.s < y.s ? -1 : x.s > y.s ? 1 : 0) || (y.ev.allDay - x.ev.allDay) || String(x.ev.time).localeCompare(String(y.ev.time)));
+function range() {
+  const [y, m] = parts(S.day);
+  if (S.view === "week") { const a = add(S.day, -dow(S.day)); return [a, add(a, 6)]; }
+  const f = ymd(y, m, 1), l = add(ymd(y, m + 1, 1), -1);
+  return S.view === "list" ? [f, l] : [add(f, -dow(f)), add(l, 6 - dow(l))];
+}
+function subscribe() {
+  const [a, b] = range(), min = add(a < today() ? a : today(), -31);
+  if (!stopEv || min < S.min) {
+    stopEv?.(); S.min = min;
+    stopEv = store.watchEvents(min, (l) => { S.events = l; S.error = false; render(); openLinked(); if (detail) showDetail(detail.id, detail.d); }, () => { S.error = true; S.events ||= []; render(); });
+  }
+  const key = S.user ? a + b + S.user.uid : "";
+  if (key !== rsRange) {
+    stopRs?.(); stopRs = null; rsRange = key; S.rsvp = [];
+    if (S.user) stopRs = store.watchRsvp(a < today() ? a : today(), b > add(today(), 31) ? b : add(today(), 31), (l) => { S.rsvp = l; render(); if (detail) showDetail(detail.id, detail.d); });
+  }
+}
+const rsOf = (id, d) => S.rsvp.filter((r) => r.ev === id && r.date === d);
+
+/* ---------- 畫面 ---------- */
+function chip(o, day, compact) {
+  const c = catOf(o.ev), multi = o.s !== o.e, first = o.s === day || dow(day) === 0;
+  const mine = S.user && rsOf(o.ev.id, o.s).some((r) => r.uid === S.user.uid && r.s === "yes");
+  return h("button", {
+    type: "button", className: "cal-chip" + (multi ? " multi" + (o.s === day ? " s" : "") + (o.e === day ? " e" : "") : "") + (mine ? " mine" : ""), style: `--c:${c.c}`,
+    title: `${timeText(o.ev)} ${o.ev.title}`, "aria-label": `${c.n} ${o.ev.title} ${timeText(o.ev)}`, onclick: (e) => { e.stopPropagation(); showDetail(o.ev.id, o.s); }
+  }, (!multi || first) && h("i", {}, c.s), (!multi || first) && !compact && !o.ev.allDay && h("small", {}, o.ev.time), h("span", {}, !multi || first ? o.ev.title : "\u00a0"));
+}
+function row(o) {
+  const c = catOf(o.ev), go = rsOf(o.ev.id, o.s).filter((r) => r.s === "yes").length;
+  return h("button", { type: "button", className: "cal-row", style: `--c:${c.c}`, onclick: () => showDetail(o.ev.id, o.s) },
+    h("i", {}, c.s), h("b", {}, o.ev.title), h("span", {}, [timeText(o.ev), o.ev.place, S.user && go ? `${go} 人參加` : ""].filter(Boolean).join("　")));
+}
+function monthView(a, b) {
+  const [, m] = parts(S.day), t = today(), all = between(a, b), LANES = innerWidth < 700 ? 2 : 3;
+  const grid = h("div", { className: "cal-grid" }, WD.map((w, i) => h("div", { className: "cal-wd" + (i % 6 ? "" : " we") }, w)));
+  let n = 0;
+  for (let w = a; w <= b; w = add(w, 7)) {
+    const we = add(w, 6), lanes = [];                      // 同一週內，跨日活動固定在同一列
+    const items = all.filter((o) => o.s <= we && o.e >= w).sort((x, y) => (diff(y.s, y.e) > 0) - (diff(x.s, x.e) > 0));
+    for (const o of items) {
+      const from = Math.max(0, diff(w, o.s)), to = Math.min(6, diff(w, o.e));
+      let L = lanes.findIndex((l) => l.slice(from, to + 1).every((x) => !x));
+      if (L < 0) { lanes.push(Array(7).fill(null)); L = lanes.length - 1; }
+      for (let i = from; i <= to; i++) lanes[L][i] = o;
+    }
+    for (let i = 0; i < 7; i++) {
+      const d = add(w, i), info = dayInfo(d), here = lanes.map((l) => l[i]), count = here.filter(Boolean).length;
+      const show = here.length > LANES && here.slice(LANES).some(Boolean) ? LANES - 1 : LANES, rest = here.slice(show).filter(Boolean).length;
+      grid.append(h("div", {
+        className: "cal-cell" + (parts(d)[1] !== m ? " out" : "") + (d === t ? " now" : "") + (i % 6 ? "" : " we") + (info.fest.length ? " fest" : ""),
+        style: `--n:${n++}`, "data-d": d, onclick: () => showDay(d)
+      }, h("button", { type: "button", className: "cal-num", "aria-label": `${nice(d)}，${count} 個活動` }, h("b", {}, String(parts(d)[2])), h("small", {}, info.fest[0] || info.lunar)),
+        here.slice(0, show).map((o) => o ? chip(o, d) : h("span", { className: "cal-gap" })), rest > 0 && h("span", { className: "cal-more" }, `還有 ${rest} 個`)));
+    }
+  }
+  return grid;
+}
+const empty = (t) => h("p", { className: "cal-empty" }, t);
+function dayBlock(d, list) {
+  const info = dayInfo(d), t = today();
+  return h("div", { className: "cal-day" + (d === t ? " now" : "") + (dow(d) % 6 ? "" : " we"), "data-d": d },
+    h("button", { type: "button", className: "cal-date", onclick: () => showDay(d), "aria-label": nice(d) }, h("b", {}, String(parts(d)[2])), h("span", {}, "週" + WD[dow(d)]), h("small", {}, info.fest[0] || info.lunar)),
+    h("div", { className: "cal-rows" }, list.map(row)));
+}
+function render() {
+  if (!store) return;
+  const [y, m] = parts(S.day), [a, b] = range();
+  document.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === S.view));
+  $("title").replaceChildren(h("b", {}, String(y)), " 年 ", h("b", {}, String(m)), " 月");
+  let v;
+  if (S.view === "month") v = monthView(a, b);
+  else {
+    const list = between(a, b), days = [];
+    for (let d = a; d <= b; d = add(d, 1)) { const l = list.filter((o) => o.s <= d && o.e >= d); if (S.view === "week" || l.length || d === today()) days.push(dayBlock(d, l)); }
+    v = h("div", { className: "cal-days " + S.view }, days, S.events && !list.length && empty(S.q || S.off.size ? "沒有符合篩選的活動。" : "這段時間還沒有活動，按「新增活動」寫下第一筆。"));
+  }
+  $("view").replaceChildren(S.error ? empty("行事曆資料讀不到，請稍後重新整理。") : "", v);
+  $("whoBtn").textContent = S.user ? `${S.user.name}${S.user.admin ? "（GM）" : ""}` : "會員填寫請先登記";
+  nextUp();
+}
+function upcoming() {
+  const now = Date.now(), t = today();
+  return between(t, add(t, 60), true).filter((o) => o.ev.allDay ? o.s >= t : stamp(o.s, o.ev.time) > now)
+    .sort((x, y) => stamp(x.s, x.ev.allDay ? "" : x.ev.time) - stamp(y.s, y.ev.allDay ? "" : y.ev.time))[0];
+}
+function until(o) {
+  const ms = stamp(o.s, o.ev.allDay ? "00:00" : o.ev.time) - Date.now(), dd = diff(today(), o.s);
+  if (ms <= 0 || (o.ev.allDay && dd === 0)) return "就是今天";
+  if (dd > 1) return `還有 ${dd} 天`;
+  const hr = Math.floor(ms / 36e5), mi = Math.floor(ms / 6e4) % 60;
+  return dd === 1 && hr >= 12 ? "就在明天" : hr ? `還有 ${hr} 小時 ${mi} 分` : `還有 ${mi} 分鐘`;
+}
+function nextUp() {
+  const o = S.events && upcoming();
+  $("nextUp").replaceChildren(...(o ? [h("button", { type: "button", onclick: () => { goto(o.s); showDetail(o.ev.id, o.s); } }, h("span", {}, "下一場"), h("b", {}, o.ev.title), h("span", {}, `${nice(o.s)} ${timeText(o.ev)}，${until(o)}`))] : []));
+}
+
+/* ---------- 換月：捲軸捲起、換畫、再展開 ---------- */
+const imgs = new Map();
+function art(i) {
+  if (!imgs.has(i)) imgs.set(i, new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { imgs.delete(i); ok(null); }; im.src = `calendar/img/bg-${String(i + 1).padStart(2, "0")}.webp`; }));
+  return imgs.get(i);
+}
+async function roll(open) {
+  const p = $("silk"), r = $("rodB"), H = p.offsetHeight - 6, o = { duration: open ? 900 : 380, easing: open ? "cubic-bezier(.2,.8,.25,1)" : "cubic-bezier(.6,0,.8,.4)", fill: "both" };
+  const c = [{ clipPath: "inset(0 -40px 100% -40px)" }, { clipPath: "inset(0 -40px 0% -40px)" }], m = [{ transform: `translateY(${-H}px)` }, { transform: "none" }];
+  if (!open) { c.reverse(); m.reverse(); }
+  const an = [p.animate(c, o), r.animate(m, o)];
+  await Promise.all(an.map((x) => x.finished)).catch(() => {});
+  if (open) an.forEach((x) => x.cancel());
+  return an;
+}
+async function setArt(i) {
+  const im = await art(i), n = String(i + 1).padStart(2, "0"), u = im ? `url("${im.src}")` : "none";
+  document.documentElement.style.setProperty("--silk", MONTHS[i][0]);
+  $("art").style.backgroundImage = u; $("foot").style.backgroundImage = u;
+  $("pet").firstChild.src = `calendar/img/pet-${n}.webp`;
+  fx.setMonth(i, im); shown = i;
+  art((i + 1) % 12); art((i + 11) % 12);
+}
+async function goto(d) {
+  if (busy) return;
+  S.day = d; subscribe();
+  const i = parts(d)[1] - 1;
+  if (i === shown) return render();
+  if (!S.fxOn || shown < 0) { render(); return setArt(i); }
+  busy = true;
+  const old = await roll(false);
+  render(); await setArt(i);
+  const p = roll(true); old.forEach((x) => x.cancel());
+  await p; busy = false;
+}
+const step = (n) => { const [y, m] = parts(S.day); goto(S.view === "week" ? add(S.day, n * 7) : ymd(y, m + n, 1)); };
+
+/* ---------- 對話框 ---------- */
+let detail = null;
+const closeDlg = () => { detail = null; $("dlg").close(); };
+function openDlg(title, ...body) {
+  const d = $("dlg");
+  d.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", "aria-label": "關閉", onclick: closeDlg }, "×"), h("h2", {}, title), ...body));
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+$("dlg").addEventListener("close", () => { detail = null; });
+$("dlg").addEventListener("click", (e) => { if (e.target === $("dlg")) closeDlg(); });
+const btn = (t, onclick, cls = "") => h("button", { type: "button", className: "cal-b " + cls, onclick }, t);
+const field = (label, input, hint) => h("label", { className: "cal-f" }, h("span", {}, label), input, hint && h("small", {}, hint));
+/* 送出時鎖按鈕、顯示錯誤 */
+async function work(b, msg, fn) {
+  b.disabled = true; msg.textContent = "";
+  try { await fn(); } catch (e) { msg.textContent = e.show || errText(e); }
+  b.disabled = false;
+}
+const sure = (label, ask, fn) => { const b = btn(label, () => { if (b.dataset.a) return fn(b); b.dataset.a = 1; b.textContent = ask; setTimeout(() => { delete b.dataset.a; b.textContent = label; }, 4000); }, "warn"); return b; };
+
+function showDay(d) {
+  detail = null;
+  const info = dayInfo(d), l = between(d, d);
+  openDlg(nice(d), h("p", { className: "cal-sub" }, [info.lunar && "農曆" + info.lunar, ...info.fest].filter(Boolean).join("　")),
+    l.length ? h("div", { className: "cal-rows" }, l.map(row)) : empty("這天還沒有活動。"), h("div", { className: "cal-bs" }, btn("在這天新增活動", () => edit(null, d), "main")));
+}
+
+function announce(ev, d) {
+  const t = ev.allDay ? `${nice(d)} 整天` : `<t:${stamp(d, ev.time) / 1000}:F>（<t:${stamp(d, ev.time) / 1000}:R>）`;
+  return [`📜 **【${catOf(ev).n}】${ev.title}**`, `🕗 ${t}`, ev.place && `📍 ${ev.place}`, ev.host && `🏮 主辦：${ev.host}`, ev.cap && `👥 名額 ${ev.cap} 人`, ev.note && `\n${ev.note}`, `\n報名：<${link(ev, d)}>`].filter(Boolean).join("\n");
+}
+const link = (ev, d) => `${location.origin}${location.pathname}?e=${ev.id}&d=${d}`;
+async function copy(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { openDlg("請手動複製", h("textarea", { className: "cal-copy", value: t, rows: 9, readOnly: true })); } }
+
+const RR = { weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+const cd = (s) => s.replaceAll("-", ""), ct = (t) => t.replace(":", "") + "00";
+const endOf = (ev, d) => {                                       // 沒填結束時間就當一小時；跨午夜順延一天
+  let e = add(d, diff(ev.start, ev.end));
+  if (ev.allDay) return [add(e, 1), ""];
+  if (ev.endTime) return [e === d && ev.endTime <= ev.time ? add(e, 1) : e, ev.endTime];
+  const [hh, mm] = ev.time.split(":").map(Number);
+  return [hh === 23 ? add(e, 1) : e, `${String((hh + 1) % 24).padStart(2, "0")}:${String(mm).padStart(2, "0")}`];
+};
+const rrule = (ev) => RR[ev.repeat] ? "RRULE:" + RR[ev.repeat] + (ev.until ? ";UNTIL=" + cd(ev.until) + (ev.allDay ? "" : "T155959Z") : "") : "";
+function gcal(ev, d) {
+  const [ed, et] = endOf(ev, d), p = new URLSearchParams({ action: "TEMPLATE", text: ev.title, dates: ev.allDay ? `${cd(d)}/${cd(ed)}` : `${cd(d)}T${ct(ev.time)}/${cd(ed)}T${ct(et)}`, ctz: "Asia/Taipei", details: ev.note || "", location: ev.place || "" });
+  if (rrule(ev)) p.set("recur", rrule(ev));
+  return "https://calendar.google.com/calendar/render?" + p;
+}
+function ics(list) {
+  const q = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1"), utc = (d, t) => new Date(stamp(d, t)).toISOString().replace(/[-:]|\.\d+/g, "");
+  const body = list.flatMap((ev) => {
+    const [ed, et] = endOf(ev, ev.start), z = ev.allDay ? ";VALUE=DATE:" : ";TZID=Asia/Taipei:", at = (d, t) => cd(d) + (ev.allDay ? "" : "T" + ct(t));
+    return ["BEGIN:VEVENT", `UID:${ev.id}@youjinchou`, "DTSTAMP:" + utc(today(), "00:00"), "DTSTART" + z + at(ev.start, ev.time), "DTEND" + z + at(ed, et), rrule(ev),
+      ev.ex?.length && "EXDATE" + z + ev.ex.map((d) => at(d, ev.time)).join(","), "SUMMARY:" + q(ev.title), "LOCATION:" + q(ev.place), "DESCRIPTION:" + q(ev.note), "END:VEVENT"].filter(Boolean);
+  });
+  const tz = ["BEGIN:VTIMEZONE", "TZID:Asia/Taipei", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0800", "TZOFFSETTO:+0800", "END:STANDARD", "END:VTIMEZONE"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Youjinchou//Guild Calendar//ZH", ...tz, ...body, "END:VCALENDAR"];
+  const fold = (l) => { const o = []; let c = "", n = 0; for (const x of l) { const w = new TextEncoder().encode(x).length; if (n + w > 73) { o.push(c); c = " "; n = 1; } c += x; n += w; } return [...o, c].join("\r\n"); };
+  const u = URL.createObjectURL(new Blob([lines.map(fold).join("\r\n") + "\r\n"], { type: "text/calendar" }));
+  h("a", { href: u, download: "幻想友人帳_公會活動.ics" }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+
+function showDetail(id, d) {
+  const ev = (S.events || []).find((e) => e.id === id);
+  if (!ev) { closeDlg(); return; }
+  detail = { id, d };
+  const c = catOf(ev), rs = rsOf(id, d), me = S.user && rs.find((r) => r.uid === S.user.uid), msg = h("p", { className: "cal-msg", role: "alert" }), yes = rs.filter((r) => r.s === "yes"), end = add(d, diff(ev.start, ev.end));
+  const raid = ev.cat === "raid" || ev.cat === "map", full = ev.cap && yes.length >= ev.cap && me?.s !== "yes";
+  const answer = (s, job) => async (e) => { if (!S.user) return join(() => showDetail(id, d)); await work(e.currentTarget, msg, () => store.rsvp(id, d, s, job ?? me?.job ?? "")); };
+  const info = [["時間", `${nice(d)}${end !== d ? " 到 " + nice(end) : ""}　${timeText(ev)}`], ["重複", ev.repeat !== "none" && REPEAT[ev.repeat] + (ev.until ? `，到 ${nice(ev.until)}` : "")], ["地點", ev.place], ["主辦", ev.host], ["名額", ev.cap && `${ev.cap} 人`], ["填寫", ev.by]].filter((x) => x[1]);
+  openDlg(ev.title,
+    h("p", { className: "cal-tag", style: `--c:${c.c}` }, h("i", {}, c.s), c.n),
+    h("dl", {}, info.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+    ev.note && h("p", { className: "cal-note" }, ev.note),
+    h("div", { className: "cal-rsvp" },
+      h("div", { className: "cal-seg", role: "group", "aria-label": "報名" }, Object.entries(SAY).map(([s, t]) => h("button", { type: "button", disabled: s === "yes" && full, "aria-pressed": me?.s === s, onclick: answer(me?.s === s ? "" : s) }, s === "yes" && full ? "已額滿" : t))),
+      raid && me && me.s !== "no" && h("div", { className: "cal-seg sm", role: "group", "aria-label": "職能" }, Object.entries(JOBS).map(([j, t]) => h("button", { type: "button", "aria-pressed": me.job === j, onclick: answer(me.s, j) }, t))),
+      S.user ? Object.entries(SAY).map(([s, t]) => { const l = rs.filter((r) => r.s === s); return l.length > 0 && h("p", { className: "cal-names" }, h("b", {}, `${t} ${l.length}`), l.map((r) => h("span", {}, r.name + (r.job && raid ? `・${JOBS[r.job]}` : "")))); })
+        : h("p", { className: "cal-hint" }, "登記後可以報名，也看得到參加名單。")),
+    msg,
+    h("div", { className: "cal-bs" }, btn("複製 Discord 公告", () => copy(announce(ev, d), "公告已複製，貼到 Discord 即可。")), h("a", { className: "cal-b", href: gcal(ev, d), target: "_blank", rel: "noopener" }, "加到 Google 日曆"), btn("複製連結", () => copy(link(ev, d), "連結已複製。")),
+      S.user && btn("複製成新活動", () => edit(null, d, ev))),
+    canEdit(ev) && h("div", { className: "cal-bs" }, btn("編輯", () => edit(ev), "main"),
+      ev.repeat !== "none" && sure("只取消這一次", "再按一次，取消這天", (b) => work(b, msg, async () => { await store.skip(id, d); closeDlg(); toast("這一次已取消。"); })),
+      sure(ev.repeat !== "none" ? "刪除整個系列" : "刪除", "再按一次確定刪除", (b) => work(b, msg, async () => { await store.remove(id); closeDlg(); toast("活動已刪除。"); }))));
+}
+
+function edit(ev, day, from) {
+  if (!S.user) return join(() => edit(ev, day, from));
+  detail = null;
+  const b = ev || from || {}, st = ev ? ev.start : day || S.day, len = b.start ? diff(b.start, b.end) : 0;
+  const I = (p) => h("input", p), sel = (o, v) => h("select", {}, Object.entries(o).map(([k, t]) => h("option", { value: k, selected: k === v }, t)));
+  let cat = b.cat || "raid";
+  const title = I({ type: "text", value: b.title || "", maxLength: 60, required: true, placeholder: "例：週六團本" }), start = I({ type: "date", value: st, required: true, min: "2020-01-01", max: "2099-12-31" }), end = I({ type: "date", value: add(st, len), required: true, max: "2099-12-31" });
+  const all = I({ type: "checkbox", checked: !!b.allDay }), t1 = I({ type: "time", value: b.time || "21:00" }), t2 = I({ type: "time", value: b.endTime || "" });
+  const place = I({ type: "text", value: b.place || "", maxLength: 60, placeholder: "例：公會房溫泉區" }), host = I({ type: "text", value: b.host ?? S.user.name, maxLength: 30 }), cap = I({ type: "number", value: b.cap || "", min: 1, max: 200, inputMode: "numeric", placeholder: "不限" });
+  const rep = sel(REPEAT, b.repeat || "none"), till = I({ type: "date", value: b.until || "", max: "2099-12-31" }), note = h("textarea", { rows: 4, maxLength: 1000, value: b.note || "" });
+  const msg = h("p", { className: "cal-msg", role: "alert" }), tf = h("div", { className: "cal-2" }, field("開始時間", t1), field("結束時間", t2, "可不填")), uf = field("重複到哪一天", till, "不填就一直重複");
+  const cats = h("div", { className: "cal-pick", role: "group", "aria-label": "活動類型" }, Object.entries(CATS).map(([k, c]) => h("button", { type: "button", style: `--c:${c.c}`, "aria-pressed": k === cat, onclick: (e) => { cat = k; cats.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === e.currentTarget)); if (k === "birth" && !ev) { all.checked = true; rep.value = "yearly"; vis(); } } }, h("i", {}, c.s), c.n)));
+  const vis = () => { tf.hidden = all.checked; uf.hidden = rep.value === "none"; };
+  let gap = len; start.onchange = () => { if (start.value) end.value = add(start.value, gap); }; end.onchange = () => { if (start.value && end.value) gap = Math.max(0, diff(start.value, end.value)); };
+  all.onchange = rep.onchange = vis; vis();
+  const save = h("button", { type: "submit", className: "cal-b main" }, ev ? "儲存變更" : "寫上行事曆");
+  const stop = (m, f) => { f?.focus(); const e = new Error(m); e.show = m; throw e; };
+  const form = h("form", { noValidate: true, onsubmit: (e) => {
+    e.preventDefault();
+    work(save, msg, async () => {
+      if (!title.value.trim()) stop("請填活動名稱。", title);
+      if (!start.value || !end.value) stop("請填日期。", start);
+      if (end.value < start.value) stop("結束日期不能早於開始日期。", end);
+      if (!all.checked && !t1.value) stop("請填開始時間，或勾選整天。", t1);
+      if (rep.value !== "none" && till.value && till.value < start.value) stop("重複的截止日不能早於開始日期。", till);
+      const n = Math.floor(Number(cap.value) || 0);
+      if (n < 0 || n > 200) stop("名額請填 1 到 200。", cap);
+      const id = await store.save({ title: title.value.trim(), cat, start: start.value, end: end.value, allDay: all.checked, time: all.checked ? "" : t1.value, endTime: all.checked ? "" : t2.value, place: place.value.trim(), host: host.value.trim(), cap: n, note: note.value.trim(), repeat: rep.value, until: rep.value === "none" ? "" : till.value }, ev?.id);
+      closeDlg(); await goto(start.value); stampOn(start.value, id); toast(ev ? "已更新。" : "已寫上行事曆。");
+    });
+  } }, cats, field("活動名稱", title), h("div", { className: "cal-2" }, field("開始日期", start), field("結束日期", end)), h("label", { className: "cal-ck" }, all, "整天"), tf, h("div", { className: "cal-2" }, field("重複", rep), uf), field("地點", place),
+    h("div", { className: "cal-2" }, field("主辦人", host), field("名額", cap)), field("說明", note, ev && ev.repeat !== "none" ? "變更會套用到整個系列。" : ""), msg, h("div", { className: "cal-bs" }, save));
+  openDlg(ev ? "編輯活動" : "新增活動", form);
+  if (innerWidth > 700) title.focus();
+}
+function stampOn(d) {
+  const c = document.querySelector(`#view [data-d="${d}"]`); if (!c || !S.fxOn) return;
+  const s = h("span", { className: "cal-hanko" }, "約"); c.append(s); setTimeout(() => s.remove(), 1700);
+  const r = c.getBoundingClientRect(), p = $("paper").getBoundingClientRect(); fx.burst(r.left - p.left + r.width / 2, r.top - p.top + r.height / 2);
+}
+
+function join(then) {
+  detail = null;
+  const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", maxLength: 24, value: localStorage.getItem("yjcCalName") || "" }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, "登記");
+  openDlg("會員登記", h("p", {}, "輸入公會通行碼和你的角色名稱，這台裝置之後就能直接填寫。通行碼請問 GM。"),
+    h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
+      if (!code.value.trim() || !name.value.trim()) { const x = new Error(); x.show = "通行碼和角色名稱都要填。"; throw x; }
+      try { await store.join(code.value.trim(), name.value.trim()); } catch (x) { if (/permission/i.test(x.code || "")) x.show = "通行碼不正確，請再確認一次。"; throw x; }
+      localStorage.setItem("yjcCalName", name.value.trim()); toast(`${name.value.trim()}，歡迎。`); then ? then() : closeDlg();
+    }); } }, field("公會通行碼", code), field("角色名稱", name), msg, h("div", { className: "cal-bs" }, b)),
+    h("p", { className: "cal-hint" }, "換手機、換瀏覽器或清除瀏覽資料後要重新登記，之前填的活動就要請 GM 協助修改。"));
+}
+function me() {
+  if (!S.user) return join();
+  const name = h("input", { type: "text", maxLength: 24, value: S.user.name }), msg = h("p", { className: "cal-msg", role: "alert" });
+  const b = btn("改名字", () => work(b, msg, async () => { if (!name.value.trim()) return; await store.rename(name.value.trim()); localStorage.setItem("yjcCalName", name.value.trim()); closeDlg(); toast("名字已更新，之後填寫都用新名字。"); }), "main");
+  openDlg("我的登記", field("角色名稱", name), msg, h("div", { className: "cal-bs" }, b, S.user.admin ? btn("登出 GM", async () => { await store.signOut(); closeDlg(); }) : sure("在這台裝置登出", "登出後不能再改自己填的活動，再按一次", async () => { await store.signOut(); closeDlg(); })));
+}
+async function gm() {
+  const msg = h("p", { className: "cal-msg", role: "alert" });
+  if (!S.user?.admin) {
+    const b = btn("用 GM 的 Google 帳號登入", () => work(b, msg, async () => { try { await store.gmLogin(); } catch (e) { e.show = e.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : e.message; throw e; } gm(); }), "main");
+    return openDlg("GM 管理", h("p", {}, "GM 可以設定公會通行碼、編輯任何活動，也能移除登記。"), msg, h("div", { className: "cal-bs" }, b));
+  }
+  const code = h("input", { type: "text", maxLength: 40, value: "讀取中" }), list = h("ul", { className: "cal-mem" });
+  const b = btn("儲存通行碼", () => work(b, msg, async () => { if (code.value.trim().length < 6) { const e = new Error(); e.show = "通行碼至少要 6 個字。"; throw e; } await store.setCode(code.value.trim()); toast("通行碼已更新。"); }), "main");
+  openDlg("GM 管理", field("公會通行碼", code, "換掉後，已登記的裝置不受影響；要停用某人請在下面移除。"), msg, h("div", { className: "cal-bs" }, b), h("h3", {}, "已登記的裝置"), list);
+  try {
+    code.value = await store.getCode();
+    const ms = await store.members();
+    list.replaceChildren(...ms.sort((x, y) => x.name.localeCompare(y.name, "zh-Hant")).map((m) => { const li = h("li", {}, h("span", {}, m.name), m.id !== S.user.uid && sure("移除", "再按一次移除", async () => { await store.kick(m.id); li.remove(); })); return li; }));
+    if (!ms.length) list.append(h("li", {}, "還沒有人登記。"));
+  } catch (e) { code.value = ""; msg.textContent = errText(e); }
+}
+
+/* ---------- 小妖怪 ---------- */
+function petWalk() {
+  const w = $("walk"), p = $("pet"), im = p.firstChild; let x = 0.1, dir = 1, wait = 0, last = 0;
+  const go = (t) => {
+    requestAnimationFrame(go);
+    if (t - last < 40) return; const dt = Math.min(100, t - last); last = t;
+    const W = w.clientWidth - p.offsetWidth; let hop = 0, tilt = 0;
+    if (S.fxOn && !document.hidden && !busy && !p.matches(":hover,:focus-visible")) {
+      if (wait > 0) wait -= dt; else { x += dir * dt * 0.028 / Math.max(200, W); hop = Math.abs(Math.sin(t / 170)) * 5; tilt = Math.sin(t / 170) * 4; if (x > 1 || x < 0) { x = Math.max(0, Math.min(1, x)); dir *= -1; wait = 1500; } else if (Math.random() < 0.0022) wait = 2500; }
+    }
+    p.style.transform = `translate(${x * W}px,${-hop}px)`; im.style.transform = `scaleX(${dir}) rotate(${tilt}deg)`;
+    $("say").style.left = Math.min(Math.max(x * W + p.offsetWidth / 2, 110), w.clientWidth - 110) + "px";
+  };
+  requestAnimationFrame(go);
+  let n = 0;
+  p.onclick = () => {
+    const o = upcoming(), s = $("say"); s.textContent = n++ % 2 === 0 && o ? `「${o.ev.title}」${until(o)}。` : MONTHS[shown < 0 ? 0 : shown][1];
+    s.classList.add("on"); clearTimeout(petWalk.t); petWalk.t = setTimeout(() => s.classList.remove("on"), 3600);
+    im.parentNode.classList.remove("jump"); void p.offsetWidth; p.classList.add("jump");
+    const r = p.getBoundingClientRect(), q = $("paper").getBoundingClientRect(); fx.burst(r.left - q.left + r.width / 2, r.top - q.top);
+  };
+}
+
+/* ---------- 啟動 ---------- */
+let linked = false;
+function openLinked() {
+  if (linked) return; linked = true;
+  const p = new URLSearchParams(location.search), id = p.get("e"), d = p.get("d");
+  if (id && /^\d{4}-\d{2}-\d{2}$/.test(d || "")) (S.events || []).some((e) => e.id === id) ? showDetail(id, d) : toast("這個活動已經不在行事曆上。");
+}
+function pickMonth() {
+  let [y, m] = parts(S.day);
+  const g = h("div", { className: "cal-months" }), yy = h("b", {});
+  const draw = () => { yy.textContent = `${y} 年`; g.replaceChildren(...MONTHS.map((_, i) => h("button", { type: "button", "aria-pressed": i + 1 === m && y === parts(S.day)[0], style: `--bg:url("img/bg-${String(i + 1).padStart(2, "0")}.webp")`, onclick: () => { closeDlg(); goto(ymd(y, i + 1, 1)); } }, `${i + 1} 月`))); };
+  draw();
+  openDlg("選擇年月", h("div", { className: "cal-yr" }, btn("‹", () => { y--; draw(); }), yy, btn("›", () => { y++; draw(); })), g);
+}
+function drawCats() {
+  $("cats").replaceChildren(...Object.entries(CATS).map(([k, c]) => h("button", { type: "button", style: `--c:${c.c}`, "aria-pressed": !S.off.has(k), onclick: () => { S.off.has(k) ? S.off.delete(k) : S.off.add(k); drawCats(); render(); } }, h("i", {}, c.s), c.n)));
+}
+function fxLabel() { $("fxBtn").textContent = S.fxOn ? "特效：開" : "特效：關"; document.body.classList.toggle("cal-still", !S.fxOn); fx.setOn(S.fxOn); }
+
+(async function () {
+  fx = createFx({ paper: $("paper"), art: $("art"), gl: $("gl"), fx: $("fx") });
+  drawCats(); fxLabel();
+  $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("today").onclick = () => goto(today()); $("title").onclick = pickMonth;
+  $("addBtn").onclick = () => edit(null, S.day); $("whoBtn").onclick = me; $("gmBtn").onclick = gm;
+  $("fxBtn").onclick = () => { S.fxOn = !S.fxOn; localStorage.setItem("yjcCalFx", S.fxOn ? "1" : "0"); fxLabel(); };
+  $("icsBtn").onclick = () => S.events?.length ? ics(S.events) : toast("目前沒有活動可以下載。");
+  $("calSearch").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); render(); };
+  document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { S.view = b.dataset.view; localStorage.setItem("yjcCalView", S.view); subscribe(); render(); }));
+  addEventListener("keydown", (e) => { if ($("dlg").open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); else if (e.key === "t") goto(today()); else if (e.key === "n") edit(null, S.day); });
+  let tx = null, ty = 0;
+  $("paper").addEventListener("touchstart", (e) => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; ty = e.touches[0].clientY; }, { passive: true });
+  $("paper").addEventListener("touchend", (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null; if (Math.abs(dx) > 70 && Math.abs(dy) < 45) step(dx < 0 ? 1 : -1); }, { passive: true });
+  let iw = innerWidth; addEventListener("resize", () => { if ((iw < 700) !== (innerWidth < 700)) render(); iw = innerWidth; });
+  const d = new URLSearchParams(location.search).get("d"); if (/^\d{4}-\d{2}-\d{2}$/.test(d || "")) S.day = d;
+  const im = art(parts(S.day)[1] - 1);
+  try { store = await openStore(); } catch (e) { store = null; $("view").replaceChildren(empty("連不上資料庫，請檢查網路後重新整理。")); await im; setArt(parts(S.day)[1] - 1); return; }
+  if (store.demo) { $("demoNote").hidden = false; store.seed(sample()); }
+  store.onUser((u) => { S.user = u; subscribe(); render(); });
+  render(); await im; await setArt(parts(S.day)[1] - 1); subscribe();
+  if (S.fxOn) roll(true);
+  petWalk(); setInterval(nextUp, 30000);
+})();
+
+function sample() {
+  const t = today(), sat = add(t, (6 - dow(t) + 7) % 7), b = { allDay: false, endTime: "", place: "", host: "會長", cap: 0, note: "", repeat: "none", until: "" };
+  const [y, m] = parts(t);
+  return [
+    { ...b, title: "週六固定團本", cat: "raid", start: sat, end: sat, time: "21:00", endTime: "23:30", cap: 8, place: "副本區集合", repeat: "weekly", note: "新手可，開打前 10 分鐘集合分配職能。" },
+    { ...b, title: "藏寶圖挖挖團", cat: "map", start: add(sat, 4), end: add(sat, 4), time: "20:30", cap: 8, repeat: "biweekly", note: "請自備一張地圖。" },
+    { ...b, title: "RP 店營業", cat: "rp", start: add(sat, 1), end: add(sat, 1), time: "20:00", endTime: "22:00", place: "白銀鄉 9 區 30 號", repeat: "weekly" },
+    { ...b, title: "房屋布置週", cat: "game", start: ymd(y, m, 8), end: ymd(y, m, 12), allDay: true, time: "", note: "拍照投稿，票選最溫馨的房間。" },
+    { ...b, title: "溫泉聚會", cat: "meet", start: add(t, 1), end: add(t, 1), time: "21:30", place: "公會房溫泉區" }
+  ];
+}

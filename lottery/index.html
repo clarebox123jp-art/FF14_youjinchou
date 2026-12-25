@@ -140,7 +140,7 @@ h1 a{color:inherit;text-decoration:none}
 <div><textarea id="out" readonly aria-label="總表文字"></textarea><div class="row"><button class="main" id="cp">複製總表文字</button><button id="cpx">複製成表格（貼到 Excel）</button></div><small id="cmsg" role="status" style="min-height:22px"></small></div></div></div></section>
 <script>
 {
-const $=i=>document.getElementById(i),KEY='youjincho-garapon-v1',BASE=["小克瑞爾","九里斯蒂安","Izumi澄","豐川奏","Yumu","克里斯灼","安杜因","小魚兒","格子","亞希伯恩","瘋笑笑","狂月巴","川頁可可","Bo","二月九","榛果布朗尼","朝霧煦","齒輪企鵝","Cimei","Chel","哆琳","Qwsu","Yuouo","雅雅貓","白喵喵","黃小花","Adrian","微風喵逸","醉心微風","雷龍","令令兒u","還敢消剛","遺失的旋律","阿勒勒搞啥","O小魚o","你買菜必加倍","糖果小漂亮","骸梅十穗","鮑里隆","布魯哈依","月觴吟","酥貝","水母．苦拉給","團長","小紅豆包包","織姬霜潮","天心逐月","愛麗昔亞","Rosely","細尾魚仔","公車萍","尼馬橡皮球","依然寂靜","吼希","Keria","蒼響","龍沙蝦拉堡","九尾焱狐","芎稻穗宮園","那貓貓","卡爾","火烤就是美味","謙謙王子","崛","宇治凜","我太帥","菲亞梅塔","涅維亞","米漢堡","秋雨嚕嚕","吐司·幻日","Qpi","Rhoe","龍鬚糖","九喵睏睏","埃米爾","念","海螺","雪愚汗堡","界墨蟑愚","米其林罐頭","冰淇淋奶茶","安淇大火龍","可遇不可達鴨","陸行烏寶寶","Tsuna","雨落花紛飛","依然猿小飛","永恆月夜","霧峰孔劉","太太郎","魯加大棒棒","布朗尼","欸欸欸欸欸府","摩摩喳喳","珉玖","日曜","星爆擊","拉可帕萩琴","聽竹","Shana","買醬油打的","Jyo潮男","哈魯德","小露貓","變色龍","珈納希亞","長鼻子醫生","小鬼鬼ouo","申言","麓柒","雲水禪心","凌雪映塵顏","玥光","Nana·b","Bubu·b","卡比","度吉貳貳","朔雪緋璃","利露帕爾","茉怜","玉面飛龍","嗄斗"],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $=i=>document.getElementById(i),KEY='youjincho-garapon-v1',BASE=["小克瑞爾","九里斯蒂安","Izumi澄","豐川奏","Yumu","克里斯灼","安杜因","小魚兒","格子","亞希伯恩","瘋笑笑","狂月巴","川頁可可","Bo","二月九","榛果布朗尼","朝霧煦","齒輪企鵝","Cimei","Chel","哆琳","Qwsu","Yuouo","雅雅貓","白喵喵","黃小花","Adrian","微風喵逸","醉心微風","雷龍","令令兒u","還敢消剛","遺失的旋律","阿勒勒搞啥","O小魚o","你買菜必加倍","糖果小漂亮","骸梅十穗","鮑里隆","布魯哈依","月觴吟","酥貝","水母．苦拉給","團長","小紅豆包包","織姬霜潮","天心逐月","愛麗昔亞","Rosely","細尾魚仔","公車萍","尼馬橡皮球","依然寂靜","吼希","Keria","蒼響","龍沙蝦拉堡","九尾焱狐","芎稻穗宮園","那貓貓","卡爾","火烤就是美味","謙謙王子","崛","宇治凜","我太帥","菲亞梅塔","涅維亞","米漢堡","秋雨嚕嚕","吐司·幻日","Qpi","Rhoe","龍鬚糖","九喵睏睏","埃米爾","念","海螺","雪愚汗堡","界墨蟑愚","米其林罐頭","冰淇淋奶茶","安淇大火龍","可遇不可達鴨","陸行烏寶寶","Tsuna","雨落花紛飛","依然猿小飛","永恆月夜","霧峰孔劉","太太郎","魯加大棒棒","布朗尼","欸欸欸欸欸府","摩摩喳喳","珉玖","日曜","星爆擊","拉可帕萩琴","聽竹","Shana","買醬油打的","Jyo潮男","哈魯德","小露貓","變色龍","珈納希亞","長鼻子醫生","小鬼鬼ouo","申言","麓柒","雲水禪心","凌雪映塵顏","玥光","Nana·b","Bubu·b","卡比","肚吉貳貳","朔雪緋璃","利露帕爾","茉怜","玉面飛龍","嗄斗"],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let S={prizes:['30','20','10','0'],wt:['1','1','1','1'],names:['','','',''],num:1,players:[],cur:0,sound:true,music:true,vol:35,extra:[],gone:[],sel:[],pick:true},busy=false,shown=null,manage=false,tab='list',pg=0,pgT=0,timers=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -314,8 +314,18 @@ async function copy(t,ta){let ok=false;try{await navigator.clipboard.writeText(t
 $('cp').onclick=()=>copy($('out').value);
 $('cpx').onclick=()=>copy(['順序\t玩家\t珠子\t獎品\t獎金(Gil)',...ranked().map((p,i)=>`${i+1}\t${p.n}\t${cntText(p.b||[])}\t${got(p).join('、')}\t${p.g}`)].join('\n'));
 
+// 會員名字更正：把瀏覽器裡已存的舊名字換成新名字，勾選與抽獎結果照舊
+const RENAME={'度吉貳貳':'肚吉貳貳'};
+const fixNames=o=>{for(const[a,b]of Object.entries(RENAME)){const has=k=>Array.isArray(o[k])&&o[k].includes(b);
+ const known=has('extra')||has('sel')||o.players.some(p=>p.n==b);
+ for(const k of['sel','extra','gone'])if(Array.isArray(o[k]))o[k]=[...new Set(o[k].map(n=>n==a?b:n))];
+ if(Array.isArray(o.gone)&&known)o.gone=o.gone.filter(n=>n!=b);
+ if(Array.isArray(o.extra))o.extra=o.extra.filter(n=>n!=b);
+ const p=o.players.find(p=>p.n==a),q=o.players.find(p=>p.n==b);
+ if(p&&!q)p.n=b;else if(p&&p.g==null)o.players=o.players.filter(x=>x!=p);else if(p&&q.g==null){o.players=o.players.filter(x=>x!=q);p.n=b}}
+ return o};
 const start=d=>{let o=d&&d.prizes?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
- if(o&&Array.isArray(o.players)&&Array.isArray(o.prizes))S={...S,...o};
+ if(o&&Array.isArray(o.players)&&Array.isArray(o.prizes))S={...S,...fixNames(o)};
  S.prizes.forEach((v,i)=>$('p'+i).value=v);S.wt.forEach((v,i)=>$('w'+i).value=v);S.names.forEach((v,i)=>$('n'+i).value=v);$('num').value=S.num;sndUI();musUI();idle();draw();follow();side()};
 const hot=window.claude&&window.claude.hot;
 start();if(hot){hot.snapshot&&hot.snapshot(()=>S);hot.ready?hot.ready(d=>{if(d&&d.prizes)start(d)}):hot.data&&start(hot.data)}

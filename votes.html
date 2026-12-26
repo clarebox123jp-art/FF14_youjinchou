@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>投票專區 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳 公會投票專區：會員線上投票，和每次投票的結果。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="calendar/cal.css" />
+  <link rel="stylesheet" href="votes/votes.css" />
+</head>
+<body class="has-bg">
+  <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
+
+  <nav class="nav">
+    <a href="index.html" class="brand sfx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="index.html" class="sfx" data-short="門">首頁</a>
+      <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
+      <a href="members.html" class="sfx" data-short="司">全會員列表</a>
+      <a href="gallery.html" class="sfx" data-short="影">相簿</a>
+      <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
+      <a href="events.html" class="active sfx" data-short="祭">活動專區</a>
+    </div>
+  </nav>
+
+  <main class="vo-main">
+    <div class="cal-demo" id="demoNote" hidden>試玩版：在這裡投的票只存在你自己的瀏覽器，其他人看不到。</div>
+    <h1>投票專區</h1>
+
+    <section aria-labelledby="hLive">
+      <div class="vo-head">
+        <h2 id="hLive">進行中的投票</h2>
+        <button type="button" class="vo-link" id="whoBtn">會員投票請先登記</button>
+        <button type="button" class="cal-b main" id="addBtn" hidden>＋ 開新投票</button>
+      </div>
+      <div class="vo-live" id="live"></div>
+    </section>
+
+    <section aria-labelledby="hPast">
+      <div class="vo-head"><h2 id="hPast">歷次投票結果</h2></div>
+      <div class="vo-tools"><div id="cats" role="group" aria-label="篩選投票分類"></div><input type="search" id="q" placeholder="搜尋題目或選項" aria-label="搜尋題目或選項" /></div>
+      <!-- ★ Discord 的舊投票寫在 votes/past.js；網站上結束的投票會自動排進來 -->
+      <div class="vo-past" id="past"></div>
+    </section>
+    <p style="text-align:center"><button type="button" class="vo-link" id="admBtn">管理者登入</button></p>
+  </main>
+
+  <dialog class="cal-dlg" id="dlg"></dialog>
+  <div class="cal-toast" id="toast" role="status"></div>
+
+  <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
+  <footer class="footer">
+    <div class="wrap">
+      <span class="sigil">✦</span>
+      <h3>幻想友人帳</h3>
+      <p>Final Fantasy XIV · 鳳凰伺服器 開服公會</p>
+      <p class="copyright">© 2026 幻想友人帳. 本站為 FF14 玩家自製，與 SQUARE ENIX 無關。</p>
+    </div>
+  </footer>
+  <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>
+
+  <script src="main.js"></script>
+  <script type="module" src="votes/app.js"></script>
+</body>
+</html>

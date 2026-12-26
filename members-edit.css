@@ -13,8 +13,7 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-b:focus-visible, .me-dlg :focus-visible { outline: 3px solid #2f4b6e; outline-offset: 2px; }
 .member .me-mark { margin-top: 12px; font-size: 0.9rem; }
 .member .me-intro { margin-top: 8px; overflow-wrap: anywhere; cursor: pointer; }
-.member .me-intro:not(.open):not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.member .say.me-long { font-size: 0.92rem; }
+.member .me-intro:not(.open):not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
 .member .say-shout.me-long { padding: max(36px, 2.6em) max(30px, 2.1em) max(32px, 2.4em); }
 
 .me-dlg {
@@ -49,6 +48,7 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; padding: 12px 20px; border-radius: 10px; background: #2c2620; color: #fffdf8; }
 
 /* 對話泡泡外框 */
+.me-glue { white-space: nowrap; }
 .member .say-cloud.me-long { padding: max(28px, 2.2em) max(24px, 1.9em) max(26px, 2em); }
 .member .say-heart.me-long { padding: 34px 28px 74px; }
 .me-shapes { border: 0; padding: 0; min-width: 0; }
@@ -74,14 +74,14 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 
 /* 像素貼紙 */
 .stk { display: block; width: calc(28px * var(--stk, 2)); height: calc(28px * var(--stk, 2)); background: url("images/stickers.webp") 0 0 no-repeat; image-rendering: pixelated; }
-.stk-layer { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; aspect-ratio: 4 / 5; pointer-events: none; }
+.stk-layer { position: absolute; z-index: 1; inset: 0; pointer-events: none; }   /* 範圍是會員卡格線的 photo 區 */
 /* --x、--y 是 0～1，在扣掉邊距、泡泡和貼紙外圍（--span，含旋轉）的範圍裡移動；--size 是大小，--turn 是角度 */
 .stk-layer .stk, .me-drag {
   --box: calc(28px * var(--stk, 2)); --in: calc(var(--box) * (var(--span) - var(--size)) / 2);
   position: absolute; width: calc(var(--box) * var(--size)); height: calc(var(--box) * var(--size)); transform: rotate(var(--turn));
 }
 .stk-layer .stk { left: calc(6px + (100% - 12px - var(--box) * var(--span)) * var(--x) + var(--in)); top: calc(6px + (100% - 46px - var(--box) * var(--span)) * var(--y) + var(--in)); }
-@media (max-width: 680px) { .grid-roster .stk-layer { --stk: 1.3333; } }
+@media (max-width: 480px) { .member > .stk-layer { --stk: 1.3333; } }
 .me-board { position: relative; width: min(220px, 100%); aspect-ratio: 4 / 5; margin: 4px auto 8px; border-radius: 10px; overflow: hidden; background: #d9cdb8; }
 .me-board img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .me-board img { user-select: none; -webkit-user-drag: none; }
@@ -143,3 +143,10 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
   .me-jobs-g > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.9rem), 1fr)); }
   .me-job { --job: 24px; gap: 5px; padding: 4px 6px; font-size: 0.88rem; }
 }
+
+/* 四招技能的填寫欄 */
+.me-skill { --tone: #2f5f93; margin: 10px 0; padding: 2px 12px 4px; border: 2px solid var(--tone); border-radius: 10px; background: #fffdf8; min-width: 0; }
+.me-skill legend { padding: 0 6px; color: var(--tone); font-weight: 700; }
+.me-skill .me-f { margin: 6px 0; }
+.me-skill-passive { --tone: #7a5a10; }
+.me-skill-burst { --tone: #a8362e; }

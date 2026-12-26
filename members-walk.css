@@ -1,16 +1,15 @@
-/* 會員像素走路小人（members.html 專用，由 members-walk.js 放在會員 ID 右邊） */
-/* 左邊是 ID 和加入日期，右邊剩下的空白都給小人走；ID 太長時會換行，小人的位置不會少 */
-.walk-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; text-align: left; }
-.member .walk-row h3 { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
-.member .walk-row .joined { width: min-content; margin: 2px 0 0; line-height: 1.45; word-break: keep-all; }
-.walk-id { flex: 0 1 auto; min-width: 0; }
+/* 會員像素走路小人（members.html 專用，由 members-walk.js 放進會員卡） */
+/* 名字和加入日期在右欄最上面，小人在右欄最下面來回走，中間是介紹 */
+.walk-row { display: contents; }
+.member .joined { margin: 2px 0 0; line-height: 1.45; }
+.walk-lane { order: 3; margin-top: auto; }
+.member .info > :is(.me-mark, .me-sr) { order: 2; }
 .walk-lane {
-  --u: 2; /* 一個像素點放大幾倍，全員相同，身高比例才會對 */
+  --u: 2.5; /* 一個像素點放大幾倍，全員相同，身高比例才會對 */
   --cell: calc(64px * var(--u));
-  position: relative; flex: 1 0 calc((64 - 2 * var(--side)) * 1px * var(--u)); align-self: flex-end;
+  position: relative; flex: none; width: 100%;
   height: calc(var(--rows) * 1px * var(--u) + 6px); overflow: hidden; pointer-events: none;
 }
-.grid-roster .member .info:has(.walk-row) { padding-inline: 12px 8px; }
 /* 地面 */
 .walk-lane::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
@@ -30,7 +29,7 @@
 }
 .walk-lane:not(.on) * { animation-play-state: paused; }
 /* 頭上的職業圖示：跟小人同時來回，走到兩端也不會超出範圍；放不下一排時自動換行 */
-.walk-lane { --job: 22px; }
+.walk-lane { --job: 24px; }
 .walk-lane.has-jobs { min-width: calc(2 * var(--job) + 3px); height: auto; padding-bottom: calc(var(--rows) * 1px * var(--u) + 9px); }
 .walk-over { width: 100%; animation: walk-path var(--trip) linear var(--delay) infinite; }
 .walk-jobs {
@@ -44,8 +43,7 @@
 @keyframes walk-turn { 0% { transform: scaleX(-1); } 50% { transform: none; } }
 @keyframes walk-step { to { background-position-x: 133.3333%; } }
 
-@media (max-width: 680px) { .walk-lane { --u: 1.3333; --job: 18px; } .grid-roster .walk-row { gap: 4px; } }
-@media (max-width: 385px) { .walk-lane { --u: 1; --job: 16px; } .grid-roster .member .walk-row .joined { font-size: 0.72rem; } }
+@media (max-width: 480px) { .walk-lane { --u: 2; --job: 20px; } }
 @media (prefers-reduced-motion: reduce) {
   .walk-path { animation: none; left: calc(50% - var(--cell) / 2); width: auto; }
   .walk-turn, .walk-over { animation: none; }

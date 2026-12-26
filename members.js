@@ -108,10 +108,22 @@
     });
   }
 
+  /* 卡片高低不同：每張卡佔的列數照自己的高度算，後面的卡片會往上補空位 */
+  const GAP = 22;
+  const sized = new ResizeObserver((list) => {
+    for (const { target: card } of list) card.style.setProperty("--rows6", Math.ceil((card.offsetHeight + GAP) / 6));   // 一列 6px
+  });
+  function stack(box) {
+    box.classList.add("stacked");
+    box.querySelectorAll(":scope > .member").forEach((card) => sized.observe(card));
+  }
+
   document.querySelectorAll(".say-shout").forEach(addBurst);
   document.querySelectorAll(".pics").forEach(startCarousel);
+  document.querySelectorAll(".grid-roster").forEach(stack);
   const grid = document.getElementById("officerGrid");
   if (!grid) return;
-  dressOfficers(grid);
-  new MutationObserver(() => dressOfficers(grid)).observe(grid, { childList: true });
+  const dress = () => { dressOfficers(grid); stack(grid); };
+  dress();
+  new MutationObserver(dress).observe(grid, { childList: true });
 })();

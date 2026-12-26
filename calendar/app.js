@@ -217,9 +217,10 @@ function nextUp() {
 }
 
 /* ---------- 換月：捲軸捲起、換畫、再展開 ---------- */
+const ART_V = "20261226"; // 換月份圖 bg-XX 時改這個版本號，大家才不會看到瀏覽器暫存的舊圖
 const imgs = new Map();
 function art(i) {
-  if (!imgs.has(i)) imgs.set(i, new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { imgs.delete(i); ok(null); }; im.src = `calendar/img/bg-${String(i + 1).padStart(2, "0")}.webp`; }));
+  if (!imgs.has(i)) imgs.set(i, new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { imgs.delete(i); ok(null); }; im.src = `calendar/img/bg-${String(i + 1).padStart(2, "0")}.webp?v=${ART_V}`; }));
   return imgs.get(i);
 }
 async function roll(open) {
@@ -545,7 +546,7 @@ function openLinked() {
 function pickMonth() {
   let [y, m] = parts(S.day);
   const g = h("div", { className: "cal-months" }), yy = h("b", {});
-  const draw = () => { yy.textContent = `${y} 年`; g.replaceChildren(...MONTHS.map((_, i) => h("button", { type: "button", "aria-pressed": i + 1 === m && y === parts(S.day)[0], style: `--bg:url("img/bg-${String(i + 1).padStart(2, "0")}.webp")`, onclick: () => { closeDlg(); goto(ymd(y, i + 1, 1)); } }, `${i + 1} 月`))); };
+  const draw = () => { yy.textContent = `${y} 年`; g.replaceChildren(...MONTHS.map((_, i) => h("button", { type: "button", "aria-pressed": i + 1 === m && y === parts(S.day)[0], style: `--bg:url("img/bg-${String(i + 1).padStart(2, "0")}.webp?v=${ART_V}")`, onclick: () => { closeDlg(); goto(ymd(y, i + 1, 1)); } }, `${i + 1} 月`))); };
   draw();
   openDlg("選擇年月", h("div", { className: "cal-yr" }, btn("‹", () => { y--; draw(); }), yy, btn("›", () => { y++; draw(); })), g);
 }

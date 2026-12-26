@@ -214,3 +214,4 @@
   .cal-dlg-in { padding: 20px 16px; } .cal-pick button { flex-direction: column; gap: 2px; font-size: .86rem; }
 }
 .cal-still *, .cal-still *::before { animation: none !important; }
+.cal-mem li { flex-wrap: wrap; } .cal-mem li > span { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; } .cal-mem small { display: block; color: var(--muted); } .cal-mem .cal-bs { margin: 0; } .cal-mem .cal-b { min-height: 2.6rem; }

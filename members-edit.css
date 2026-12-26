@@ -4,6 +4,7 @@
   font: inherit; font-size: 1rem; line-height: 1.4; min-height: 44px; padding: 0.5em 1.1em; cursor: pointer;
   color: #2c2620; background: #fffdf8; border: 1px solid rgba(44, 38, 32, 0.45); border-radius: 8px;
 }
+a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-b:hover { border-color: #2c2620; }
 .me-b.main { background: #a8362e; border-color: #a8362e; color: #fff; }
 .me-b.main:hover { background: #8f2f26; }

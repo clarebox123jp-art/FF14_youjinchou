@@ -1,10 +1,11 @@
 /* 會員自己編輯「一句話」和「介紹」（members.html）
-   ‧ 登記沿用 calendar/store.js（公會通行碼＋遊戲 ID），行事曆、投票專區登記過的裝置不用再登記
+   ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
-   ‧ 每張卡片由第一台儲存的裝置持有（uids）；換裝置由管理者勾選放行，uids 是 ["locked"] 時只有管理者能改
+   ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
    ‧ 欄位留空就顯示 members.html／members.js／後台原本的內容
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "./calendar/store.js";
+import { waitText } from "./calendar/member.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -16,11 +17,14 @@ const fail = (text) => Object.assign(new Error(text), { show: text });
 const denied = (e) => /permission/i.test(e?.code || "");
 
 /* ---------- 資料 ---------- */
-let user = null, ready = null, intros = new Map();
+let user = null, waited = false, ready = null, intros = new Map();
 
 async function open() {
   const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
-  await new Promise((ok) => cal.onUser((u) => { user = u; ok(); marks(); }));
+  await new Promise((ok) => cal.onUser((u) => {
+    if (u && waited) { dlg.close(); toast(`${u.name}，已經放行，可以編輯了。`); }
+    user = u; waited = !!cal.wait; ok(); marks();
+  }));
   return { cal, ...db };
 }
 const store = () => (ready ||= open().catch((e) => { ready = null; throw e; }));
@@ -138,12 +142,8 @@ const idList = () => h("datalist", { id: "meIds" }, names().map((n) => h("option
 
 const same = (s) => s.normalize("NFKC").toLowerCase().replace(/[\s·・．.•‧]/g, "");
 function guess(name) {
-  const k = same(name), all = names();
-  if (!k) return "";
-  const hit = all.find((n) => same(n) === k);
-  if (hit) return hit;
-  const near = all.filter((n) => same(n).includes(k) || k.includes(same(n)));
-  return near.length === 1 ? near[0] : "";
+  const k = same(name), hit = names().find((n) => same(n) === k), near = k ? names().filter((n) => same(n).includes(k) || k.includes(same(n))) : [];
+  return hit || (near.length === 1 ? near[0] : "");
 }
 
 async function begin(target) {
@@ -151,7 +151,7 @@ async function begin(target) {
   show("編輯我的介紹", msg); msg.textContent = "讀取中…";
   try {
     const db = await store();
-    if (!user) return joinForm(target);
+    if (!user) return db.cal.wait ? waiting(db.cal.wait, target) : joinForm(target);
     if (user.admin) return target ? await editor(db, target) : pickAny();
     const name = user.name;
     if (!names().includes(name)) return fixName(db);
@@ -164,6 +164,11 @@ const gmLink = (target, msg) => h("p", { className: "me-hint" }, "管理者可�
   try { await cal.gmLogin(); } catch (x) { throw fail(x.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : x.code ? "登入沒有成功，請再試一次。" : x.message); }
   await begin(target);
 }), "link"));
+
+function waiting(w, target) {
+  const msg = message();
+  show("等管理者放行", waitText(w).map((t) => h("p", {}, t)), msg, h("div", { className: "me-bs" }, btn("改用別的 ID 登記", () => joinForm(target))), gmLink(target, msg));
+}
 
 function joinForm(target) {
   const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", autocomplete: "off", maxLength: 24 }), msg = message();
@@ -181,16 +186,18 @@ function joinForm(target) {
       try { await cal.join(code.value.trim(), n); } catch (x) { throw denied(x) ? fail("通行碼不正確，請再確認一次。") : x; }
       try { localStorage.setItem("yjcCalName", n); } catch {}
       await begin(n);
-    }); } }, field("公會通行碼", code), field("遊戲 ID", name, "要和會員列表上的名字完全一樣。"), idList(), msg, h("div", { className: "me-bs" }, b)),
+    }); } }, field("公會通行碼", code), field("遊戲 ID", name, "要和會員列表上的名字完全一樣。第一台登記的裝置會持有這個 ID，別人不能再用。"), idList(), msg, h("div", { className: "me-bs" }, b)),
     gmLink(target, msg));
 }
 
 function fixName(db) {
   const pick = h("select", {}, h("option", { value: "" }, "請選擇你的角色"), names().map((n) => h("option", { value: n }, n))), msg = message();
   pick.value = guess(user.name);
+  let asked = "";
   const b = btn("改用這個 ID", () => work(b, msg, async () => {
     if (!pick.value) throw fail("請先選擇你的角色。");
     const n = pick.value;
+    if (asked !== n && await db.cal.taken(n)) { asked = n; throw fail(`「${n}」已經由另一台裝置持有。再按一次會放掉現在的名字，並等管理者放行。`); }
     await db.cal.rename(n);
     try { localStorage.setItem("yjcCalName", n); } catch {}
     await begin(n);
@@ -203,66 +210,49 @@ function fixName(db) {
 function pickAny() {
   const pick = h("select", {}, names().map((n) => h("option", { value: n }, n))), msg = message();
   const b = btn("編輯", () => begin(pick.value), "main");
-  show("管理者：選擇會員", field("會員", pick), msg, h("div", { className: "me-bs" }, b, btn("登出管理者", async () => { const { cal } = await store(); await cal.signOut(); dlg.close(); })));
+  show("管理者：選擇會員", field("會員", pick), msg, h("div", { className: "me-bs" }, b, h("a", { className: "me-b", href: "calendar.html?gm" }, "放行新裝置"), btn("登出管理者", async () => { const { cal } = await store(); await cal.signOut(); dlg.close(); })));
 }
 
 async function editor(db, name) {
   const msg = message();
-  const cur = await db.get(name), o = original(name), uids = cur?.uids || [];
+  const cur = await db.get(name), o = original(name);
   if (cur) { intros.set(name, cur); applyAll(); }
-  if (!user.admin && uids.length && !uids.includes(user.uid)) {
-    return show(name, h("p", {}, uids[0] === "locked" ? "這張卡片目前由管理者代管，要修改請聯絡管理者。" : "這張卡片已經由另一台裝置在管理，這台裝置還不能改。"),
-      uids[0] !== "locked" && h("p", {}, "如果那是你的手機或電腦，用那一台改就可以。換了裝置、清過瀏覽資料，或是你從來沒有改過這張卡片，請告訴管理者，由管理者放行這台裝置。"),
-      h("p", { className: "me-hint" }, "這台裝置的識別碼末四碼：", h("b", {}, user.uid.slice(-4))), msg, gmLink(name, msg));
-  }
+  if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro });
   const save = async (d) => {
-    const next = { line: d.line, intro: d.intro, uids: d.uids, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
+    const next = { line: d.line, intro: d.intro, locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
     catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
     intros.set(name, next); applyAll();
   };
   const b = h("button", { type: "submit", className: "me-b main" }, "儲存");
-  const keep = user.admin ? uids : uids.length ? uids : [user.uid];
   const done = () => { dlg.close(); toast(`${name} 的介紹已更新。`); };
   show(user.admin ? `編輯：${name}` : "編輯我的介紹",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", uids: keep }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       msg, h("div", { className: "me-bs" }, b)),
-    !user.admin && !uids.length && h("p", { className: "me-hint" }, "第一次儲存後，這張卡片就由這台裝置管理。換手機或清除瀏覽資料後，要請管理者放行新裝置。"),
     !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), uids = cur?.uids || [], now = { line: cur?.line || "", intro: cur?.intro || "" };
-  const [mem, log] = await Promise.all([db.cal.members(), db.log(name)]);
-  const own = mem.filter((m) => m.name === name || uids.includes(m.id));
-  const locked = h("input", { type: "checkbox", checked: uids[0] === "locked" });
-  const boxes = own.map((m) => ({ id: m.id, box: h("input", { type: "checkbox", checked: uids.includes(m.id) }), m }));
-  const gone = uids.filter((u) => u !== "locked" && !own.some((m) => m.id === u));
-  const b = btn("儲存權限", () => work(b, msg, async () => {
-    const on = boxes.filter((x) => x.box.checked).map((x) => x.id);
-    await save({ ...now, uids: locked.checked ? ["locked"] : on.slice(0, 10) }); done();
-  }));
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "" }, locked = !!cur?.locked, log = await db.log(name);
+  const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
   const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro; });
-  return h("section", { className: "me-admin" }, h("h3", {}, "可以修改的裝置"),
-    h("p", { className: "me-hint" }, "勾選的裝置才能改。全部不勾，就由下一台用這個 ID 登記的裝置接手。"),
-    boxes.map((x) => h("label", { className: "me-c" }, x.box, `${x.m.name}（末四碼 ${x.id.slice(-4)}${x.m.at?.toMillis ? "，登記於 " + when(x.m.at.toMillis()) : ""}）`)),
-    !boxes.length && h("p", {}, "目前沒有裝置用這個 ID 登記。"),
-    gone.length > 0 && h("p", { className: "me-hint" }, `另有 ${gone.length} 台原本持有的裝置已被移除登記，儲存權限後會一併清掉。`),
-    h("label", { className: "me-c" }, locked, "鎖定，只有管理者能改"), h("div", { className: "me-bs" }, b), msg,
+  return h("section", { className: "me-admin" }, h("h3", {}, "誰能修改"),
+    h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
+    h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
     list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
     (now.line || now.intro) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, uids }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, locked }); done(); }));
     return x;
   }
 }

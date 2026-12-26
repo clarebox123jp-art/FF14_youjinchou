@@ -1,13 +1,8 @@
 /* 投票專區資料存取：votePolls（題目，公開可讀）／voteBallots（選票，登記過的會員可讀）。
-   會員登記和行事曆共用：Firebase app 同樣叫 "calendar"，在行事曆登記過的裝置不用再登記。
+   會員登記和行事曆共用 ../calendar/member.js，在行事曆登記過的裝置不用再登記。
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
+import { openMember, demoMember } from "../calendar/member.js";
 const DEMO = new URLSearchParams(location.search).has("demo");
-const V = "https://www.gstatic.com/firebasejs/10.12.2/";
-const CONFIG = {
-  apiKey: "AIzaSyBHMKHLRjeQVcEqnnhgY_qmZOH4SZP3sM4", authDomain: "ff14-youjinchou.firebaseapp.com", projectId: "ff14-youjinchou",
-  storageBucket: "ff14-youjinchou.firebasestorage.app", messagingSenderId: "912716178706", appId: "1:912716178706:web:180a4c43ce4b8455207fcb"
-};
-const ADMIN = "clarebox123@gmail.com";
 
 /* 計票：同一個名字只算最後投的那張（同一人用手機和電腦各登記一次時，不會變兩票） */
 export function tally(poll, ballots) {
@@ -19,38 +14,14 @@ export function tally(poll, ballots) {
 }
 
 async function fireStore() {
-  const [A, U, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
-  const app = A.initializeApp(CONFIG, "calendar"), auth = U.getAuth(app), db = F.getFirestore(app);
-  if (window.CAL_EMU) { U.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); F.connectFirestoreEmulator(db, "127.0.0.1", 8080); }
-  const col = (n) => F.collection(db, n), ref = (n, id) => F.doc(db, n, id);
-  const isAdmin = (u) => !!u && u.email === ADMIN && u.emailVerified;
+  const m = await openMember(), { F, db, col, ref } = m;
   const ms = (t) => t?.toMillis?.() ?? Date.now();     // 剛寫入、伺服器還沒回時間時先用現在
   const ballot = (d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, at: ms(x.at) }; };
-  let user = null, tell = () => {}, joining = false;
-  const refresh = async () => {
-    const u = auth.currentUser;
-    if (!u) user = null;
-    else {
-      const s = await F.getDoc(ref("calendarMembers", u.uid)).catch(() => null), admin = isAdmin(u);
-      if (admin && !s?.exists()) await F.setDoc(ref("calendarMembers", u.uid), { name: "GM", code: "", at: F.serverTimestamp() }).catch(() => {});
-      user = s?.exists() || admin ? { uid: u.uid, name: s?.exists() ? s.data().name : "GM", admin } : null;
-    }
-    tell(user);
-  };
-  return {
+  return Object.defineProperties({
     demo: false,
-    onUser(cb) { tell = cb; U.onAuthStateChanged(auth, () => joining || refresh()); },
     watchPolls: (cb, err) => F.onSnapshot(F.query(col("votePolls"), F.orderBy("ends", "desc")), (s) => cb(s.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, ends: ms(x.ends), createdAt: ms(x.createdAt) }; })), err),
     watchBallots: (poll, cb, err) => F.onSnapshot(F.query(col("voteBallots"), F.where("poll", "==", poll)), (s) => cb(s.docs.map(ballot)), err),
-    async join(code, name) {
-      joining = true;
-      try {
-        const u = auth.currentUser || (await U.signInAnonymously(auth)).user;
-        await F.setDoc(ref("calendarMembers", u.uid), { name, code, at: F.serverTimestamp() });
-      } finally { joining = false; }
-      await refresh();
-    },
-    vote: (poll, picks) => F.setDoc(ref("voteBallots", `${poll}_${user.uid}`), { poll, uid: user.uid, name: user.name, picks, at: F.serverTimestamp() }),
+    vote: (poll, picks) => F.setDoc(ref("voteBallots", `${poll}_${m.user.uid}`), { poll, uid: m.user.uid, name: m.user.name, picks, at: F.serverTimestamp() }),
     addPoll: async (p) => (await F.addDoc(col("votePolls"), { ...p, ends: F.Timestamp.fromMillis(p.ends), result: null, createdAt: F.serverTimestamp() })).id,
     close: (id) => F.updateDoc(ref("votePolls", id), { ends: F.serverTimestamp() }),
     async publish(poll) {     // 截止後由管理者的瀏覽器把總票數寫進題目，訪客才看得到結果；名字不公開
@@ -62,14 +33,8 @@ async function fireStore() {
       const s = await F.getDocs(F.query(col("voteBallots"), F.where("poll", "==", id)));
       for (let i = 0; i < s.docs.length; i += 400) { const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
       await F.deleteDoc(ref("votePolls", id));
-    },
-    async adminLogin() {
-      const { user: u } = await U.signInWithPopup(auth, new U.GoogleAuthProvider());
-      if (!isAdmin(u)) { await U.signOut(auth); throw new Error("這個 Google 帳號不是管理者。"); }
-      await refresh();
-    },
-    signOut: () => U.signOut(auth)
-  };
+    }
+  }, Object.getOwnPropertyDescriptors(m.api));
 }
 
 function demoStore() {
@@ -82,7 +47,7 @@ function demoStore() {
   const copy = (x) => structuredClone(x), later = (f) => Promise.resolve().then(f);
   const flush = () => { localStorage.setItem(K, JSON.stringify(db)); cp(copy(db.polls)); cb.forEach((f) => f(copy(db.ballots))); };
   return {
-    demo: true,
+    ...demoMember, demo: true,
     onUser(f) { cu = f; later(() => f(db.user)); },
     watchPolls(f) { cp = f; later(() => f(copy(db.polls))); return () => {}; },
     watchBallots(id, f) { cb.set(id, f); later(() => f(copy(db.ballots))); return () => cb.delete(id); },
@@ -92,7 +57,7 @@ function demoStore() {
     async close(id) { db.polls.find((p) => p.id === id).ends = Date.now() - 1; flush(); },
     async publish(poll) { const t = tally(poll, db.ballots); db.polls.find((p) => p.id === poll.id).result = { counts: t.counts, voters: t.voters }; flush(); },
     async remove(id) { db.polls = db.polls.filter((p) => p.id !== id); db.ballots = db.ballots.filter((b) => b.poll !== id); flush(); },
-    async adminLogin() { db.user = { uid: "me", name: db.user?.name || "管理者", admin: true }; flush(); cu(db.user); },
+    async gmLogin() { db.user = { uid: "me", name: db.user?.name || "管理者", admin: true }; flush(); cu(db.user); },
     async signOut() { db.user = null; flush(); cu(null); }
   };
 }

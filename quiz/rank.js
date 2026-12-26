@@ -2,6 +2,7 @@
    會員登記直接沿用 ../calendar/store.js（公會通行碼＋名字），在行事曆或投票專區登記過的裝置不用再登記。
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "../calendar/store.js";
+import { checkName, waitText } from "../calendar/member.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
@@ -17,7 +18,7 @@ async function open() {
   const cal = await openStore();
   const scores = cal.demo ? demoScores() : await fireScores();
   await new Promise((ok) => cal.onUser((u) => { user = u; ok(); listeners.forEach((f) => f()); }));
-  return { ...scores, join: cal.join };
+  return { ...scores, join: cal.join, wait: () => cal.wait };
 }
 const store = () => (ready ||= open().catch((e) => { ready = null; throw e; }));
 
@@ -103,6 +104,8 @@ export function finish(root, run, openBoard) {
     } catch (e) { say(why(e)); }
     busy = false;
   }
+  let warned = "";
+  const waiting = () => { show(...waitText(db.wait()).map((t) => h("p", {}, t)), btn("改用別的 ID 登記", form), see()); say("放行後會自動出現「留下排名」，請先不要關掉這一頁。"); };
   function form() {
     const code = h("input", { type: "text", autocomplete: "off", maxLength: 40, required: true }), name = h("input", { type: "text", maxLength: 24, required: true });
     try { name.value = localStorage.getItem("yjcCalName") || ""; } catch {}
@@ -110,7 +113,9 @@ export function finish(root, run, openBoard) {
     const f = h("form", { className: "rk-form", onsubmit: async (e) => {
       e.preventDefault(); const n = name.value.trim(); if (!n || !code.value.trim()) return say("通行碼和名字都要填。");
       go.disabled = true; say("登記中…");
-      try { await db.join(code.value.trim(), n); try { localStorage.setItem("yjcCalName", n); } catch {} await save(); }
+      const r = n !== warned && await checkName(n).catch(() => null);
+      if (r) { warned = r.full ? "" : n; if (r.full) name.value = r.full; go.disabled = false; return say(r.text); }
+      try { await db.join(code.value.trim(), n); try { localStorage.setItem("yjcCalName", n); } catch {} if (db.wait()) waiting(); else await save(); }
       catch (x) { say(/permission/i.test(x?.code || "") ? "通行碼不正確，請再確認一次。" : "連不上，請檢查網路後再試一次。"); }
       go.disabled = false;
     } }, h("label", {}, "公會通行碼", code), h("label", {}, "角色名稱", name), go);
@@ -118,11 +123,12 @@ export function finish(root, run, openBoard) {
   }
   function draw() {
     if (done || busy || !root.isConnected) return;
-    if (user) show(btn(`用「${user.name}」留下排名`, save, "b main"), see());
+    if (user) { say(""); show(btn(`用「${user.name}」留下排名`, save, "b main"), see()); }
+    else if (db.wait()) waiting();
     else show(btn("會員登記，留下排名", form, "b main"), see());
   }
   show(see());
   if (!run.score) return;
   say("正在連線到排行榜…");
-  store().then((s) => { db = s; say(""); draw(); }, () => say("連不上排行榜，這次的分數只存在這台裝置。"));
+  store().then((s) => { db = s; say(""); draw(); listeners.add(draw); }, () => say("連不上排行榜，這次的分數只存在這台裝置。"));
 }

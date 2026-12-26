@@ -1,5 +1,6 @@
 import { WD, add, dow, diff, ymd, parts, today, stamp, nice, expand, every, dayInfo } from "./dates.js";
 import { openStore } from "./store.js";
+import { checkName, waitText } from "./member.js";
 import { createFx } from "./fx.js";
 import { openGuide } from "./guide.js";
 import { ANNALS, KINDS } from "./annals.js";
@@ -177,7 +178,7 @@ function render() {
     v = h("div", { className: "cal-days " + S.view }, days, S.events && !list.length && empty(S.q || S.off.size ? "沒有符合篩選的活動。" : "這段時間還沒有活動，按「新增活動」寫下第一筆。"));
   }
   $("view").replaceChildren(S.error ? empty("行事曆資料讀不到，請稍後重新整理。") : "", v);
-  $("whoBtn").textContent = S.user ? `${S.user.name}${S.user.admin ? "（GM）" : ""}` : "會員填寫請先登記";
+  $("whoBtn").textContent = S.user ? `${S.user.name}${S.user.admin ? "（GM）" : ""}` : store?.wait ? `${store.wait.name}（等放行）` : "會員填寫請先登記";
   nextUp();
 }
 function upcoming() {
@@ -439,39 +440,75 @@ function stampOn(d) {
   const r = c.getBoundingClientRect(), p = $("paper").getBoundingClientRect(); fx.burst(r.left - p.left + r.width / 2, r.top - p.top + r.height / 2);
 }
 
-function join(then) {
+/* 這台裝置登記的 ID 已由別台持有，等管理者放行 */
+function waiting() {
+  detail = null;
+  openDlg("等管理者放行", waitText(store.wait).map((t) => h("p", {}, t)), h("div", { className: "cal-bs" }, btn("改用別的 ID 登記", () => join(null, true)), btn("我是管理者", gm)));
+}
+/* 名字和名冊對不上時先提醒一次，同一個名字再按一次就照填 */
+let warned = "";
+async function nameOk(input) {
+  const n = input.value.trim(), r = n !== warned && await checkName(n).catch(() => null);
+  if (!r) return n;
+  warned = r.full ? "" : n; if (r.full) input.value = r.full;
+  const x = new Error(); x.show = r.text; throw x;
+}
+function join(then, again) {
+  if (store?.wait && !again) return waiting();
   detail = null;
   const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", maxLength: 24, value: localStorage.getItem("yjcCalName") || "" }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, "登記");
   openDlg("會員登記", h("p", {}, "輸入公會通行碼和你的遊戲 ID，這台裝置之後就能直接填寫。通行碼請問 GM。"),
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       if (!code.value.trim() || !name.value.trim()) { const x = new Error(); x.show = "通行碼和遊戲 ID 都要填。"; throw x; }
-      try { await store.join(code.value.trim(), name.value.trim()); } catch (x) { if (/permission/i.test(x.code || "")) x.show = "通行碼不正確，請再確認一次。"; throw x; }
-      localStorage.setItem("yjcCalName", name.value.trim()); toast(`${name.value.trim()}，歡迎。`); then ? then() : closeDlg();
-    }); } }, field("公會通行碼", code), field("遊戲 ID（角色名稱）", name, "請填完整的遊戲 ID。你登記的活動會顯示它，方便大家聯絡你。"), msg, h("div", { className: "cal-bs" }, b)),
-    h("p", { className: "cal-hint" }, "換手機、換瀏覽器或清除瀏覽資料後要重新登記，之前填的活動就要請 GM 協助修改。"));
+      const n = await nameOk(name);
+      try { await store.join(code.value.trim(), n); } catch (x) { if (/permission/i.test(x.code || "")) x.show = "通行碼不正確，請再確認一次。"; throw x; }
+      localStorage.setItem("yjcCalName", n);
+      if (store.wait) return waiting();
+      toast(`${n}，歡迎。`); then ? then() : closeDlg();
+    }); } }, field("公會通行碼", code), field("遊戲 ID（角色名稱）", name, "請填自己的完整遊戲 ID。第一台登記的裝置會持有這個 ID，別人不能再用。"), msg, h("div", { className: "cal-bs" }, b)),
+    h("p", { className: "cal-hint" }, "換手機、換瀏覽器或清除瀏覽資料後要重新登記，並等 GM 放行。之前填的活動也要請 GM 協助修改。"));
 }
 function me() {
   if (!S.user) return join();
   const name = h("input", { type: "text", maxLength: 24, value: S.user.name }), msg = h("p", { className: "cal-msg", role: "alert" });
-  const b = btn("改名字", () => work(b, msg, async () => { if (!name.value.trim()) return; await store.rename(name.value.trim()); localStorage.setItem("yjcCalName", name.value.trim()); closeDlg(); toast("名字已更新，之後填寫都用新名字。"); }), "main");
-  openDlg("我的登記", field("遊戲 ID（角色名稱）", name, "改名後，之前登記的活動仍顯示舊的 ID。"), msg, h("div", { className: "cal-bs" }, b, S.user.admin ? btn("登出 GM", async () => { await store.signOut(); closeDlg(); }) : sure("在這台裝置登出", "登出後不能再改自己填的活動，再按一次", async () => { await store.signOut(); closeDlg(); })));
+  let asked = "";
+  const b = btn("改名字", () => work(b, msg, async () => {
+    if (!name.value.trim() || name.value.trim() === S.user.name) return;
+    const n = await nameOk(name);
+    if (!S.user.admin && asked !== n && await store.taken(n)) { asked = n; const x = new Error(); x.show = `「${n}」已經由另一台裝置持有。再按一次會放掉現在的 ID，並等 GM 放行。`; throw x; }
+    await store.rename(n); localStorage.setItem("yjcCalName", n);
+    if (store.wait) return waiting();
+    closeDlg(); toast("名字已更新，之後填寫都用新名字。");
+  }), "main");
+  openDlg("我的登記", field("遊戲 ID（角色名稱）", name, "改名後，之前登記的活動仍顯示舊的 ID。"), msg, h("div", { className: "cal-bs" }, b, S.user.admin ? sure("登出 GM", "登出後這台要重新登記並等放行，再按一次", async () => { await store.signOut(); closeDlg(); }) : sure("在這台裝置登出", "登出後要重新登記並等 GM 放行，再按一次", async () => { await store.signOut(); closeDlg(); })));
 }
+const devWhen = (ms) => ms ? new Date(ms).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
 async function gm() {
   const msg = h("p", { className: "cal-msg", role: "alert" });
   if (!S.user?.admin) {
-    const b = btn("用 GM 的 Google 帳號登入", () => work(b, msg, async () => { try { await store.gmLogin(); } catch (e) { e.show = e.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : e.message; throw e; } gm(); }), "main");
-    return openDlg("GM 管理", h("p", {}, "GM 可以設定公會通行碼、編輯任何活動，也能移除登記。"), msg, h("div", { className: "cal-bs" }, b));
+    const b = btn("用 GM 的 Google 帳號登入", () => work(b, msg, async () => { try { await store.gmLogin(); } catch (e) { e.show ||= e.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : "登入沒有成功，請再試一次。"; throw e; } gm(); }), "main");
+    return openDlg("GM 管理", h("p", {}, "GM 可以放行新裝置、設定公會通行碼、編輯任何活動，也能移除登記。"), msg, h("div", { className: "cal-bs" }, b));
   }
-  const code = h("input", { type: "text", maxLength: 40, value: "讀取中" }), list = h("ul", { className: "cal-mem" });
+  detail = null;
+  const code = h("input", { type: "text", maxLength: 40, value: "讀取中" }), queue = h("ul", { className: "cal-mem" }, h("li", {}, "讀取中")), list = h("ul", { className: "cal-mem" });
   const b = btn("儲存通行碼", () => work(b, msg, async () => { if (code.value.trim().length < 6) { const e = new Error(); e.show = "通行碼至少要 6 個字。"; throw e; } await store.setCode(code.value.trim()); toast("通行碼已更新。"); }), "main");
-  openDlg("GM 管理", field("公會通行碼", code, "換掉後，已登記的裝置不受影響；要停用某人請在下面移除。"), msg, h("div", { className: "cal-bs" }, b), h("h3", {}, "已登記的裝置"), list);
-  try {
-    code.value = await store.getCode();
-    const ms = await store.members();
-    list.replaceChildren(...ms.sort((x, y) => x.name.localeCompare(y.name, "zh-Hant")).map((m) => { const li = h("li", {}, h("span", {}, m.name), m.id !== S.user.uid && sure("移除", "再按一次移除", async () => { await store.kick(m.id); li.remove(); })); return li; }));
-    if (!ms.length) list.append(h("li", {}, "還沒有人登記。"));
-  } catch (e) { code.value = ""; msg.textContent = errText(e); }
+  const qh = h("h3", {}, "等你放行");
+  openDlg("GM 管理", qh, queue, h("p", { className: "cal-hint" }, "先在 Discord 向本人確認末四碼，再按「放行」。如果持有的是冒用的人，按「換成這台」，原本的裝置會失效並回到這個清單，再按「拒絕」移除。"), msg,
+    h("h3", {}, "已持有 ID 的裝置"), list, h("p", { className: "cal-hint" }, "移除某個 ID 唯一的裝置後，下一台用這個 ID 登記的裝置會直接持有。"),
+    field("公會通行碼", code, "換掉後，已登記的裝置不受影響。"), h("div", { className: "cal-bs" }, b));
+  const act = (label, f, ok, cls) => { const x = btn(label, () => work(x, msg, async () => { await f(); toast(ok); await load(); }), cls); return x; };
+  const act2 = (label, again, f, ok) => sure(label, again, (x) => work(x, msg, async () => { await f(); toast(ok); await load(); }));
+  const who = (m, note) => h("span", {}, h("b", {}, m.name), h("small", {}, `末四碼 ${m.id.slice(-4)}　${devWhen(m.at)} 登記`), note && h("small", {}, note));
+  async function load() {
+    const ds = (await store.devices()).sort((x, y) => x.name.localeCompare(y.name, "zh-Hant") || x.at - y.at), q = ds.filter((m) => !m.held).sort((x, y) => x.at - y.at), own = ds.filter((m) => m.held);
+    qh.textContent = q.length ? `等你放行（${q.length}）` : "等你放行"; gmLabel(q.length);
+    queue.replaceChildren(...(q.length ? q.map((m) => h("li", {}, who(m, m.others > 0 && `這個 ID 已由另外 ${m.others} 台裝置持有`), h("div", { className: "cal-bs" }, act("放行", () => store.admit(m), `已放行 ${m.name}。`, "main"),
+      m.others > 0 && act2("換成這台", "再按一次，原本的裝置會失效", () => store.admit(m, true), `${m.name} 已換成這台裝置。`), act2("拒絕", "再按一次，移除這筆登記", () => store.kick(m), "已移除。")))) : [h("li", {}, "目前沒有人在等。")]));
+    list.replaceChildren(...(own.length ? own.map((m) => h("li", {}, who(m), m.id !== S.user.uid && act2("移除", "再按一次移除", () => store.kick(m), "已移除。"))) : [h("li", {}, "還沒有人登記。")]));
+  }
+  try { [code.value] = await Promise.all([store.getCode(), load()]); } catch (e) { code.value = ""; msg.textContent = errText(e); }
 }
+const gmLabel = (n) => { $("gmBtn").textContent = n ? `GM 管理（${n} 台等放行）` : "GM 管理"; };
 
 /* ---------- 小妖怪 ---------- */
 function petWalk() {
@@ -541,7 +578,15 @@ function fxLabel() { $("fxBtn").textContent = S.fxOn ? "特效：開" : "特效�
   const im = art(parts(S.day)[1] - 1);
   try { store = await openStore(); } catch (e) { store = null; $("view").replaceChildren(empty("連不上資料庫，請檢查網路後重新整理。")); await im; setArt(parts(S.day)[1] - 1); return; }
   if (store.demo) { $("demoNote").hidden = false; store.seed(sample()); }
-  store.onUser((u) => { S.user = u; subscribe(); render(); });
+  let waited = false, first = true;
+  store.onUser((u) => {
+    S.user = u; subscribe(); render();
+    if (waited && u) { closeDlg(); toast(`${u.name}，已經放行，可以填寫了。`); }
+    waited = !!store.wait;
+    if (u?.admin) store.devices().then((l) => gmLabel(l.filter((m) => !m.held).length)).catch(() => {}); else gmLabel(0);
+    if (first && new URLSearchParams(location.search).has("gm")) gm();     // calendar.html?gm：直接打開放行清單
+    first = false;
+  });
   render(); await im; await setArt(parts(S.day)[1] - 1); subscribe();
   if (S.fxOn) roll(true);
   petWalk(); setInterval(nextUp, 30000);

@@ -1,5 +1,6 @@
 import { openStore, tally } from "./store.js";
 import { PAST } from "./past.js";
+import { checkName, waitText } from "../calendar/member.js";
 
 const $ = (id) => document.getElementById(id);
 const CATS = { meet: "網聚", event: "線上活動", guild: "公會經營", party: "副本與藏寶團" };
@@ -82,7 +83,7 @@ function pollCard(p) {
       };
       return h("label", {}, box, h("span", {}, o));
     })),
-    h("div", { className: "vo-act" }, h("span", {}, S.user ? "投完就能看到目前票數" : "會員登記後才能投票"), S.edit.has(p.id) && btn("取消", () => { S.edit.delete(p.id); S.draft.delete(p.id); draw(); }), go), msg, admin);
+    h("div", { className: "vo-act" }, h("span", {}, S.user ? "投完就能看到目前票數" : store?.wait ? "等管理者放行後才能投票" : "會員登記後才能投票"), S.edit.has(p.id) && btn("取消", () => { S.edit.delete(p.id); S.draft.delete(p.id); draw(); }), go), msg, admin);
 }
 
 /* ---- 歷次結果：網站上結束的投票＋Discord 的舊投票 ---- */
@@ -122,7 +123,7 @@ function drawPast() {
   $("past").replaceChildren(...(list.length ? list.map(pastRow) : [h("p", { className: "vo-none" }, "找不到符合的投票。")]));
 }
 function draw() {
-  $("whoBtn").textContent = S.user ? `${S.user.name}${S.user.admin ? "（管理者）" : ""}` : "會員投票請先登記";
+  $("whoBtn").textContent = S.user ? `${S.user.name}${S.user.admin ? "（管理者）" : ""}` : store?.wait ? `${store.wait.name}（等放行）` : "會員投票請先登記";
   $("addBtn").hidden = !S.user?.admin; $("admBtn").hidden = !!S.user?.admin;
   const on = (S.polls || []).filter(live).sort((a, b) => a.ends - b.ends);
   $("live").replaceChildren(...(on.length ? on.map(pollCard) : [h("p", { className: "vo-none" }, S.failed ? "投票資料讀不到，請檢查網路後重新整理。" : S.polls ? "目前沒有進行中的投票。" : "讀取中")]));
@@ -130,25 +131,32 @@ function draw() {
 }
 
 /* ---- 登記 ---- */
-function join() {
+function waiting() {
+  openDlg("等管理者放行", waitText(store.wait).map((t) => h("p", {}, t)), h("div", { className: "cal-bs" }, btn("改用別的 ID 登記", () => join(true)), btn("我是管理者", adminIn)));
+}
+let warned = "";
+function join(again) {
+  if (store?.wait && again !== true) return waiting();
   const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", maxLength: 24, value: localStorage.getItem("yjcCalName") || "" }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, "登記");
   openDlg("會員登記", h("p", {}, "輸入公會通行碼和你的角色名稱，這台裝置之後就能投票。在公會活動行事曆登記過的裝置不用再登記。通行碼請問管理者。"),
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const n = name.value.trim();
       if (!code.value.trim() || !n) throw fail("通行碼和角色名稱都要填。");
+      const r = n !== warned && await checkName(n).catch(() => null);     // 和名冊對不上時提醒一次
+      if (r) { warned = r.full ? "" : n; if (r.full) name.value = r.full; throw fail(r.text); }
       try { await store.join(code.value.trim(), n); } catch (x) { if (/permission/i.test(x.code || "")) x.show = "通行碼不正確，請再確認一次。"; throw x; }
-      localStorage.setItem("yjcCalName", n); dlg.close(); toast(`${n}，歡迎。選好後按「投下這一票」。`);
+      localStorage.setItem("yjcCalName", n); if (store.wait) return waiting(); dlg.close(); toast(`${n}，歡迎。選好後按「投下這一票」。`);
     }); } }, field("公會通行碼", code), field("角色名稱", name), msg, h("div", { className: "cal-bs" }, b)),
-    h("p", { className: "cal-hint" }, "登記過的會員看得到誰投了什麼，和 Discord 的投票一樣。用不同裝置投票時請填同一個名字，只會算最後投的那張。"));
+    h("p", { className: "cal-hint" }, "登記過的會員看得到誰投了什麼，和 Discord 的投票一樣。每個 ID 由第一台登記的裝置持有，換裝置要等管理者放行；同一個 ID 只算最後投的那張。"));
 }
 function me() {
   if (!S.user) return join();
   openDlg("我的登記", h("p", {}, `你在這台裝置的名字是「${S.user.name}」。`), h("p", { className: "cal-hint" }, "要改名字，請到公會活動行事曆點右上角自己的名字。"),
-    h("div", { className: "cal-bs" }, h("a", { className: "cal-b", href: "calendar.html" }, "前往行事曆"), S.user.admin ? btn("登出管理者", async () => { await store.signOut(); dlg.close(); }) : sure("在這台裝置登出", "登出後要重新登記，再按一次", async () => { await store.signOut(); dlg.close(); })));
+    h("div", { className: "cal-bs" }, h("a", { className: "cal-b", href: "calendar.html" }, "前往行事曆"), S.user.admin ? btn("登出管理者", async () => { await store.signOut(); dlg.close(); }) : sure("在這台裝置登出", "登出後要重新登記並等放行，再按一次", async () => { await store.signOut(); dlg.close(); })));
 }
 function adminIn() {
   const msg = h("p", { className: "cal-msg", role: "alert" });
-  const b = btn("用管理者的 Google 帳號登入", () => work(b, msg, async () => { try { await store.adminLogin(); } catch (e) { e.show = e.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : e.code ? "登入沒有成功，請再試一次。" : e.message; throw e; } dlg.close(); }), "main");
+  const b = btn("用管理者的 Google 帳號登入", () => work(b, msg, async () => { try { await store.gmLogin(); } catch (e) { e.show ||= e.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : e.code ? "登入沒有成功，請再試一次。" : e.message; throw e; } dlg.close(); }), "main");
   openDlg("管理者登入", h("p", {}, "登入後可以開新投票、提前結束和刪除投票。"), msg, h("div", { className: "cal-bs" }, b));
 }
 
@@ -196,7 +204,8 @@ draw();
 try {
   store = await openStore();
   $("demoNote").hidden = !store.demo;
-  store.onUser((u) => { S.user = u; S.subs.forEach((off) => off()); S.subs.clear(); S.ballots.clear(); sync(); draw(); });
+  let waited = false;
+  store.onUser((u) => { S.user = u; if (waited && u) { dlg.close(); toast(`${u.name}，已經放行，可以投票了。`); } waited = !!store.wait; S.subs.forEach((off) => off()); S.subs.clear(); S.ballots.clear(); sync(); draw(); });
   store.watchPolls((l) => { S.polls = l; S.failed = false; sync(); redraw(); }, (e) => { console.error(e); S.failed = true; draw(); });
   let was = "";
   setInterval(() => { const k = (S.polls || []).filter(live).map((p) => p.id + left(p.ends)).join(); if (k !== was) { was = k; sync(); redraw(); } }, 15e3);

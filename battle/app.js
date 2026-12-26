@@ -1,0 +1,149 @@
+/* 修練場：選人、選關、操作、對戰迴圈 */
+import { createBattle } from "./engine.js";
+import { STAGES } from "./data/foes.js";
+import { loadIntros, build, MEN, SLOTS, CFG, BASE } from "./party.js";
+import { createView, preload } from "./view.js";
+import { unlock, setSound, soundOn, play } from "./sound.js";
+import { jobIcon, jobName } from "../members-jobs.js";
+import { memberStats } from "./growth.js";
+
+const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
+const known = (n) => MEN.some((m) => m[0] === n);
+let me = known(save.me) ? save.me : null, allies = (save.allies || []).filter((n) => known(n) && n !== save.me).slice(0, 3), stage = STAGES[save.stage] ? save.stage : "waves", mode = "me", intros = new Map(), stats = new Map();
+const statOf = (n) => stats.get(n) || BASE, unit = (n) => build(n, intros.get(n), statOf(n));
+const keep = () => localStorage.setItem("battlePick", JSON.stringify({ me, allies, stage }));
+
+/* ---------- 選單 ---------- */
+const spr = (code) => { const i = el("i", "bt-spr"); i.style.backgroundImage = `url(battle/men/${code}_walk.webp)`; i.setAttribute("aria-hidden", "true"); return i; };
+function paintMen() {
+  $("pickMe").setAttribute("aria-pressed", mode === "me"); $("pickAlly").setAttribute("aria-pressed", mode === "ally");
+  $("pickTip").textContent = mode === "me" ? "點一位當自己。" : `點隊友，最多 3 位，現在 ${allies.length} 位。隊友會自己打、自己放招。`;
+  $("men").replaceChildren(...MEN.map(([n, code]) => {
+    const isMe = n === me, k = allies.indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code), el("span", "", n)); b.type = "button"; b.dataset.n = n;
+    if (isMe || k >= 0) b.append(el("em", "", isMe ? "自己" : "隊友")); b.setAttribute("aria-pressed", isMe || k >= 0); return b;
+  }));
+}
+const KIND = { melee: "近戰物理", ranged: "遠程物理", magic: "魔法" }, SN = { passive: "被動", active1: "主動", active2: "主動", burst: "極限爆發" };
+function paintCard() {
+  const box = $("card"); if (!me) { box.hidden = true; return; } box.hidden = false;
+  const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
+  const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
+  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n)); if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); t.append(el("p", "", a.text || "沒有額外效果")); li.append(t); return li; });
+  const own = SLOTS.filter((k) => u.arts[k].own).length, src = u.arts.active1.from || u.arts.burst.from;
+  const note = own === 4 ? "這四招讀自你在會員頁寫的技能。寫法不同，效果就會跟著變。" : `${own ? `${4 - own} 招還沒寫，先` : "還沒寫自創技能，先"}借用小英雄「${src}」的招式。到會員頁的「編輯我的介紹」寫好四招，這裡就會換成你的。`;
+  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), el("p", "bt-note", note));
+  $("myLv").textContent = `（你是 LV.${s.lv}）`;
+}
+function paintStages() {
+  const ICON = { waves: "goblin", cat: "cat", tree: "tree" };
+  $("stages").replaceChildren(...Object.entries(STAGES).map(([k, s]) => { const i = el("i"), b = el("button", "", i, el("b", "", s.n), el("span", "", s.d)); if (ICON[k]) i.style.backgroundImage = `url(battle/foe/${ICON[k]}.webp)`; else { i.style.background = "url(battle/dummy.webp) center / contain no-repeat"; } b.type = "button"; b.dataset.s = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", k === stage); return b; }));
+}
+$("men").onclick = (e) => {
+  const n = e.target.closest("button")?.dataset.n; if (!n) return;
+  if (mode === "me") { me = n; allies = allies.filter((x) => x !== n); $("foeLv").value = statOf(n).lv; }
+  else if (n !== me) { if (allies.includes(n)) allies = allies.filter((x) => x !== n); else allies = [...allies, n].slice(-3); }
+  keep(); paintMen(); paintCard(); $("men").querySelector(`[data-n="${CSS.escape(n)}"]`)?.focus({ preventScroll: true });
+};
+$("pickMe").onclick = () => { mode = "me"; paintMen(); }; $("pickAlly").onclick = () => { mode = "ally"; paintMen(); };
+$("stages").onclick = (e) => { const s = e.target.closest("button")?.dataset.s; if (s) { stage = s; keep(); paintStages(); $("stages").querySelector(`[data-s=${s}]`).focus({ preventScroll: true }); } };
+
+/* ---------- 對戰 ---------- */
+const view = createView($("cv")), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0 };
+let b = null, party = [], raf = 0, last = 0, paused = false, hintT = 0, want = null;
+const hint = (t) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), 1100); };
+/* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
+const cover = (on) => { document.body.classList.toggle("bt-on", on); $("stage").hidden = !on; for (const x of document.body.children) if (x !== $("stage") && x.tagName !== "SCRIPT") x.inert = on; };
+const music = (src) => { if (typeof bgm === "undefined" || bgm.src.endsWith(src)) return; const p = !bgm.paused; bgm.src = "battle/snd/" + src; if (p) bgm.play().catch(() => {}); };
+
+async function start() {
+  if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  unlock(); const go = $("go"); go.disabled = true; go.textContent = "準備中…";
+  party = [me, ...allies].map(unit);
+  await preload(party, STAGES[stage].waves, STAGES[stage].map);
+  go.disabled = false; go.textContent = "開始練習"; begin();
+}
+function begin() {
+  const S = STAGES[stage], lv = Math.max(1, Math.min(99, parseInt($("foeLv").value, 10) || 1)); $("foeLv").value = lv;
+  cancelAnimationFrame(raf); input.keys.clear(); input.atk = input.guard = 0; input.joy = { x: 0, y: 0 }; want = null; paused = false; $("over").hidden = true;
+  cover(true); view.resize();
+  b = createBattle({ map: S.map, party, foeLv: lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); if (t === "over") setTimeout(() => over(d), 1300); if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`); } });
+  view.bind(b); b.start(S.waves); paintHud(); music(S.waves[0].some((c) => c === "cat" || c === "tree") ? "mz_boss.m4a" : "mz_b1.m4a"); last = performance.now(); raf = requestAnimationFrame(loop);
+  if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
+}
+function loop(now) {
+  raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused || !b) return;
+  const K = input.keys, x = (K.has("r") ? 1 : 0) - (K.has("l") ? 1 : 0) + input.joy.x, y = (K.has("d") ? 1 : 0) - (K.has("u") ? 1 : 0) + input.joy.y;
+  Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0 });
+  // 按早一點也算數：動作忙的時候先記住 0.25 秒
+  if (want) { if (b.press[want.k]() || (want.t -= dt) <= 0) want = null; }
+  for (let left = dt; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
+  view.draw(dt); tick();
+}
+const press = (k) => { if (!b || paused || b.over) return; if (k in b.press && !b.press[k]()) { if (k === "atk" || k === "jump" || k === "roll") want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 }; } };
+
+const bar = (cls) => { const i = el("i", cls, el("i")); return i; };
+function paintHud() {
+  hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.firstChild, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+  $("team").replaceChildren(...hud.p.map((x) => x.box));
+  for (const k of ["active1", "active2", "burst"]) { const x = $("keys").querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i") }; }
+  $("snd").textContent = soundOn() ? "音效：開" : "音效：關";
+}
+const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+function tick() {
+  for (const h of hud.p) { const u = h.u; h.hp.style.transform = `scaleX(${u.hp / u.mh})`; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${u.en / CFG.energyMax})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
+  const m = b.me;
+  for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), lack = m.mp < A.mp; hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", lack); }
+  const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - m.en / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.floor(m.en * 10)}%`); hud.burst.x.classList.toggle("full", full);
+  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　LV.${b.foeLv}`); $("boss").querySelector("i > i").style.transform = `scaleX(${boss.hp / boss.mh})`; }
+  put($("info"), stage === "dummy" ? dps() : `${b.waves.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
+}
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+/* 木樁：最近 10 秒的每秒傷害 */
+function dps() { const L = (b.log ||= []), me2 = b.dealt; if (!L.length || b.time - L.at(-1)[0] > .5) L.push([b.time, me2]); while (L.length > 2 && b.time - L[0][0] > 10) L.shift(); const s = b.time - L[0][0]; return `累計傷害 ${me2}　每秒 ${s > 1 ? Math.round((me2 - L[0][1]) / s) : 0}`; }
+
+function show(title, text, first) { $("overT").textContent = title; $("overP").textContent = text; $("ov1").textContent = first; $("ov2").hidden = first !== "繼續"; $("over").hidden = false; $("ov1").focus(); }
+function table() { const rows = b.units.filter((u) => u.man).map((u) => { const r = el("tr", "", el("th", "", u.name), el("td", "", `傷害 ${u.dealt || 0}`)); r.firstChild.scope = "row"; return r; }); $("overS").replaceChildren(el("table", "", el("tbody", "", ...rows))); }
+function over({ r, time }) { if (!b?.over || b.over !== r) return; table(); show(r === "win" ? "練習完成" : "全員倒下了", r === "win" ? `用時 ${clock(time)}。這是練習關，不給經驗值。` : "紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", "再打一次"); if (r === "win") play("light"); }
+function pause(v) { if (!b || b.over || !$("over").hidden && !paused) return; paused = v; if (v) { table(); input.keys.clear(); input.atk = input.guard = 0; show("暫停", "", "繼續"); } else { $("over").hidden = true; last = performance.now(); } }
+function leave() { cancelAnimationFrame(raf); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
+$("go").onclick = start; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;
+$("snd").onclick = () => { setSound(!soundOn()); $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
+
+/* ---------- 操作 ---------- */
+const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
+const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
+addEventListener("keydown", (e) => {
+  if ($("stage").hidden) return;
+  if (e.code === "Escape") { e.preventDefault(); return pause(!paused); }
+  if (!$("over").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const m = MOVE[e.code], a = ACT[e.code]; if (!m && !a) return; e.preventDefault(); $("stage").classList.remove("touch"); if (e.repeat) return;
+  if (m) input.keys.add(m); else if (a === "guard") input.guard = 1; else { if (a === "atk") input.atk = 1; press(a); }
+});
+addEventListener("keyup", (e) => { const m = MOVE[e.code], a = ACT[e.code]; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; });
+addEventListener("blur", () => { input.keys.clear(); input.atk = input.guard = 0; if (!$("stage").hidden) pause(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && !$("stage").hidden) pause(true); });
+addEventListener("resize", () => { if (!$("stage").hidden) { view.resize(); home(); } });
+
+const joy = $("joy"), knob = joy.firstElementChild; let joyId = null, jx = 0, jy = 0;
+function home() { joy.style.left = "92px"; joy.style.top = `${innerHeight - 100}px`; knob.style.transform = ""; joy.classList.remove("on"); }
+$("cv").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); unlock();
+  if (e.pointerType === "mouse") { if (e.button === 2) input.guard = 1; else if (e.button === 0) { input.atk = 1; press("atk"); } return; }
+  $("stage").classList.add("touch"); if (joyId !== null || e.clientX > innerWidth * .6) return;
+  joyId = e.pointerId; $("cv").setPointerCapture(joyId); jx = e.clientX; jy = e.clientY; joy.style.left = jx + "px"; joy.style.top = jy + "px"; joy.classList.add("on");
+});
+$("cv").addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; let x = e.clientX - jx, y = e.clientY - jy; const d = Math.hypot(x, y), k = Math.min(1, d / 46); if (d) { x /= d; y /= d; } input.joy = d < 8 ? { x: 0, y: 0 } : { x: x * k, y: y * k }; knob.style.transform = `translate(${x * k * 42}px,${y * k * 42}px)`; });
+const lift = (e) => { if (e.pointerType === "mouse") { if (e.button === 2) input.guard = 0; else input.atk = 0; } if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
+$("cv").addEventListener("pointerup", lift); $("cv").addEventListener("pointercancel", lift); addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") lift(e); });
+$("stage").addEventListener("contextmenu", (e) => e.preventDefault());
+$("keys").addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") $("stage").classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; press(k); } });
+for (const t of ["pointerup", "pointercancel"]) $("keys").addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; });
+// 用鍵盤 Tab 選到按鈕再按 Enter 也能放招
+$("keys").addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && e.detail === 0 && k !== "guard") press(k); });
+if (matchMedia("(pointer: coarse)").matches) $("stage").classList.add("touch");
+
+/* ---------- 開場 ---------- */
+home(); paintMen(); paintCard(); paintStages();
+loadIntros().then((m) => { intros = m; paintCard(); });
+memberStats().then((m) => { stats = m; if (me) $("foeLv").value = statOf(me).lv; paintCard(); });

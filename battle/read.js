@@ -1,0 +1,186 @@
+/* 把會員寫的技能文字讀成引擎看得懂的動作（ops），再用白話寫回來給會員核對。
+   readArt(名稱, 效果, 欄位, 職業) → { n, ops, mp, cd, el, magic, guess }；describe(招式) → 「系統讀成」的那句話。
+   讀不懂就用 config.js 的 art 預設值；所有倍率、次數、秒數都有上限。 */
+import { CFG } from "./config.js";
+import { secs, rounds } from "./engine.js";
+
+const A = CFG.art, ZH = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+const N = "(\\d+(?:\\.\\d+)?|[一兩二三四五六七八九十])";
+const num = (s) => ZH[s] ?? parseFloat(s);
+const cap = (v, a, b) => Math.max(a, Math.min(b, v));
+export const EL = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", earth: "土", grass: "草", light: "光", dark: "暗" };
+const EL_RE = [["thunder", /雷|閃電|電擊|電流/], ["ice", /冰|寒|霜|雪|凍/], ["fire", /火|炎|焰|燃|灼|燒|熔|爆裂/], ["water", /水|海|浪|雨|潮/], ["wind", /風|嵐|颶|羽/], ["dark", /暗|闇|黑|冥|影|死神|惡魔|詛咒/], ["light", /光|聖|天使|女神|神之|星|陽|月/], ["grass", /草|木|花|葉|藤|樹|森|自然/], ["earth", /土|岩|石|沙|大地|地震|山/]];
+export const ST = { stun: "暈眩", freeze: "冰凍", sleep: "睡眠", para: "麻痺", charm: "魅惑", confuse: "混亂", root: "定身", magic: "封印招式", blind: "失明", slow: "緩速", weak: "攻擊變弱", vuln: "受傷加重", burn: "燃燒", poison: "中毒", wet: "濕身", nobuff: "有利失效", atkup: "攻擊提高", haste: "加速", dr: "減傷", evade: "閃避", regen: "再生", invinc: "無敵", deathless: "不會倒下", thorn: "反彈傷害", pure: "免疫不利", critup: "暴擊提高", taunt: "嘲諷" };
+const BAD_RE = [["stun", /暈眩|眩暈|擊暈|昏迷|昏厥|暈倒/], ["freeze", /冰凍|凍結|結冰|冰封/], ["sleep", /睡眠|催眠|沉睡|睡著|昏睡/], ["para", /麻痺|麻痹|感電/], ["charm", /魅惑|迷惑|誘惑/], ["confuse", /混亂/], ["root", /束縛|定身|止步|無法移動|纏繞|禁錮/], ["magic", /沉默|封印|無法(?:使用|施放)(?:技能|招式|魔法)/], ["blind", /失明|致盲|目眩|命中率?(?:下降|降低|減少)/], ["burn", /燃燒|灼燒|灼傷|燒傷|點燃/], ["poison", /中毒|劇毒|毒素|猛毒|流血|出血|持續傷害/], ["slow", /緩速|減速|遲緩|速度(?:下降|降低|減少|變慢)/], ["wet", /濕身|潮濕/]];
+
+function target(s, prev) {
+  if (/全體(?:友方|隊友|隊員|我方|成員)|(?:友方|我方|隊友|隊員|小隊)(?:全體|全員|所有人)|全隊|所有(?:友方|隊友|隊員|我方|人的)|大家|周圍(?:的)?(?:隊友|友方)|小隊/.test(s)) return "all";
+  if (/(?:HP|血量|生命值?)?(?:最低|最少)|(?:一|1|單)(?:名|位|個|體)?(?:的)?(?:友方|隊友|隊員|我方)|指定(?:的)?(?:友方|隊友)|目標(?:友方|隊友)/i.test(s)) return "low";
+  if (/自己|自身|本人|自我/.test(s)) return "self";
+  if (/隊友|友方|我方/.test(s)) return "all";
+  return prev;
+}
+const wide = (s) => /全體(?:敵|目標)|敵(?:方|人)全體|所有(?:敵|目標)|範圍|周圍|附近|前方|扇形|直線|圓形|全場|群體|多個|一片|全部敵/.test(s);
+const chanceOf = (s) => { const m = s.match(/(\d+(?:\.\d+)?)\s*[%％]\s*(?:的)?(?:機率|概率|機會|幾率)/) || s.match(/(?:機率|概率|機會|幾率)\s*(?:為|是)?\s*(\d+(?:\.\d+)?)\s*[%％]/); return m ? cap(m[1] / 100, .01, 1) : null; };
+const pctOf = (s) => { const m = s.replace(/\d+(?:\.\d+)?\s*[%％]\s*(?:的)?(?:機率|概率|機會|幾率)/g, "").match(/(\d+(?:\.\d+)?)\s*[%％]/); return m ? m[1] / 100 : null; };
+const timeOf = (s) => { const t = s.replace(new RegExp(`每(?:隔)?${N}?\\s*秒`, "g"), ""); const m = t.match(new RegExp(`${N}\\s*秒`)); if (m) return num(m[1]); const r = s.match(new RegExp(`${N}\\s*回合`)); return r ? num(r[1]) * CFG.round : null; };
+const hitsOf = (s) => { const m = s.match(new RegExp(`${N}\\s*(?:連擊|連斬|連射|連發|連打|段|次|下|發|刀|拳|劍|箭|槍)(?!序)`)); return m ? cap(Math.round(num(m[1])), 1, A.maxHits) : 1; };
+
+/* 消耗、冷卻、詠唱先讀走，剩下的才是效果 */
+function costs(text) {
+  let mp = null, cd = null, cast = null, s = text;
+  const take = (re, f) => { s = s.replace(re, (...m) => { f(m); return "，"; }); };
+  take(/(?:消耗|耗費|花費|需要|耗)(?:量)?\s*[:：為]?\s*(\d+)\s*(?:點)?\s*(?:的)?\s*(?:MP|魔力|法力|魔)(?:值)?/i, (m) => mp = +m[1]);
+  if (mp === null) take(/(?:MP|魔力|法力)\s*(?:值)?\s*(?:消耗|花費|耗費)?\s*[:：為]?\s*(\d+)(?!\s*[%％\d])/i, (m) => mp = +m[1]);
+  if (mp === null) take(/(?:消耗|耗)\s*(\d+)(?!\s*[%％\d])/i, (m) => mp = +m[1]);
+  take(new RegExp(`(?:發動成功後)?(?:有|需要?)?\\s*${N}\\s*秒\\s*(?:的)?\\s*(?:冷卻|CD)(?:時間)?`, "i"), (m) => cd = num(m[1]));
+  if (cd === null) take(new RegExp(`(?:冷卻|CD)(?:時間)?\\s*[:：為是]?\\s*${N}\\s*(?:秒|s)?`, "i"), (m) => cd = num(m[1]));
+  if (cd === null) take(new RegExp(`(?:冷卻|CD)(?:時間)?\\s*[:：為是]?\\s*${N}\\s*分鐘?`, "i"), (m) => cd = num(m[1]) * 60);
+  take(new RegExp(`(?:詠唱|施法|集氣|蓄力)(?:時間)?\\s*[:：為是]?\\s*${N}\\s*秒`), (m) => cast = cap(num(m[1]), .1, 4));
+  return { mp, cd, cast, s };
+}
+
+export function readArt(name, effect, slot, job) {
+  const full = `${name}，${effect || ""}`, { mp, cd, cast, s } = costs(String(effect || "").normalize("NFKC")), burst = slot === "burst", passive = slot === "passive";
+  const el = EL_RE.find(([, re]) => re.test(full))?.[0] || "", D = burst ? A.burst : slot === "active2" ? A.active2 : A.active, maxM = burst ? A.maxBurst : A.maxMult;
+  const magic = job.kind === "magic" || /魔法|詠唱|法術|咒/.test(full), sm = magic ? { s: 1 } : {};
+  const ops = passive ? readPassive(s, job, cd, sm) : readActive(s, D, maxM, job, sm);
+  let guess = false;
+  if (!ops.length) { guess = true; ops.push(...fallback(full, slot, D, job, sm)); }
+  // 只有名稱有寫屬性時，也會套用；沒寫就用職業的屬性
+  return { n: name, d: effect || "", ops, mp: burst || passive ? 0 : cap(mp ?? D.mp, 0, A.maxMp), cd: burst || passive ? 0 : cap(cd ?? D.cd, A.minCd, A.maxCd), el: el || job.el || "", magic: !passive && magic, ...(cast ? { cast } : {}), guess };
+}
+
+function readActive(text, D, maxM, job, sm) {
+  const ops = [];
+  let tgt = null, foe = null, lastHurt = null, lastHeal = null, revive = false;
+  // 「再生」「每 2 秒恢復 5%」常和前一句黏在一起，先切開
+  const parts = text.replace(/[`~*]/g, "").replace(/(並且|並|然後|接著|同時|再(?!生)|且|還會|以及)/g, "，").replace(/[（）()「」『』【】\[\]]/g, " ").split(/[，,。；;、！!\n]+/).map((x) => x.trim()).filter(Boolean);
+  const all = text;
+  parts.forEach((p, i) => {
+    const t = target(p, tgt); if (t !== tgt) { tgt = t; }
+    const who = tgt || (job.healer ? "low" : "self"), v = pctOf(p), pr = chanceOf(p), sec = timeOf(p) ?? (i + 1 < parts.length && /^(?:持續|維持|效果)/.test(parts[i + 1]) ? timeOf(parts[i + 1]) : null);
+    const enemy = /敵|目標|對方|對手|怪/.test(p); if (enemy) foe = p;
+    const isWide = wide(p) || (!enemy && foe && wide(foe));
+    const buff = (ty, dv, dsec, to = who) => ops.push(["B", ty, { r: rounds(ty, cap(sec ?? dsec, 1, ty === "invinc" ? A.maxInv : A.maxBuff)), ...(dv != null ? { v: cap(dv, .01, ty === "atkup" ? 1.5 : ty === "evade" || ty === "dr" ? .8 : 1.5) } : {}), t: to }]);
+    let used = false;
+    /* 復活 */
+    if (/復活|救起|救回|喚醒倒下|起死回生/.test(p)) { revive = true; used = true; if (lastHeal) lastHeal[2].rev = 1; }
+    /* 溢出的治療變護盾 */
+    if (/溢出|溢補|過量|超出/.test(p) && /盾|結界|屏障/.test(p)) { const h = ops.filter((o) => o[0] === "H"); h.forEach((o) => (o[2].over = 1)); if (h.length) return; }
+    /* 吸血 */
+    if (/吸血|吸取(?:生命|HP|血)|(?:傷害|轉化|轉換).{0,8}(?:轉化|轉換|變成|變為|恢復|回復).{0,6}(?:HP|血|生命)/i.test(p) && (lastHurt || /傷害/.test(p))) { const o = lastHurt?.[2]; if (o) { o.lif = cap(v ?? .3, .05, 1); return; } }
+    /* 每 N 秒恢復、再生 */
+    const every = p.match(new RegExp(`每(?:隔)?${N}?\\s*秒`));
+    const healing = /恢復|回復|治療|治癒|補血|回血|療癒|再生/.test(p) && !/傷害.{0,4}(?:轉|變)/.test(p);
+    if (healing && /MP|魔力|法力/i.test(p) && !/HP|血|生命/i.test(p)) { const n = p.match(/(\d+)\s*(?:點)?\s*(?:MP|魔力|法力)/i); ops.push(["M", v ?? (n ? cap(+n[1], 1, 50) : .3), { t: who, ...(v != null || !n ? { of: "m" } : {}) }]); return; }
+    if (healing && (every || /再生|持續(?:恢復|回復|治療|回血)/.test(p))) {
+      const before = p.slice(0, every ? every.index : p.search(/再生|持續/)), first = pctOf(before);
+      if (first && /恢復|回復|治療|補|回血/.test(before)) ops.push(lastHeal = ["H", cap(first, .01, A.maxHeal), { of: "m", t: who }]);
+      const rate = every ? pctOf(p.slice(every.index)) : first ? null : v, gap = every?.[1] ? num(every[1]) : 1;
+      ops.push(["B", "regen", { r: rounds("regen", cap(sec ?? 10, 1, A.maxBuff)), v: cap((rate ?? .03 * gap) / gap, .005, .2), t: who }]); return;
+    }
+    if (healing) { ops.push(lastHeal = ["H", v != null ? cap(v, .01, A.maxHeal) : 1.2, { ...(v != null ? { of: "m" } : {}), t: tgt || (job.healer ? "low" : "self"), ...(revive ? { rev: 1 } : {}) }]); used = true; }
+    /* 解除不利／拆掉有利 */
+    if (/(?:解除|淨化|清除|移除|消除|驅散).{0,8}(?:不利|負面|異常|減益|debuff|狀態)/i.test(p) && !/敵/.test(p) && !/有利|增益/.test(p)) { ops.push(["C", 99, { t: who }]); used = true; }
+    if (/(?:解除|清除|移除|消除|驅散|拆|剝奪).{0,8}(?:有利|增益|強化|buff)/i.test(p)) { ops.push(["E", 3, { all: 1 }]); used = true; }
+    /* 護盾 */
+    if (/護盾|盾牌|防護罩|結界|屏障|魔罩/.test(p) && !/無視|破/.test(p)) { ops.push(["S", v != null ? cap(v, .02, 1) : .25, { of: "m", t: tgt || "self" }]); used = true; }
+    /* 有利狀態 */
+    if (/無敵|免疫(?:所有|一切|全部)?傷害|不受(?:任何)?傷害/.test(p)) { buff("invinc", null, 3); return; }
+    if (/免疫.{0,6}(?:不利|負面|異常|控制|狀態)|霸體/.test(p)) { buff("pure", null, 8); used = true; }
+    if (/不會(?:倒下|死亡|死)|不死|免死|保底/.test(p)) { buff("deathless", null, 5); used = true; }
+    if (/(?:受到|承受)(?:的)?(?:所有|物理|魔法)?(?:的)?傷害.{0,4}(?:減|降|-|下降)|減傷|減免|防禦力?.{0,5}(?:提|增|上升|\+|強化)|(?:減少|降低|減輕)(?:受到|承受|所受)?(?:的)?(?:\d+\s*%)?(?:的)?(?:受到的)?傷害|物防|魔防/.test(p) && !(enemy && /敵.{0,6}(?:攻擊|造成)/.test(p))) { buff("dr", v ?? .3, 10); return; }
+    if (/(?:受到|承受|所受)(?:的)?傷害.{0,4}(?:增|提|加重|\+|上升)|易傷|破甲|破防|防禦力?.{0,5}(?:降|減|下降|削弱)|(?:降低|減少|削弱).{0,6}防禦/.test(p)) { ops.push(["D", ["vuln", rounds("vuln", cap(sec ?? 8, 1, A.maxBuff)), pr, cap(v ?? .25, .05, 1)], isWide ? { all: 1 } : {}]); return; }
+    if (/(?:攻擊力?|威力|造成(?:的)?傷害|傷害|力量|魔力|智力).{0,6}(?:提高|提升|增加|增強|上升|強化|\+)|(?:提高|提升|增加|增強|強化).{0,8}(?:攻擊力?|威力|傷害|輸出|力量)/.test(p)) { buff("atkup", v ?? .3, 10); return; }
+    if (/(?:敵|對方|目標).{0,8}(?:攻擊力?|威力|傷害).{0,6}(?:降|減|下降|削弱)|虛弱|攻擊力(?:下降|降低|減少)/.test(p)) { ops.push(["D", ["weak", rounds("weak", cap(sec ?? 8, 1, A.maxBuff)), pr, cap(v ?? .3, .05, .8)], isWide ? { all: 1 } : {}]); return; }
+    if (/暴擊|會心|爆擊/.test(p) && /提|增|上升|\+|必定|必/.test(p)) { buff("critup", /必/.test(p) ? 1 : v ?? .25, 10); used = true; }
+    if (/加速|(?:移動|攻擊|詠唱|施法)?速度.{0,5}(?:提|增|上升|加快|\+)|冷卻(?:時間)?.{0,4}(?:縮短|減少)/.test(p)) { buff("haste", null, 10); used = true; }
+    if (/(?:閃避|迴避|閃躲|回避)/.test(p)) { buff("evade", v ?? .4, 8, tgt || "self"); used = true; }
+    if (/反彈|反射|反傷|荊棘/.test(p)) { buff("thorn", v ?? .5, 10, tgt || "self"); return; }
+    if (/嘲諷|挑釁|仇恨|吸引(?:敵|火力|攻擊|所有|全)/.test(p)) { ops.push(["T", 1, { r: cap(sec ?? 6, 1, 15) / CFG.round }]); used = true; }
+    if (/(?:聚集|集中|拉到|拉近|吸到|牽引|吸附)/.test(p)) { ops.push(["G", 1, {}]); used = true; }
+    /* 不利狀態：接在上一個攻擊後面，沒有攻擊就單獨施放 */
+    const bad = BAD_RE.filter(([k, re]) => re.test(p) && !(k === "magic" && /解除/.test(p)) && !/免疫|解除|淨化|清除/.test(p)).map(([k]) => [k, rounds(k, cap(sec ?? (secs(k, 1)), .5, ["burn", "poison", "slow", "blind", "wet"].includes(k) ? 15 : A.maxControl)), pr]);
+    /* 攻擊 */
+    const mult = p.match(new RegExp(`${N}\\s*倍`)), power = p.match(/威力\s*[:：為]?\s*(\d+)/), hitWord = /傷害|攻擊|打擊|斬|砍|轟|射|刺|擊|砸|爆|召喚|撞|踢|揍/.test(p) && !/攻擊力|被攻擊|受到(?:傷害|攻擊)|無法攻擊|擊退$|擊倒後/.test(p);
+    if (!used && hitWord && !(bad.length && v == null && !mult && lastHurt)) {
+      const n = hitsOf(p), rnd = /隨機/.test(p), ar = isWide || wide(p);
+      if (/^每(?:次|下|段|擊|發|刀)/.test(p) && lastHurt && v != null) { lastHurt[1] = cap(v, .1, maxM * 1.5 / (lastHurt[2].n || 1)); if (bad.length) lastHurt[2].st = bad; return; }
+      let m = v ?? (mult ? num(mult[1]) : power ? power[1] / 100 : null);
+      if (m == null) m = (ar ? D.area : D.mult) / Math.sqrt(n);
+      m = cap(m, .1, maxM); if (n > 1 && m * n > maxM * 1.5) m = maxM * 1.5 / n;
+      const o = { ...sm, ...(n > 1 ? { n } : {}), ...(/無視(?:護盾|防禦)|貫穿|穿透/.test(all) ? { ig: 1 } : {}), ...(/擊退|擊飛|吹飛|震退/.test(all) ? { kb: 260 } : {}), ...(ar && /周圍|自身|自己/.test(p) ? { self: 1, rad: 170 } : {}) };
+      if (/召喚/.test(p)) { ops.push(["P", [["x", cap(m / 2, .2, 2), { n: 1, ...sm }]], { every: 2, n: cap(Math.round((sec ?? 12) / 2), 1, 10) }]); return; }
+      ops.push(lastHurt = [rnd ? "x" : ar ? "a" : "h", m, o]); used = true;
+    }
+    if (bad.length) { if (lastHurt) { const o = lastHurt[2]; o.st = [...(o.st || []), ...bad]; } else ops.push(["D", bad, isWide || /敵人$|全/.test(p) ? { all: 1 } : {}]); }
+    else if (/召喚/.test(p) && !used) ops.push(["P", [["x", 1, { n: 1, ...sm }]], { every: 2, n: 6 }]);
+  });
+  if (revive && !lastHeal) ops.push(["R", pctOf(text) != null ? cap(pctOf(text), .1, 1) : .3]);
+  return ops.slice(0, 8);
+}
+
+/* 被動：平常自動生效 */
+function readPassive(s, job, cd, sm) {
+  const out = [], v = pctOf(s), pr = chanceOf(s), team = /友方|隊友|全隊|我方|全體|大家|隊員/.test(s);
+  if (/不會(?:倒下|死)|免死|撐住|致命|重傷|瀕死|復活|浴火重生|保留1/.test(s)) { out.push(team ? ["teamGuts", pr ?? .3, cd ?? 20, v ?? 0] : ["guts", pr ?? 1, v ?? .3, cd ?? 9999]); return out; }
+  if (/(?:受到|承受)(?:的)?.{0,4}傷害.{0,4}(?:減|降|-)|減傷|減免|防禦力?.{0,4}(?:提|增|上升|\+)|減少.{0,8}傷害/.test(s)) out.push([team ? "teamDr" : "in", 1 - cap(v ?? .12, .02, .5)]);
+  if (/閃避|迴避|閃躲/.test(s)) out.push([team ? "teamEvade" : "evade", cap(v ?? pr ?? .15, .02, .5)]);
+  if (/格擋|招架/.test(s)) out.push(["blk", cap(pr ?? .3, .05, .8), .5]);
+  if (/反彈|反擊|反射|反傷/.test(s)) out.push(["ref", cap(pr ?? .3, .05, 1), cap(v ?? .5, .1, 1)]);
+  if (/免疫.{0,6}(?:不利|負面|異常|控制)|抵抗/.test(s)) out.push(["pure", cap(pr ?? .4, .05, 1)]);
+  if (/(?:恢復|回復|治療|回血|再生)/.test(s)) {
+    const e = s.match(new RegExp(`每(?:隔)?${N}?\\s*秒`)), k = CFG.round * 2 / (e?.[1] ? num(e[1]) : e ? 1 : CFG.round * 2);
+    if (/治療(?:量|效果|威力).{0,5}(?:提|增|\+)/.test(s)) out.push(["teamHealAmp", 1 + cap(v ?? .15, .02, .5)]);
+    else if (/攻擊(?:時|命中|到)|命中(?:時|後)|普攻/.test(s)) out.push(["hitHeal", cap(pr ?? .25, .05, 1), cap(v ?? .05, .01, .15)]);
+    else out.push([team ? "teamRegen" : "regen", cap((v ?? .04) * k, .005, .5)]);
+  }
+  const bad = BAD_RE.filter(([, re]) => re.test(s) && !/免疫|解除|抵抗/.test(s)).map(([k]) => k)[0];
+  if (bad) out.push([/被(?:攻擊|打|擊中)|受到攻擊/.test(s) ? "thorn" : "onHit", cap(pr ?? .25, .05, 1), [bad, 1]]);
+  if (/護盾|結界/.test(s)) out.push([/HP|血|生命/i.test(s) && /低|少|剩/.test(s) ? "lowShield" : "startShield", cap(v ?? .12, .02, .5)]);
+  if (/連擊|兩次攻擊|再次攻擊|追加/.test(s)) out.push(["double", cap(pr ?? .25, .05, .6)]);
+  if (/(?:攻擊力?|威力|傷害|輸出|暴擊).{0,6}(?:提|增|上升|強化|\+)|(?:提高|提升|增加|強化).{0,8}(?:攻擊|威力|傷害|輸出|暴擊)/.test(s) && !/受到/.test(s)) out.push(team ? ["ampAll", 1 + cap(v ?? .1, .02, .3)] : ["out", 1 + cap(v ?? .15, .02, .6), ...(/(?:HP|血|生命).{0,6}(?:低|少)/i.test(s) ? ["low"] : [])]);
+  if (/(?:解除|淨化|清除).{0,8}(?:不利|負面|異常)/.test(s)) out.push([team ? "teamCleanse" : "selfCleanse", 1]);
+  return out;
+}
+
+/* 看不懂或沒寫效果：照招式名稱和職業給預設 */
+function fallback(full, slot, D, job, sm) {
+  if (slot === "passive") return job.healer ? [["teamHealAmp", 1.15]] : /盾|守|護|防/.test(full) ? [["in", .88]] : [["out", 1.12]];
+  if (/治|癒|癒合|祈禱|祝福|回復|恢復|療/.test(full)) return [["H", slot === "burst" ? .5 : .25, { of: "m", t: slot === "active1" ? "low" : "all", ...(slot === "burst" ? { rev: 1 } : {}) }]];
+  if (/盾|守護|結界|防/.test(full)) return [["S", slot === "burst" ? .5 : .25, { of: "m", t: slot === "active1" ? "self" : "all" }]];
+  return slot === "active1" ? [["h", D.mult, { ...sm }]] : [["a", D.area, { ...sm }]];
+}
+
+/* ---------- 白話 ---------- */
+const P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", all: "全隊" };
+const stText = (st, join = "、") => (Array.isArray(st[0]) ? st : [st]).map(([k, r, p, v]) => `${p != null && p < 1 ? P(p) + " 機率" : ""}${ST[k] || k}${v != null ? " " + P(v) : ""} ${S(k, r)}`).join(join);
+function one([k, v, o = {}]) {
+  const kind = o.el && EL[o.el] ? EL[o.el] + "屬性" : "", x = `${o.ig ? "（無視護盾）" : ""}${o.st ? "，附加" + stText(o.st) : ""}${o.lif ? `，傷害的 ${P(o.lif)} 變成治療` : ""}${o.strip ? "，拆掉有利狀態" : ""}${o.kb ? "，擊退" : ""}`, n = o.n > 1 ? ` ${o.n} 下` : "", w = WHO[o.t] || "全隊";
+  if (k === "h") return `打 1 名敵人${n} ${P(v)} ${kind}傷害${x}`;
+  if (k === "a") return `打範圍內敵人${n} ${P(v)} ${kind}傷害${o.split ? "（人多會分攤）" : ""}${x}`;
+  if (k === "x") return `隨機打附近敵人${n} ${P(v)} ${kind}傷害${x}`;
+  if (k === "H") return `${w}恢復 ${o.of === "m" ? P(v) + " HP" : "HP（治療威力 " + P(v) + "）"}${o.rev ? "，倒下的也能站起來" : ""}${o.over ? "，多出來的變護盾" : ""}`;
+  if (k === "M") return `${w}恢復 ${o.of === "m" ? P(v) : v} MP`;
+  if (k === "B") return `${w}${ST[v]}${v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}，${S(v, o.r || 2)}`;
+  if (k === "S") return `${w}得到護盾（${o.of === "m" ? "最大 HP 的 " + P(v) : "威力 " + P(v)}）`;
+  if (k === "C") return `${w}解除不利狀態`;
+  if (k === "R") return `救起倒下的隊友（${P(v)} HP）`;
+  if (k === "D") return `${o.all ? "範圍內敵人" : o.rand ? `隨機 ${o.rand} 名敵人` : "1 名敵人"}${stText(v)}`;
+  if (k === "E") return "拆掉敵人的有利狀態";
+  if (k === "K") return `自己先扣目前 HP 的 ${P(v)}`;
+  if (k === "T") return `讓附近敵人都來打自己，${S("taunt", o.r || 1)}`;
+  if (k === "G") return "把附近敵人拉過來";
+  if (k === "P") return `每 ${o.every} 秒自動${v.map(one).join("、")}，共 ${o.n} 次`;
+  return "";
+}
+const TAL = {
+  guts: ([, p, v]) => `受到致命傷時 ${P(p)} 機率撐住${v ? `，並恢復 ${P(v)} HP` : ""}`, teamGuts: ([, p, c]) => `隊友受到致命傷時 ${P(p)} 機率不會倒下，發動後 ${c} 秒冷卻`,
+  in: ([, m]) => `自己受到傷害 -${P(1 - m)}`, teamDr: ([, m]) => `全隊受到傷害 -${P(1 - m)}`, evade: ([, p]) => `${P(p)} 機率閃過攻擊`, teamEvade: ([, p]) => `全隊 ${P(p)} 機率閃過攻擊`, blk: ([, p, c]) => `${P(p)} 機率格擋，傷害 -${P(c)}`, ref: ([, p, c]) => `被打時 ${P(p)} 機率反彈 ${P(c)} 傷害`,
+  pure: ([, p]) => `${P(p)} 機率擋掉不利狀態`, teamHealAmp: ([, m]) => `全隊受到的治療 +${P(m - 1)}`, hitHeal: ([, p, v]) => `普通攻擊 ${P(p)} 機率讓全隊恢復 ${P(v)} HP`, teamRegen: ([, v]) => `全隊每 10 秒恢復 ${P(v)} HP`, regen: ([, v]) => `自己每 10 秒恢復 ${P(v)} HP`, teamHealTick: ([, v]) => `每 10 秒幫全隊恢復 HP（治療威力 ${P(v)}）`,
+  thorn: ([, p, s]) => `被打時 ${P(p)} 機率讓對方${stText(s)}`, teamThorn: ([, p, s]) => `隊友被打時 ${P(p)} 機率讓對方${stText(s)}`, onHit: ([, p, s]) => `普通攻擊 ${P(p)} 機率讓敵人${stText(s)}`, poisonOut: ([, p]) => `普通攻擊 ${P(p)} 機率讓敵人中毒`, startShield: ([, v]) => `每 10 秒給血最少的隊友護盾（最大 HP 的 ${P(v)}）`, lowShield: ([, v]) => `隊友 HP 低於三成時，每 10 秒給護盾（最大 HP 的 ${P(v)}）`,
+  double: ([, p]) => `普通攻擊 ${P(p)} 機率多打一下`, ampAll: ([, m]) => `全隊造成傷害 +${P(m - 1)}`, out: ([, m, c]) => `造成傷害 +${P(m - 1)}${c === "low" ? "（自己 HP 低於一半時）" : c === "burn" ? "（對燃燒中的敵人）" : c === "boss" ? "（對 BOSS）" : ""}`, teamCleanse: () => "每 10 秒幫全隊解除 1 個不利狀態", selfCleanse: () => "每 10 秒解除自己 1 個不利狀態",
+  splash: ([, v]) => `打中時旁邊的敵人也受到 ${P(v)} 傷害`, stack: ([, v, m]) => `每 10 秒造成傷害 +${P(v)}（最多 ${P(m)}）`, castHeal: ([, p]) => `隊友放招時 ${P(p)} 機率幫血最少的人補血`, again: ([, p]) => `放招後 ${P(p)} 機率追加一擊`, tick: ([, o]) => `每 10 秒自動${o.map(one).join("、")}`,
+};
+export const describe = (a, slot) => (slot === "passive" ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");

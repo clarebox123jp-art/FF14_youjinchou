@@ -1,0 +1,21 @@
+# 修練場／戰鬥系統
+
+由「小英雄大對抗」幻境迷宮的戰鬥系統改寫，給公會網站各種活動遊戲共用。
+
+| 檔案 | 用途 |
+|---|---|
+| `config.js` | 所有公式和倍率。調平衡只改這裡 |
+| `stats.js` | `derive(六維)`：換成攻擊、暴擊、命中、迴避、減傷、詠唱、移動、攻速、冷卻 |
+| `engine.js` | 戰鬥引擎，不碰畫面。`createBattle({ map, party, foeLv, on })`，之後 `start(waves)`、每格 `step(dt)` |
+| `read.js` | 把會員寫的技能文字讀成動作（`readArt`），再寫回白話（`describe`） |
+| `party.js` | 把職業、自創技能、六維組成上場單位（`build`） |
+| `data/arts.js` | 102 位小英雄的招式（由原始碼取出） |
+| `data/foes.js` | 敵人、練習關、地圖 |
+| `data/jobs.js` | 職業對應的攻擊方式、屬性、借用的招式 |
+| `data/men.js` | 會員小人 |
+| `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
+| `growth.js` | 接成長系統的等級和六維 |
+
+- 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
+- 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
+- `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。

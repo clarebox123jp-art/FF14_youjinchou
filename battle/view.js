@@ -1,0 +1,181 @@
+/* 畫面：把 engine.js 的狀態畫到 canvas，並把事件變成特效、數字和聲音。座標都是世界座標（地圖 624×528）。 */
+import { MAPS, TILE } from "./data/foes.js";
+import { CFG } from "./config.js";
+import { play } from "./sound.js";
+
+const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
+const ONE = { fire: "T01", water: "T03", ice: "T05", wind: "T07", thunder: "T09", earth: "T11", grass: "T13", light: "T15", dark: "T17", "": "B_star" };
+const WIDE = { fire: "T02", water: "T04", ice: "T06", wind: "T08", thunder: "T10", earth: "T12", grass: "T14", light: "T16", dark: "T18", "": "B_slash" };
+const PJ = { fire: "fire", water: "water", ice: "star", wind: "wind", thunder: "plasma", light: "holy", dark: "moon", grass: "leaf", earth: "bolt", "": "star" };
+const STC = { stun: "T19", freeze: "T20", magic: "T21", charm: "T22", confuse: "T22", sleep: "T19" };
+const TAG = { atkup: ["攻", "#ff9b4a"], haste: ["速", "#6fd8ff"], dr: ["防", "#9cc4ff"], evade: ["閃", "#9fe8c8"], regen: ["癒", "#8fe88f"], invinc: ["無", "#ffe27a"], deathless: ["命", "#ffd0e0"], thorn: ["反", "#e0b0ff"], pure: ["淨", "#fff3c0"], critup: ["暴", "#ffb0a0"], weak: ["弱", "#b0a0c8"], vuln: ["破", "#ff7a7a"], nobuff: ["禁", "#c9a0ff"], magic: ["封", "#c9a0ff"], blind: ["盲", "#909090"], sleep: ["睡", "#a0b8ff"], charm: ["魅", "#ff9ad0"], confuse: ["亂", "#ffb8e0"], taunt: ["怒", "#ff6a5a"], root: ["縛", "#a0d070"], slow: ["緩", "#a8d8f0"], para: ["痺", "#ffe14a"], burn: ["燃", "#ff8a3c"], poison: ["毒", "#b070e0"], wet: ["濕", "#5cb8ff"] };
+const FE = window.FXE;
+
+const cache = {};
+export function img(src) { return (cache[src] ||= (() => { const i = new Image(); i.src = "battle/" + src; return i; })()); }
+const ok = (i) => i.complete && i.naturalWidth > 0;
+let META = {};
+export async function preload(party, waves, map) {
+  META = await fetch("battle/fx/meta.json").then((r) => r.json());
+  const need = [img(`map/sc_${map}.webp`)];
+  for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
+  for (const c of new Set(waves.flat())) if (c !== "dummy") need.push(img(`foe/${c}.webp`));
+  // 特效圖比較大：這場會用到的先在背景下載，不擋開場
+  const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
+  for (const p of party) for (const s of ["active1", "active2", "burst"]) { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(WIDE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
+  setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
+  await Promise.all(need.map((i) => (ok(i) ? 0 : new Promise((r) => { i.addEventListener("load", r); i.addEventListener("error", r); }))));
+}
+
+export function createView(cv) {
+  const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let b, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
+
+  function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
+  const fx = (k, x, y, w, o = {}) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: -(o.wait || 0), dur: Math.min(o.dur || 9, (META[k]?.[2] || 1000) / 1000 * .8), under: o.under, flip: o.flip }); };
+  const ring = (x, y, r, col, o = {}) => rings.push({ x, y, r, col, t: 0, dur: .35, ...o });
+  const mid = (u) => u.y - u.h * .5 - (u.z || 0);
+
+  const EV = {
+    text: ({ x, y, text, color, big }) => { if (texts.length > 40) texts.shift(); let up = 0; for (const t of texts) if (t.t < .3 && Math.abs(t.x - x) < 40 && Math.abs(t.y - up - y) < 12) up += 13; texts.push({ x: x + (Math.random() - .5) * 8, y: y - up, text, color, big, t: 0 }); },
+    hit: ({ u, src, a, crit, back: bk, o, dir }) => {
+      const s = u.side === "p", y = mid(u);
+      EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (crit ? "爆擊 " : bk ? "背後 " : "") + a, color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : "#ffffff", big: crit || o.skill ? 1 : 0 });
+      if (o.dot) return;
+      if (!FE.hit(o.el, u.x, y, { big: crit || o.skill, dir, foot: u.h * .5 })) { ring(u.x, y, crit ? 26 : 18, "#fff3c0", { spark: 1, dur: .2 }); }
+      play(o.el === "fire" ? "fire" : o.type === "m" ? "magic" : o.skill || crit ? "blade" : "blunt", s ? .8 : 1);
+      if (s && src && !src.man || o.skill && crit) shake = Math.max(shake, Math.min(7, 2 + a / u.mh * 14));
+    },
+    swing: ({ u, i, heavy }) => { play("swing"); const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 50 : 34 + i * 4, col: heavy ? COL[u.el] : "#fff", t: 0, dur: heavy ? .28 : .18, s: i % 2 ? -1 : 1 }); },
+    shoot: ({ u, foe }) => play(foe ? "mz_throw" : u.kind === "ranged" ? "mz_bow3" : "mz_bolt3", .8),
+    pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
+    strike: ({ t, el, small }) => { fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 104 : 150, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
+    area: ({ x, y, r, el, slot }) => { ring(x, y, r, COL[el], { dur: .55, ground: 1 }); fx(slot === "burst" ? "B_" + (el || "star") : WIDE[el] || WIDE[""], x, y - 40, r * (slot === "burst" ? 2.5 : 2.3), { dur: 1.1 }); play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
+    buff: ({ L, k, all, u }) => { const one = { heal: "T24", shield: "T26", buff: "T28", revive: "T31" }[k]; L.forEach((x) => fx(one, x.x, mid(x), 116)); if (all) ring(u.x, u.y, 130, k === "heal" || k === "revive" ? "#a8ff9f" : k === "shield" ? "#9fd8ff" : "#ffe08a", { ground: 1, dur: .5 }); play(k === "heal" || k === "revive" ? "light" : k === "shield" ? "iron" : "mz_hblade", .8); },
+    debuff: ({ u, st, el }) => { fx(STC[st] || "T23", u.x, mid(u), 110); ring(u.x, u.y, 34, COL[el], { ground: 1 }); play("dark", .8); },
+    fx: ({ k, x, y, w }) => fx(k, x, y, w),
+    status: ({ u, ty, fresh }) => { if (fresh && STC[ty] && ty !== "stun") fx(STC[ty], u.x, mid(u), 96); },
+    elem: ({ el, u }) => FE.hit(el, u.x, mid(u), { big: 1, foot: u.h * .5 }),
+    chain: ({ a, b: d }) => { FE.chain([{ x: a.x, y: mid(a) }, { x: d.x, y: mid(d) }], { w: 5 }); play("Bbolt", .6); },
+    cast: ({ u, magic, slot, art }) => { if (magic) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; banner = u.side === "p" ? { text: art.n, who: u.name, t: 0 } : banner; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
+    art: ({ u, slot, art }) => { if (slot !== "burst") EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
+    summon: ({ u }) => fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
+    roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { play("iron", perfect ? 1 : .6); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
+    shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
+    land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else play(u.boss ? "Bpunch" : "swing", .7); if (u.boss) shake = Math.max(shake, 4); },
+    ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
+    down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
+    spawn: ({ u }) => ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }),
+  };
+
+  /* ---------- 小人與敵人 ---------- */
+  function manPose(u) {
+    const A = u.act, f = u.face, loop = (n, s) => Math.floor(T * s) % n;
+    if (b.over === "win" && u.alive) return ["win", 1, loop(4, 6), 1];
+    if (!u.alive) return ["hit", 2, Math.min(3, Math.floor((b.time - u.deadT) / .14)), u.dir];
+    if (u.st.freeze) return ["hit", 1, 0, u.dir];
+    if (u.st.stun || u.st.sleep) return ["hit", 1, loop(4, u.st.sleep ? 2 : 6), u.dir];
+    if (A?.k === "roll") return ["roll", 2, Math.min(3, Math.floor(A.t / A.dur * 4)), u.dir];
+    if (u.z > 0) return ["jump", f, u.vz > 160 ? 1 : u.vz > -160 ? 2 : 3, u.dir];
+    if (A?.k === "atk") return ["atk", A.i === 3 ? 2 : A.i === 2 ? 1 : 0, Math.min(3, Math.floor(A.t / A.dur * 4)), u.dir];
+    if (A?.k === "cast" || A?.k === "ready") return ["chant", f, loop(4, 8), u.dir];
+    if (A?.k === "skill") return ["atk", A.slot === "burst" || u.kind !== "melee" ? 2 : 1, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), u.dir];
+    if (u.hurt > .02) return ["hit", 0, u.hurt > .12 ? 0 : 2, u.dir];
+    if (u.guard) return ["hit", 0, 1, u.dir];
+    if (u.moving) return [u.moving, f, Math.floor(u.walk / (u.moving === "run" ? 17 : 13)) % 4, u.dir];
+    return ["walk", f, 1, u.dir];
+  }
+  function drawMan(u) {
+    const [a, row, col, dir] = manPose(u), i = img(`men/${u.code}_${a}.webp`); if (!ok(i)) return;
+    const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
+    c.save(); c.translate(u.x, u.y - (u.z || 0)); if (dir < 0 && !front) c.scale(-1, 1);
+    c.imageSmoothingEnabled = false;
+    if (u.iv > 0 && u.act?.k !== "roll" && Math.floor(T * 16) % 2) c.globalAlpha = .55;
+    if (!u.alive) c.globalAlpha = .75;
+    if (u.st.evade) c.globalAlpha *= .75;
+    c.drawImage(i, col * 96, row * 96, 96, 96, -48, -91, 96, 96); c.restore();
+  }
+  function drawFoe(u) {
+    if (u.hidden) { c.fillStyle = "#6a4a2a"; c.beginPath(); c.ellipse(u.x, u.y, 18, 8, 0, 0, 7); c.fill(); return; }
+    if (u.foe.dummy) return drawDummy(u);
+    const i = img(`foe/${u.code}.webp`); if (!ok(i)) return;
+    let f = 0; const A = u.act;
+    if (!u.alive) f = 12 + Math.min(3, Math.floor((b.time - u.deadT) / .16));
+    else if (u.down > 0 || u.st.stun || u.st.sleep || u.st.freeze) f = 10 + (u.st.freeze ? 0 : Math.floor(T * 4) % 2);
+    else if (u.hurt > .02) f = 8;
+    else if (A) f = A.k === "nap" ? 10 : A.t < A.wind ? 4 + (A.t > A.wind * .6 ? 1 : 0) : u.code === "goblin" || u.code === "slime" ? 6 : A.t < A.wind + .15 ? 6 : 7;
+    else if (u.moving) f = Math.floor(u.walk / 14) % 4; else f = Math.floor(T * 2.4) % 2;
+    const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - .8) / .6); if (!gone) return;
+    const s = u.h * 1.12 / 112, w = 128 * s, sx = u.dir * (u.foe.left ? -1 : 1), y = u.y - (u.z || 0) - (u.fly && u.alive ? 14 + Math.sin(T * 5 + u.x) * 3 : 0), breath = u.foe.fix || !u.moving ? 1 + Math.sin(T * 3) * .012 : 1;
+    c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
+  }
+  function drawDummy(u) {
+    c.save(); c.translate(u.x, u.y); c.rotate(u.hurt > 0 ? Math.sin(T * 60) * .09 : 0); c.lineJoin = c.lineCap = "round"; c.strokeStyle = "#3a2414"; c.lineWidth = 2.5;
+    const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); c.stroke(); };
+    box(-5, -30, 10, 30, 2, "#8a5a30"); box(-26, -50, 52, 8, 4, "#a06a3a"); box(-13, -56, 26, 32, 8, "#d9b56a"); c.beginPath(); for (const y of [-48, -40, -32]) { c.moveTo(-13, y); c.lineTo(13, y); } c.lineWidth = 2; c.stroke(); c.lineWidth = 2.5;
+    c.fillStyle = "#e4c47c"; c.beginPath(); c.arc(0, -66, 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#c0433a"; c.beginPath(); c.arc(0, -40, 6, 0, 7); c.fill(); c.fillStyle = "#fff3e0"; c.beginPath(); c.arc(0, -40, 2.5, 0, 7); c.fill(); c.restore();
+  }
+  function tele(k) {
+    const p = 1 - Math.max(0, k.t) / k.dur, col = k.side === "e" ? "120,200,255" : k.jump ? "255,190,40" : "255,60,40";
+    c.save(); c.fillStyle = `rgba(${col},.2)`; c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2;
+    if (k.shape === "c") { c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.beginPath(); c.ellipse(k.x, k.y, k.r * p, k.r * p / 1.15, 0, 0, 7); c.fill(); if (k.jump) label("跳", k.x, k.y + 4, "#fff3c0"); }
+    else if (k.shape === "r") { c.translate(k.x, k.y); c.rotate(k.a); c.beginPath(); c.rect(0, -k.wid / 2, k.len, k.wid); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.fillRect(0, -k.wid / 2, k.len * p, k.wid); if (k.jump) { c.translate(Math.min(110, k.len / 2), 0); c.rotate(-k.a); label("跳", 0, 4, "#fff3c0"); } }
+    else if (k.shape === "all") { c.beginPath(); c.rect(0, 0, b.W, b.H); for (const s of k.safe) { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, Math.PI * 2, true); } c.fillStyle = `rgba(120,20,40,${.25 + p * .3})`; c.fill("evenodd"); c.strokeStyle = "#a8ffd0"; c.lineWidth = 3; for (const s of k.safe) { c.fillStyle = `rgba(140,255,200,${.18 + Math.sin(T * 8) * .08})`; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill(); c.stroke(); label("安全", s.x, s.y + 4, "#e8fff2"); } }
+    c.restore();
+  }
+  function label(t, x, y, col, size = 12) { c.font = `700 ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = "rgba(20,12,8,.85)"; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
+  function bars(u) {
+    if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
+    const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
+    if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
+    if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
+    if (u.man) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
+    tags(u, u.x, y - (u.man ? 14 : 3));
+  }
+  function tags(u, x, y) { const L = Object.keys(u.st).filter((k) => TAG[k]).slice(0, 6); L.forEach((k, i) => { const X = x + (i - (L.length - 1) / 2) * 12; c.fillStyle = TAG[k][1]; c.beginPath(); c.roundRect(X - 5.5, y - 11, 11, 11, 2.5); c.fill(); c.fillStyle = "#24160c"; c.font = '700 9px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(TAG[k][0], X, y - 2.4); }); }
+
+  /* ---------- 一格畫面 ---------- */
+  function camera(dt) {
+    const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me, boss = b.units.find((u) => u.boss && u.alive);
+    // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
+    cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.w = vw / cam.z; cam.h = vh / cam.z;
+    const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - 24, fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
+    // 直拿手機時地圖往上放，下面留給按鈕
+    const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; cam.x += (X - cam.x) * k; cam.y += (Y - cam.y) * k;
+  }
+  function draw(dt) {
+    T += dt; camera(dt);
+    const m = img(`map/sc_${b.map}.webp`), W = cv.width, H = cv.height;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#0e1410"; c.fillRect(0, 0, W, H);
+    if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
+    const z = cam.z * dpr, q = still ? 0 : shake; shake = Math.max(0, shake - dt * 22);
+    c.setTransform(z, 0, 0, z, (-cam.x + (Math.random() - .5) * q) * z, (-cam.y + (Math.random() - .5) * q) * z);
+    if (ok(m)) c.drawImage(m, 0, 0, b.W, b.H);
+    for (const k of b.zones) { c.fillStyle = `rgba(150,90,190,${.18 + .1 * Math.sin(T * 4)})`; c.strokeStyle = "rgba(200,140,240,.8)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); }
+    b.tele.forEach(tele);
+    rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
+    sheets.forEach((s) => (s.t += dt));
+    const U = b.units.slice().sort((p, q) => p.y - q.y);
+    c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
+    if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
+    for (const u of U) { u.man ? drawMan(u) : drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
+    for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
+    rings.forEach((r) => { if (!r.ground) drawRing(r); }); rings = rings.filter((r) => r.t < r.dur);
+    for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h] = META[s.k], f = Math.min(15, Math.floor(s.t / s.dur * 16)), H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
+    sheets = sheets.filter((s) => s.t < s.dur);
+    FE.step(dt); FE.draw(c);
+    U.forEach(bars);
+    for (const t of texts) { t.t += dt; const a = t.t > .7 ? 1 - (t.t - .7) / .35 : 1; c.globalAlpha = Math.max(0, a); label(t.text, t.x, t.y - 26 * Math.min(1, t.t * 2.2), t.color, (t.big ? 15 : 11) * (t.t < .08 ? 1.35 : 1)); } c.globalAlpha = 1; texts = texts.filter((t) => t.t < 1.05);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (flash > 0 && !still) { c.fillStyle = `rgba(255,250,225,${flash * .4})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); } flash = Math.max(0, flash - dt * 2.4);
+    if (banner) { banner.t += dt; const vw = cv.clientWidth, vh = cv.clientHeight, a = Math.min(1, banner.t * 6, (1.5 - banner.t) * 4), y = vh * (vh > vw ? .2 : .27), s = Math.min(46, vw * .075); if (a <= 0) banner = null; else { c.globalAlpha = a; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, "transparent"); g.addColorStop(.5, banner.foe ? "rgba(90,10,30,.85)" : "rgba(20,24,44,.8)"); g.addColorStop(1, "transparent"); c.fillStyle = g; c.fillRect(0, y - s * 1.15, vw, s * (banner.note ? 2.6 : 2)); c.textAlign = "center"; c.fillStyle = "#e8d8b0"; c.font = `600 ${s * .36}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.who, vw / 2, y - s * .55); c.fillStyle = banner.foe ? "#ffc0b0" : "#ffe9a8"; c.font = `700 ${s}px "LXGW WenKai TC","Noto Serif TC",serif`; c.fillText(banner.text, vw / 2, y + s * .42); if (banner.note) { c.fillStyle = "#b8ffd8"; c.font = `700 ${s * .5}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.note, vw / 2, y + s * 1.12); } c.globalAlpha = 1; } }
+  }
+  function drawRing(r) {
+    const p = Math.min(1, r.t / r.dur); c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
+    if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = 6 - i * 2; c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }
+    else if (r.spark) { c.translate(r.x, r.y); for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(r.r * p * .7, 0); c.lineTo(r.r * (.35 + p * .7), 0); c.stroke(); } }
+    else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
+    c.restore();
+  }
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; FE.clear(); }, get cam() { return cam; } };
+}

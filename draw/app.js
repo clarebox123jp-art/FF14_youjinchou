@@ -1,0 +1,358 @@
+/* 你畫我猜的畫面與流程。規則計算在 game.js、畫板在 board.js、小人場景在 scene.js、連線在 net.js、題庫在 words.js。 */
+import { openNet, DEMO, TS, denied } from "./net.js";
+import { BANKS } from "./words.js";
+import * as G from "./game.js";
+import { Board, pen } from "./board.js";
+import { Scene, LAY } from "./scene.js";
+import { checkName, waitText } from "../calendar/member.js";
+
+const $ = (id) => document.getElementById(id);
+const h = (tag, p = {}, ...kids) => { const { data, ...rest } = p, e = Object.assign(document.createElement(tag), rest); for (const k in data) e.setAttribute(k, data[k]); e.append(...kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false)); return e; };
+const btn = (t, f, c = "") => h("button", { type: "button", className: "cal-b " + c, onclick: f }, t);
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 3200); };
+const fail = (t) => Object.assign(new Error(t), { show: t });
+const work = async (b, msg, f) => { b.disabled = true; msg.textContent = ""; try { await f(); } catch (e) { if (!e.show) console.error(e); msg.textContent = e.show || "沒有成功，請檢查網路後再試一次。"; } finally { b.disabled = false; } };
+const field = (label, el, hint) => h("label", { className: "cal-f" }, h("span", {}, label), el, hint && h("small", {}, hint));
+const dlg = $("dlg");
+function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); if (!dlg.open) dlg.showModal(); }
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+
+let net, user = null, netErr = null, lobby = null, R = null;     // R：目前所在的房間
+const want = () => (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+const url = (rid) => { const u = new URL(location.href); rid ? u.searchParams.set("room", rid) : u.searchParams.delete("room"); u.hash = ""; return u; };
+
+/* ---- 音效：用瀏覽器合成，不載檔案 ---- */
+let ac = null, sound = store("yjcDrawSnd") !== "0";
+function beep(...notes) {
+  if (!sound) return; try { ac ||= new AudioContext(); if (ac.state === "suspended") ac.resume(); } catch { return; }
+  notes.forEach(([f, t, d = .12, v = .07, type = "triangle"]) => { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.0008, s + d); o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d); });
+}
+const SND = { ok: () => beep([784, 0], [1047, .09], [1319, .18, .22]), other: () => beep([660, 0, .1, .05], [880, .08, .14, .05]), tick: () => beep([990, 0, .05, .04, "square"]), start: () => beep([523, 0], [659, .1], [784, .2, .2]), show: () => beep([587, 0, .16], [440, .14, .24]), end: () => beep([523, 0], [659, .12], [784, .24], [1047, .36, .5]) };
+const sndLabel = () => { $("sndBtn").textContent = sound ? "音效：開" : "音效：關"; };
+$("sndBtn").onclick = () => { sound = !sound; store("yjcDrawSnd", sound ? "1" : "0"); sndLabel(); if (sound) SND.other(); }; sndLabel();
+
+/* ---- 會員登記（和行事曆共用） ---- */
+let warned = "";
+const waiting = () => openDlg("等管理者放行", waitText(net.wait).map((t) => h("p", {}, t)), h("div", { className: "cal-bs" }, btn("改用別的 ID 登記", () => join(null, true))));
+function join(then, again) {
+  if (net?.wait && !again) return waiting();
+  const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", maxLength: 24, value: store("yjcCalName") || "" }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, "登記");
+  openDlg("會員登記", h("p", {}, DEMO ? "試玩版：填一個角色名稱就能玩，通行碼隨便打。填會員的遊戲 ID 會出現他的小人。" : "輸入公會通行碼和你的角色名稱，就能帶著自己的小人進教室。在行事曆或投票專區登記過的裝置不用再登記。通行碼請問管理者。"),
+    h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
+      const n = name.value.trim(); if ((!DEMO && !code.value.trim()) || !n) throw fail("通行碼和角色名稱都要填。");
+      const r = !DEMO && n !== warned && await checkName(n).catch(() => null); if (r) { warned = r.full ? "" : n; if (r.full) name.value = r.full; throw fail(r.text); }
+      try { await net.join(code.value.trim(), n); } catch (x) { if (denied(x)) x.show = "通行碼不正確，請再確認一次。"; throw x; }
+      if (!DEMO) store("yjcCalName", n); if (net.wait) return waiting(); dlg.close(); then?.();
+    }); } }, !DEMO && field("公會通行碼", code), field("角色名稱", name), msg, h("div", { className: "cal-bs" }, b)));
+}
+const ready = (f) => user ? f() : netErr ? toast(netErr.gate ? "遊戲室還沒開通，請管理者先登入一次。" : "連不上遊戲室，請稍後再試。") : join(() => { let n = 0; const t = setInterval(() => { if (user || ++n > 40) { clearInterval(t); user ? f() : toast("連不上遊戲室，請稍後再試。"); } }, 150); });
+
+/* ---- 大廳 ---- */
+const PH = { wait: "等人中", pick: "遊戲中", draw: "遊戲中", show: "遊戲中", end: "結算中" };
+let offLobby = null;
+function watchLobby() {
+  offLobby?.(); offLobby = null; if (!user) return;
+  offLobby = net.on("lobby", (v) => { lobby = v || {}; for (const [id, r] of Object.entries(lobby)) if (net.now() - r.at > 11 * 6e4) net.update({ [`rooms/${id}`]: null }).then(() => net.set(`lobby/${id}`, null)).catch(() => {}); drawLobby(); }, () => { lobby = {}; drawLobby(); });
+}
+function drawLobby() {
+  $("whoBtn").textContent = user ? `${user.name}` : net?.wait ? `${net.wait.name}（等放行）` : "會員登記";
+  const list = Object.entries(lobby || {}).filter(([, r]) => net.now() - r.at < 15e4 && r.n > 0).sort((a, b) => b[1].at - a[1].at);
+  if (net && !DEMO && !user?.admin && (netErr?.gate || new URLSearchParams(location.search).has("gm"))) return $("rooms").replaceChildren(h("div", { className: "dg-none" }, h("p", {}, netErr?.gate ? "遊戲室還沒開通，請管理者登入一次就能開始玩。" : "管理者登入一次，遊戲室就會開通。"), btn("管理者登入", (e) => { e.target.disabled = true; net.gmLogin().then(() => toast("遊戲室開通了。")).catch((x) => { console.error(x); e.target.disabled = false; toast(x.show || "沒有登入成功，請再試一次。"); }); }, "main")));
+  $("rooms").replaceChildren(...(list.length ? list.map(([id, r]) => h("button", { type: "button", className: "dg-room", disabled: r.n >= r.max, onclick: () => ready(() => enter(id)) },
+    h("b", {}, r.title), h("span", {}, `${r.host} 開的教室`), h("span", { className: "dg-n" }, `${r.n}／${r.max} 人`), h("em", { className: r.ph === "wait" ? "" : "on" }, r.n >= r.max ? "客滿" : r.ph === "wait" || r.ph === "end" ? PH[r.ph] : `第 ${r.q}／${r.total} 題，可以中途加入`), h("small", {}, `每題 ${r.secs} 秒，共 ${r.total} 題。題庫：${r.banks}`)))
+    : [h("p", { className: "dg-none" }, !net ? "連線中…" : !user ? "登記後就能看到正在玩的教室。" : lobby ? "現在沒有人開教室。開一間，把連結貼到 Discord 約大家來玩。" : "讀取中…")]));
+}
+$("whoBtn").onclick = () => user ? openDlg("我的登記", h("p", {}, `你在這台裝置的名字是「${user.name}」。`), h("p", { className: "cal-hint" }, DEMO ? "試玩版換名字：關掉分頁重開就可以。" : "要改名字，請到公會活動行事曆點右上角自己的名字。")) : join();
+$("newBtn").onclick = () => ready(() => settings(null));
+
+/* ---- 開房與房間設定（同一張表單） ---- */
+function settings(cur, own = "") {
+  let saved = {}; try { saved = JSON.parse(store("yjcDrawSet")) || {}; } catch { }
+  const s = { ...G.DEFAULTS, ...(cur || saved) }; if (!cur) { s.title = `${user.name}的繪畫課`.slice(0, 24); own = saved.own || ""; }
+  const title = h("input", { type: "text", maxLength: 24, value: s.title }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, cur ? "儲存設定" : "開房間");
+  const range = (min, max, step, v, unit) => { const o = h("output", {}, `${v} ${unit}`), i = h("input", { type: "range", min, max, step, value: v, oninput: () => { o.textContent = `${i.value} ${unit}`; note(); } }); return { i, el: h("span", { className: "dg-range" }, i, o) }; };
+  const about = h("small", {}), note = () => { const m = total.i.value * (+secs.i.value + 14) / 60; about.textContent = `全部畫滿時間大約 ${Math.round(m)} 分鐘；大家都猜中就提早換下一題。`; };
+  const secs = range(...G.SECS, 5, s.secs, "秒"), total = range(...G.TOTAL, 1, s.total, "題"), max = range(2, G.SEATS, 1, s.max, "人"); note();
+  const hint = h("input", { type: "checkbox", checked: s.hint }), text = h("textarea", { rows: 3, maxLength: 2500, value: own, placeholder: "例：會長的翅膀、公會溫泉、九宮幻卡" }), ownBox = field("自訂題目", text, "用空白、逗號或換行分開，每題最多 20 字。");
+  const picks = [...BANKS.map((x) => [x.id, x.name, `${x.words.length} 題`, x.note]), ["own", "自訂題庫", "自己打", "只有房主和輪到的畫家看得到"]].map(([id, n, c, d]) => { const i = h("input", { type: "checkbox", value: id, checked: s.banks.includes(id), onchange: () => { ownBox.hidden = !picks.at(-1).i.checked; } }); return { i, el: h("label", { title: d }, i, h("b", {}, n), h("small", {}, c)) }; });
+  ownBox.hidden = !s.banks.includes("own");
+  openDlg(cur ? "房間設定" : "開房間", h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
+    const banks = picks.filter((p) => p.i.checked).map((p) => p.i.value), v = { title: title.value.trim() || s.title, secs: +secs.i.value, total: +total.i.value, max: +max.i.value, hint: hint.checked, banks };
+    if (!banks.length) throw fail("至少選一個題庫。");
+    if (banks.includes("own") && !G.ownWords(text.value).length) throw fail("選了自訂題庫，請至少填一題。");
+    if (G.pickWords(v, text.value, [], 3).length < 3) throw fail("題目至少要有三題，請多填幾題或加選其他題庫。");
+    if (cur && G.order(R?.players).length > v.max) throw fail("人數上限不能比房裡的人少。");
+    store("yjcDrawSet", JSON.stringify({ ...v, own: text.value })); const o = banks.includes("own") ? text.value : null;
+    if (cur) await net.update({ [`rooms/${R.id}/set`]: v, [`rooms/${R.id}/own`]: o }); else await create(v, o);
+    dlg.close();
+  }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el)), about, field("人數上限", max.el),
+    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), ownBox, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), msg, h("div", { className: "cal-bs" }, b)));
+}
+const lobbyRow = (r) => { const p = G.order(r.players).filter((x) => x.on); return { title: r.set.title, host: r.players[r.host]?.name || "", n: p.length, max: r.set.max, ph: r.state.ph, q: r.state.n || 0, total: r.set.total, secs: r.set.secs, banks: r.set.banks.map(G.bankName).join("、").slice(0, 120), at: TS }; };
+async function create(set, own) {
+  const id = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join(""), me = { name: user.name, at: net.now(), on: true };
+  const r = { host: user.uid, set, players: { [user.uid]: me }, state: { ph: "wait", n: 0 } }; if (own) r.own = own;
+  await net.set(`rooms/${id}`, r); await net.set(`lobby/${id}`, lobbyRow(r)); await enter(id);
+}
+
+/* ---- 進出房間 ---- */
+const scene = new Scene($("men"), $("tags")), board = new Board($("cv"));
+const tool = { k: "l", c: "2c2620", w: 5, on: () => drawing() };
+let mine = new Set();
+const hand = pen(board, $("over"), tool, (op) => { const k = net.id(), r = R; mine.add(k); net.set(`rooms/${r.id}/ink/${r.state.n}/${k}`, op).catch((e) => { console.error(e); }); });
+async function enter(id) {
+  const p = `rooms/${id}`; let set, players, kicked;
+  try { [set, players, kicked] = await Promise.all([net.get(p + "/set"), net.get(p + "/players"), net.get(`${p}/kicked/${user.uid}`)]); } catch (e) { console.error(e); return toast("進不了這間教室，請再試一次。"); }
+  if (!set || !players) { history.replaceState(null, "", url()); return toast("這間教室已經關了。"); }
+  if (kicked) return toast("房主把你請出這間教室了。");
+  if (!players[user.uid] && G.order(players).filter((x) => x.on).length >= set.max) return toast("這間教室客滿了。");
+  const mePath = `${p}/players/${user.uid}`, me = { name: user.name, at: players[user.uid]?.at || net.now(), on: true };
+  R = { id, set, players, state: { ph: "wait", n: 0 }, host: null, turns: {}, words: {}, chat: [], pos: {}, offs: [], said: new Set(), ink: {}, t0: net.now(), inN: 0 }; const r = R;
+  const on = (k, f) => r.offs.push(net.on(`${p}/${k}`, (v) => { if (R === r) f(v); }, (e) => { console.error(k, e); }));
+  await net.set(mePath, me);
+  offLobby?.(); offLobby = null; $("lobby").hidden = true; $("room").hidden = false; document.body.classList.add("in-room"); $("aud").append(...document.querySelectorAll(".vol-wrap, #audioBtn")); history.replaceState(null, "", url(id)); $("chat").replaceChildren(); scrollTo(0, 0); fit();
+  r.offs.push(net.onLink((up) => { if (R !== r) return; if (!up) return $("room").classList.add("cut"); $("room").classList.remove("cut"); net.bye(mePath + "/on", false); if (r.linked) net.set(mePath, me).catch(() => {}); r.linked = true; }));
+  on("set", (v) => { if (v) { r.set = { ...G.DEFAULTS, ...v }; draw(); } });
+  on("host", (v) => { if (r.host && v && v !== r.host) line("sys", v === user.uid ? "你現在是房主。" : `${r.players[v]?.name || ""}現在是房主。`); r.host = v; draw(); });
+  on("players", (v) => {
+    if (!v || !v[user.uid]) return out(v ? "房主把你請出教室了。" : "教室已經關閉。");
+    const was = r.players; r.players = v; if (r.seen) for (const u in v) { if (v[u].on && !was[u]?.on && u !== user.uid) line("sys", `${v[u].name}走進教室。`); if (!v[u].on && was[u]?.on) line("sys", `${v[u].name}離開了。`); }
+    r.seen = true; draw(); shareRow();
+  });
+  on("state", (v) => { if (v) phase(v); });
+  on("turns", (v) => { const was = r.turns; r.turns = v || {}; solved(was); draw(); });
+  on("pos", (v) => { r.pos = v || {}; men(); });
+  on("fx", (v) => { for (const [u, x] of Object.entries(v || {})) { const k = u + x.at; if (x.at > r.t0 && !r.said.has(k)) { r.said.add(k); if (u !== user.uid || r.echo !== x.e) act(u, x.e); r.echo = null; } } });
+  on("near/" + user.uid, (v) => { if (v > r.t0 - 2000 && r.near !== v) { r.near = v; if (r.state.ph === "draw" && !iGot()) { line("hot", "很接近了，再想想看！"); scene.say(user.uid, "差一點！", "hot"); } } });
+  r.offs.push(net.onAdd(p + "/chat", 40, (k, v) => { if (R === r) heard(v); }));
+  for (const t of [sweep, row60]) r.offs.push(((i) => () => clearInterval(i))(setInterval(() => R === r && t(), t === sweep ? 250 : 6e4)));
+  if (DEMO) import("./bots.js").then((m) => R === r && r.offs.push(m.bots(net, r, G)));
+}
+function out(why) {
+  const r = R; if (!r) return; R = null; r.offs.forEach((f) => f?.()); net.stay(`rooms/${r.id}/players/${user.uid}/on`); hand.stop(); if (dlg.open) dlg.close();
+  $("room").hidden = true; $("lobby").hidden = false; document.body.classList.remove("in-room"); document.body.append(...$("aud").children); history.replaceState(null, "", url()); scene.set([], false); watchLobby(); if (why) toast(why);
+}
+async function leave() {
+  const r = R, p = `rooms/${r.id}`, others = G.order(r.players).filter((x) => x.on && x.uid !== user.uid && !x.bot), host = r.host === user.uid; out();
+  try {
+    if (host && !others.length) { await net.set(`lobby/${r.id}`, null); await net.set(p, null); return; }
+    if (r.state.ph !== "wait" && r.state.by === user.uid && ["pick", "draw"].includes(r.state.ph)) await net.set(p + "/state", { ...r.state, ph: "show", ends: net.now() + 4000 }).catch(() => {});
+    if (host) await net.set(p + "/host", others[0].uid);
+    await (r.state.ph === "wait" ? net.set(`${p}/players/${user.uid}`, null) : net.set(`${p}/players/${user.uid}/on`, false));
+  } catch (e) { console.error(e); }
+}
+let sureLeave = 0;
+$("leaveBtn").onclick = () => { if (R && !["wait", "end"].includes(R.state.ph) && Date.now() - sureLeave > 4000) { sureLeave = Date.now(); return toast("遊戲還在進行，再按一次就離開。"); } leave(); };
+$("inviteBtn").onclick = async () => { const t = `來玩你畫我猜！教室「${R.set.title}」：${url(R.id)}`; try { await navigator.clipboard.writeText(t); toast("邀請連結已複製，可以貼到 Discord。"); } catch { openDlg("邀請連結", h("input", { className: "cal-copy", readOnly: true, value: t, onfocus: (e) => e.target.select() })); } };
+
+/* ---- 狀態推進：房主負責，畫家可以提早；都沒動作時其他人接手 ---- */
+const isHost = () => R?.host === user.uid, isBy = () => R?.state.by === user.uid, drawing = () => R?.state.ph === "draw" && isBy() && left() > 0;
+const left = () => (R.state.ends || 0) - net.now(), iGot = () => !!R.turns[R.state.n]?.ok?.[user.uid];
+const guessers = () => G.order(R.players).filter((p) => p.on && p.uid !== R.state.by);
+let moving = 0;
+async function move(f) {     // 用交易推進，同一個階段只會成功一次
+  if (Date.now() - moving < 900) return; moving = Date.now(); const { ph, n } = R.state;
+  try { await net.swap(`rooms/${R.id}/state`, (s) => s.ph === ph && (s.n || 0) === (n || 0) ? f(s) : undefined); } catch (e) { if (!denied(e)) console.error(e); }
+}
+const nextTurn = (s) => {
+  const log = [...(s.log || [])], total = s.total || R.set.total, by = G.nextBy(R.players, log), on = G.order(R.players).filter((p) => p.on);
+  if ((s.n || 0) >= total || on.length < 2 || !by) return { ...s, ph: "end", ends: net.now() };
+  return { ph: "pick", n: (s.n || 0) + 1, by, total, log: [...log, by], ends: net.now() + G.PICK * 1000 };
+};
+const toShow = (s) => ({ ...s, ph: "show", ends: net.now() + G.SHOW * 1000 });
+function sweep() {
+  const s = R.state, now = net.now(), l = left(); clock();
+  if (!R.players[R.host]?.on && R.host) {     // 房主斷線 8 秒後，由最早進來的人接手
+    R.lost ||= now; if (now - R.lost > 8000 && G.order(R.players).find((p) => p.on)?.uid === user.uid) { R.lost = now; net.set(`rooms/${R.id}/host`, user.uid).catch(() => {}); }
+  } else R.lost = 0;
+  if (isHost() && s.ph === "wait") for (const p of G.order(R.players)) if (!p.on) { R.gone ||= {}; R.gone[p.uid] ||= now; if (now - R.gone[p.uid] > 20000) net.set(`rooms/${R.id}/players/${p.uid}`, null).catch(() => {}); } else if (R.gone) delete R.gone[p.uid];
+  const lead = isHost(), late = lead ? 0 : 3000 + (G.order(R.players).findIndex((p) => p.uid === user.uid) + 1) * 500;
+  if (s.ph === "pick") {
+    if (isBy() && l < 300 && R.opts && !R.chosen) choose(R.opts[0]);
+    else if (l < -(late || 2500) || (lead && !R.players[s.by]?.on && l < G.PICK * 1000 - 3000)) move((x) => ({ ...x, ph: "show", ends: net.now() + 3000 }));
+  }
+  if (s.ph === "draw") {
+    const all = guessers().length && guessers().every((p) => R.turns[s.n]?.ok?.[p.uid]);
+    if (l < -late || ((lead || isBy()) && all)) move(toShow); else if (lead && !R.players[s.by]?.on) { R.byGone ||= now; if (now - R.byGone > 6000) move(toShow); } else R.byGone = 0;
+    if (isBy() && R.hints) for (const x of R.hints) if (!x.done && now > s.start + (s.ends - s.start) * x.at) { x.done = true; net.set(`rooms/${R.id}/turns/${s.n}/hint/i${x.i}`, [...R.words[s.n].w][x.i]).catch(() => {}); }
+  }
+  if (s.ph === "show" && l < -late) move(nextTurn);
+}
+const shareRow = () => { if (R && isHost() && R.state && R.players[user.uid]) { clearTimeout(shareRow.t); const r = R; shareRow.t = setTimeout(() => R === r && net.set(`lobby/${r.id}`, lobbyRow(r)).catch((e) => console.error(e)), 250); } };
+const row60 = () => shareRow();
+
+async function start() {
+  if (G.order(R.players).filter((p) => p.on).length < 2) return toast("至少要兩個人才能開始。");
+  const p = `rooms/${R.id}`; if (R.state.ph === "end") await again();
+  await net.set(p + "/state", nextTurn({ ph: "wait", n: 0, total: R.set.total })).catch((e) => { console.error(e); toast("沒有開始成功，請再按一次。"); });
+}
+async function again() {
+  const p = `rooms/${R.id}`; await net.update({ [p + "/turns"]: null, [p + "/ink"]: null, [p + "/secret"]: null, [p + "/proof"]: null, [p + "/state"]: { ph: "wait", n: 0 } });
+}
+/* 畫家選好題目：答案寫進只有畫家讀得到的地方，其他人只拿到字數和類別 */
+async function choose(x) {
+  if (R.chosen) return; R.chosen = true; const p = `rooms/${R.id}`, s = R.state, now = net.now(), n = s.n; R.words[n] = { w: x.w, c: x.c }; R.hints = R.set.hint ? G.hintPlan(x.w) : [];
+  try { await net.update({ [`${p}/secret/${n}`]: { w: x.w, c: x.c, a: G.answers(x) }, [`${p}/turns/${n}/info`]: { mask: G.mask(x.w), cat: x.c, by: user.uid }, [`${p}/state`]: { ...s, ph: "draw", start: now, ends: now + R.set.secs * 1000 } }); }
+  catch (e) { console.error(e); R.chosen = false; if (R?.state.ph === "pick") toast("沒有選成功，請再按一次。"); }
+}
+
+/* ---- 階段切換 ---- */
+function phase(s) {
+  const r = R, was = r.state, fresh = s.ph !== was.ph || s.n !== was.n; r.state = s; if (!fresh && r.drawn) return draw(); r.drawn = true; r.warn = 11;
+  if (s.n !== was.n || !r.inkOf) {
+    r.inkOf?.(); hand.stop(); board.reset(); mine = new Set(); r.opts = null; r.chosen = false; r.hints = null; $("gIn").value = "";
+    let q = [], all = [];     // 一次收到很多筆（中途加入）時一起畫，比較快
+    r.inkOf = s.n ? net.onAdd(`rooms/${r.id}/ink/${s.n}`, 0, (k, op) => { all.push(op); r.ink[s.n] = all; if (mine.has(k)) return; if (!q.length) setTimeout(() => { if (R === r && r.state.n === s.n) { if (q.length > 40) board.load(all.slice()); else q.forEach((o) => board.add(o)); } q = []; }, 0); q.push(op); }) : () => {};
+    if (r.offs.ink === undefined) { r.offs.push(() => r.inkOf?.()); r.offs.ink = 1; }
+  }
+  if (s.ph === "wait" && was.ph !== "wait") { r.turns = {}; r.words = {}; r.ink = {}; }
+  if (s.ph === "pick") { r.used = Object.values(r.words).map((x) => x.w); if (isBy()) { offer(); SND.start(); } line("sys", `第 ${s.n} 題，輪到${r.players[s.by]?.name || "？"}作畫。`); }
+  if (s.ph === "draw") { if (isBy() && !r.words[s.n]) net.get(`rooms/${r.id}/secret/${s.n}`).then((v) => { if (v) { r.words[s.n] = v; draw(); } }).catch(() => {}); if (!isBy()) { SND.start(); if (matchMedia("(pointer: fine)").matches) $("gIn").focus({ preventScroll: true }); } }
+  if (["show", "end"].includes(s.ph)) reveal(s);
+  if (s.ph === "end") SND.end();
+  draw(); shareRow();
+}
+async function offer() {
+  const r = R, n = r.state.n; for (let i = 1; i < n; i++) if (!r.words[i]) await net.get(`rooms/${r.id}/secret/${i}`).then((v) => { if (v) r.words[i] = v; }).catch(() => {});
+  const own = r.set.banks.includes("own") ? await net.get(`rooms/${r.id}/own`).catch(() => "") : ""; if (R !== r || r.state.n !== n || r.state.ph !== "pick") return;
+  r.opts = G.pickWords(r.set, own, Object.values(r.words).map((x) => x.w)); draw();
+}
+async function reveal(s) {
+  const r = R, all = s.ph === "end" ? Array.from({ length: s.n }, (_, i) => i + 1) : [s.n];
+  for (const n of all) if (!r.words[n]) { const v = await net.get(`rooms/${r.id}/secret/${n}`).catch(() => null); if (v) r.words[n] = v; }
+  if (s.ph === "end") for (const n of all) if (!r.ink[n]) r.ink[n] = Object.entries(await net.get(`rooms/${r.id}/ink/${n}`).catch(() => null) || {}).sort((a, b) => a[0] < b[0] ? -1 : 1).map((x) => x[1]);
+  if (R !== r) return; if (s.ph === "show") { SND.show(); line("sys", r.words[s.n] ? `答案是「${r.words[s.n].w}」。` : "畫家沒有選題目，這題跳過。"); } draw();
+}
+function solved(was) {
+  const n = R.state.n, a = was[n]?.ok || {}, b = R.turns[n]?.ok || {}; if (R.state.ph !== "draw") return;
+  for (const u in b) if (!a[u]) { const nm = R.players[u]?.name || ""; line("ok", u === user.uid ? `你猜中了，得 ${G.turnScore(R.turns[n], "-")[u]} 分！` : `${nm}猜中了！`); scene.hop(u); scene.say(u, "猜中了！", "ok"); u === user.uid ? SND.ok() : SND.other(); }
+}
+
+/* ---- 聊天與猜題 ---- */
+function line(cls, text, who) { const c = $("chat"), end = c.scrollHeight - c.scrollTop - c.clientHeight < 60; c.append(h("p", { className: cls }, who && h("b", {}, who), text)); while (c.children.length > 120) c.firstChild.remove(); if (end) c.scrollTop = c.scrollHeight; }
+function heard(m) {
+  const who = R.players[m.u]?.name || "已離開的人", s = R.state;
+  if (m.k === "a" && s.ph === "draw" && !iGot() && !isBy()) return;     // 已猜中的人聊天，還在猜的人看不到
+  line(m.k === "a" ? "aside" : "", m.t, who); if (m.at > R.t0) scene.say(m.u, m.t);
+  if (m.k === "g" && s.ph === "draw" && isBy() && R.words[s.n] && m.at > (s.start || 0) && G.near(m.t, R.words[s.n].w)) net.set(`rooms/${R.id}/near/${m.u}`, TS).catch(() => {});
+}
+let sending = false;
+$("guess").onsubmit = async (e) => {
+  e.preventDefault(); const t = $("gIn").value.trim(); if (!t || sending || !R) return; const r = R, s = r.state, p = `rooms/${r.id}`, k = G.norm(t);
+  if (s.ph === "draw" && isBy()) return; sending = true; $("gIn").value = "";
+  try {
+    if (s.ph === "draw" && !iGot() && k && await net.solve(r.id, s.n, user.uid, k)) return;
+    const kind = R?.state.ph !== "draw" ? "s" : iGot() ? "a" : "g";
+    await net.push(p + "/chat", { u: user.uid, t: t.slice(0, 60), k: kind, at: TS });
+  } catch (x) { if (denied(x) && r.state.ph === "draw") toast("答案就藏在你這句話裡，只打答案就好。"); else { console.error(x); $("gIn").value = t; toast("沒有送出，請再試一次。"); } }
+  finally { sending = false; }
+};
+const EMO = ["哈哈哈", "好像喔！", "看不懂…", "神作！", "？？？", "快一點", "拍拍手", "跳一下"];
+const act = (u, e) => { if (e === "跳一下") scene.hop(u); else { scene.say(u, e, "emo"); if (e === "神作！" || e === "拍拍手") scene.hop(u); } };
+let lastEmo = 0;
+$("emos").append(...EMO.map((e) => h("button", { type: "button", onclick: () => { if (!R || Date.now() - lastEmo < 700) return; lastEmo = Date.now(); R.echo = e; act(user.uid, e); net.set(`rooms/${R.id}/fx/${user.uid}`, { e, at: TS }).catch(() => {}); } }, e)));
+
+/* ---- 走路：開課前和下課後可以在教室裡走動（點地板、方向鍵或 WASD） ---- */
+const roam = () => R && ["wait", "end"].includes(R.state.ph);
+let sentPos = 0, posT = 0;
+function walkTo(x, y) {
+  const m = scene.men.get(user.uid); if (!m || !roam()) return; const v = { x: +x.toFixed(3), y: +y.toFixed(3) }; R.pos = { ...R.pos, [user.uid]: v }; men(); clearTimeout(posT);
+  const r = R, go = () => { sentPos = Date.now(); if (R === r) net.set(`rooms/${r.id}/pos/${user.uid}`, r.pos[user.uid]).catch(() => {}); }; posT = setTimeout(go, Math.max(0, 260 - (Date.now() - sentPos)));
+}
+$("stage").onclick = (e) => { if (!roam() || e.target.closest("#paper")) return; const b = $("stage").getBoundingClientRect(); walkTo(...scene.unspot((e.clientX - b.left) / b.width * scene.L.w, (e.clientY - b.top) / b.height * scene.L.h)); };
+const held = new Set(), KEY = { ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r", ArrowUp: "u", w: "u", ArrowDown: "d", s: "d" }; let stepT = 0;
+addEventListener("keydown", (e) => {
+  const k = KEY[e.key] || KEY[e.key.toLowerCase?.()]; if (!R || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || dlg.open) return;
+  if (e.key.toLowerCase() === "z" && drawing()) return hand.undo(); if (!roam()) return; if (e.key === " " && e.target === document.body) { e.preventDefault(); $("emos").lastChild.click(); }
+  if (!k) return; e.preventDefault(); held.add(k); stepT ||= setInterval(step, 60); step();
+});
+addEventListener("keyup", (e) => { const k = KEY[e.key] || KEY[e.key.toLowerCase?.()]; if (k) held.delete(k); if (!held.size) { clearInterval(stepT); stepT = 0; } });
+addEventListener("blur", () => { held.clear(); clearInterval(stepT); stepT = 0; });
+function step() { const m = R && scene.men.get(user.uid); if (!m || !roam()) return; const v = 14; walkTo(...scene.unspot(m.x + (held.has("r") - held.has("l")) * v, m.y + (held.has("d") - held.has("u")) * v)); }
+
+/* ---- 畫面 ---- */
+function fit() { const tall = matchMedia("(max-width: 44em)").matches; scene.layout(tall ? "tall" : "wide"); const s = $("stage"), L = LAY[tall ? "tall" : "wide"], [x, y, w, hh] = L.board; s.className = "dg-stage " + (tall ? "tall" : "wide"); Object.assign($("paper").style, { left: x / L.w * 100 + "%", top: y / L.h * 100 + "%", width: w / L.w * 100 + "%", height: hh / L.h * 100 + "%" }); const b = s.getBoundingClientRect(); s.style.setProperty("--sw", b.width + "px"); s.style.setProperty("--sh", b.height + "px"); if (R) men(); }
+new ResizeObserver(fit).observe($("stage")); addEventListener("resize", fit);
+function men() {
+  const s = R.state, sit = !roam(), ok = R.turns[s.n]?.ok || {}, list = G.order(R.players).filter((p) => p.on || !["wait"].includes(s.ph)).slice(0, G.SEATS), sum = G.scores(R.turns, s.log);
+  scene.set(list.map((p, i) => ({ uid: p.uid, name: p.name, seat: i, on: p.on, pos: R.pos[p.uid], stage: sit && p.uid === s.by && s.ph !== "show", label: sit || s.ph === "end" ? `${p.name} ${sum[p.uid] || 0}` : p.name, cls: (p.uid === user.uid ? "me " : "") + (sit && ok[p.uid] ? "got " : "") + (sit && p.uid === s.by ? "by" : "") })), sit);
+}
+function clock() {
+  const s = R.state, run = s.ph === "draw" || s.ph === "pick", l = Math.max(0, Math.ceil(left() / 1000)), all = s.ph === "draw" ? s.ends - s.start : G.PICK * 1000;
+  $("rSec").textContent = run ? `${l} 秒` : ""; $("rSec").classList.toggle("hot", run && l <= 10); $("rBar").firstChild.style.transform = `scaleX(${run ? Math.max(0, Math.min(1, left() / all)) : 0})`;
+  if (s.ph === "draw" && l <= 10 && l > 0 && l < R.warn) { R.warn = l; if (!iGot()) SND.tick(); }
+}
+function maskEl() {
+  const s = R.state, t = R.turns[s.n]; if (!["draw", "show"].includes(s.ph) || !t?.info) return [];
+  const know = s.ph === "show" || isBy() || iGot(), w = R.words[s.n]?.w; if (iGot() && !w && s.ph === "draw") return [h("span", {}, "你猜中了，看大家怎麼猜")];
+  const cs = know && w ? [...w] : [...t.info.mask].map((c, i) => t.hint?.["i" + i] || c), n = [...t.info.mask].filter((c) => c === "○").length;
+  return [h("small", {}, G.bankName(t.info.cat)), h("span", { className: "dg-cs", data: { "aria-label": know && w ? w : `${n} 個字` } }, cs.map((c) => h("i", { className: c === "○" ? "un" : "" }, c === "○" ? "" : c))), !know && h("small", {}, `${n} 個字`)];
+}
+function draw() {
+  if (!R) return; const s = R.state, r = R; men(); clock();
+  $("rTitle").textContent = r.set.title; $("rTurn").textContent = s.n ? `第 ${s.n}／${s.total || r.set.total} 題` : ""; $("rMask").replaceChildren(...maskEl().filter(Boolean));
+  const me = drawing() || (s.ph === "draw" && isBy()); $("tools").hidden = !me; $("guess").hidden = me; $("over").style.pointerEvents = me ? "auto" : "none";
+  $("gIn").placeholder = s.ph !== "draw" ? "和大家聊天" : iGot() ? "猜中了，這裡的話只有猜中的人和畫家看得到" : "輸入你的答案"; $("paper").classList.toggle("mine", me);
+  sheet(); answer(); rank(); works();
+}
+/* 畫板上的說明紙：等人、選題、結算 */
+let sheetKey = "";
+function sheet() {
+  const s = R.state, r = R, on = G.order(r.players).filter((p) => p.on), key = JSON.stringify([s.ph, s.n, on.length, r.host, r.set, r.opts, r.chosen, s.ph === "end" && [r.turns, Object.keys(r.words).length]]); if (key === sheetKey) return; sheetKey = key;
+  const box = $("sheet"), put = (...k) => { box.hidden = false; box.replaceChildren(...k.filter(Boolean)); }, by = r.players[s.by]?.name || "";
+  if (s.ph === "wait") return put(h("h2", {}, r.set.title), h("p", {}, `每題 ${r.set.secs} 秒，共 ${r.set.total} 題`), h("p", { className: "dg-sm" }, "題庫：" + r.set.banks.map(G.bankName).join("、")), h("p", {}, on.length < 2 ? "再等一個人就能開始。按「邀請」把連結傳給大家。" : `${on.length} 個人到了。`),
+    isHost() ? h("div", { className: "cal-bs" }, btn("開始上課", start, "main"), btn("改設定", async () => settings(r.set, await net.get(`rooms/${r.id}/own`).catch(() => "") || ""))) : h("p", { className: "dg-sm" }, `等${r.players[r.host]?.name || "房主"}按開始。`), h("p", { className: "dg-sm" }, "點地板或用方向鍵可以走動。"));
+  if (s.ph === "pick") return isBy() ? put(h("h2", {}, "選一個來畫"), h("div", { className: "dg-opts" }, (r.opts || []).map((x) => h("button", { type: "button", disabled: r.chosen, onclick: () => choose(x) }, x.w, h("small", {}, G.bankName(x.c)))))) : put(h("h2", {}, `${by}正在選題目`), h("p", {}, "準備好你的靈感。"));
+  if (s.ph === "end") {
+    const l = G.ranking(r.players, G.scores(r.turns, s.log)).filter((p) => p.pts || p.on), best = G.bestTurns(r.turns, s.log);
+    return put(h("h2", {}, l[0]?.pts ? `${l.filter((p) => p.rank === 1).map((p) => p.name).join("、")}第一名！` : "下課了"), h("ol", { className: "dg-pod" }, l.slice(0, 5).map((p) => h("li", {}, h("i", {}, p.rank), h("b", {}, p.name), h("span", {}, `${p.pts} 分`)))),
+      best.length > 0 && h("p", { className: "dg-sm" }, "最受歡迎的畫：" + best.slice(0, 2).map((b) => `${r.players[b.by]?.name || "已離開的人"}的「${r.words[b.n]?.w || "？"}」（${b.like} 個讚）`).join("、")), isHost() ? h("div", { className: "cal-bs" }, btn("再來一場", start, "main"), btn("回到等候", () => again().catch(() => toast("沒有成功，請再按一次。")))) : h("p", { className: "dg-sm" }, "等房主開下一場，也可以往下看大家的作品。"));
+  }
+  box.hidden = true; box.replaceChildren();
+}
+function answer() {
+  const s = R.state, r = R, box = $("ans"), t = r.turns[s.n], w = r.words[s.n]; box.hidden = !(s.ph === "show" && w); if (box.hidden) return;
+  const pts = G.turnScore(t, s.by), got = Object.entries(t?.ok || {}).sort((a, b) => a[1] - b[1]).map(([u]) => `${r.players[u]?.name || "已離開的人"} +${pts[u]}`), like = t?.like || {}, n = Object.keys(like).length;
+  box.replaceChildren(h("div", {}, h("b", {}, w.w), h("span", {}, got.length ? `${got.join("、")}　畫家 +${pts[s.by] || 0}` : "這題沒有人猜中。")), isBy() ? h("span", {}, `${n} 個讚`) : h("button", { type: "button", className: "cal-b", disabled: !!like[user.uid], onclick: () => { net.set(`rooms/${r.id}/turns/${s.n}/like/${user.uid}`, true).catch(() => {}); } }, `讚 ${n || ""}`));
+}
+function rank() {
+  const s = R.state, r = R, ok = r.turns[s.n]?.ok || {}, live = s.ph === "draw", l = G.ranking(r.players, G.scores(r.turns, s.log)).filter((p) => p.on || p.pts);
+  $("rank").replaceChildren(...l.map((p) => h("li", { className: (p.on ? "" : "off ") + (p.uid === user.uid ? "me" : "") }, h("i", {}, p.rank), h("b", {}, p.name), h("small", {}, !p.on ? "離線" : s.by === p.uid && ["pick", "draw"].includes(s.ph) ? "作畫中" : live && ok[p.uid] ? "猜中" : p.uid === r.host ? "房主" : ""), h("span", {}, p.pts),
+    isHost() && p.uid !== user.uid && h("button", { type: "button", className: "dg-kick", ariaLabel: `請${p.name}離開`, title: "請出教室", onclick: () => openDlg(`請${p.name}離開？`, h("p", {}, "他會被請出教室，而且這間教室不能再進來。"), h("div", { className: "cal-bs" }, btn("請他離開", () => { dlg.close(); net.update({ [`rooms/${r.id}/kicked/${p.uid}`]: true, [`rooms/${r.id}/players/${p.uid}`]: null }).catch(() => toast("沒有成功，請再試一次。")); }, "warn"), btn("取消", () => dlg.close()))) }, "×"))));
+}
+/* 作品集：結算後列出每一題的畫，可以存成圖片 */
+let worksKey = "";
+function works() {
+  const s = R.state, r = R, ns = s.ph === "end" ? Array.from({ length: s.n || 0 }, (_, i) => i + 1).filter((n) => r.ink[n]?.length && r.words[n]) : [], key = ns.join() + JSON.stringify(ns.map((n) => r.turns[n]?.like)); if (key === worksKey) return; worksKey = key;
+  $("works").replaceChildren(...(ns.length ? [h("h2", {}, "這堂課的作品"), h("div", { className: "dg-works" }, ns.map((n) => {
+    const b = new Board(h("canvas", {})); b.load(r.ink[n]); const by = r.players[s.log[n - 1]]?.name || "已離開的人", w = r.words[n].w, k = Object.keys(r.turns[n]?.like || {}).length;
+    b.cv.setAttribute("role", "img"); b.cv.setAttribute("aria-label", `${by}畫的${w}`);
+    return h("figure", {}, b.cv, h("figcaption", {}, h("b", {}, w), h("span", {}, `${by}　${k} 個讚`), btn("存圖", () => save(b.cv, w, by))));
+  }))] : []));
+}
+function save(cv, w, by) {
+  const c = h("canvas", { width: cv.width, height: cv.height + 90 }), g = c.getContext("2d"); g.fillStyle = "#faf4e8"; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, 0, 0); g.fillStyle = "#2c2620"; g.font = "700 40px 'LXGW WenKai TC', serif"; g.textBaseline = "middle"; g.fillText(`${w}　${by} 畫`, 30, cv.height + 46); g.textAlign = "right"; g.font = "28px 'LXGW WenKai TC', serif"; g.fillText("幻想友人帳 你畫我猜", c.width - 30, cv.height + 46);
+  c.toBlob((b) => { const a = h("a", { href: URL.createObjectURL(b), download: `你畫我猜_${w}_${by}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+}
+/* 畫具 */
+const COL = ["2c2620", "7a7a7a", "c4c4c4", "ffffff", "c0392b", "f07c3e", "f6c945", "fff3b0", "3f8f4f", "9fd36a", "2f7f86", "8fd8e0", "2f5fb3", "8db8f0", "6b3fa0", "c79be8", "d9568a", "f7b8cc", "7a4a26", "f2cfa8"], TOOL = [["l", "畫筆"], ["z", "橡皮擦"], ["f", "倒顏料"], ["i", "直線"], ["r", "方框"], ["e", "圓圈"]], WID = [3, 6, 12, 24];
+(function () {
+  const pick = (sel, v) => $("tools").querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(v)))), any = h("input", { type: "color", value: "#e0a030", title: "自己調色", ariaLabel: "自己調色", oninput: () => { tool.c = any.value.slice(1); pick("[data-c]", ""); if (tool.k === "z") use("l"); } });
+  const use = (k) => { tool.k = k; pick("[data-t]", k); };
+  const mk = (attr, v, p, f, ...kids) => { const b = h("button", { type: "button", onclick: f, ...p }, ...kids); b.dataset.v = v; b.dataset[attr] = ""; return b; };
+  $("tools").append(h("div", { className: "dg-cols", role: "group", ariaLabel: "顏色" }, COL.map((c, i) => { const b = mk("c", c, { ariaLabel: `顏色 ${i + 1}` }, () => { tool.c = c; pick("[data-c]", c); if (tool.k === "z") use("l"); }); b.style.background = "#" + c; return b; }), any),
+    h("div", { className: "dg-row" }, TOOL.map(([k, t]) => mk("t", k, {}, () => use(k), t))),
+    h("div", { className: "dg-row" }, WID.map((w) => { const d = h("i", {}); d.style.width = d.style.height = Math.max(4, w * .9) + "px"; return mk("w", w, { ariaLabel: `粗細 ${w}`, className: "dg-w" }, () => { tool.w = w; pick("[data-w]", w); }, d); }), h("button", { type: "button", onclick: () => hand.undo() }, "復原"), h("button", { type: "button", onclick: () => hand.clear() }, "清空"), h("button", { type: "button", className: "dg-skip", onclick: () => move(toShow) }, "放棄這題")));
+  tool.w = 6; pick("[data-c]", tool.c); pick("[data-t]", tool.k); pick("[data-w]", tool.w);
+})();
+
+/* ---- 開始 ---- */
+$("demoNote").hidden = !DEMO; drawLobby();
+openNet().then((n) => {
+  net = n; let tried = false;
+  net.onUser((u, err) => {
+    netErr = err || null; if (R && u?.uid === user?.uid) return; if (R) out(); user = u; if (net.wait === null || u) { if (dlg.open && u && dlg.querySelector("h2")?.textContent === "等管理者放行") dlg.close(); }
+    watchLobby(); drawLobby(); if (err && !err.gate) toast("連不上遊戲室，請稍後再試。");
+    const id = want(); if (id && !tried && !err) { tried = true; u ? enter(id) : join(() => { const t = setInterval(() => { if (user) { clearInterval(t); enter(id); } }, 150); setTimeout(() => clearInterval(t), 8000); }); }
+  });
+}).catch((e) => { console.error(e); $("rooms").replaceChildren(h("p", { className: "dg-none" }, "連不上遊戲室，請檢查網路後重新整理。")); });

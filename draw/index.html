@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <base href="../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+  <title>你畫我猜 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳 公會你畫我猜：帶著自己的像素小人走進薩雷安的繪畫教室，輪流上台作畫、搶答。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="calendar/cal.css" />
+  <link rel="stylesheet" href="draw/draw.css" />
+</head>
+<body class="has-bg" data-bgm="audio/活動專區BGM.m4a">
+  <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
+
+  <nav class="nav">
+    <a href="index.html" class="brand sfx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="index.html" class="sfx" data-short="門">首頁</a>
+      <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
+      <a href="members.html" class="sfx" data-short="司">活躍會員列表</a>
+      <a href="gallery.html" class="sfx" data-short="影">相簿</a>
+      <a href="events.html" class="active sfx" data-short="祭">活動專區</a>
+      <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
+    </div>
+  </nav>
+
+  <main class="dg" id="dg">
+    <!-- 大廳 -->
+    <section id="lobby">
+      <div class="cal-demo" id="demoNote" hidden>試玩版：資料只存在這個瀏覽器，會有兩位練習生陪你玩。正式開房請到活動專區進入。</div>
+      <h1>你畫我猜</h1>
+      <p class="dg-lead">帶著自己的小人走進薩雷安的繪畫教室，輪流上台作畫，其他人搶答。</p>
+      <div class="dg-head"><h2>現在的教室</h2><button type="button" class="dg-link" id="whoBtn">讀取中…</button><button type="button" class="cal-b main" id="newBtn">＋ 開房間</button></div>
+      <div id="rooms" aria-live="polite"></div>
+      <div class="dg-how"><h2>怎麼玩</h2>
+        <ol><li><b>輪流上台</b>系統給畫家三個詞，選一個畫出來，不能寫字。</li><li><b>搶答</b>在下方輸入答案。第一個猜中得 10 分，之後依序少 1 分，最少 5 分。</li><li><b>畫得好也有分</b>每有一人猜中，畫家得 2 分，最多 10 分。</li></ol>
+        <p>題目用繁中版的譯名，簡中版譯名和常見俗稱也算答對。</p></div>
+      <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
+    </section>
+    <!-- 房間 -->
+    <section id="room" hidden>
+      <div class="dg-top"><b id="rTitle"></b><span id="rTurn"></span><span id="rMask" aria-live="polite"></span><span id="rSec" role="timer"></span>
+        <span class="dg-btns"><button type="button" class="cal-b" id="inviteBtn">邀請</button><button type="button" class="cal-b" id="sndBtn"></button><button type="button" class="cal-b" id="leaveBtn">離開</button></span>
+        <i id="rBar"><i></i></i></div>
+      <div class="dg-grid">
+        <div class="dg-left">
+          <div class="dg-view"><div class="dg-stage" id="stage"><canvas id="men" aria-hidden="true"></canvas>
+            <div id="paper"><canvas id="cv" role="img" aria-label="畫板"></canvas><canvas id="over"></canvas><div id="sheet"></div><div id="ans" hidden></div></div>
+            <div id="tags"></div></div></div>
+          <div id="tools" hidden></div>
+          <form id="guess" autocomplete="off"><input type="text" id="gIn" maxlength="60" aria-label="輸入答案或聊天" enterkeyhint="send" /><button type="submit" class="cal-b main">送出</button></form>
+          <div id="emos" role="group" aria-label="小人動作"></div>
+        </div>
+        <aside><h2>成績</h2><ol id="rank"></ol><h2>聊天</h2><div id="chat" role="log" aria-live="polite"></div></aside>
+      </div>
+      <div id="works"></div>
+      <div id="aud"></div>
+    </section>
+  </main>
+
+  <dialog class="cal-dlg" id="dlg"></dialog>
+  <div class="cal-toast" id="toast" role="status"></div>
+  <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>
+
+  <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script type="module" src="draw/app.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { createBattle } from "./engine.js";
 import { STAGES } from "./data/foes.js";
 import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
+import { SKILL, BURST } from "./data/fx.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
@@ -66,13 +67,20 @@ async function start() {
   await preload(party, STAGES[stage].waves, STAGES[stage].map);
   go.disabled = false; go.textContent = "開始練習"; begin();
 }
+/* 木樁關可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */
+function paintSee() {
+  const s = $("fxSee"); s.hidden = stage !== "dummy"; if (s.hidden || s.options.length) return;
+  const by = new Map(); for (const k of [...Object.keys(SKILL), ...Object.keys(BURST)]) { const [h, n] = k.split("|"); by.set(h, [...(by.get(h) || []), [n, k]]); }
+  s.append(new Option("看招式特效", ""), ...[...by].map(([h, L]) => { const g = document.createElement("optgroup"); g.label = h; g.append(...L.map(([n, k]) => new Option(n, k))); return g; }));
+}
+$("fxSee").onchange = (e) => { const k = e.target.value; if (k && b?.me) view.playOwn(k, b.me, b.me.el); e.target.value = ""; e.target.blur(); };
 function begin() {
   const S = STAGES[stage], lv = Math.max(1, Math.min(99, parseInt($("foeLv").value, 10) || 1)); $("foeLv").value = lv;
   cancelAnimationFrame(raf); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; want = null; paused = false; $("over").hidden = true;
   cover(true); view.resize();
   b = createBattle({ map: S.map, party, foeLv: lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); if (t === "over") setTimeout(() => over(d), 1300); if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`); } });
-  view.bind(b); b.start(S.waves); paintHud(); music(S.waves[0].some((c) => c === "cat" || c === "tree") ? "mz_boss.m4a" : "mz_b1.m4a"); last = performance.now(); raf = requestAnimationFrame(loop);
-  if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
+  view.bind(b); b.start(S.waves); paintHud(); paintSee(); music(S.waves[0].some((c) => c === "cat" || c === "tree") ? "mz_boss.m4a" : "mz_b1.m4a"); last = performance.now(); raf = requestAnimationFrame(loop);
+  if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
 }
 function loop(now) {
   raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused || !b) return;

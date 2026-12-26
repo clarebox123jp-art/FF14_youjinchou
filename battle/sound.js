@@ -9,6 +9,15 @@ export function unlock() {
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = on ? .7 : 0; out.connect(ac.destination); for (const k in FILES) fetch(`battle/snd/${FILES[k]}${FILES[k].includes(".") ? "" : ".mp3"}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((b) => (buf[k] = b)).catch(() => {}); }
   if (ac.state === "suspended") ac.resume();
 }
+/* 招式專屬音效（snd/x/），第一次用到才下載；fade 是幾毫秒後淡出 */
+const clips = {};
+export function loadClip(f) { return (clips[f] ||= ac ? fetch(`battle/snd/x/${f}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null) : null); }
+export async function clip(f, vol = 1, fade = 0) {
+  if (!ac || !on || !f || ac.currentTime - (last[f] ?? -9) < .055) return; last[f] = ac.currentTime;
+  const b = await loadClip(f); if (!b) return;
+  const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = vol * .75; s.connect(g).connect(out); s.start();
+  if (fade) { g.gain.setValueAtTime(vol * .75, t + fade / 1000); g.gain.linearRampToValueAtTime(0, t + fade / 1000 + .35); s.stop(t + fade / 1000 + .4); }
+}
 export function play(id, vol = 1, gap = .06) {
   if (!ac || !on || ac.currentTime - (last[id] ?? -9) < gap) return;
   last[id] = ac.currentTime;

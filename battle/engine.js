@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, standUp = true }) {
-  const grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
+  const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
   const b = { map, W, H, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, dealt: 0 };
   const chance = (p) => rng() < p;
   const after = (t, f) => b.sched.push({ t: b.time + t, f });
@@ -277,7 +277,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     putSt(t, o.st, u, m);
     if (o.lif) { const l = o.own ? u : low(u)[0]; if (l) heal(l, a * o.lif, { quiet: 1 }); }
   }
-  function run(u, ops, { slot, target, quiet, el, m = 1, wide = 1 } = {}) {
+  function run(u, ops, { slot, target, quiet, el, m = 1, wide = 1, fx } = {}) {
+    const on = fx ? (k, d) => emit(k, { ...d, fx }) : emit; // fx：這招有自己的特效，畫面就不播通用的
     if (el !== undefined) u.artEl = el;
     const E = el || u.el;
     let t = target?.alive ? target : nearest(u, 330);
@@ -310,7 +311,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       else if (k === "K") u.hp = Math.max(1, Math.round(o.of ? u.hp - u.mh * v : u.hp * (1 - v)));
       else if (k === "N") who(u, o.t).forEach((x) => { if (x.man && chance(o.p ?? 1)) { x.en = Math.min(CFG.energyMax, x.en + v); say(x, "能量 +" + v, "#ffcf8a"); } });
       else if (k === "Q") { const L = alliesOf(u); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { x.cd = {}; }); say(u, "冷卻歸零", "#c9a2ff", 1); }
-      else if (k === "Z") { const L = v.filter(([, x]) => t || !"hax".includes(x[0])), z = L[Math.floor(rng() * L.length)]; say(u, "抽到「" + z[0] + "」", "#c9a2ff", 1); run(u, z.slice(1), { slot, target: t, quiet: 1, el: E, m, wide }); }
+      else if (k === "Z") { const L = v.filter(([, x]) => t || !"hax".includes(x[0])), z = L[Math.floor(rng() * L.length)]; say(u, "抽到「" + z[0] + "」", "#c9a2ff", 1); run(u, z.slice(1), { slot, target: t, quiet: 1, el: E, m, wide, fx }); }
       else if (k === "U") who(u, o.t).forEach((x) => { if (!x.grown) { x.grown = 1; x.mh = Math.round(x.mh * (1 + v)); say(x, "HP 上限提高", "#8fe07a"); } });
       else if (k === "W") { say(t, "死亡宣告 " + v, "#b09aff", 1); on("debuff", { u: t, st: "magic", el: el2 }); after(v, () => { if (!t.alive || t.hidden) return; if (t.boss || t.foe?.dummy) hit(u, t, Math.min(t.mh * o.boss, u.d.magic * o.cap * CFG.skillMul * m), { skill: 1, fixed: 1, ig: 1, slot }); else { t.hp = 1; say(t, "宣告成真", "#b09aff", 1); } }); }
       else if (k === "T") { near(u.x, u.y, 330, foesOf(u)).forEach((e) => addSt(e, "taunt", o.r || 1, { src: u })); on("taunt", { u }); }
@@ -374,9 +375,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const A = u.arts[slot];
     u.act = { k: "skill", slot, t: 0, dur: slot === "burst" ? .6 : .38 };
     if (full) on("chantDone", { u, T: full, el: A.el || u.el, n: A.n }); else on("castEnd", { u });
-    if (!run(u, A.ops, { slot, target, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1 })) { u.act = null; return; }
+    if (!run(u, A.ops, { slot, target, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx })) { u.act = null; return; }
     if (slot === "burst") { u.en = full ? CFG.chantEnergy : 0; u.iv = Math.max(u.iv, .9); } else { u.mp -= A.mp; u.cd[slot] = A.cd * u.d.cdr * (full ? CFG.chantCd : 1); }
-    on("art", { u, slot, art: A, full });
+    on("art", { u, slot, art: A, full, t: target?.alive ? target : nearest(u, 330) });
     for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "castHeal" && chance(t[1])) heal(low(u)[0], x.d.heal * t[2] * CFG.healMul);
     for (const t of u.tal) if (t[0] === "again" && slot !== "active1" && chance(t[1])) after(.5, () => { const e = nearest(u, 330); if (e) { say(u, "追加一擊", "#b08cff"); strike(u, e, 1.5, {}, slot); } });
   }

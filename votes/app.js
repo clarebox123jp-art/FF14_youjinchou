@@ -38,12 +38,12 @@ function left(ms) {
 const live = (p) => p.ends > Date.now() && !p.result;
 
 /* ---- 長條 ---- */
-function bars(opts, counts, { who, mine = [] } = {}) {
+function bars(opts, counts, { who, mine = [], all, part } = {}) {
   const sum = counts.reduce((a, b) => a + b, 0), top = Math.max(...counts);
   return h("ul", { className: "vo-bars" }, opts.map((o, i) => {
     const pct = sum ? Math.round(counts[i] / sum * 100) : 0;
-    const li = h("li", { className: top && counts[i] === top ? "win" : "" },
-      h("span", { className: "vo-lab" }, o, mine.includes(i) && h("em", {}, "你的選擇")), h("span", { className: "vo-num" }, h("b", {}, `${counts[i]} 票`), ` ${pct}%`),
+    const li = h("li", { className: top && (all || counts[i] === top) ? "win" : "" },
+      h("span", { className: "vo-lab" }, o, mine.includes(i) && h("em", {}, "你的選擇")), h("span", { className: "vo-num" }, h("b", {}, `${counts[i]} 票`), !part && ` ${pct}%`),
       h("span", { className: "vo-bar" }, h("i", { style: `width:${pct}%` })),
       who?.[i]?.length > 0 && h("span", { className: "vo-who" }, who[i].join("、")));
     return li;
@@ -91,9 +91,10 @@ function history() {
     const t = !p.result && S.user ? tally(p, S.ballots.get(p.id) || []) : null;
     return { key: p.id, d: day(p.ends), c: p.cat || "event", t: p.title, q: p.note, opts: p.options, counts: p.result?.counts || t?.counts, voters: p.result?.voters ?? t?.voters, poll: p };
   });
-  return [...web, ...PAST.map((p) => ({ key: p.d + p.t, d: p.d, c: p.c, t: p.t, q: p.q, opts: p.o.map((x) => x[0]), counts: p.o.map((x) => x[1]), r: p.r, n: p.n }))].sort((a, b) => b.d.localeCompare(a.d));
+  return [...web, ...PAST.map((p) => ({ key: p.d + p.t, d: p.d, c: p.c, t: p.t, q: p.q, opts: p.o.map((x) => x[0]), counts: p.o.map((x) => x[1]), r: p.r, n: p.n, w: p.w, p: p.p, part: p.part }))].sort((a, b) => b.d.localeCompare(a.d));
 }
 function winner(x) {
+  if (x.w) return x.w;
   if (!x.counts) return "結果整理中";
   const top = Math.max(...x.counts);
   if (!top) return "沒有人投票";
@@ -106,8 +107,9 @@ function pastRow(x) {
     h("summary", {}, h("time", { dateTime: x.d }, h("b", {}, `${+m}/${+d}`), y), h("span", { className: "vo-t" }, h("b", {}, x.t), h("span", { className: "vo-win" }, winner(x))), h("span", { className: "vo-cat" }, CATS[x.c])),
     h("div", { className: "vo-in" },
       x.q && x.q !== x.t && h("p", { className: "vo-q" }, x.q),
-      x.counts ? bars(x.opts, x.counts) : h("p", {}, "投票剛截止，總票數公布後會顯示在這裡。登記過的會員現在就看得到。"),
-      x.counts && h("p", { className: "vo-sum" }, x.voters !== undefined ? `${x.voters} 人投票，共 ${sum} 票` : `共 ${sum} 票`, x.n && `。${x.n}`),
+      x.counts ? bars(x.opts, x.counts, { all: !!x.w, part: x.part }) : h("p", {}, "投票剛截止，總票數公布後會顯示在這裡。登記過的會員現在就看得到。"),
+      x.counts && h("p", { className: "vo-sum" }, x.part ? x.n : [x.voters !== undefined ? `${x.voters} 人投票，共 ${sum} 票` : `共 ${sum} 票`, x.n && `。${x.n}`]),
+      x.p && h("p", { className: "vo-res" }, h("b", {}, "獎金"), x.p),
       x.r && h("p", { className: "vo-res" }, h("b", {}, "後來"), x.r),
       x.poll && S.user?.admin && h("div", { className: "vo-adm" }, sure("刪除這筆", "再按一次，連選票一起刪除", (b) => work(b, msg, async () => { await store.remove(x.poll.id); toast("投票已刪除。"); }))), msg));
   e.ontoggle = () => e.open ? S.open.add(x.key) : S.open.delete(x.key);
@@ -115,7 +117,7 @@ function pastRow(x) {
 }
 function drawPast() {
   const all = history(), q = S.q.trim().toLowerCase();
-  const list = all.filter((x) => (!S.cat || x.c === S.cat) && (!q || [x.t, x.q, x.r, ...x.opts].join(" ").toLowerCase().includes(q)));
+  const list = all.filter((x) => (!S.cat || x.c === S.cat) && (!q || [x.t, x.q, x.r, x.p, ...x.opts].join(" ").toLowerCase().includes(q)));
   $("cats").replaceChildren(...[["", "全部"], ...Object.entries(CATS)].map(([k, v]) => h("button", { type: "button", onclick: () => { S.cat = k; drawPast(); }, data: { "aria-pressed": S.cat === k } }, `${v} ${k ? all.filter((x) => x.c === k).length : all.length}`)));
   $("past").replaceChildren(...(list.length ? list.map(pastRow) : [h("p", { className: "vo-none" }, "找不到符合的投票。")]));
 }

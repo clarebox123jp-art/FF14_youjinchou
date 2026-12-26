@@ -1,7 +1,7 @@
 /* 修練場：選人、選關、操作、對戰迴圈 */
 import { createBattle } from "./engine.js";
 import { STAGES } from "./data/foes.js";
-import { loadIntros, build, MEN, SLOTS, CFG, BASE } from "./party.js";
+import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
@@ -30,7 +30,7 @@ function paintCard() {
   const box = $("card"); if (!me) { box.hidden = true; return; } box.hidden = false;
   const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
-  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
+  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
   change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: paintCard }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
   const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業只影響普通攻擊的方式。")), change);
@@ -51,7 +51,7 @@ $("pickMe").onclick = () => { mode = "me"; paintMen(); }; $("pickAlly").onclick 
 $("stages").onclick = (e) => { const s = e.target.closest("button")?.dataset.s; if (s) { stage = s; keep(); paintStages(); $("stages").querySelector(`[data-s=${s}]`).focus({ preventScroll: true }); } };
 
 /* ---------- 對戰 ---------- */
-const view = createView($("cv")), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0 };
+const view = createView($("cv")), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
 let b = null, party = [], raf = 0, last = 0, paused = false, hintT = 0, want = null;
 const hint = (t) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), 1100); };
 /* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
@@ -68,7 +68,7 @@ async function start() {
 }
 function begin() {
   const S = STAGES[stage], lv = Math.max(1, Math.min(99, parseInt($("foeLv").value, 10) || 1)); $("foeLv").value = lv;
-  cancelAnimationFrame(raf); input.keys.clear(); input.atk = input.guard = 0; input.joy = { x: 0, y: 0 }; want = null; paused = false; $("over").hidden = true;
+  cancelAnimationFrame(raf); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; want = null; paused = false; $("over").hidden = true;
   cover(true); view.resize();
   b = createBattle({ map: S.map, party, foeLv: lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); if (t === "over") setTimeout(() => over(d), 1300); if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`); } });
   view.bind(b); b.start(S.waves); paintHud(); music(S.waves[0].some((c) => c === "cat" || c === "tree") ? "mz_boss.m4a" : "mz_b1.m4a"); last = performance.now(); raf = requestAnimationFrame(loop);
@@ -77,13 +77,14 @@ function begin() {
 function loop(now) {
   raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused || !b) return;
   const K = input.keys, x = (K.has("r") ? 1 : 0) - (K.has("l") ? 1 : 0) + input.joy.x, y = (K.has("d") ? 1 : 0) - (K.has("u") ? 1 : 0) + input.joy.y;
-  Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0 });
+  Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
   // 按早一點也算數：動作忙的時候先記住 0.25 秒
   if (want) { if (b.press[want.k]() || (want.t -= dt) <= 0) want = null; }
-  for (let left = dt; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
+  if (!view.pause(dt)) for (let left = dt; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
   view.draw(dt); tick();
 }
-const press = (k) => { if (!b || paused || b.over) return; if (k in b.press && !b.press[k]()) { if (k === "atk" || k === "jump" || k === "roll") want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 }; } };
+const ART = ["active1", "active2", "burst"];
+const press = (k) => { if (ART.includes(k)) input.hold = k; if (!b || paused || b.over) return; if (k in b.press && !b.press[k]()) { if (k === "atk" || k === "jump" || k === "roll") want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 }; } };
 
 const bar = (cls) => { const i = el("i", cls, el("i")); return i; };
 function paintHud() {
@@ -108,8 +109,8 @@ function dps() { const L = (b.log ||= []), me2 = b.dealt; if (!L.length || b.tim
 function show(title, text, first) { $("overT").textContent = title; $("overP").textContent = text; $("ov1").textContent = first; $("ov2").hidden = first !== "繼續"; $("over").hidden = false; $("ov1").focus(); }
 function table() { const rows = b.units.filter((u) => u.man).map((u) => { const r = el("tr", "", el("th", "", u.name), el("td", "", `傷害 ${u.dealt || 0}`)); r.firstChild.scope = "row"; return r; }); $("overS").replaceChildren(el("table", "", el("tbody", "", ...rows))); }
 function over({ r, time }) { if (!b?.over || b.over !== r) return; table(); show(r === "win" ? "練習完成" : "全員倒下了", r === "win" ? `用時 ${clock(time)}。這是練習關，不給經驗值。` : "紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", "再打一次"); if (r === "win") play("light"); }
-function pause(v) { if (!b || b.over || !$("over").hidden && !paused) return; paused = v; if (v) { table(); input.keys.clear(); input.atk = input.guard = 0; show("暫停", "", "繼續"); } else { $("over").hidden = true; last = performance.now(); } }
-function leave() { cancelAnimationFrame(raf); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
+function pause(v) { if (!b || b.over || !$("over").hidden && !paused) return; paused = v; if (v) { table(); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; show("暫停", "", "繼續"); } else { $("over").hidden = true; last = performance.now(); } }
+function leave() { cancelAnimationFrame(raf); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
 $("go").onclick = start; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;
 $("snd").onclick = () => { setSound(!soundOn()); $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
 
@@ -123,8 +124,8 @@ addEventListener("keydown", (e) => {
   const m = MOVE[e.code], a = ACT[e.code]; if (!m && !a) return; e.preventDefault(); $("stage").classList.remove("touch"); if (e.repeat) return;
   if (m) input.keys.add(m); else if (a === "guard") input.guard = 1; else { if (a === "atk") input.atk = 1; press(a); }
 });
-addEventListener("keyup", (e) => { const m = MOVE[e.code], a = ACT[e.code]; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; });
-addEventListener("blur", () => { input.keys.clear(); input.atk = input.guard = 0; if (!$("stage").hidden) pause(true); });
+addEventListener("keyup", (e) => { const m = MOVE[e.code], a = ACT[e.code]; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; if (a === input.hold) input.hold = null; });
+addEventListener("blur", () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; if (!$("stage").hidden) pause(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && !$("stage").hidden) pause(true); });
 addEventListener("resize", () => { if (!$("stage").hidden) { view.resize(); home(); } });
 
@@ -141,9 +142,9 @@ const lift = (e) => { if (e.pointerType === "mouse") { if (e.button === 2) input
 $("cv").addEventListener("pointerup", lift); $("cv").addEventListener("pointercancel", lift); addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") lift(e); });
 $("stage").addEventListener("contextmenu", (e) => e.preventDefault());
 $("keys").addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") $("stage").classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; press(k); } });
-for (const t of ["pointerup", "pointercancel"]) $("keys").addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; });
+for (const t of ["pointerup", "pointercancel"]) $("keys").addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; if (x.dataset.k === input.hold) input.hold = null; });
 // 用鍵盤 Tab 選到按鈕再按 Enter 也能放招
-$("keys").addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && e.detail === 0 && k !== "guard") press(k); });
+$("keys").addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && e.detail === 0 && k !== "guard") { press(k); input.hold = null; } });
 if (matchMedia("(pointer: coarse)").matches) $("stage").classList.add("touch");
 
 /* ---------- 開場 ---------- */

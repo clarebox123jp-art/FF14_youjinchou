@@ -23,6 +23,12 @@ export const CFG = {
   round: 5,                                          // 小英雄招式的 1 回合＝幾秒
   control: 1.4, bossControl: 0.4,                    // 控場（暈眩等）每回合秒數；對 BOSS 的倍率
   castMagic: 0.7, castBurst: 1.1,                    // 魔法招式、魔法極限爆發的詠唱秒數
+  /* 重擊和完整詠唱：倍率、秒數照小英雄迷宮原作。詠唱秒數會再乘上智力的詠唱時間倍率（上面的 cast） */
+  heavyTime: 2, heavyMul: 2.5, heavyArea: 130,       // 按住幾秒蓄滿、是連擊第三下的幾倍、近戰重擊掃到多遠
+  chantTime: { 1: 3, 2: 6, 3: 10 },                  // 小法術、中法術、終極法術要唸幾秒
+  chantMul: { 1: 1.5, 2: 2, 3: 3 },                  // 唸完時傷害、治療、護盾、持續效果的倍率
+  chantArea: { 1: 1.5, 2: 1.75, 3: 2.5 },            // 唸完時範圍的倍率
+  chantCd: 1.5, chantEnergy: -5,                     // 唸完的技能冷卻變幾倍；唸完的極限爆發放完後能量從多少開始
   breakCast: 0.1,                                    // 一次受到最大 HP 的幾成會被打斷詠唱
   mpRegen: 0.045, mpRegenMin: 0.45,                  // 每秒回復的 MP（最大 MP 的比例；至少這麼多）
   energyMax: 10, energyHit: 0.35, energyHurt: 0.3, energySec: 0.2, // 極限爆發的能量
@@ -33,9 +39,9 @@ export const CFG = {
   tough: 0.22, downTime: 3, downMul: 1.5,            // BOSS：累積受到幾成 HP 傷害會倒地、倒地秒數、倒地時傷害倍率
 
   /* ---- 敵人隨等級變強 ---- */
-  foeHp:  (lv) => 1.3 + 0.095 * (lv - 1),
+  foeHp:  (lv) => 1.15 + 0.084 * (lv - 1),
   foeAtk: (lv) => 1.35 + 0.042 * (lv - 1),
-  bossHp: 3.8, partyHp: 0.45,                        // BOSS 血量倍率；每多一位隊友，敵人血量增加幾成
+  bossHp: 3.6, partyHp: 0.45,                        // BOSS 血量倍率；每多一位隊友，敵人血量增加幾成
 
   /* ---- 會員自創招式：沒寫清楚時用的預設值與上限 ---- */
   art: {

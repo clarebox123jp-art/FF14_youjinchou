@@ -2,6 +2,7 @@
 import { MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
 import { play } from "./sound.js";
+import { createChant } from "./chant.js";
 
 const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
 const ONE = { fire: "T01", water: "T03", ice: "T05", wind: "T07", thunder: "T09", earth: "T11", grass: "T13", light: "T15", dark: "T17", "": "B_star" };
@@ -29,7 +30,8 @@ export async function preload(party, waves, map) {
 
 export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let b, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
+  const chant = createChant(c);
+  let b, stop = 0, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
   const fx = (k, x, y, w, o = {}) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: -(o.wait || 0), dur: Math.min(o.dur || 9, (META[k]?.[2] || 1000) / 1000 * .8), under: o.under, flip: o.flip }); };
@@ -46,7 +48,7 @@ export function createView(cv) {
       play(o.el === "fire" ? "fire" : o.type === "m" ? "magic" : o.skill || crit ? "blade" : "blunt", s ? .8 : 1);
       if (s && src && !src.man || o.skill && crit) shake = Math.max(shake, Math.min(7, 2 + a / u.mh * 14));
     },
-    swing: ({ u, i, heavy }) => { play("swing"); const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 50 : 34 + i * 4, col: heavy ? COL[u.el] : "#fff", t: 0, dur: heavy ? .28 : .18, s: i % 2 ? -1 : 1 }); },
+    swing: ({ u, i, heavy }) => { play("swing"); if (heavy) { ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); } const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); },
     shoot: ({ u, foe }) => play(foe ? "mz_throw" : u.kind === "ranged" ? "mz_bow3" : "mz_bolt3", .8),
     pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
     strike: ({ t, el, small }) => { fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 104 : 150, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
@@ -57,8 +59,12 @@ export function createView(cv) {
     status: ({ u, ty, fresh }) => { if (fresh && STC[ty] && ty !== "stun") fx(STC[ty], u.x, mid(u), 96); },
     elem: ({ el, u }) => FE.hit(el, u.x, mid(u), { big: 1, foot: u.h * .5 }),
     chain: ({ a, b: d }) => { FE.chain([{ x: a.x, y: mid(a) }, { x: d.x, y: mid(d) }], { w: 5 }); play("Bbolt", .6); },
-    cast: ({ u, magic, slot, art }) => { if (magic) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; banner = u.side === "p" ? { text: art.n, who: u.name, t: 0 } : banner; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
-    art: ({ u, slot, art }) => { if (slot !== "burst") EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
+    charged: ({ u }) => { ring(u.x, mid(u), 46, "#ffe066", { dur: .4 }); if (u === b.me) { chant.full(); EV.text({ x: u.x, y: u.y - u.h - 22, text: "蓄力完成！放開", color: "#ffe066", big: 0 }); } },
+    heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); play("explode", u.ai ? .4 : .7); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
+    chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
+    castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
+    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; banner = u.side === "p" ? { text: art.n, who: u.name, t: 0 } : banner; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
+    art: ({ u, slot, art, full }) => { if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
     summon: ({ u }) => fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { play("iron", perfect ? 1 : .6); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
@@ -125,6 +131,7 @@ export function createView(cv) {
   }
   function label(t, x, y, col, size = 12) { c.font = `700 ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = "rgba(20,12,8,.85)"; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
   function bars(u) {
+    if (u.alive && chant.busy(u)) return tags(u, u.x, u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
     const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
@@ -144,7 +151,7 @@ export function createView(cv) {
     const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; cam.x += (X - cam.x) * k; cam.y += (Y - cam.y) * k;
   }
   function draw(dt) {
-    T += dt; camera(dt);
+    T += dt; camera(dt); chant.step(dt, b.units, b.me);
     const m = img(`map/sc_${b.map}.webp`), W = cv.width, H = cv.height;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#0e1410"; c.fillRect(0, 0, W, H);
     if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
@@ -158,24 +165,24 @@ export function createView(cv) {
     const U = b.units.slice().sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
     if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
-    for (const u of U) { u.man ? drawMan(u) : drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
+    for (const u of U) { if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
     rings.forEach((r) => { if (!r.ground) drawRing(r); }); rings = rings.filter((r) => r.t < r.dur);
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h] = META[s.k], f = Math.min(15, Math.floor(s.t / s.dur * 16)), H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
-    FE.step(dt); FE.draw(c);
+    chant.top(); FE.step(dt); FE.draw(c);
     U.forEach(bars);
     for (const t of texts) { t.t += dt; const a = t.t > .7 ? 1 - (t.t - .7) / .35 : 1; c.globalAlpha = Math.max(0, a); label(t.text, t.x, t.y - 26 * Math.min(1, t.t * 2.2), t.color, (t.big ? 15 : 11) * (t.t < .08 ? 1.35 : 1)); } c.globalAlpha = 1; texts = texts.filter((t) => t.t < 1.05);
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); chant.screen(cv.clientWidth, cv.clientHeight, still);
     if (flash > 0 && !still) { c.fillStyle = `rgba(255,250,225,${flash * .4})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); } flash = Math.max(0, flash - dt * 2.4);
     if (banner) { banner.t += dt; const vw = cv.clientWidth, vh = cv.clientHeight, a = Math.min(1, banner.t * 6, (1.5 - banner.t) * 4), y = vh * (vh > vw ? .2 : .27), s = Math.min(46, vw * .075); if (a <= 0) banner = null; else { c.globalAlpha = a; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, "transparent"); g.addColorStop(.5, banner.foe ? "rgba(90,10,30,.85)" : "rgba(20,24,44,.8)"); g.addColorStop(1, "transparent"); c.fillStyle = g; c.fillRect(0, y - s * 1.15, vw, s * (banner.note ? 2.6 : 2)); c.textAlign = "center"; c.fillStyle = "#e8d8b0"; c.font = `600 ${s * .36}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.who, vw / 2, y - s * .55); c.fillStyle = banner.foe ? "#ffc0b0" : "#ffe9a8"; c.font = `700 ${s}px "LXGW WenKai TC","Noto Serif TC",serif`; c.fillText(banner.text, vw / 2, y + s * .42); if (banner.note) { c.fillStyle = "#b8ffd8"; c.font = `700 ${s * .5}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.note, vw / 2, y + s * 1.12); } c.globalAlpha = 1; } }
   }
   function drawRing(r) {
     const p = Math.min(1, r.t / r.dur); c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
-    if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = 6 - i * 2; c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }
+    if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = (6 - i * 2) * (r.w || 1); c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }
     else if (r.spark) { c.translate(r.x, r.y); for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(r.r * p * .7, 0); c.lineTo(r.r * (.35 + p * .7), 0); c.stroke(); } }
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; FE.clear(); }, get cam() { return cam; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; stop = 0; chant.clear(); FE.clear(); }, clear: () => chant.clear(), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, get cam() { return cam; } };
 }

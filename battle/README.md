@@ -17,8 +17,10 @@
 | `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
+| `chant.js`、`fx/runes.webp` | 詠唱特效和蓄力圈（由小英雄的詠唱系統改寫） |
 | `growth.js` | 接成長系統的等級和六維 |
 
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
+- 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。

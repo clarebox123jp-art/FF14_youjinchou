@@ -27,11 +27,16 @@ export async function loadIntros() {
   return out;
 }
 
+/* 按住技能鍵可以完整詠唱的招式：1 小法術、2 中法術、3 終極法術。原作寫明的照原作，其他魔法招式看欄位；物理招式沒有詠唱 */
+const CHANT = { 救贖神光: 1, 治癒之風: 2, 璀璨聖光: 3, 神之賜福: 1, 神樹恩澤: 3, 命運塔羅牌: 2, 星空祝福: 2, 火焰球: 1, 地獄之火: 2, 烈焰爆發: 3, 連鎖閃電: 2, 麻痺落雷: 1, 怒雷狂襲: 3, 死亡宣告: 1, 黑暗封印: 2, 毀滅禁咒: 3, 朱雀召喚: 2, 青龍召喚: 2, 四聖降臨: 3 };
+const tier = (a, slot, n = a.n) => (a.magic && !a.p ? CHANT[n] || { active1: 1, active2: 2, burst: 3 }[slot] || 0 : 0);
+export const chantText = (a, d) => (a.chant ? `按住唸 ${+(CFG.chantTime[a.chant] * d.cast).toFixed(1)} 秒，效果 ${CFG.chantMul[a.chant]} 倍` : "");
+
 /* SR 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p;
   const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, ...(x.p ? { p: 1 } : {}) };
-  a.text = describe(a, slot); return a;
+  a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */
 export const mainJob = (name, jobs) => fightJobs(cleanJobs(jobs?.length ? jobs : firstJobs(name)))[0] || "";
@@ -42,7 +47,7 @@ export const firstClass = (name, jobs) => defaultClass(name, mainJob(name, jobs)
 export function slotArt(slot, pick, own, c, job) {
   const [code, nick] = String(pick?.[slot] || "").split("|"), [id, src] = code.split("."), from = CLASSES.get(id);
   if (from && src?.slice(0, 6) === slot.slice(0, 6) && from.arts[src]) { const a = classArt(from, src); return { ...a, n: nick || a.n, orig: a.n, by: "move" }; }
-  if (own[slot]) { const a = readArt(own[slot].name, own[slot].effect, slot, job); return { ...a, text: describe(a, slot), by: "own" }; }
+  if (own[slot]) { const a = readArt(own[slot].name, own[slot].effect, slot, job); return { ...a, text: describe(a, slot), chant: tier(a, slot, ""), by: "own" }; }
   return { ...classArt(c, slot), by: "class" };
 }
 export function build(name, intro, stats = BASE, pick = {}) {

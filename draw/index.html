@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="calendar/cal.css" />
   <link rel="stylesheet" href="draw/draw.css" />
 </head>
-<body class="has-bg" data-bgm="audio/造型工坊BGM.m4a">
+<body class="has-bg" data-bgm="quiz/assets/bgm.mp3">
   <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
 
   <nav class="nav">
@@ -38,10 +38,10 @@
     <!-- 大廳 -->
     <section id="lobby">
       <div class="cal-demo" id="demoNote" hidden>試玩版：資料只存在這個瀏覽器，按「開房間」後會有兩位練習生陪你玩。<a href="draw/index.html">回正式版</a></div>
-      <h1>你畫我猜</h1>
-      <p class="dg-lead">帶著自己的小人走進薩雷安的繪畫教室，輪流上台作畫，其他人搶答。</p>
-      <div class="dg-head"><h2>現在的教室</h2><button type="button" class="dg-link" id="whoBtn">讀取中…</button><a class="cal-b" id="tryBtn" href="draw/index.html?demo">先試玩</a><button type="button" class="cal-b main" id="newBtn">＋ 開房間</button></div>
-      <div id="rooms" aria-live="polite"></div>
+      <div class="dg-hi"><h1>你畫我猜</h1>
+      <p class="dg-lead">帶著自己的小人走進薩雷安的繪畫教室，輪流上台作畫，其他人搶答。</p></div>
+      <div class="dg-list"><div class="dg-head"><h2>現在的教室</h2><button type="button" class="dg-link" id="whoBtn">讀取中…</button><a class="cal-b" id="tryBtn" href="draw/index.html?demo">先試玩</a><button type="button" class="cal-b main" id="newBtn">＋ 開房間</button></div>
+      <div id="rooms" aria-live="polite"></div></div>
       <div class="dg-how"><h2>怎麼玩</h2>
         <ol><li><b>輪流上台</b>系統給畫家三個詞，選一個畫出來，不能寫字。</li><li><b>搶答</b>在下方輸入答案。第一個猜中得 10 分，之後依序少 1 分，最少 5 分。</li><li><b>畫得好也有分</b>每有一人猜中，畫家得 2 分，最多 10 分。</li></ol>
         <p>題目用繁中版的譯名，簡中版譯名和常見俗稱也算答對。</p></div>
@@ -62,9 +62,10 @@
           <div id="emos" role="group" aria-label="小人動作"></div>
         </div>
         <aside><h2>成績</h2><ol id="rank"></ol><h2>聊天</h2><div id="chat" role="log" aria-live="polite"></div></aside>
+        <div class="dg-tip"><h2>怎麼得分</h2><p>第一個猜中得 10 分，之後依序少 1 分，最少 5 分。</p><p>每有一人猜中，畫家得 2 分，最多 10 分。</p></div>
+        <div id="works"></div>
+        <div id="aud"></div>
       </div>
-      <div id="works"></div>
-      <div id="aud"></div>
     </section>
   </main>
 

@@ -14,7 +14,7 @@ const fail = (t) => Object.assign(new Error(t), { show: t });
 const work = async (b, msg, f) => { b.disabled = true; msg.textContent = ""; try { await f(); } catch (e) { if (!e.show) console.error(e); msg.textContent = e.show || "沒有成功，請檢查網路後再試一次。"; } finally { b.disabled = false; } };
 const field = (label, el, hint) => h("label", { className: "cal-f" }, h("span", {}, label), el, hint && h("small", {}, hint));
 const dlg = $("dlg");
-function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); if (!dlg.open) dlg.showModal(); }
+function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); dlg.classList.remove("dg-set"); if (!dlg.open) dlg.showModal(); }
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
 let net, user = null, netErr = null, lobby = null, R = null;     // R：目前所在的房間
@@ -87,6 +87,7 @@ function settings(cur, own = "") {
     dlg.close();
   }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el)), about, field("人數上限", max.el),
     h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), ownBox, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), msg, h("div", { className: "cal-bs" }, b)));
+  dlg.classList.add("dg-set");
 }
 const lobbyRow = (r) => { const p = G.order(r.players).filter((x) => x.on); return { title: r.set.title, host: r.players[r.host]?.name || "", n: p.length, max: r.set.max, ph: r.state.ph, q: r.state.n || 0, total: r.set.total, secs: r.set.secs, banks: r.set.banks.map(G.bankName).join("、").slice(0, 120), at: TS }; };
 async function create(set, own) {
@@ -271,7 +272,7 @@ addEventListener("blur", () => { held.clear(); clearInterval(stepT); stepT = 0; 
 function step() { const m = R && scene.men.get(user.uid); if (!m || !roam()) return; const v = 14; walkTo(...scene.unspot(m.x + (held.has("r") - held.has("l")) * v, m.y + (held.has("d") - held.has("u")) * v)); }
 
 /* ---- 畫面 ---- */
-function fit() { const tall = matchMedia("(max-width: 44em)").matches; scene.layout(tall ? "tall" : "wide"); const s = $("stage"), L = LAY[tall ? "tall" : "wide"], [x, y, w, hh] = L.board; s.className = "dg-stage " + (tall ? "tall" : "wide"); Object.assign($("paper").style, { left: x / L.w * 100 + "%", top: y / L.h * 100 + "%", width: w / L.w * 100 + "%", height: hh / L.h * 100 + "%" }); const b = s.getBoundingClientRect(); s.style.setProperty("--sw", b.width + "px"); s.style.setProperty("--sh", b.height + "px"); if (R) men(); }
+function fit() { const tall = matchMedia("(max-width: 720px)").matches; scene.layout(tall ? "tall" : "wide"); const s = $("stage"), L = LAY[tall ? "tall" : "wide"], [x, y, w, hh] = L.board; s.className = "dg-stage " + (tall ? "tall" : "wide"); Object.assign($("paper").style, { left: x / L.w * 100 + "%", top: y / L.h * 100 + "%", width: w / L.w * 100 + "%", height: hh / L.h * 100 + "%" }); const b = s.getBoundingClientRect(); s.style.setProperty("--sw", b.width + "px"); s.style.setProperty("--sh", b.height + "px"); if (R) men(); }
 new ResizeObserver(fit).observe($("stage")); addEventListener("resize", fit);
 function men() {
   const s = R.state, sit = !roam(), ok = R.turns[s.n]?.ok || {}, list = G.order(R.players).filter((p) => p.on || !["wait"].includes(s.ph)).slice(0, G.SEATS), sum = G.scores(R.turns, s.log);
@@ -293,7 +294,7 @@ function draw() {
   $("rTitle").textContent = r.set.title; $("rTurn").textContent = s.n ? `第 ${s.n}／${s.total || r.set.total} 題` : ""; $("rMask").replaceChildren(...maskEl().filter(Boolean));
   const me = drawing() || (s.ph === "draw" && isBy()); $("tools").hidden = !me; $("guess").hidden = me; $("over").style.pointerEvents = me ? "auto" : "none";
   $("gIn").placeholder = s.ph !== "draw" ? "和大家聊天" : iGot() ? "猜中了，這裡的話只有猜中的人和畫家看得到" : "輸入你的答案"; $("paper").classList.toggle("mine", me);
-  sheet(); answer(); rank(); works();
+  sheet(); answer(); rank(); works(); $("room").dataset.ph = me ? "mine" : s.ph;
 }
 /* 畫板上的說明紙：等人、選題、結算 */
 let sheetKey = "";
@@ -327,6 +328,7 @@ function works() {
   $("works").replaceChildren(...(ns.length ? [h("h2", {}, "這堂課的作品"), h("div", { className: "dg-works" }, ns.map((n) => {
     const b = new Board(h("canvas", {})); b.load(r.ink[n]); const by = r.players[s.log[n - 1]]?.name || "已離開的人", w = r.words[n].w, k = Object.keys(r.turns[n]?.like || {}).length;
     b.cv.setAttribute("role", "img"); b.cv.setAttribute("aria-label", `${by}畫的${w}`);
+    b.cv.onclick = () => { const big = h("canvas", { width: b.cv.width, height: b.cv.height, className: "dg-big" }); big.getContext("2d").drawImage(b.cv, 0, 0); openDlg(`${by}畫的「${w}」`, big, h("div", { className: "cal-bs" }, btn("存圖", () => save(b.cv, w, by), "main"))); };
     return h("figure", {}, b.cv, h("figcaption", {}, h("b", {}, w), h("span", {}, `${by}　${k} 個讚`), btn("存圖", () => save(b.cv, w, by))));
   }))] : []));
 }

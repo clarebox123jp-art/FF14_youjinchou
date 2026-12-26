@@ -20,7 +20,7 @@
 #rBar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #1e0a0a; } #rBar i { display: block; height: 100%; background: #e6ba4e; transform-origin: left; transition: transform .25s linear; }
 .in-room .dg { padding-top: 14px; width: 100%; }
 /* 音樂開關平常浮在右下角，進房間後改放在教室下面，免得蓋住聊天 */
-#aud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; } #aud > * { position: static; }
+#aud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 14px; } #aud > * { position: static; }
 #room { max-width: max(calc((100dvh - 3.4rem - 260px) * 1.6 + clamp(240px, 18rem, 340px)), min(100%, 46rem)); margin: 0 auto; min-width: 0; }
 .dg-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 18rem, 340px); background: var(--bg-2); border-radius: 0 0 10px 10px; overflow: hidden; box-shadow: 0 14px 34px rgba(44,38,32,.24); } .dg-left { min-width: 0; }
 .dg-stage { --sw: 800px; --sh: 500px; position: relative; overflow: hidden; background: #33201a center / 100% 100% no-repeat; image-rendering: pixelated; user-select: none; -webkit-user-select: none; }
@@ -46,13 +46,13 @@
 #rank { list-style: none; max-height: 17rem; overflow: auto; } #rank li { display: flex; align-items: baseline; gap: .45rem; padding: .16rem .3rem; border-radius: 6px; } #rank li.me { background: rgba(230,186,78,.3); } #rank li.off { opacity: .55; } #rank b { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #rank small { color: #24603f; white-space: nowrap; } #rank span { font-variant-numeric: tabular-nums; font-weight: 700; } #rank .dg-kick { border: 0; background: none; color: #a5281f; padding: 0 .4rem; min-width: 1.6rem; }
 #chat { overflow: auto; overscroll-behavior: contain; font-size: .95em; line-height: 1.5; background: #fffdf7; border-radius: 8px; padding: 8px 10px; margin-bottom: 0 !important; } #chat p { overflow-wrap: anywhere; } #chat b { font-weight: 500; color: #2f4b6e; margin-right: .5em; } #chat .sys { color: #6a5a44; } #chat .ok { color: #1d5636; font-weight: 500; } #chat .hot { color: #a5281f; font-weight: 500; } #chat .aside { background: rgba(36,96,63,.1); }
 #room.cut .dg-stage::after { content: "連線中斷，正在重新連線…"; position: absolute; inset: auto 0 0; padding: .4em; text-align: center; background: #86202a; color: #fff; }
-#works h2 { margin: 30px 0 14px; } .dg-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 18px; } .dg-works figure { background: var(--bg-2); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px #d9b866; } .dg-works canvas { display: block; width: 100%; aspect-ratio: 8 / 5; } .dg-works figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 10px 14px; align-items: center; } .dg-works figcaption b { font: 700 1.2rem var(--font-display); overflow-wrap: anywhere; } .dg-works figcaption span { font-size: .92rem; color: #54483a; grid-row: 2; } .dg-works .cal-b { grid-row: 1 / 3; grid-column: 2; }
+.dg-tip { display: none; } #works, #aud { grid-column: 1 / -1; } #works { padding: 0 14px; } #works h2 { margin: 24px 0 14px; } #works canvas { cursor: zoom-in; } .dg-big { width: 100%; border: 1px solid var(--line); } .dg-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 18px; } .dg-works figure { background: var(--bg-2); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px #d9b866; } .dg-works canvas { display: block; width: 100%; aspect-ratio: 8 / 5; } .dg-works figcaption { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 10px 14px; align-items: center; } .dg-works figcaption b { font: 700 1.2rem var(--font-display); overflow-wrap: anywhere; } .dg-works figcaption span { font-size: .92rem; color: #54483a; grid-row: 2; } .dg-works .cal-b { grid-row: 1 / 3; grid-column: 2; }
 /* 設定表單 */
 .dg-range { display: flex !important; align-items: center; gap: .7rem; } .cal-f .dg-range input { flex: 1; padding: 0; border: 0; background: none; accent-color: var(--shu); } .dg-range output { min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
 .dg-banks { border: 0; margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 6px; min-width: 0; } .dg-banks legend { font-size: .92rem; color: #54483a; margin-bottom: 4px; } .dg-banks label { display: grid; grid-template-columns: auto 1fr; gap: 0 .55rem; align-items: center; padding: .35rem .6rem; border: 1px solid rgba(44,38,32,.28); border-radius: 7px; background: #fffdf7; cursor: pointer; line-height: 1.35; } .dg-banks label:has(:checked) { border-color: var(--shu); box-shadow: inset 0 0 0 1px var(--shu); } .dg-banks input { grid-row: span 2; width: 1.1rem; height: 1.1rem; accent-color: var(--shu); } .dg-banks b { font-weight: 500; } .dg-banks small { color: #54483a; }
 .dg-chk { display: flex; gap: .6rem; align-items: center; margin-top: 12px; } .dg-chk input { width: 1.1rem; height: 1.1rem; accent-color: var(--shu); }
 
-@media (max-width: 44em) {
+@media (max-width: 720px) {
   .dg-head h2 { width: 100%; } .dg-head .dg-link { margin-right: auto; }
   .in-room .nav { display: none; } .in-room .dg { padding: 0 0 30px; }
   .dg-top { border-radius: 0; padding: 5px 8px 10px; gap: 2px 8px; min-height: 0; } .dg-top > b { display: none; } .dg-btns { gap: 4px; } .dg-btns .cal-b { padding: .2em .5em; font-size: .92em; } #rMask { order: 5; width: 100%; min-height: 2em; } .dg-cs i { font-size: 1.2em; }
@@ -61,3 +61,46 @@
   .dg-view { overflow: hidden; } .dg-view:has(.mine) { aspect-ratio: 256 / 250; } .dg-left:has(#gIn:focus) .dg-view { aspect-ratio: 256 / 176; } .dg-left:has(.mine) #emos { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dg-talk { animation: none; } #rBar i { transition: none; } }
+
+/* ===== 電腦版：整個畫面剛好一頁，不用捲動 =====
+   教室分三欄：左邊畫具（平常是得分說明和小人動作、結束後是作品集）、中間教室、右邊成績和聊天。
+   太長的清單在自己的框裡捲。視窗矮於 480px 時維持可以捲動的版面。 */
+@media (min-width: 721px) and (min-height: 480px) {
+  body { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; } .nav { flex: none; }
+  .dg { flex: 1; min-height: 0; width: 100%; max-width: none; padding: 12px 18px; }
+  /* 大廳 */
+  #lobby { --f: clamp(15px, min(1rem, 2.5dvh), 26px); font-size: var(--f); line-height: 1.6; height: 100%; max-width: min(1500px, 72em); display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px 24px; }
+  #demoNote, .dg-hi { grid-column: 1 / -1; } #demoNote { grid-row: 1; margin: 0; padding: .3em 1em; font-size: 1em; } .dg-hi { grid-row: 2; } .dg-list { grid-area: 3 / 1; } .dg-how { grid-area: 3 / 2; } .dg .back-home-wrap { grid-area: 4 / 1 / 5 / 3; padding: 0; }
+  .dg-hi h1 { font-size: 2.5em; line-height: 1.25; } #lobby h2 { font-size: 1.35em; }
+  .dg-list { display: flex; flex-direction: column; min-height: 0; } .dg-head { margin: 0 0 10px; gap: 6px 12px; } .dg-link { padding: 4px 2px; } .dg-head .cal-b { padding: .4em .9em; }
+  #rooms { flex: 1; min-height: 0; overflow: auto; align-content: start; padding: 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr)); gap: 12px; } .dg-room { padding: .8em 1.1em; } .dg-room b { font-size: 1.25em; } .dg-none { padding: 1.4em 1em; }
+  .dg-how { margin: 0; padding: 1em 1.3em; overflow: auto; align-self: start; max-height: 100%; } .dg-how ol { grid-template-columns: 1fr; gap: .5em; margin: .4em 0 .7em; } .dg-how b { font-size: 1.12em; }
+  .dg .back-home { font-size: 1em; padding: .4em 1.6em; }
+  /* 教室 */
+  .in-room .dg { padding: 10px 14px 12px; }
+  #room { --side: clamp(190px, 13em, 270px); --talk: clamp(240px, 17em, 360px); font-size: clamp(14px, min(.82rem, 2.4dvh), 20px); height: 100%; width: 100%; max-width: calc((100dvh - 8rem) * 1.6 + var(--side) + var(--talk) + 6em); display: flex; flex-direction: column; container-type: size; }
+  .dg-top { flex: none; padding: 5px 12px 11px; min-height: 0; font-size: 1.05em; } #rMask { min-height: 2em; }
+  .dg-grid { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) auto auto / var(--side) minmax(0, min(calc(100cqw - var(--side) - var(--talk)), calc((100cqh - 3.6em) * 1.6))) minmax(var(--talk), 1fr); }
+  .dg-left { display: contents; } .dg-view { grid-area: 1 / 2 / 4 / 3; min-width: 0; min-height: 0; overflow: hidden; display: grid; align-content: center; background: #33201a; }
+  #tools, #works, .dg-tip { grid-area: 1 / 1; min-height: 0; overflow: auto; padding: 12px; } #emos { grid-area: 2 / 1; } #aud { grid-area: 3 / 1; }
+  #room h2 { font-size: 1.2em; } .dg-tip { display: block; } .dg-tip p { margin-top: .5em; color: #54483a; line-height: 1.55; } [data-ph=mine] .dg-tip, [data-ph=end] .dg-tip, [data-ph=mine] #emos { display: none; }
+  #tools { font-size: 1em; align-content: start; gap: .7em 0; } .dg-cols { grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 3px; } .dg-cols button, .dg-cols input { max-height: none; } .dg-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; } .dg-row button { padding: .3em .2em !important; } .dg-row:last-child { grid-template-columns: repeat(4, 1fr); } #tools .dg-w { min-width: 0; padding: 2px !important; } .dg-row:last-child button:not(.dg-w) { grid-column: span 2; } #tools .dg-skip { grid-column: 1 / -1 !important; margin: 0; }
+  #emos { font-size: 1em; display: grid; grid-template-columns: 1fr 1fr; padding: 4px 12px 8px; } #emos button { padding: .3em .2em; }
+  #aud { padding: 2px 12px 10px; margin: 0; gap: 6px; flex-wrap: nowrap; } #aud > * { padding: .3em .6em; gap: 5px; font-size: .85em; min-width: 0; white-space: nowrap; } #aud .vol-wrap { flex: 1; } #aud .vol-slider { width: 100%; min-width: 0; }
+  #room aside { font-size: 1em; grid-area: 1 / 3 / 3 / 4; height: auto; padding: 10px 14px 4px; grid-template-rows: auto minmax(0, auto) auto minmax(5em, 1fr); } #room aside h2 + * { margin-bottom: 6px; } #rank { max-height: 44cqh; } #rank li { padding: .08rem .3rem; } #rank:has(li:nth-child(8)) { font-size: .9em; } #rank:has(li:nth-child(8)) li { padding-block: 0; line-height: 1.3; } #works:empty { display: none; }
+  #guess { grid-area: 3 / 3; padding: 6px 14px 10px; border-left: 1px solid var(--line); } #guess input { font-size: max(16px, 1.05em); padding: .4em .6em; } #guess .cal-b { font-size: 1em; padding: .4em .8em; }
+  #works { padding-top: 10px; } #works h2 { margin: 0 0 8px; } .dg-works { grid-template-columns: 1fr; gap: 10px; } .dg-works figcaption { padding: 5px 8px; } .dg-works figcaption b { font-size: 1.05em; } .dg-works figcaption span { font-size: .85em; } .dg-works .cal-b { padding: .15em .5em; font-size: .9em; }
+  /* 房間設定：分兩欄，一次看完 */
+  .dg-set.cal-dlg { width: min(1240px, calc(100vw - 40px)); font-size: clamp(14px, min(.9rem, 2.3dvh), 21px); line-height: 1.5; max-height: calc(100dvh - 20px); } .dg-set .cal-dlg-in { padding: .8em 1.4em; } .dg-set h2 { font-size: 1.5em; } .dg-set .cal-f { margin-top: .5em; } .dg-set .cal-f > span:first-child, .dg-set small, .dg-set legend { font-size: .9em; } .dg-set .dg-banks { margin-top: .5em; grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); } .dg-set .dg-banks label { padding: .25em .6em; } .dg-set .dg-chk { margin-top: .5em; }
+}
+/* 寬度不夠放三欄（小視窗、直立平板）：左欄改放到教室下面 */
+@media (min-width: 721px) and (max-width: 1000px) and (min-height: 480px) {
+  .dg-grid { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) var(--talk); } .dg-view { grid-area: 1 / 1; } #tools, #works, .dg-tip { grid-area: 2 / 1; } #emos { grid-area: 3 / 1; grid-template-columns: repeat(4, 1fr); } #aud { grid-area: 4 / 1; } #room aside { grid-area: 1 / 2 / 4 / 3; } #guess { grid-area: 4 / 2; }
+  .dg-cols { grid-template-columns: repeat(21, minmax(0, 1fr)); } .dg-row, .dg-row:last-child { display: flex; } .dg-works { grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); }
+  #tools .dg-w { width: 2.3em; } .dg-row button { padding: .3em .6em !important; }  #room .dg-tip, [data-ph=end] #emos { display: none; } [data-ph=end] .dg-grid { grid-template-rows: auto minmax(9em, 1fr) auto auto; } #room #stage { width: min(100%, calc((100cqh - 18.5em) * 1.6)); margin-inline: auto; }
+}
+/* 大廳：貓小胖在左下角，視窗旁邊沒有空位時在最下面留一條給牠和音樂開關 */
+@media (min-width: 721px) and (min-height: 480px) and (max-width: 1899px) {
+  body:not(.in-room) .fatcat { --k: .36; bottom: 4px; } #lobby { padding-bottom: 0; grid-template-rows: auto auto minmax(0, 1fr) 92px; } .dg .back-home-wrap { align-self: center; }
+  body:not(.in-room) .audio-btn { bottom: 8px; right: 14px; padding: 4px 12px; font-size: 14px; } body:not(.in-room) .vol-wrap { bottom: 48px; right: 14px; padding: 3px 12px; font-size: 14px; }
+}

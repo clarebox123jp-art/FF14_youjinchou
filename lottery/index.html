@@ -86,7 +86,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 #sheet{width:min(1160px,100%);height:100%;border-radius:12px;border-top:8px solid var(--shu);padding:clamp(10px,2vh,24px) clamp(12px,2.4vw,32px);display:flex;flex-direction:column;gap:8px}
 .cols{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(10px,2vw,28px)}.cols>div{display:flex;flex-direction:column;min-height:0;gap:8px}
 #tw{flex:1 1 0;min-height:0;overflow:hidden}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;height:36px;padding:0 6px;border-bottom:1px solid var(--rule);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table{table-layout:fixed}th:nth-child(3){width:128px}tbody .sw{margin:0 1px 0 0}th:last-child{width:128px}.tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;height:36px;padding:0 6px;border-bottom:1px solid var(--rule);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}table{table-layout:fixed}th:nth-child(3){width:128px}tbody .sw{margin:0 1px 0 0}th:last-child{width:128px}.arc{display:flex;gap:8px;align-items:center}.arc input{height:40px}.arc label{font-weight:700;white-space:nowrap}#an{flex:1 1 90px;width:auto}#ad{flex:0 1 160px;width:auto}.arc button{min-height:40px;white-space:nowrap;padding:4px 12px}#per{font:inherit;font-weight:700;height:40px;max-width:46%;border:1px solid #a8967a;border-radius:8px;background:#fffdf6;color:inherit;padding:0 8px}#sheet .hd{align-items:center}.tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px}
 th:first-child,td:first-child{width:52px;white-space:nowrap}th:last-child,td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 #out{flex:1 1 0;min-height:0;resize:none}
@@ -104,17 +104,53 @@ tbody .sw{width:17px;height:17px;vertical-align:-3px;margin:0 2px 0 0}
 @media(max-width:600px){h1{display:none}.top{justify-content:flex-end}#vol{display:none}.top button{padding:6px 9px;font-size:14px}.row button,.tabs button{padding:6px 8px;font-size:15px}#side{padding-right:10px}th:nth-child(3),td:nth-child(3){display:none}}
 @media(max-width:900px) and (min-aspect-ratio:1/1){#vol{display:none}.top button{padding:6px 9px;font-size:14px}}
 @media(min-aspect-ratio:1/1) and (max-width:700px){#side{padding-right:10px;margin-right:8px}}
+@media(max-width:600px){#sheet .hd{flex-wrap:wrap}#sheet .hd h2{flex:0 0 auto}#per{flex:1 1 0;min-width:0;max-width:none}#sinfo{order:9;flex:1 0 100%!important}#ad{flex-basis:138px;padding:0 6px}.arc{gap:6px}.arc button{padding:4px 8px}}
+@media(max-width:900px) and (min-aspect-ratio:1/1){#sheet .cols{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}#sheet th:first-child{width:54px}#sheet th:nth-child(3){width:104px}#sheet th:last-child{width:112px}#sheet th:nth-child(4){width:18%}}
+@media(max-width:600px) and (max-aspect-ratio:1/1){.arc{flex-wrap:wrap}.arc #an{flex:1 1 calc(100% - 90px)}.arc #ad{flex:1 1 110px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+/* 上方標籤列：和網站其他頁相同（樣式取自 ../style.css 的 .nav），固定在最上面，下面的抽獎畫面填滿剩餘高度 */
+body{display:flex;flex-direction:column;--nh:64px}main{flex:1 1 0;min-height:0;height:auto;width:100%}
+.nav{flex:none;height:var(--nh);position:relative;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#f1e8d9;border-bottom:1px solid #2c262029}
+.nav a{text-decoration:none;color:var(--ink)}.brand{display:flex;align-items:center;gap:10px;letter-spacing:.08em}.brand svg{width:26px;height:26px}
+.nav-links{display:flex;gap:8px;align-items:center}
+.nav-links a{display:grid;place-items:center;width:44px;height:44px;font-size:0;border:1px solid #a0783c6b;border-radius:9px;background:linear-gradient(180deg,#f3ead8,#e6d6b8);box-shadow:0 3px 8px #0000001f}
+.nav-links a::after{content:attr(data-short);font-size:24px;line-height:1}.nav-links a:hover{background:linear-gradient(180deg,#f7efe0,#ecd9b6)}
+.nav-links a.active{width:48px;height:48px;background:linear-gradient(180deg,#c0433a,#a5382a);color:#fdf6e9;border-color:#c9a45ce6}.nav-links a.active::after{font-size:27px}
+.nav-toggle{display:none;border:0;background:none;font-size:24px;padding:0 6px}
+@media(max-width:820px){body{--nh:48px}.nav{padding:0 14px}.nav-toggle{display:block}.nav-links{position:absolute;inset:100% 0 auto;flex-direction:column;align-items:stretch;gap:0;background:#f1e8d9;box-shadow:0 12px 24px #0006;visibility:hidden;max-height:0;overflow:hidden}.nav-links.open{visibility:visible;max-height:none}
+.nav-links a,.nav-links a.active{display:block;width:auto;height:auto;font-size:17px;padding:10px 24px;border:0;border-top:1px solid #2c262014;border-radius:0;background:none;box-shadow:none}.nav-links a.active{color:#c0433a}.nav-links a::after{content:none!important}}
+@media(max-height:520px){body{--nh:42px}.nav-links a{width:34px;height:34px}.nav-links a::after,.nav-links a.active::after{font-size:20px}.nav-links a.active{width:36px;height:36px}}
+@media(max-height:520px){#odds{display:none}.cnt label{white-space:nowrap}}
+@media(max-width:600px) and (max-aspect-ratio:1/1){#stage{padding-bottom:6px}.call{height:clamp(92px,14.5vh,130px)}}
+@media(max-width:600px) and (max-height:700px) and (max-aspect-ratio:1/1){.pz input,.cnt input{height:30px}.cnt button{min-height:30px}.cnt{margin-top:0}.pz{gap:1px 8px}#pre{font-size:13px}.who{font-size:22px}.amt{font-size:28px}.call{height:80px}}
+@media(max-height:520px) and (max-width:820px){.nav-links{flex-flow:row wrap}.nav-links a,.nav-links a.active{width:33.33%;height:auto}}
 h1 a{color:inherit;text-decoration:none}
-#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;align-content:center;gap:16px;padding:24px;text-align:center;color:#fff;background:#121a30 url(assets/bg-night.webp) center/cover}
+#gate{position:fixed;inset:var(--nh) 0 0;z-index:14;display:grid;place-items:center;align-content:center;gap:16px;padding:24px;text-align:center;color:#fff;background:#121a30 url(assets/bg-night.webp) center/cover}
 #gate>*{text-shadow:0 0 6px #0b1020,0 0 20px #0b1020}#gate p{margin:0;font-size:20px}#gate button{font-size:20px;padding:10px 32px;text-shadow:none}#gate a{color:#fff}
 .locked main{visibility:hidden}html:not(.locked) #gate{display:none}
 </style></head><body>
-<div id="gate"><h1>友人帳福引抽獎</h1><p>這一頁只有 GM 可以開啟。</p><button class="main" id="gateBtn">GM 登入</button><p id="gateMsg" role="status"></p><a href="../events.html">回活動專區</a></div>
+  <nav class="nav">
+    <a href="../index.html" class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html" data-short="門">首頁</a>
+      <a href="../about.html" data-short="緣">公會介紹</a>
+      <a href="../members.html" data-short="司">全會員列表</a>
+      <a href="../gallery.html" data-short="影">相簿</a>
+      <a href="../shop.html" data-short="茶">RP 商店</a>
+      <a href="../events.html" class="active" data-short="祭">活動專區</a>
+    </div>
+  </nav>
+<div id="gate"><h1>友人帳福引抽獎</h1><p>管理者限定</p><button class="main" id="gateBtn">管理者登入</button><p id="gateMsg" role="status"></p><a href="../events.html">回活動專區</a></div>
 <main>
 <section id="stage" aria-label="抽獎舞台">
 <div id="flash"></div><canvas id="fx" aria-hidden="true"></canvas>
-<div class="top"><h1><a href="../events.html" title="回活動專區">友人帳福引抽獎</a></h1><div><button id="mus" aria-pressed="true">音樂：開</button><input type="range" id="vol" min="0" max="100" aria-label="音樂音量"><button id="snd" aria-pressed="true">音效：開</button><button id="show">總表</button></div></div>
+<div class="top"><h1><a href="../events.html" title="回活動專區">友人帳福引抽獎</a></h1><div><button id="mus" aria-pressed="true">音樂：開</button><input type="range" id="vol" min="0" max="100" aria-label="音樂音量"><button id="snd" aria-pressed="true">音效：開</button><button id="show">總表記錄</button></div></div>
 <div class="call" aria-live="polite"><p id="pre"></p><p class="who" id="who"></p><p class="amt gil" id="amt" hidden></p><p id="item" hidden></p></div>
 <div id="mw"><button id="mach" aria-label="轉動抽選器"><img id="stand" alt=""><span id="rot"><img id="drum" alt=""><svg viewBox="0 0 400 400" aria-hidden="true"><path d="M200 200L306 94" stroke="#4a2513" stroke-width="30" stroke-linecap="round"/><path d="M200 200L306 94" stroke="#e2b04a" stroke-width="20" stroke-linecap="round"/><circle cx="200" cy="200" r="30" fill="#4a2513"/><circle cx="200" cy="200" r="25" fill="#e2b04a"/><circle cx="194" cy="193" r="9" fill="#fff0b8"/><circle cx="306" cy="94" r="29" fill="#5e1614"/><circle cx="306" cy="94" r="25" fill="#c9443a"/><circle cx="298" cy="85" r="8" fill="#ffb9ab"/></svg></span><span id="balls"></span></button></div>
 <div class="act"><button class="main" id="spin">轉動抽選器</button><button class="main" id="next" hidden>下一位</button><button class="alt" id="redo" hidden>這次不算，重抽</button></div>
@@ -135,14 +171,15 @@ h1 a{color:inherit;text-decoration:none}
 <p class="note" id="msg" role="status" style="margin:0"></p>
 </aside>
 </main>
-<section id="sum" hidden role="dialog" aria-label="得獎總表"><div id="sheet" class="paper"><div class="hd"><h2>得獎總表</h2><small id="sinfo" style="flex:1"></small><button id="hide">關閉</button></div>
+<section id="sum" hidden role="dialog" aria-label="得獎總表"><div id="sheet" class="paper"><div class="hd"><h2>得獎總表</h2><select id="per" aria-label="選擇期數"></select><small id="sinfo" style="flex:1"></small><button id="hide">關閉</button></div>
+<div class="arc"><label for="an">活動名稱</label><input id="an" placeholder="請輸入活動名稱" maxlength="30" autocomplete="off"><label for="ad">日期</label><input id="ad" type="date"><button id="arc" class="main">存成一期記錄</button><button id="adel">刪除這期</button></div>
 <div class="cols"><div><div id="tw"><table><thead><tr><th>順序</th><th>玩家</th><th>珠子</th><th>獎品</th><th>獎金</th></tr></thead><tbody id="tb"></tbody></table></div><div class="tot" id="tf"></div><div class="pg"><button class="t" id="pv2" aria-label="上一頁">‹</button><small id="pg2"></small><button class="t" id="nx2" aria-label="下一頁">›</button></div></div>
 <div><textarea id="out" readonly aria-label="總表文字"></textarea><div class="row"><button class="main" id="cp">複製總表文字</button><button id="cpx">複製成表格（貼到 Excel）</button></div><small id="cmsg" role="status" style="min-height:22px"></small></div></div></div></section>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='youjincho-garapon-v1',BASE=["小克瑞爾","九里斯蒂安","Izumi澄","豐川奏","Yumu","克里斯灼","安杜因","小魚兒","格子","亞希伯恩","瘋笑笑","狂月巴","川頁可可","Bo","二月九","榛果布朗尼","朝霧煦","齒輪企鵝","Cimei","Chel","哆琳","Qwsu","Yuouo","雅雅貓","白喵喵","黃小花","Adrian","微風喵逸","醉心微風","雷龍","令令兒u","還敢消剛","遺失的旋律","阿勒勒搞啥","O小魚o","你買菜必加倍","糖果小漂亮","骸梅十穗","鮑里隆","布魯哈依","月觴吟","酥貝","水母．苦拉給","團長","小紅豆包包","織姬霜潮","天心逐月","愛麗昔亞","Rosely","細尾魚仔","公車萍","尼馬橡皮球","依然寂靜","吼希","Keria","蒼響","龍沙蝦拉堡","九尾焱狐","芎稻穗宮園","那貓貓","卡爾","火烤就是美味","謙謙王子","崛","宇治凜","我太帥","菲亞梅塔","涅維亞","米漢堡","秋雨嚕嚕","吐司·幻日","Qpi","Rhoe","龍鬚糖","九喵睏睏","埃米爾","念","海螺","雪愚汗堡","界墨蟑愚","米其林罐頭","冰淇淋奶茶","安淇大火龍","可遇不可達鴨","陸行烏寶寶","Tsuna","雨落花紛飛","依然猿小飛","永恆月夜","霧峰孔劉","太太郎","魯加大棒棒","布朗尼","欸欸欸欸欸府","摩摩喳喳","珉玖","日曜","星爆擊","拉可帕萩琴","聽竹","Shana","買醬油打的","Jyo潮男","哈魯德","小露貓","變色龍","珈納希亞","長鼻子醫生","小鬼鬼ouo","申言","麓柒","雲水禪心","凌雪映塵顏","玥光","Nana·b","Bubu·b","卡比","肚吉貳貳","朔雪緋璃","利露帕爾","茉怜","玉面飛龍","嗄斗"],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let S={prizes:['30','20','10','0'],wt:['1','1','1','1'],names:['','','',''],num:1,players:[],cur:0,sound:true,music:true,vol:35,extra:[],gone:[],sel:[],pick:true},busy=false,shown=null,manage=false,tab='list',pg=0,pgT=0,timers=[];
+let S={prizes:['30','20','10','0'],wt:['1','1','1','1'],names:['','','',''],num:1,players:[],cur:0,sound:true,music:true,vol:35,extra:[],gone:[],sel:[],pick:true,hist:[],evn:'',evd:''},busy=false,shown=null,view='',manage=false,tab='list',pg=0,pgT=0,timers=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 // 獎金：輸入單位為「萬」
@@ -237,13 +274,22 @@ let pages=1;
 const cnt=()=>{foot(pages,`已勾選 ${S.sel.length} 人`);$('apply').textContent=S.players.length?`更新名單（${S.sel.length} 人）`:`用這 ${S.sel.length} 人開始抽獎`;$('apply').disabled=busy||!S.sel.length};
 const addNames=t=>{const a=[...new Set(split(t))],have=members(),fresh=a.filter(n=>!have.includes(n));S.gone=S.gone.filter(n=>!a.includes(n));S.extra.push(...a.filter(n=>!BASE.includes(n)&&!S.extra.includes(n)));S.sel=[...new Set([...S.sel,...a])];return[a.length,fresh.length]};
 const ranked=()=>S.players.filter((p,i)=>p.g!=null&&!(busy&&i==S.cur));
-function sum(){const r=ranked(),tm=new Map();r.forEach(p=>got(p).forEach(x=>{const k=x.lastIndexOf('×'),n=x.slice(0,k);tm.set(n,(tm.get(n)||0)+ +x.slice(k+1))}));const tot=[...tm].map(([n,c])=>n+'×'+c),t=r.reduce((a,p)=>a+p.g,0),n=S.players.length,w=n-r.length;
- $('sinfo').textContent=!n?'選好成員並開始抽獎後，結果會列在這裡。':w?`還有 ${w} 位沒抽，先列出已抽的結果。`:'全部抽完，可以複製了。';
+// 每期記錄：S.hist 由新到舊，view 是正在查看的那一期（空字串＝本期）
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const past=()=>S.hist.find(h=>h.id==view),rows=()=>{const h=past();return h?h.rows:ranked()};
+const slash=d=>d.replaceAll('-','/');
+// 沒有時間戳記的結果，都是 2026/12/25 那場活動抽的（之後才開始記錄時間）
+const drawDay=()=>{const g=ranked(),t=g.map(p=>p.t).filter(Boolean);return t.length?ymd(new Date(Math.max(...t))):g.length?'2026-12-25':ymd(new Date())};
+function periods(){const h=past();if(!h)view='';$('per').innerHTML=['<option value="">本期</option>',...S.hist.map(h=>`<option value="${esc(h.id)}">${esc(slash(h.date))}　${esc(h.name)}</option>`)].join('');$('per').value=view;
+ $('an').value=h?h.name:S.evn;$('ad').value=h?h.date:S.evd||drawDay();$('an').classList.remove('bad');$('arc').hidden=!!h;$('adel').hidden=!h;$('arc').disabled=busy||!ranked().length;}
+const evHead=c=>{const h=past(),n=h?h.name:S.evn,d=h?h.date:S.evd||drawDay();return[...(n?['活動名稱'+c+n]:[]),'日期'+c+slash(d)]};
+function sum(){const past1=past(),r=rows(),tm=new Map();r.forEach(p=>got(p).forEach(x=>{const k=x.lastIndexOf('×'),n=x.slice(0,k);tm.set(n,(tm.get(n)||0)+ +x.slice(k+1))}));const tot=[...tm].map(([n,c])=>n+'×'+c),t=r.reduce((a,p)=>a+p.g,0),n=past1?r.length:S.players.length,w=n-r.length;
+ $('sinfo').textContent=past1?'歷史記錄，可直接複製。':!n?'選好成員並開始抽獎後，結果會列在這裡。':w?`還有 ${w} 位沒抽，先列出已抽的結果。`:'全部抽完，可以複製了。';
  if(!$('sum').hidden){const[v,q,m]=slice(r,per($('tw'),36,1,36),pgT);pgT=q;const n0=per($('tw'),36,1,36);
  $('tb').innerHTML=v.map((p,j)=>`<tr><td>${q*n0+j+1}</td><td>${esc(p.n)}</td><td>${COL.map((c,i)=>[i,(p.b||[]).filter(x=>x==i).length]).filter(x=>x[1]).map(([i,n])=>`<i class="sw b${i}" title="${COL[i]}"></i>${n}`).join(' ')}</td><td title="${esc(got(p).join('、'))}">${esc(got(p).join('、'))}</td><td>${gil(p.g)}</td></tr>`).join('');
  $('pv2').disabled=q<=0;$('nx2').disabled=q>=m-1;$('pg2').textContent=`第 ${q+1} / ${m} 頁`}
  $('tf').innerHTML=r.length?`<span>合計 ${r.length} 人${tot.length?'　'+esc(tot.join('、')):''}</span>${gil(t)}`:'';
- $('out').value=r.length?['幻想友人帳 福引抽獎 得獎名單',...r.map((p,i)=>`${i+1}. ${p.n}：${[...(p.g||!got(p).length?[wan(p.g)+' Gil']:[]),...got(p)].join('＋')}（${cntText(p.b||[])}）`),`共 ${r.length} 人，合計 ${wan(t)} Gil${tot.length?'＋'+tot.join('、'):''}`].join('\n'):'';
+ $('out').value=r.length?['幻想友人帳 福引抽獎 得獎名單',...evHead('：'),...r.map((p,i)=>`${i+1}. ${p.n}：${[...(p.g||!got(p).length?[wan(p.g)+' Gil']:[]),...got(p)].join('＋')}（${cntText(p.b||[])}）`),`共 ${r.length} 人，合計 ${wan(t)} Gil${tot.length?'＋'+tot.join('、'):''}`].join('\n'):'';
  $('cp').disabled=$('cpx').disabled=!r.length}
 const draw=()=>{stage();side();sum();save()};
 
@@ -251,7 +297,7 @@ const slot=(i,n)=>{const top=n>5?Math.ceil(n/2):n,row=i<top?0:1,k=row?n-top:top,
 function spin(){if(busy||shown||!valid())return;
  const trial=!S.players.length,p=trial?{n:'你'}:S.players[S.cur];if(!p||(!trial&&p.g!=null))return;
  const g=gils(),n=S.num,b=Array.from({length:n},pick),win=b.reduce((a,i)=>a+g[i],0),w=wts(),max=Math.max(...g.filter((x,i)=>w[i]>0));
- const it=itemsOf(b);if(!trial){p.g=win;p.b=b;p.it=it} // 一轉動就定案並存檔，重新整理也不會改變
+ const it=itemsOf(b);if(!trial){p.g=win;p.b=b;p.it=it;p.t=Date.now()} // 一轉動就定案並存檔，重新整理也不會改變
  busy=true;say('');$('cmsg').textContent='';closeAll();music();draw();
  // T：轉一圈的毫秒數。先加速一圈，之後每轉一圈掉一顆，最後減速停下
  const T=n<4?850:n<7?650:500,A=2*T,C=(n-1)*T,Z=2*T,rot=$('rot'),t0=performance.now();let run=0;$('amt').textContent='0';
@@ -269,8 +315,17 @@ function ready(){shown=null;closeAll();draw();if(winM.currentTime&&!winM.paused)
 const idle=()=>{shown=null;closeAll();const k=nextIdx(0);S.cur=k<0?0:k};
 
 $('mach').onclick=$('spin').onclick=spin;
-const openSum=()=>{$('sum').hidden=false;pgT=0;$('cmsg').textContent='';sum();$('hide').focus()},hideSum=()=>{$('sum').hidden=true};
-$('show').onclick=openSum;$('hide').onclick=hideSum;$('sum').onclick=e=>{if(e.target.id=='sum')hideSum()};addEventListener('keydown',e=>{if(e.key=='Escape')hideSum()});
+const openSum=()=>{$('sum').hidden=false;view='';pgT=0;$('cmsg').textContent='';periods();sum();$('hide').focus()},hideSum=()=>{$('sum').hidden=true};
+$('show').onclick=openSum;
+$('per').onchange=e=>{view=e.target.value;pgT=0;$('cmsg').textContent='';periods();sum()};
+$('arc').onclick=()=>{const r=ranked();if(busy||!r.length)return;if(!$('an').value.trim()){$('an').classList.add('bad');$('an').focus();$('cmsg').textContent='請先輸入活動名稱，再存成記錄。';return}const w=left();if(w&&!$('arc').dataset.ok){$('arc').dataset.ok=1;$('arc').textContent=`還有 ${w} 位沒抽，仍要存`;setTimeout(()=>{delete $('arc').dataset.ok;$('arc').textContent='存成一期記錄'},4000);return}
+ delete $('arc').dataset.ok;$('arc').textContent='存成一期記錄';
+ const h={id:'h'+Date.now().toString(36),name:$('an').value.trim(),date:$('ad').value||drawDay(),rows:r.map(p=>({n:p.n,g:p.g,b:p.b||[],it:p.it||[]}))},before=S.hist;
+ S.hist=[h,...S.hist];let ok=false;try{localStorage.setItem(KEY,JSON.stringify(S));ok=JSON.parse(localStorage.getItem(KEY)).hist.some(x=>x.id==h.id)}catch(e){}
+ if(!ok){S.hist=before;$('cmsg').textContent='這個瀏覽器存不下記錄，本期結果沒有動，請先複製總表文字。';return}
+ S.players.forEach(p=>{p.g=null;delete p.b;delete p.it;delete p.t});S.evn=S.evd='';pg=0;idle();draw();view=h.id;pgT=0;periods();sum();$('cmsg').textContent=`已存成「${h.name}」。本期結果已清空，名單保留，可以直接抽下一期。`};
+const edit=()=>{const h=past();if(!h){S.evn=$('an').value.trim();S.evd=$('ad').value==drawDay()?'':$('ad').value;$('an').classList.remove('bad');save();sum();return}h.name=$('an').value.trim()||h.name;h.date=$('ad').value||h.date;save();periods();sum()};$('an').onchange=edit;$('ad').onchange=edit;
+let armD=0;$('adel').onclick=()=>{const b=$('adel'),off=()=>{clearTimeout(armD);armD=0;b.textContent='刪除這期'};if(!armD){b.textContent='再按一次確定刪除';armD=setTimeout(off,4000);return}off();S.hist=S.hist.filter(h=>h.id!=view);view='';pgT=0;save();periods();sum();$('cmsg').textContent='已刪除這期記錄。'};$('hide').onclick=hideSum;$('sum').onclick=e=>{if(e.target.id=='sum')hideSum()};addEventListener('keydown',e=>{if(e.key=='Escape')hideSum()});
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)go(t)};
 const flip=d=>{pg+=d;sfx('flip',0,.6);side()},flip2=d=>{pgT+=d;sfx('flip',0,.6);sum()};
 $('pv').onclick=()=>flip(-1);$('nx').onclick=()=>flip(1);$('pv2').onclick=()=>flip2(-1);$('nx2').onclick=()=>flip2(1);
@@ -279,7 +334,7 @@ const follow=()=>{if(!editing())pg=Math.floor(S.cur/per($('list'),40))};
 const ro=new ResizeObserver(()=>{side();follow();side();sum()});ro.observe($('side'));
 $('next').onclick=()=>{if(busy)return;if(!shown||(!shown.trial&&!left())){shown=null;closeAll();draw();openSum();return}
  if(!shown.trial){S.cur=nextIdx(S.cur+1);follow()}ready()};
-$('redo').onclick=()=>{if(busy||!shown||shown.trial)return;S.players[S.cur].g=null;delete S.players[S.cur].b;delete S.players[S.cur].it;ready()};
+$('redo').onclick=()=>{if(busy||!shown||shown.trial)return;S.players[S.cur].g=null;delete S.players[S.cur].b;delete S.players[S.cur].it;delete S.players[S.cur].t;ready()};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;S.cur=+b.dataset.i;shown=null;closeAll();draw()};
 $('mem').onchange=e=>{const n=e.target.value;S.sel=e.target.checked?[...S.sel,n]:S.sel.filter(x=>x!=n);cnt();save()};
 $('mem').onclick=e=>{const n=e.target.dataset?.n;if(n==null)return;e.preventDefault();S.sel=S.sel.filter(x=>x!=n);S.extra=S.extra.filter(x=>x!=n);if(BASE.includes(n))S.gone.push(n);say(`已從會員名單移除「${n}」，要加回來時重新新增即可。`);mem();save()};
@@ -292,14 +347,14 @@ $('addf').onsubmit=e=>{e.preventDefault();const v=$('newid').value;if(!v.trim())
 const CODE='YJC1:';
 $('exp').onclick=async()=>{const t=CODE+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S))));$('names').value=t;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){$('names').select();try{ok=document.execCommand('copy')}catch(e){}}
  say(ok?'設定代碼已複製。到另一個網頁的這個框貼上，再按「勾選這些名字」。':'請按 Ctrl+C 複製框裡的設定代碼。')};
-const load=t=>{try{const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.trim().slice(CODE.length)),c=>c.charCodeAt(0))));if(!Array.isArray(o.players)||!Array.isArray(o.prizes)||!Array.isArray(o.sel))throw 0;shown=null;start(o);$('names').value='';tab='list';pg=0;side();say('設定、名單和結果都帶過來了。')}catch(e){say('這串設定代碼不完整，請重新複製。')}};
+const load=t=>{try{const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.trim().slice(CODE.length)),c=>c.charCodeAt(0))));if(!Array.isArray(o.players)||!Array.isArray(o.prizes)||!Array.isArray(o.sel))throw 0;const keep=S.hist;shown=null;start(o);S.hist=[...S.hist,...keep.filter(h=>!S.hist.some(x=>x.id==h.id))].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);save();$('names').value='';tab='list';pg=0;side();say('設定、名單和結果都帶過來了。')}catch(e){say('這串設定代碼不完整，請重新複製。')}};
 $('paste').onclick=()=>{if(busy)return;if($('names').value.trim().startsWith(CODE)){load($('names').value);return}const[a,f]=addNames($('names').value);if(!a){say('請先貼上名字。');return}$('names').value='';tab='list';pg=0;say(`已勾選 ${a} 位`+(f?`，其中 ${f} 位是新名字，已加入會員名單。`:'。'));side();save()};
 $('apply').onclick=()=>{if(busy||!S.sel.length)return;const old=S.players.filter(p=>S.sel.includes(p.n)),has=new Set(old.map(p=>p.n)),ord=members();S.players=[...old,...S.sel.filter(n=>!has.has(n)).sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)).map(n=>({n,g:null}))];S.pick=false;manage=false,tab='list',pg=0,pgT=0;$('mng').textContent='移除會員';pg=0;idle();say('點名單上的名字，可以改由那位先抽。');draw();follow();side()};
 $('ed').onclick=()=>{pg=0;S.pick=true;S.sel=S.players.map(p=>p.n);say('已抽過的玩家會保留結果。');draw()};
 $('cancel').onclick=()=>{pg=0;S.pick=false;S.sel=S.players.map(p=>p.n);say('');draw()};
 $('mix').onclick=()=>{const d=S.players.filter(p=>p.g!=null),r=shuffle(S.players.filter(p=>p.g==null));S.players=[...d,...r];idle();say('已打亂尚未抽獎的玩家順序。');draw();follow();side()};
-let arm=0;$('reset').onclick=()=>{const b=$('reset');if(!arm){b.textContent='再按一次確定清空';arm=setTimeout(()=>{arm=0;b.textContent='清空結果'},4000);return}
- clearTimeout(arm);arm=0;b.textContent='清空結果';S.players.forEach(p=>{p.g=null;delete p.b;delete p.it});idle();say('結果已清空，名單保留。');pg=0;draw()};
+let arm=0;$('reset').onclick=()=>{const b=$('reset');if(!arm){b.textContent='再按一次清空';say(ranked().length?'清空後不會留下記錄。要保留請到「總表記錄」按「存成一期記錄」。':'');arm=setTimeout(()=>{arm=0;b.textContent='清空結果'},4000);return}
+ clearTimeout(arm);arm=0;b.textContent='清空結果';S.players.forEach(p=>{p.g=null;delete p.b;delete p.it;delete p.t});idle();say('結果已清空，名單保留。');pg=0;draw()};
 const setNum=v=>{S.num=Math.min(10,Math.max(1,Math.round(+String(v).normalize('NFKC'))||1));$('num').value=S.num;if(!busy)stage();side();save()};
 $('pz').oninput=e=>{({p:S.prizes,w:S.wt,n:S.names})[e.target.id[0]][+e.target.id[1]]=e.target.value;if(!busy)stage();side();save()};
 $('num').onchange=e=>setNum(e.target.value);$('less').onclick=()=>setNum(S.num-1);$('more').onclick=()=>setNum(S.num+1);
@@ -312,7 +367,7 @@ const sndUI=()=>{$('snd').textContent='音效：'+(S.sound?'開':'關');$('snd')
 async function copy(t,ta){let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();try{ok=document.execCommand('copy')}catch(e){}x.remove()}
  $('cmsg').textContent=ok?'已複製，可以直接貼上。':'瀏覽器擋下了複製，文字已幫你選取，請按 Ctrl+C。';if(!ok){$('out').value=t;$('out').focus();$('out').select()}}
 $('cp').onclick=()=>copy($('out').value);
-$('cpx').onclick=()=>copy(['順序\t玩家\t珠子\t獎品\t獎金(Gil)',...ranked().map((p,i)=>`${i+1}\t${p.n}\t${cntText(p.b||[])}\t${got(p).join('、')}\t${p.g}`)].join('\n'));
+$('cpx').onclick=()=>copy([...evHead('\t'),'順序\t玩家\t珠子\t獎品\t獎金(Gil)',...rows().map((p,i)=>`${i+1}\t${p.n}\t${cntText(p.b||[])}\t${got(p).join('、')}\t${p.g}`)].join('\n'));
 
 // 會員名字更正：把瀏覽器裡已存的舊名字換成新名字，勾選與抽獎結果照舊
 const RENAME={'度吉貳貳':'肚吉貳貳'};
@@ -323,6 +378,7 @@ const fixNames=o=>{for(const[a,b]of Object.entries(RENAME)){const has=k=>Array.i
  if(Array.isArray(o.extra))o.extra=o.extra.filter(n=>n!=b);
  const p=o.players.find(p=>p.n==a),q=o.players.find(p=>p.n==b);
  if(p&&!q)p.n=b;else if(p&&p.g==null)o.players=o.players.filter(x=>x!=p);else if(p&&q.g==null){o.players=o.players.filter(x=>x!=q);p.n=b}}
+ if(!Array.isArray(o.hist))o.hist=[];for(const h of o.hist)for(const p of h.rows)if(RENAME[p.n])p.n=RENAME[p.n];
  return o};
 const start=d=>{let o=d&&d.prizes?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(o&&Array.isArray(o.players)&&Array.isArray(o.prizes))S={...S,...fixNames(o)};
@@ -330,7 +386,8 @@ const start=d=>{let o=d&&d.prizes?d:null;if(!o)try{o=JSON.parse(localStorage.get
 const hot=window.claude&&window.claude.hot;
 start();if(hot){hot.snapshot&&hot.snapshot(()=>S);hot.ready?hot.ready(d=>{if(d&&d.prizes)start(d)}):hot.data&&start(hot.data)}
 }
-</script><!-- GM 登入：沿用網站的 Firebase 管理員帳號 -->
+{const t=document.getElementById('navToggle'),m=document.getElementById('navLinks');t.onclick=()=>t.setAttribute('aria-expanded',m.classList.toggle('open'))}
+</script><!-- 管理者登入：沿用網站的 Firebase 管理員帳號 -->
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -352,7 +409,7 @@ $("gateBtn").onclick = async () => {
 };
 onAuthStateChanged(auth, (user) => {
   const ok = !!user && user.email === ADMIN_EMAIL;
-  if (user && !ok) { $("gateMsg").textContent = "這個 Google 帳號不是 GM，無法開啟。"; signOut(auth).catch(() => {}); }
+  if (user && !ok) { $("gateMsg").textContent = "這個 Google 帳號不是管理者，無法開啟。"; signOut(auth).catch(() => {}); }
   $("gateBtn").hidden = ok;
   document.documentElement.classList.toggle("locked", !ok);
 });

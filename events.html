@@ -16,6 +16,8 @@
     .ev-card { display: block; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 26px rgba(44,38,32,0.16); transition: transform 0.25s ease; }
     .ev-card:hover, .ev-card:focus-visible { transform: translateY(-5px); }
     .ev-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    @media (max-width: 820px) { html, body { overflow-x: clip; } }   /* 手機往下捲時，上方標籤列也固定在最上面 */
+    .ev-card[href="calendar.html"] { order: -1; }   /* 行事曆固定在第一格（左上角） */
     .ev-txt { display: block; padding: 18px 22px 22px; }
     .ev-txt b { display: block; font: 700 1.5rem var(--font-display); }
     .ev-next { display: block; margin-top: 10px; color: var(--shu); font-weight: 500; }
@@ -42,7 +44,7 @@
     <div class="nav-links" id="navLinks">
       <a href="index.html" class="sfx" data-short="門">首頁</a>
       <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
-      <a href="members.html" class="sfx" data-short="司">幹部成員</a>
+      <a href="members.html" class="sfx" data-short="司">全會員列表</a>
       <a href="gallery.html" class="sfx" data-short="影">相簿</a>
       <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
       <a href="events.html" class="active sfx" data-short="祭">活動專區</a>
@@ -59,7 +61,7 @@
   <section class="section" style="padding-top:20px">
     <div class="wrap">
       <!-- ★ 本頁所有人都能開啟。想新增活動：在下面註記處貼上一整個 <a class="ev-card">，改連結、圖片（16:9）和文字；
-           只限 GM 的活動加上 <i class="ev-lock">限 GM</i>（真正的登入檢查寫在該活動自己的頁面裡） -->
+           管理者限定的活動加上 <i class="ev-lock">管理者限定</i>（真正的登入檢查寫在該活動自己的頁面裡） -->
       <div class="ev-list">
         <a class="ev-card sfx" href="calendar.html">
           <img src="calendar/preview.webp" alt="公會活動行事曆" />
@@ -69,7 +71,7 @@
         </a>
         <a class="ev-card sfx" href="lottery/index.html">
           <img src="lottery/preview.webp" alt="新井式回轉抽選器" />
-          <span class="ev-txt"><b>友人帳福引抽獎 <i class="ev-lock">限 GM</i></b>
+          <span class="ev-txt"><b>友人帳福引抽獎 <i class="ev-lock">管理者限定</i></b>
           <span>轉動抽選器，一次吐出 1～10 顆珠子，看看今天的手氣如何。</span></span>
         </a>
         <!-- ▼▼ 新活動卡片貼在這一行下面 ▼▼ -->

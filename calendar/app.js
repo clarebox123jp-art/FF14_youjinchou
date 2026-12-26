@@ -256,7 +256,7 @@ function announce(ev, d) {
   return [`📜 **【${catOf(ev).n}】${ev.title}**`, `🕗 ${t}`, ev.place && `📍 ${ev.place}`, ev.host && `🏮 主辦：${ev.host}`, ev.cap && `👥 名額 ${ev.cap} 人`, ev.note && `\n${ev.note}`, `\n報名：<${link(ev, d)}>`].filter(Boolean).join("\n");
 }
 const link = (ev, d) => `${location.origin}${location.pathname}?e=${ev.id}&d=${d}`;
-/* 會員完整 ID：直接讀全會員列表的名冊（members-roster.js），只維護那一份 */
+/* 會員完整 ID：直接讀活躍會員列表的名冊（members-roster.js），只維護那一份 */
 let roster = null;
 const loadRoster = () => (roster ||= fetch("members-roster.js").then((r) => r.ok ? r.text() : "").then((t) => [...t.matchAll(/\{ name: "([^"]+)"/g)].map((m) => m[1])).catch(() => { roster = null; return []; }));
 /* 複製的一律是主辦人 ID（不一定是登記的人）；沒填主辦人就不顯示按鈕 */

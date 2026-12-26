@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <base href="../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>會員成長 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳 會員成長：參加會長主辦的遊戲累積經驗值，升級後自由分配能力點。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20261227" />
+  <link rel="stylesheet" href="growth/growth.css" />
+</head>
+<body class="has-bg">
+  <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
+
+  <nav class="nav">
+    <a href="index.html" class="brand sfx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="index.html" class="sfx">友帳扉頁</a>
+      <a href="about.html" class="sfx">公會緣起</a>
+      <a href="members.html" class="sfx">友人圖鑑</a>
+      <a href="gallery.html" class="sfx">光影相簿</a>
+      <a href="events.html" class="active sfx">祭典活動</a>
+      <a href="shop.html" class="sfx">茶屋小舖</a>
+    </div>
+  </nav>
+
+  <main class="gw">
+    <section class="gw-hi"><h1>會員成長</h1><p>參加會長主辦的遊戲累積經驗值，升級後自由分配能力點。</p></section>
+    <section><h2>現在的會長主辦場</h2><div id="open" aria-live="polite"><p>讀取中…</p></div></section>
+    <section><h2 id="meT">我的等級</h2><div id="me" class="gw-me"><p>讀取中…</p></div></section>
+    <section id="gm" hidden><h2>會長管理</h2><div id="gmBox"></div></section>
+    <section><h2>怎麼升級</h2><ul class="gw-rule" id="rule"></ul></section>
+    <section><h2>會員等級</h2><ol id="rank" class="gw-rank"></ol></section>
+    <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
+  </main>
+
+  <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>
+  <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script src="fatcat.js" defer></script>
+  <script type="module" src="growth/page.js"></script>
+</body>
+</html>

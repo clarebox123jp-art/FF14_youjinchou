@@ -3,6 +3,8 @@
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "../calendar/store.js";
 import { checkName, waitText } from "../calendar/member.js";
+import { growthDb, openEvents } from "../growth/data.js";
+import { badge, resultBox } from "../growth/ui.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
@@ -88,9 +90,14 @@ export function board(root, sets, current) {
   draw();
 }
 
+/* ---- 會長主辦場：只有會長開放的那段時間，答完這一期才有經驗值（在「會員成長」頁開場和發放） ---- */
+const hostedSet = async (set) => (await openEvents()).find((e) => e.key === "quiz_" + set);
+/* 首頁每一期的標示；進頁面時和回到首頁時更新 */
+export async function marks(put) { const list = await openEvents(); put((set) => badge(list.find((e) => e.key === "quiz_" + set))); }
+
 /* ---- 結算頁：留下排名 ---- */
 export function finish(root, run, openBoard) {
-  const msg = h("p", { className: "rk-msg", role: "status" }), show = (...k) => root.replaceChildren(...k, msg), say = (t) => { msg.textContent = t; };
+  const msg = h("p", { className: "rk-msg", role: "status" }), xp = h("div", { className: "rk-xp" }), show = (...k) => root.replaceChildren(xp, ...k, msg), say = (t) => { msg.textContent = t; };
   const see = () => btn("看排行榜", openBoard);
   let db, busy = false, done = false;
   async function save() {
@@ -115,7 +122,7 @@ export function finish(root, run, openBoard) {
       go.disabled = true; say("登記中…");
       const r = n !== warned && await checkName(n).catch(() => null);
       if (r) { warned = r.full ? "" : n; if (r.full) name.value = r.full; go.disabled = false; return say(r.text); }
-      try { await db.join(code.value.trim(), n); try { localStorage.setItem("yjcCalName", n); } catch {} if (db.wait()) waiting(); else await save(); }
+      try { await db.join(code.value.trim(), n); try { localStorage.setItem("yjcCalName", n); } catch {} if (db.wait()) waiting(); else if (run.score) await save(); else { done = true; show(see()); say("登記好了。"); } }
       catch (x) { say(/permission/i.test(x?.code || "") ? "通行碼不正確，請再確認一次。" : "連不上，請檢查網路後再試一次。"); }
       go.disabled = false;
     } }, h("label", {}, "公會通行碼", code), h("label", {}, "角色名稱", name), go);
@@ -127,8 +134,10 @@ export function finish(root, run, openBoard) {
     else if (db.wait()) waiting();
     else show(btn("會員登記，留下排名", form, "b main"), see());
   }
+  let ev = null;     // 這一場的會長主辦場。沒有登記的人登記後才領得到
+  const claim = async () => { if (!ev || !user) return; const e = ev; ev = null; try { xp.replaceChildren(resultBox(await growthDb(() => user), user.name, e.id)); } catch (x) { console.error(x); xp.textContent = "經驗值簽到沒有成功，請告訴會長補發。"; } };
   show(see());
-  if (!run.score) return;
-  say("正在連線到排行榜…");
-  store().then((s) => { db = s; say(""); draw(); listeners.add(draw); }, () => say("連不上排行榜，這次的分數只存在這台裝置。"));
+  const hosted = hostedSet(run.set).then((e) => { ev = e || null; xp.replaceChildren(badge(ev), ...(ev ? [h("p", {}, "登記過的會員會自動簽到，等會長發經驗值。")] : [])); return !!e; }, () => false);
+  if (run.score) say("正在連線到排行榜…");
+  hosted.then((on) => { if (on || run.score) store().then((s) => { db = s; listeners.add(claim); claim(); if (!run.score) { if (!user) draw(); return; } say(""); draw(); listeners.add(draw); }, () => say("連不上排行榜，這次的分數只存在這台裝置。")); });
 }

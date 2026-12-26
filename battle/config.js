@@ -24,7 +24,8 @@ export const CFG = {
   control: 1.4, bossControl: 0.4,                    // 控場（暈眩等）每回合秒數；對 BOSS 的倍率
   castMagic: 0.7, castBurst: 1.1,                    // 魔法招式、魔法極限爆發的詠唱秒數
   /* 重擊和完整詠唱：倍率、秒數照小英雄迷宮原作。詠唱秒數會再乘上智力的詠唱時間倍率（上面的 cast） */
-  heavyTime: 2, heavyMul: 2.5, heavyArea: 130,       // 按住幾秒蓄滿、是連擊第三下的幾倍、近戰重擊掃到多遠
+  heavyTime: 2, heavyMul: 2.5,       // 按住幾秒蓄滿、是連擊第三下的幾倍
+  heavyArea: 130, heavyPush: 360, heavyReach: 620,       // 近戰重擊：掃到自己周圍多遠、擊退的力道；遠程和魔法重擊：貫穿多遠
   chantTime: { 1: 3, 2: 6, 3: 10 },                  // 小法術、中法術、終極法術要唸幾秒
   chantMul: { 1: 1.5, 2: 2, 3: 3 },                  // 唸完時傷害、治療、護盾、持續效果的倍率
   chantArea: { 1: 1.5, 2: 1.75, 3: 2.5 },            // 唸完時範圍的倍率

@@ -196,9 +196,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.man) u.en = Math.min(CFG.energyMax, u.en + CFG.energyHurt);
     if (u.act?.k === "cast" && a >= u.mh * CFG.breakCast) stopAct(u);
     if (!o.dot && !u.boss) {
-      const heavy = u.foe?.heavy || u.foe?.fix || u.foe?.dummy;
+      const rock = u.foe?.fix || u.foe?.dummy || u.foe?.heavy && !o.heavy;      // 重擊推得動大塊頭，但只有四成
       u.hurt = Math.max(u.hurt, .16);
-      if (!heavy && src) { const k = (o.kb ?? (o.skill ? 90 : 50)) * (u.guard ? .3 : 1), d = dist(u, src) || 1; u.kx += (u.x - src.x) / d * k * 3; u.ky += (u.y - src.y) / d * k * 3; }
+      if (!rock && src) { const k = (o.kb ?? (o.skill ? 90 : 50)) * (u.guard ? .3 : 1) * (u.foe?.heavy ? .4 : 1), d = dist(u, src) || 1; u.kx += (u.x - src.x) / d * k * 3; u.ky += (u.y - src.y) / d * k * 3; }
       if (u.man && !u.guard && u.act?.k !== "cast" && a > u.mh * .06) { u.act = u.act?.k === "roll" ? u.act : null; u.hurt = .25; }
     }
     if (u.boss && !o.dot && u.down <= 0 && u.act?.k !== "ult") { u.tough += a; if (u.tough > u.mh * CFG.tough) { u.tough = 0; stopAct(u, true); u.down = CFG.downTime; say(u, "倒地！", "#ffd54a", 1); on("down", { u }); } }
@@ -339,13 +339,13 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     u.act.go = () => {
       const m = heavy ? .9 * CFG.heavyMul : [.5, .5, .9][i], type = u.kind === "magic" ? "m" : "p", amt = power(u) * m, el = heavy || i === 2 ? u.el : "";
       if (u.kind === "melee") {
-        const L = foesOf(u).filter((e) => { const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) - e.rad; return d < (heavy ? CFG.heavyArea : 46) && (d < (heavy ? 44 : 10) || e === t || (u.face === 2 ? dx * u.dir > 0 : u.face === 1 ? dy < 0 : dy > 0)); });
+        const L = foesOf(u).filter((e) => { const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) - e.rad; return heavy ? d < CFG.heavyArea : d < 46 && (d < 10 || e === t || (u.face === 2 ? dx * u.dir > 0 : u.face === 1 ? dy < 0 : dy > 0)); });
         on("swing", { u, i, hit: L.length, heavy });
-        L.forEach((e) => hit(u, e, amt, { type, el, heavy, fin: heavy || i === 2, kb: heavy ? 220 : i === 2 ? 110 : 40 }));
+        L.forEach((e) => hit(u, e, amt, { type, el, heavy, fin: heavy || i === 2, kb: heavy ? CFG.heavyPush : i === 2 ? 110 : 40 }));
       } else {
-        const e = t?.alive ? t : null, a = e ? undefined : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
+        const e = t?.alive ? t : null, a = e ? heavy ? Math.atan2(e.y - u.y, e.x - u.x) : undefined : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
         on("shoot", { u, i, heavy });
-        shoot(u, e || { x: u.x, y: u.y }, amt * 1.05, { a, type, el, fin: heavy || i === 2, heavy, big: heavy, pierce: heavy, sp: heavy ? 640 : 0, kb: heavy ? 160 : 30, life: heavy ? .8 : .7 });
+        shoot(u, e || { x: u.x, y: u.y }, amt * 1.05, { a, type, el, fin: heavy || i === 2, heavy, big: heavy, pierce: heavy, sp: heavy ? 640 : 0, kb: heavy ? 60 : 30, life: heavy ? CFG.heavyReach / 640 : .7 });
       }
     };
     return true;
@@ -572,8 +572,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       p.life -= dt; if (p.t?.alive) p.a = Math.atan2(p.t.y - p.y, p.t.x - p.x);
       p.x += Math.cos(p.a) * p.sp * dt; p.y += Math.sin(p.a) * p.sp * dt;
       const c = p.t ? (p.t.alive && Math.hypot(p.t.x - p.x, p.t.y - p.y) < p.t.rad + 12 ? p.t : null) : b.units.find((u) => u.side === p.side && u.alive && !u.hidden && u !== p.src && !p.had?.has(u) && u.z < 30 && Math.hypot(u.x - p.x, u.y - p.y) < u.rad + p.r);
-      if (c && p.o.pierce) { // 重擊的飛行物會貫穿，每個敵人只打中一次
-        p.t = null; (p.had ||= new Set()).add(c); hit(p.src, c, p.amt, { type: p.o.type, el: p.o.el, kb: p.o.kb, fin: 1, heavy: 1 }); on("pop", { x: p.x, y: p.y - p.z, el: p.el, big: 1 });
+      if (c && p.o.pierce) { // 遠程和魔法的重擊直線飛，貫穿路徑上的敵人，每個只打中一次
+        (p.had ||= new Set()).add(c); hit(p.src, c, p.amt, { type: p.o.type, el: p.o.el, kb: p.o.kb, fin: 1, heavy: 1 }); on("pop", { x: p.x, y: p.y - p.z, el: p.el, big: 1 });
       } else if (c) { p.life = 0; if (p.o.go) p.o.go(); else { const a = hit(p.src, c, p.amt, { type: p.o.type, el: p.o.el, kb: p.o.kb, fin: p.o.fin, aim: p.src.side === "e" }); if (a) putSt(c, p.o.st, p.src); } on("pop", { x: p.x, y: p.y - p.z, el: p.el, big: p.big }); }
       else if (p.t && !p.t.alive) p.life = Math.min(p.life, .2);
       if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) p.life = 0;

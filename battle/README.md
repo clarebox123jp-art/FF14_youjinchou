@@ -26,4 +26,5 @@
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
+- 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。

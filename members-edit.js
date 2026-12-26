@@ -6,7 +6,7 @@
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
-import { GROUPS, MAX_JOBS, cleanJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
+import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -92,7 +92,7 @@ function applyCard({ el, name }) {
     p.classList.remove("open"); p.onclick = () => p.classList.toggle("open");
     p.title = "點一下看全文";
   }
-  applyJobs(el, jobsOf(name, d));
+  applyJobs(el, fightJobs(jobsOf(name, d)));
 }
 /* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
 const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
@@ -149,7 +149,7 @@ function pickJobs(now, done) {
   box.setAttribute("aria-labelledby", "meJobTitle");
   box.append(h("div", { className: "me-box" },
     h("header", {}, title, btn("取消", () => box.close(), "me-x")),
-    h("p", {}, `最多選 ${MAX_JOBS} 個，會照你勾選的順序排列。`),
+    h("p", {}, `最多選 ${MAX_JOBS} 個，會照你勾選的順序排列。小人頭上只顯示戰鬥職業，製作和採集只會記在公會資料裡。`),
     GROUPS.map((g) => h("fieldset", { className: "me-jobs-g" }, h("legend", {}, g.title), h("div", {}, g.jobs.map(option)))),
     h("div", { className: "me-jobbar" }, count, h("div", { className: "me-bs" },
       btn("全部取消", () => { picked.length = 0; up(); }), btn("選好了", () => { done(picked); box.close(); }, "main")))));
@@ -164,7 +164,7 @@ function jobField(jobs) {
   return {
     get value() { return jobs; },
     el: h("div", { className: "me-f" }, h("span", {}, "最常玩的職業"), list, btn("選擇職業", () => pickJobs(jobs, (v) => { jobs = [...v]; up(); })),
-      h("small", {}, `最多 ${MAX_JOBS} 個，圖示會跟著你的走路小人；沒有小人時顯示在名字下面。`))
+      h("small", {}, `最多 ${MAX_JOBS} 個。戰鬥職業的圖示會跟著你的走路小人；沒有小人時顯示在名字下面。`))
   };
 }
 

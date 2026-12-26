@@ -4,7 +4,7 @@ export const SECS = [20, 120], TOTAL = [3, 40], SEATS = 12, PICK = 15, SHOW = 9;
 export const DEFAULTS = { title: "", secs: 80, total: 10, max: SEATS, hint: true, banks: ["mob", "mount", "emote", "food"] };
 /* 「作畫參考」關閉時，題庫清單裡多一個 noref 記號（資料庫規則只收固定欄位，題庫清單可以放短字串） */
 export const NOREF = "noref", hasRef = (set) => !(set?.banks || []).includes(NOREF), bankNames = (set) => (set?.banks || []).filter((b) => b !== NOREF).map(bankName).join("、");
-export const bankName = (id) => id === "own" ? "自訂題庫" : BANKS.find((b) => b.id === id)?.name || "";
+export const bankName = (id) => id === "own" ? "房主新增" : BANKS.find((b) => b.id === id)?.name || "";
 
 /* 比對答案前先統一寫法：全形半形、大小寫、標點、常見異體字 */
 const SAME = Object.fromEntries([..."臺台麪麵裏里裡里豔艷喫吃牀床峯峰祕秘鍊煉鏈煉佈布週周羣群啟啓衆眾綫線託托"].reduce((a, c, i, s) => (i % 2 || a.push([c, s[i + 1]]), a), []));
@@ -27,12 +27,31 @@ export function hintPlan(w) {
   return out;
 }
 export const ownWords = (t) => [...new Set((t || "").split(/[\s,，、;；]+/).map((x) => x.slice(0, 20)).filter((x) => norm(x)))].slice(0, 200);
-export function pickWords(set, own, used, n = 3) {
-  const no = new Set(used.map(norm)), seen = new Set(), pool = [];
-  for (const id of set.banks || []) for (const raw of id === "own" ? ownWords(own) : BANKS.find((b) => b.id === id)?.words || []) {
-    const [w, ...a] = raw.split("|"), k = norm(w); if (!seen.has(k)) { seen.add(k); pool.push({ w, a, c: id }); }
-  }
-  let left = pool.filter((x) => !no.has(norm(x.w))); if (left.length < n) left = pool;
+/* 這間房的題目清單：cut＝房主刪掉的內建題目、own＝房主新增的題目。存成房間的 own 一個字串，
+   資料庫規則只讓房主和輪到的畫家讀；字串另外打散，畫家看網路請求也不會直接看到題目。 */
+const ALL = BANKS.flatMap((b) => b.words.map((raw) => norm(raw.split("|")[0]))), B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const stir = (s) => s.replace(/[^]/g, (c) => String.fromCharCode(c.charCodeAt(0) ^ 0x155));
+export const newList = () => ({ cut: new Set(), own: [] });
+export function packList({ cut, own }) {
+  if (!cut.size && !own.length) return null;
+  let bits = ""; if (cut.size) for (let i = 0; i < ALL.length; i += 6) { let n = 0; for (let j = 0; j < 6; j++) n = n * 2 + (cut.has(ALL[i + j]) ? 1 : 0); bits += B64[n]; }
+  return "2" + stir(`${bits}\n${own.join(" ")}`);
+}
+export function openList(t) {
+  if (!t) return newList(); if (t[0] !== "2") return { cut: new Set(), own: ownWords(t) };
+  const s = stir(t.slice(1)), at = s.indexOf("\n"), cut = new Set();
+  [...s.slice(0, at)].forEach((c, i) => { const n = B64.indexOf(c); for (let j = 0; j < 6; j++) if (n >> (5 - j) & 1 && ALL[i * 6 + j]) cut.add(ALL[i * 6 + j]); });
+  return { cut, own: ownWords(s.slice(at + 1)) };
+}
+/* 這間房會出的題目：選到的題庫扣掉刪除的，再加上房主新增的 */
+export function wordPool(set, { cut, own }) {
+  const seen = new Set(), pool = [], add = (raw, c) => { const [w, ...a] = raw.split("|"), k = norm(w); if (!seen.has(k) && (c === "own" || !cut.has(k))) { seen.add(k); pool.push({ w, a, c }); } };
+  for (const b of BANKS) if (set.banks?.includes(b.id)) b.words.forEach((w) => add(w, b.id));
+  own.forEach((w) => add(w, "own")); return pool;
+}
+export function pickWords(set, list, used, n = 3) {
+  const no = new Set(used.map(norm)), pool = wordPool(set, list);
+  let left = pool.filter((x) => !no.has(norm(x.w))); if (!left.length) left = pool;
   const out = []; while (out.length < n && left.length) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
   return out;
 }

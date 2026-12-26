@@ -20,7 +20,7 @@ export function bots(net, r, G) {
     const s = r.state, k = s.ph + s.n; if (k === key) { if (["wait", "end"].includes(s.ph) && Math.random() < .08) net.set(`${p}/pos/${pick(me)[0]}`, { x: +Math.random().toFixed(2), y: +Math.random().toFixed(2) }); return; }
     key = k; jobs.splice(0).forEach(clearTimeout); if (!me.some(([u]) => r.players[u])) return;
     if (s.ph === "pick" && r.players[s.by]?.bot) later(2.5, async () => {
-      let a = pick(ART.filter((x) => !used.includes(x.w))) || (used = [], pick(ART)); used.push(a.w); const now = net.now(), n = s.n;
+      const { cut } = G.openList(await net.get(`${p}/own`)), art = ART.filter((x) => !cut.has(G.norm(x.w))), all = art.length ? art : ART; let a = pick(all.filter((x) => !used.includes(x.w))) || (used = [], pick(all)); used.push(a.w); const now = net.now(), n = s.n;
       await net.update({ [`${p}/secret/${n}`]: { w: a.w, c: a.c, a: G.answers(a) }, [`${p}/turns/${n}/info`]: { mask: G.mask(a.w), cat: a.c, by: s.by }, [`${p}/state`]: { ...s, ph: "draw", start: now, ends: now + r.set.secs * 1000 } });
       let at = 1.4; a.ops.forEach((o, i) => { const step = o.k === "l" ? 6 : 99; for (let j = 0; j < o.p.length; j += step) { inks.push(setTimeout(() => r.state.ph === "draw" && r.state.n === n && net.set(`${p}/ink/${n}/${net.id()}`, { ...o, s: i, p: enc(o.p.slice(Math.max(0, j - 1), j + step).map(([x, y]) => [Math.min(W, x), Math.min(H, y)])) }), at * 1000)); at += .3; } at += .5; });
     });

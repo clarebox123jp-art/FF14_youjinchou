@@ -21,7 +21,7 @@
   </div>
 
   <!-- ★ 2026-07-11 新增：右上角動畫特效（泡好一杯茶）：樣式沿用 style.css 的 .corner-fx；想關掉整行刪掉 -->
-  <div class="corner-fx" style="background-image:url('動畫/泡好一杯茶.gif')" aria-hidden="true"></div>
+  <div class="corner-fx" data-corner="tea" aria-hidden="true"></div>
   <!-- ★ 2026-07-13：茶杯下方的直書小詩《喫茶閒趣》——逐句浮現、一起消隱、循環播放（純 CSS） -->
   <div class="corner-poem" aria-hidden="true">
     <span class="cp-line cp-title">《喫茶閒趣》</span>
@@ -932,6 +932,8 @@
   </button>
 
   <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script src="petals.js" defer></script>
   <!-- ★ Firebase（工作夥伴＋管理模式）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
 </body>

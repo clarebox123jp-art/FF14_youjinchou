@@ -2670,3 +2670,18 @@ img { -webkit-user-drag: none; user-select: none; }
 /* 開關關閉時：畫面與訪客看到的一致 */
 body:not(.yjc-editmode) :is(.img-badge, .imglist-add, .yjc-ghost) { display: none !important; }
 body:not(.yjc-editmode) .edit-able:hover { outline: none; cursor: inherit; }
+
+/* ============================================================
+   ★ 2026-12-26 特效重繪：首頁櫻花與內頁右上角特效改由 petals.js 播放（圖片在 fx/，ChatGPT 繪製）
+   背景的立體動態在 scene-bg.js（遠近圖在 images/depth/）
+   ============================================================ */
+.home-petals { background: none; opacity: 1; }
+.corner-fx {
+  width: min(340px, 46vw); aspect-ratio: 1 / 1.25; opacity: 0.95;
+  -webkit-mask-image: none; mask-image: none;
+}
+.corner-fx[data-corner="tea"] { width: 240px; aspect-ratio: 1 / 1; margin-top: -24px; }
+@media (max-width: 820px) {
+  .corner-fx { width: min(300px, 40vw); }
+  .corner-fx[data-corner="tea"] { width: min(200px, 27vw); margin-top: 0; }
+}

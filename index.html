@@ -74,9 +74,9 @@
        實際切換邏輯在 main.js（找 #homeBg）；紗罩與圖片對應在 style.css 的 .home-bg -->
   <div class="home-bg" id="homeBg"></div>
 
-  <!-- ★ 首頁全螢幕櫻花飄落 GIF：固定滿版、階層在「背景圖之上、文字之下」（樣式在 style.css 檔尾 .home-petals）
-       想換效果：改下面的 url；想關掉：整個 <div> 刪掉。 -->
-  <div class="home-petals" id="homePetals" style="background-image:url('動畫/櫻花飄落.gif')"></div>
+  <!-- ★ 首頁全螢幕櫻花飄落（2026-12-26 由 GIF 改成 petals.js：花瓣較少、隨機錯落）：固定滿版、階層在「背景圖之上、文字之下」
+       想改數量、大小、速度：改 petals.js 開頭的 SET；想關掉：整個 <div> 刪掉。 -->
+  <div class="home-petals" id="homePetals" data-fall="sakura" aria-hidden="true"></div>
 
   <!-- ★ 訪客歡迎橫幅（人數由 Firebase 計數；程式在 firebase-app.js 第 1 段。讀取失敗會自動整條隱藏） -->
   <div class="visit-banner" id="visitBanner">
@@ -254,6 +254,8 @@
   </button>
 
   <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script src="petals.js" defer></script>
   <script src="title-flame.js" defer></script>
   <!-- ★ 一週年影片：點封面才載入 YouTube 播放器，並關掉背景音樂，避免兩首歌疊在一起 -->
   <script>

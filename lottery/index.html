@@ -18,6 +18,7 @@ button:hover{filter:brightness(1.06)}button:disabled{opacity:.45;cursor:default}
 button.main{background:var(--shu);border-color:var(--shu);color:#fff}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}.paper :focus-visible{outline-color:var(--ai)}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,34vw,470px);grid-template-rows:minmax(0,1fr);height:100%;background:linear-gradient(#121a3066,#121a3000 40%,#121a3099),url(assets/bg-night.webp) center/cover;position:relative}
+main{isolation:isolate}#scene{position:absolute;inset:0;z-index:-1}#scene::after{content:"";position:absolute;inset:0;background:linear-gradient(#121a3066,#121a3000 40%,#121a3099)}
 #stage{position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;padding:clamp(6px,1.8vh,18px) clamp(10px,2.4vw,32px) clamp(8px,2vh,22px)}
 #stage::before{content:"";position:absolute;inset:auto 0 0;height:16%;border-top:6px solid #a8703c;background:repeating-linear-gradient(90deg,#0000 0 118px,#2a160c 118px 121px),linear-gradient(#7c4a28,#3c2113)}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
@@ -147,7 +148,7 @@ h1 a{color:inherit;text-decoration:none}
     </div>
   </nav>
 <div id="gate"><h1>友人帳福引抽獎</h1><p>管理者限定</p><button class="main" id="gateBtn">管理者登入</button><p id="gateMsg" role="status"></p><a href="../events.html">回活動專區</a></div>
-<main>
+<main><div id="scene" data-scene="assets/bg-night.webp" aria-hidden="true"></div><script src="../scene-bg.js" defer></script>
 <section id="stage" aria-label="抽獎舞台">
 <div id="flash"></div><canvas id="fx" aria-hidden="true"></canvas>
 <div class="top"><h1><a href="../events.html" title="回活動專區">友人帳福引抽獎</a></h1><div><button id="mus" aria-pressed="true">音樂：開</button><input type="range" id="vol" min="0" max="100" aria-label="音樂音量"><button id="snd" aria-pressed="true">音效：開</button><button id="show">總表記錄</button></div></div>

@@ -9,7 +9,15 @@ const KIND = [
   { k: "fly", n: 26 }, { k: "fire", n: 0 }, { k: "moon", n: 30 },
   { k: "maple", n: 24, c: ["#c23b22", "#e07b2e", "#a62a1c"] }, { k: "ginkgo", n: 26, c: ["#e6b422", "#f3cf5b"] }, { k: "snow", n: 60 }
 ];
+/* 花瓣與葉子的圖（fx/ 資料夾，ChatGPT 繪製）：月份 → [檔名, 第幾格…]；還沒載入時先用下面 leaf() 畫的簡單圖形 */
+const ART = { 1: ["plum-petals", 0, 1, 2, 3], 2: ["leaves", 7], 3: ["sakura", 0, 1, 2, 3, 4, 5], 4: ["leaves", 6], 9: ["leaves", 0, 1, 2, 3], 10: ["leaves", 4, 5] };
 const R = (a, b) => a + Math.random() * (b - a);
+const sheets = {};
+function cells(m) {
+  const [name, ...ids] = ART[m];
+  sheets[name] = sheets[name] || new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "fx/" + name + ".webp"; });
+  return sheets[name].then((im) => ids.map((n) => { const v = document.createElement("canvas"); v.width = v.height = 64; v.getContext("2d").drawImage(im, n * 128, 0, 128, 128, 0, 0, 64, 64); return v; }));
+}
 
 function leaf(k, c) {                       // 先畫好小圖，之後每格只貼圖
   const s = 32, v = document.createElement("canvas"); v.width = v.height = s;
@@ -41,7 +49,7 @@ void main(){vec2 q=vec2(u.x,u.y*h);float k=smoothstep(.46,.05,q.y);
 
 export function createFx({ paper, art, gl: glCv, fx }) {
   const ctx = fx.getContext("2d");
-  let month = 0, on = true, vis = true, W = 0, H = 0, artH = 0, ps = [], sprites = [], bursts = [], raf = 0, last = 0, gl = null, U = {}, ready = false, mouse = [0, 0], want = [0, 0], nextFire = 0;
+  let month = 0, art3 = false, on = true, vis = true, W = 0, H = 0, artH = 0, ps = [], sprites = [], bursts = [], raf = 0, last = 0, gl = null, U = {}, ready = false, mouse = [0, 0], want = [0, 0], nextFire = 0;
   try {
     gl = glCv.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -66,8 +74,9 @@ export function createFx({ paper, art, gl: glCv, fx }) {
     return p;
   };
   const seed = () => {
-    const K = kind(); sprites = K.c ? K.c.map((c) => leaf(K.k, c)) : [glow(K.k === "fly" ? "214,240,120" : K.k === "moon" ? "255,226,150" : "255,255,255")];
+    const K = kind(); art3 = false; sprites = K.c ? K.c.map((c) => leaf(K.k, c)) : [glow(K.k === "fly" ? "214,240,120" : K.k === "moon" ? "255,226,150" : "255,255,255")];
     ps = Array.from({ length: Math.round(K.n * (SMALL ? 0.5 : 1)) }, () => born(true)); bursts = [];
+    if (ART[month]) { const m = month; cells(m).then((c) => { if (m === month) { sprites = c; art3 = true; } }).catch(() => {}); }
   };
   const size = () => {
     const w = paper.clientWidth, h = paper.clientHeight, ah = art.clientHeight;
@@ -99,7 +108,7 @@ export function createFx({ paper, art, gl: glCv, fx }) {
       const im = sprites[p.i % sprites.length];
       if (k === "fly" || k === "moon") { ctx.globalAlpha = (0.5 + 0.5 * Math.sin(t / 600 + p.ph)) * (k === "moon" ? 0.55 : 0.95); const s = 22 * p.z; ctx.drawImage(im, p.x - s / 2, p.y - s / 2, s, s); }
       else if (k === "snow") { ctx.globalAlpha = 0.9 * p.z; const s = 13 * p.z; ctx.drawImage(im, p.x, p.y, s, s); }
-      else { const s = 17 * p.z, f = Math.cos(t / 700 + p.ph); ctx.globalAlpha = 0.9; ctx.setTransform(Math.cos(p.r), Math.sin(p.r), -Math.sin(p.r) * f, Math.cos(p.r) * f, p.x, p.y); ctx.drawImage(im, -s / 2, -s / 2, s, s); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+      else { const s = (art3 ? 23 : 17) * p.z, f = Math.cos(t / 700 + p.ph); ctx.globalAlpha = 0.9; ctx.setTransform(Math.cos(p.r), Math.sin(p.r), -Math.sin(p.r) * f, Math.cos(p.r) * f, p.x, p.y); ctx.drawImage(im, -s / 2, -s / 2, s, s); ctx.setTransform(1, 0, 0, 1, 0, 0); }
     }
     ctx.globalAlpha = 1;
     if (k === "rain") ctx.stroke();

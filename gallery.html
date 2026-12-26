@@ -19,7 +19,7 @@
   </div>
 
   <!-- ★ 右上角動畫特效（秋天楓葉飄落）：樣式在 style.css 檔尾 .corner-fx；想換圖改下面 url、想關掉整行刪掉 -->
-  <div class="corner-fx" style="background-image:url('動畫/秋天楓葉飄落.gif')" aria-hidden="true"></div>
+  <div class="corner-fx" data-corner="maple" aria-hidden="true"></div>
 
   <nav class="nav">
     <a href="index.html" class="brand sfx">
@@ -344,6 +344,8 @@
   </button>
 
   <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script src="petals.js" defer></script>
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
 </body>

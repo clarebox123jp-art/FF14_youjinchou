@@ -19,16 +19,25 @@
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   const jobs = [];      // 每個特效一個 { box, step(秒, 毫秒), on }
 
-  function canvasIn(box) {
-    const cv = document.createElement("canvas"), g = cv.getContext("2d"), o = { cv, g, w: 0, h: 0 };
-    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
-    box.appendChild(cv);
-    o.fit = () => {
-      const w = box.clientWidth, h = box.clientHeight, k = Math.min(devicePixelRatio || 1, 2);
-      if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
-      o.w = w; o.h = h; o.k = k;
+  /* 每片花瓣是一個小元素，只改 transform：用畫布畫在部分電腦會讓畫面停頓，這樣最順 */
+  function sprites(box, img) {
+    const N = Math.round(img.width / 128), els = [], o = { w: 0, h: 0 };
+    const fit = () => { o.w = box.clientWidth; o.h = box.clientHeight; };
+    new ResizeObserver(fit).observe(box); fit();
+    o.show = (i, p, alpha) => {
+      let e = els[i];
+      if (!e) {
+        e = els[i] = document.createElement("i");
+        e.style.cssText = "position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;will-change:transform,opacity;background:url('" + img.src + "') 0 0/" + N * 100 + "% 100% no-repeat";
+        box.appendChild(e);
+      }
+      const f = Math.cos(p.flip), q = (f < 0 ? -1 : 1) * (0.28 + 0.72 * Math.abs(f)), k = p.s / 64;
+      if (e.leaf !== p) { e.leaf = p; e.style.backgroundPosition = (p.c / (N - 1) * 100) + "% 0"; }
+      e.style.opacity = alpha.toFixed(2);
+      e.style.transform = "translate3d(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px,0) rotate(" + p.r.toFixed(3) + "rad) scale(" + k.toFixed(3) + "," + (k * q).toFixed(3) + ")";
     };
-    new ResizeObserver(o.fit).observe(box); o.fit();
+    o.hide = (i) => { if (els[i]) els[i].style.opacity = 0; };
+    o.trim = (n) => { for (let i = n; i < els.length; i++) o.hide(i); };
     return o;
   }
 
@@ -48,18 +57,11 @@
     p.y += p.vy * (0.62 + 0.55 * s * s + 0.25 * Math.sin(t * p.w2 * 1.7 + p.p1)) * dt;   // 擺到兩側時慢、滑下來時快
     p.r += (p.vr + c * 0.7) * dt; p.flip += p.vf * dt;
   }
-  function draw(o, img, p, alpha) {
-    const f = Math.cos(p.flip), k = o.k, q = (f < 0 ? -1 : 1) * (0.28 + 0.72 * Math.abs(f)), c = Math.cos(p.r), s = Math.sin(p.r);
-    o.g.globalAlpha = alpha;
-    o.g.setTransform(c * k, s * k, -s * q * k, c * q * k, p.x * k, p.y * k);
-    o.g.drawImage(img, p.c * 128, 0, 128, 128, -p.s / 2, -p.s / 2, p.s, p.s);
-  }
-  const clear = (o) => { o.g.setTransform(1, 0, 0, 1, 0, 0); o.g.globalAlpha = 1; o.g.clearRect(0, 0, o.cv.width, o.cv.height); };
-
   /* ---------- 首頁：全螢幕櫻花 ---------- */
   const home = document.querySelector(".home-petals[data-fall]");
   if (home) load("fx/" + home.dataset.fall + ".webp").then((img) => {
-    const o = canvasIn(home), CELLS = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7];   // 6、7 是整朵花，偶爾才出現
+    const o = sprites(home, img);
+    const CELLS = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7];   // 6、7 是整朵花，偶爾才出現
     let ps = [], lastY = scrollY;
     const want = () => Math.max(SET.min, Math.min(SET.max, Math.round(o.w * o.h / SET.perArea)));
     const born = (first) => {
@@ -68,18 +70,17 @@
       return p;
     };
     jobs.push({ box: home, step(dt, t) {
-      const n = want(); while (ps.length < n) ps.push(born(!ps.full)); ps.full = true; ps.length = n;
+      const n = want(); while (ps.length < n) ps.push(born(!ps.full)); ps.full = true; ps.length = n; o.trim(n);
       const dy = Math.max(-200, Math.min(200, scrollY - lastY)); lastY = scrollY;
       const gust = 26 * Math.sin(t * 0.21) * Math.sin(t * 0.087 + 1) + 10 * Math.sin(t * 0.9);
-      clear(o);
       for (let i = 0; i < n; i++) {
         const p = ps[i];
         if (p.wait > 0) { p.wait -= dt; continue; }
         move(p, dt, t, gust * (0.6 + 0.4 * Math.sin(p.y * 0.006 + t * 0.5)));
         p.y -= dy * (0.08 + 0.34 * p.z);                 // 捲動時近的花瓣移動得比遠的多
         if (p.y < -60 && dy > 0) { p.y = o.h + p.s; p.x = R(0, 1) * o.w; }
-        else if (p.y > o.h + 50 || p.x < -0.2 * o.w - 60 || p.x > o.w + 60) { ps[i] = born(false); continue; }
-        draw(o, img, p, 0.74 + 0.25 * p.z);
+        else if (p.y > o.h + 50 || p.x < -0.2 * o.w - 60 || p.x > o.w + 60) { ps[i] = born(false); o.hide(i); continue; }
+        o.show(i, p, 0.74 + 0.25 * p.z);
       }
     } });
     home.classList.add("is-live");
@@ -95,7 +96,7 @@
   document.querySelectorAll(".corner-fx[data-corner]").forEach((box) => {
     const K = KIND[box.dataset.corner]; if (!K) return;
     Promise.all([K.art ? load("fx/" + K.art + ".webp") : null, K.fall ? load("fx/" + K.fall + ".webp") : null]).then(([art, img]) => {
-      const o = canvasIn(box); let ps = null;
+      const sway = K.bend ? branch(box, art, K.bend) : null, steam = K.art === "tea" ? tea(box, art) : null, o = img && sprites(box, img);
       const born = (first) => {
         const p = leaf(K.cells, K.size, 0.8 * SET.speed), k = o.w / 340, f = K.from;
         p.s *= Math.max(0.7, k); p.x = R(f[0], f[1]) * o.w; p.y = R(f[2], f[3]) * o.w; p.amp *= 0.6; p.wind = R(-16, 2); p.age = 0;
@@ -103,41 +104,66 @@
         if (first && !K.art) { p.wait = 0; p.y = R(0, 0.9) * o.h; p.age = 1; }
         return p;
       };
-      const branch = (t) => {                            // 枝條：離枝頭越遠擺得越多
-        const W = o.cv.width, H = Math.round(W * art.height / art.width), n = 80, sw = art.width / n, dw = W / n;
-        const wind = Math.sin(t * 0.8) * 0.7 + Math.sin(t * 1.9 + 1) * 0.3 + 0.35 * Math.sin(t * 0.23);
-        for (let i = 0; i < n; i++) {
-          const far = 1 - i / n, y = K.bend * o.k * far * far * (wind + 0.35 * Math.sin(t * 2.3 - far * 4));
-          o.g.drawImage(art, i * sw, 0, sw, art.height, i * dw, y, dw + 0.6, H);
-        }
-      };
-      const tea = (t) => {
-        const k = o.k, w = o.w * 0.94, h = w * art.height / art.width, x = o.w * 0.03, y = o.h - h - 4, g = o.g;
-        g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.drawImage(art, x, y, w, h);
-        for (let i = 0; i < 16; i++) {                   // 熱氣：一團團淡霧緩緩上升、散開
-          const u = (t * 0.085 + i / 16) % 1, side = i % 2 ? 1 : -1;
-          const cx = x + w * (0.47 + side * 0.05) + Math.sin(u * 5 + t * 0.5 + i % 2 * 2) * w * 0.05 * (0.3 + u), cy = y + h * 0.18 - u * (y + h * 0.05);
-          const r = w * (0.035 + 0.085 * u), a = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.42;
-          const m = g.createRadialGradient(cx, cy, 0, cx, cy, r); m.addColorStop(0, "rgba(255,255,255," + Math.max(0, a) + ")"); m.addColorStop(1, "rgba(255,255,255,0)");
-          g.fillStyle = m; g.fillRect(cx - r, cy - r, r * 2, r * 2);
-        }
-      };
+      let ps = null;
       jobs.push({ box, step(dt, t) {
-        clear(o); if (!o.w) return;
-        if (box.dataset.corner === "tea") return tea(t);
+        if (!box.clientWidth) return;
+        if (sway) sway(t);
+        if (steam) return steam(t);
         if (!ps) ps = Array.from({ length: K.n }, () => born(true));
-        if (art) branch(t);
         const gust = -10 + 12 * Math.sin(t * 0.4);
         ps.forEach((p, i) => {
           if (p.wait > 0) { p.wait -= dt; return; }
           p.age += dt; move(p, dt, t, gust);
-          if (p.y > o.h + p.s || p.x < -p.s) { ps[i] = born(false); return; }
-          draw(o, img, p, Math.min(1, p.age * 1.5, Math.max(0, (o.h - p.y) / 60), Math.max(0, (p.x + p.s) / 50)));
+          if (p.y > o.h + p.s || p.x < -p.s) { ps[i] = born(false); o.hide(i); return; }
+          o.show(i, p, Math.max(0, Math.min(1, p.age * 1.5, (o.h - p.y) / 60, (p.x + p.s) / 50)));
         });
       } });
       box.classList.add("is-live");
     }).catch(() => {});
   });
+
+  /* 枝條：離枝頭越遠擺得越多（小張 WebGL；不支援時顯示不動的圖） */
+  function branch(box, art, bend) {
+    const cv = document.createElement("canvas"), css = "position:absolute;left:0;top:0;width:100%;aspect-ratio:" + art.width + "/" + Math.round(art.height * 1.05);
+    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) { art.style.cssText = "position:absolute;left:0;top:0;width:100%"; box.appendChild(art); return null; }
+    cv.style.cssText = css; cv.width = art.width; cv.height = Math.round(art.height * 1.05); gl.viewport(0, 0, cv.width, cv.height); box.appendChild(cv);
+    const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); return s; }, p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}"));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 u;uniform sampler2D c;uniform float t,w,b;
+      void main(){float f=1.-u.x;vec2 p=vec2(u.x,u.y*1.05-b*f*f*(w+.35*sin(t*2.3-f*4.)));
+      p.x+=.004*f*sin(t*1.7+u.y*6.);gl_FragColor=texture2D(c,p)*step(0.,p.y)*step(p.y,1.);}`));
+    gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+    for (const [n, f] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, n, f);
+    const U = (n) => gl.getUniformLocation(p, n), ut = U("t"), uw = U("w"); gl.uniform1f(U("b"), bend / (340 * art.height / art.width));
+    let prev = 0;
+    return (t) => {
+      if (t - prev < 0.032) return; prev = t;            // 約 30 格就夠柔順
+      gl.uniform1f(ut, t % 3600); gl.uniform1f(uw, Math.sin(t * 0.8) * 0.7 + Math.sin(t * 1.9 + 1) * 0.3 + 0.35 * Math.sin(t * 0.23));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+  }
+
+  /* 熱茶：茶杯是圖片，熱氣是一團團淡霧緩緩上升、散開 */
+  function tea(box, art) {
+    art.alt = ""; art.style.cssText = "position:absolute;left:3%;bottom:4px;width:94%"; box.appendChild(art);
+    const N = 14, puffs = Array.from({ length: N }, () => {
+      const e = document.createElement("i");
+      e.style.cssText = "position:absolute;left:0;top:0;width:80px;height:80px;margin:-40px 0 0 -40px;will-change:transform,opacity;opacity:0;background:radial-gradient(circle closest-side,rgba(255,255,255,.95),rgba(255,255,255,.4) 45%,rgba(255,255,255,0))";
+      box.appendChild(e); return e;
+    });
+    return (t) => {
+      const w = box.clientWidth * 0.94, h = w * art.naturalHeight / art.naturalWidth, x = w * 0.032, y = box.clientHeight - h - 4;
+      puffs.forEach((e, i) => {
+        const u = (t * 0.085 + i / N) % 1, side = i % 2 ? 1 : -1;
+        const cx = x + w * (0.47 + side * 0.05) + Math.sin(u * 5 + t * 0.5 + i % 2 * 2) * w * 0.05 * (0.3 + u), cy = y + h * 0.18 - u * (y + h * 0.05);
+        e.style.opacity = (Math.max(0, Math.sin(Math.PI * Math.min(1, u * 1.15))) * 0.42).toFixed(3);
+        e.style.transform = "translate3d(" + cx.toFixed(1) + "px," + cy.toFixed(1) + "px,0) scale(" + (w * (0.035 + 0.085 * u) / 40).toFixed(3) + ")";
+      });
+    };
+  }
 
   let last = 0;
   requestAnimationFrame(function loop(now) {             // 分頁在背景時瀏覽器會自動暫停

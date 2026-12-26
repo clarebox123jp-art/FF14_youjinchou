@@ -9,7 +9,7 @@
 (function () {
   const SET = {
     rise: 0.075,      // 捲動整頁時，鏡頭升降的幅度
-    push: 0.17,       // 捲動整頁時，鏡頭往前推進的幅度
+    push: 0.14,       // 捲動整頁時，鏡頭往前推進的幅度
     kick: 0.05,       // 正在捲動時額外的位移
     idle: 0.011,      // 靜止時鏡頭輕輕飄動的幅度
     mouse: 0.014      // 滑鼠移動時的幅度（電腦）
@@ -94,9 +94,9 @@
   new MutationObserver(sync).observe(box, { subtree: true, attributes: true, attributeFilter: ["class"] });
   new MutationObserver(sync).observe(document.head, { childList: true, subtree: true, characterData: true });
 
-  let W = 0, H = 0, q = 1, slow = 0, runs = 0;             // q：裝置跑不順時自動降低解析度
+  let W = 0, H = 0, fast = false;                          // fast：正在捲動，用較低解析度換取順暢
   function size() {
-    const w = box.clientWidth, h = box.clientHeight, k = Math.min(Math.min(devicePixelRatio || 1, 1.5), Math.sqrt(1300000 / Math.max(1, w * h))) * q;
+    const w = box.clientWidth, h = box.clientHeight, k = Math.min(Math.min(devicePixelRatio || 1, 1.5), Math.sqrt((fast ? 420000 : 1200000) / Math.max(1, w * h)));
     W = Math.max(1, Math.round(w * k)); H = Math.max(1, Math.round(h * k));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); if (cur) frame(performance.now(), true); }
   }
@@ -135,11 +135,9 @@
     else paint(cur, 1, T, z, sProg);
   }
   new ResizeObserver(size).observe(box); size(); sync(); addEventListener("load", sync);
-  let prev = 0;
   requestAnimationFrame(function loop(now) {
     requestAnimationFrame(loop);
-    const gap = now - prev; prev = now;
-    if (now < busy && gap < 200) { slow += gap; if (++runs === 45) { if (slow / runs > 25 && q > 0.5) { q *= 0.75; size(); } slow = runs = 0; } }
+    if (cur && fast !== now < busy) { fast = !fast; size(); }
     frame(now);
   });
 })();

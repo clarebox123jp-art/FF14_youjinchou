@@ -53,6 +53,19 @@
       .portal { grid-column: span 2; }
       .portal:nth-child(4) { grid-column: 2 / span 2; }
     }
+
+    /* ★ 標題的金色動態火焰（程式在 title-flame.js）。.flame-layer 比標題圖大一圈，留空間給飛出的火光 */
+    .flame-title { position: relative; display: block; width: min(90%, 600px); margin: 0 auto; }
+    .flame-title .hero-logo { position: relative; width: 100%; }
+    .flame-layer {
+      position: absolute; left: -8.78%; top: -34.99%; width: 117.56%; height: 147.88%; pointer-events: none;
+      background: url("images/title-flame-still.webp") center / 100% 100% no-repeat;
+    }
+    .flame-layer.is-live { background: none; }
+    .flame-layer canvas { display: none; width: 100%; height: 100%; }
+    .flame-layer.is-live canvas { display: block; }
+    .hero .eyebrow { position: relative; z-index: 1; }   /* 火光從小標題後面飛過，不擋字 */
+    @media (max-width: 640px) { .flame-title { width: 94%; } }
   </style>
 </head>
 <body class="home">
@@ -99,7 +112,9 @@
     <canvas class="hero-fx" id="heroFx"></canvas> -->
     <div class="hero-inner">
       <p class="eyebrow">Final Fantasy XIV · 鳳凰伺服器 · 開服公會</p>
-      <h1 class="hero-title"><img class="hero-logo" src="images/logo-title.webp" alt="幻想友人帳" /></h1>
+      <!-- 2026-12-26：灰色火焰外框改成金色動態火焰。字是 logo-title-ink.webp，火焰由 title-flame.js 畫在 #titleFlame。
+           原本的灰色火焰標題圖 images/logo-title.webp 保留備查。 -->
+      <h1 class="hero-title"><span class="flame-title"><span class="flame-layer" id="titleFlame" aria-hidden="true"></span><img class="hero-logo" src="images/logo-title-ink.webp" width="1025" height="543" alt="幻想友人帳" /></span></h1>
       <!-- 舊：純文字大標題（鐵則①保留備查，想換回把上面那行刪掉、解除下面註解即可） -->
       <!-- <h1>幻想友人帳</h1> -->
       <div class="star" style="animation:rise 1s ease 0.45s both"><span class="hanko">友</span></div>
@@ -239,6 +254,7 @@
   </button>
 
   <script src="main.js"></script>
+  <script src="title-flame.js" defer></script>
   <!-- ★ 一週年影片：點封面才載入 YouTube 播放器，並關掉背景音樂，避免兩首歌疊在一起 -->
   <script>
     (function () {

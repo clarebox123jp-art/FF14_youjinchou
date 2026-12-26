@@ -21,3 +21,6 @@
 .cls-act { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -16px; padding: 10px 0 16px; margin-bottom: -16px; background: var(--bg-2); } .cls-act :disabled { opacity: .6; cursor: default; }
 .cls-say { margin: 0; padding: 8px 20px 12px; min-height: 1.6em; border-top: 1px solid var(--line); color: #54483a; }
 @media (max-width: 52rem), (max-width: 760px) { .cls { width: 100vw; height: 100dvh; border-radius: 0; } .cls[open] { display: block; overflow: auto; } .cls header { position: sticky; top: 0; z-index: 3; background: var(--bg-2); padding: 10px 14px; } .cls-find { padding: 4px 14px 12px; } .cls-body { display: flex; flex-direction: column; } .cls-info, .cls-list { overflow: visible; padding: 14px; }  .cls-list { display: flex; overflow-x: auto; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); } .cls-list button { flex: 0 0 max(7.4rem, 118px); } .cls-act { position: static; margin: 0; padding: 0; } .cls-info li { grid-template-columns: minmax(0, 1fr); } .cls-info li > i { justify-self: start; padding: .1em .8em; } .cls-say { padding: 8px 14px 14px; } }
+
+/* 技能圖示 */
+.cls-info li > div { position: relative; padding-left: 3.9em; min-height: 3.3em; } .cls-info li > div > .sk-i { --sk: 3.2em; position: absolute; left: 0; top: 2px; }

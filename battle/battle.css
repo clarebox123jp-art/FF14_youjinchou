@@ -60,3 +60,9 @@
 .bt-fs canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: .84; }
 .bt-top select { max-width: 9em; min-height: 2.4em; border: 1px solid rgba(251,243,224,.5); border-radius: 8px; background: rgba(28,24,20,.9); color: #fbf3e0; font: inherit; }
 .bt-top select[hidden] { display: none; }
+
+/* 技能圖示（迷宮原圖）：清單裡靠左，按鈕上墊在名稱後面 */
+.bt-arts li > div { position: relative; padding-left: 3.9em; min-height: 3.3em; } .bt-arts li > div > .sk-i { --sk: 3.2em; position: absolute; left: 0; top: 2px; }
+.bt-keys button > .sk-i { --sk: calc(var(--k) * .86); position: absolute; left: 50%; top: 50%; translate: -50% -56%; }
+.bt-keys :is(.k-s, .k-b) { justify-content: flex-end; } .bt-keys :is(.k-s, .k-b)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0,0,0,.8) 80%); pointer-events: none; }
+.bt-keys :is(.k-s, .k-b) > :is(b, small) { text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000; line-height: 1.1; -webkit-line-clamp: 2; }

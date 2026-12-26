@@ -7,7 +7,7 @@ import { SKILL, BURST } from "./data/fx.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
-import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText } from "./class.js";
+import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon } from "./class.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
@@ -31,7 +31,7 @@ function paintCard() {
   const box = $("card"); if (!me) { box.hidden = true; return; } box.hidden = false;
   const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
-  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
+  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
   change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: paintCard }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
   const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業只影響普通攻擊的方式。")), change);
@@ -98,7 +98,7 @@ const bar = (cls) => { const i = el("i", cls, el("i")); return i; };
 function paintHud() {
   hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.firstChild, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
   $("team").replaceChildren(...hud.p.map((x) => x.box));
-  for (const k of ["active1", "active2", "burst"]) { const x = $("keys").querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i") }; }
+  for (const k of ["active1", "active2", "burst"]) { const x = $("keys").querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i") }; }
   $("snd").textContent = soundOn() ? "音效：開" : "音效：關";
 }
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };

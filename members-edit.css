@@ -187,6 +187,8 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-askqueue .me-skill small { display: block; }
 
 /* 個人頁：職業和招式來源 */
-.skills > .skill-job { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; color: #2c2620; font-size: max(15px, min(1rem, 24px) * var(--fit, 1)); }
+.skills > .skill-job { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: #2c2620; font-size: max(15px, min(1rem, 24px) * var(--fit, 1)); }
 .skill-job .me-b { margin: 0; padding: 4px 12px; font-size: inherit; }
 .skill-from { display: block; margin-top: 2px; color: #6b5a41; font-size: max(13px, min(0.85rem, 20px) * var(--fit, 1)); }
+.skill.has-icon { --sk: max(44px, min(3.2rem, 72px) * var(--fit, 1)); padding-left: calc(54px + var(--sk) + 6px); min-height: calc(var(--sk) + 18px); }
+.skill > .sk-i { position: absolute; left: 50px; top: 9px; }

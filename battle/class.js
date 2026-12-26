@@ -3,6 +3,7 @@
    ‧ pickOf(名字)                     { cls, passive, active1, active2, burst }，沒選的欄位不存在。每格寫成「職業.招式欄位|自己取的名字」，例如 "priest.active1|天使的撫慰"
    ‧ classOf(名字, jobs)              實際使用的職業（沒選就照最常玩的職業），內容見 data/classes.js
    ‧ movesOf(名字, intro)             實際上場的四招 [{ slot, kind, n, text, by, p, from, orig }]。by：own 自己寫、move 套用現成招式、class 職業預設；own 時 text 是會員自己寫的原文
+   ‧ skillIcon(招式)                技能圖示的元素，大小用 --sk 調
    ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
    ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
@@ -33,7 +34,7 @@ export const fromText = (a) => `效果來自${a.from}${a.n === a.orig ? "" : `�
 const KIND = { passive: "被動", active1: "主動一", active2: "主動二", burst: "極限爆發" };
 export function movesOf(name, intro) {
   const u = build(name, intro, undefined, pickOf(name)), own = readSkills(intro?.skills);
-  return SLOTS.map((slot) => { const a = u.arts[slot]; return { slot, kind: KIND[slot], n: a.n, text: a.by === "own" ? own[slot].effect : a.text, by: a.by, p: !!a.p, from: a.from, orig: a.orig }; });
+  return SLOTS.map((slot) => { const a = u.arts[slot]; return { slot, kind: KIND[slot], n: a.n, text: a.by === "own" ? own[slot].effect : a.text, by: a.by, p: !!a.p, from: a.from, orig: a.orig, icon: a.icon }; });
 }
 
 /* 存檔：回傳 true 表示存進資料庫，false 表示只存在這台裝置 */
@@ -52,6 +53,13 @@ const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMe
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const btn = (cls, ...kids) => { const b = el("button", cls, ...kids); b.type = "button"; return b; };
 export function classIcon(c) { const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 3}%`; i.setAttribute("aria-hidden", "true"); return i; }
+/* 技能圖示（迷宮原圖，skills.webp 每格 96、一列 12 格）。被動天賦在原作沒有圖，畫成 ✨。大小由 --sk 決定，自己寫的招式用職業同一格的圖 */
+export function skillIcon(a) {
+  const i = el("span", "sk-i", ...(a.icon >= 0 ? [] : [el("span", "", "✨")])); i.setAttribute("aria-hidden", "true");
+  i.style.cssText = "display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--sk,48px);height:var(--sk,48px);border-radius:50%;";
+  if (a.icon >= 0) { i.style.background = `url(${new URL("skills.webp", import.meta.url)}) ${(a.icon % 12) * 100 / 11}% ${Math.floor(a.icon / 12) * 100 / 9}% / 1200% 1000%`; } else { i.style.cssText += "background:#e2f8f1;box-shadow:inset 0 0 0 2px #1f9c86;"; i.firstChild.style.cssText = "font-size:calc(var(--sk,48px)*.5);line-height:1;"; }
+  return i;
+}
 function css() { if (document.getElementById("clsCss")) return; const l = el("link"); l.id = "clsCss"; l.rel = "stylesheet"; l.href = new URL("class.css", import.meta.url); document.head.append(l); }
 
 export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
@@ -90,18 +98,18 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
       ...(hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
         const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => set({ ...P, [t]: `${see}.${s}|` }, `${KIND[t]}換成「${a.n}」了，名稱可以自己取。`, t); return b; });
-        return row(s, s.startsWith("active") ? "主動" : KIND[s], el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), el("div", "cls-uses", ...use));
+        return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), el("div", "cls-uses", ...use));
       })), el("div", "cls-act", go, all));
   }
   function paintMine() {
     const P = pickOf(name), own = readSkills(intro?.skills), c = classOf(name, jobs);
     const items = movesOf(name, intro).map((m) => {
-      if (m.by === "own") return row(m.slot, m.kind, el("b", "", m.n), el("small", "", "自己寫的"), el("p", "", m.text || "沒有寫效果"), el("p", "cls-from", "要修改就到會員頁按「編輯我的圖鑑」，改完要再審核。"));
+      if (m.by === "own") return row(m.slot, m.kind, skillIcon(m), el("b", "", m.n), el("small", "", "自己寫的"), el("p", "", m.text || "沒有寫效果"), el("p", "cls-from", "要修改就到會員頁按「編輯我的圖鑑」，改完要再審核。"));
       const src = (P[m.slot] || `${c.id}.${m.slot}|`).split("|")[0], box = el("input"), save = btn("cls-use", "儲存名稱"), form = el("form", "cls-name", box, save);
       box.value = m.n; box.maxLength = NAME; box.setAttribute("aria-label", `${m.kind}的名稱`); box.id = "clsN-" + m.slot; save.type = "submit"; save.hidden = true; box.oninput = () => { save.hidden = box.value.trim() === m.n; };
       form.onsubmit = (e) => { e.preventDefault(); const v = [...box.value.replace(/[|\n]/g, "").trim()].slice(0, NAME).join(""); set({ ...P, [m.slot]: `${src}|${v === (m.orig || m.n) && m.by === "move" ? "" : v}` }, v ? `名稱改成「${v}」了。` : "名稱改回原本的了。", m.slot); };
       const undo = btn("cls-use", own[m.slot] ? `改回自己寫的「${own[m.slot].name}」` : `改回${c.n}的招式`); undo.hidden = m.by !== "move"; undo.onclick = () => { const p = { ...P }; delete p[m.slot]; set(p, `${m.kind}改回來了。`); };
-      return row(m.slot, m.kind, form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), el("div", "cls-uses", undo));
+      return row(m.slot, m.kind, skillIcon(m), form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), el("div", "cls-uses", undo));
     });
     const back = btn("cal-b", "全部改回預設"); back.hidden = !Object.keys(P).length; back.onclick = () => set({}, "已改回預設。");
     body.replaceChildren(el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), el("ul", "", ...items), el("div", "cls-act", back));

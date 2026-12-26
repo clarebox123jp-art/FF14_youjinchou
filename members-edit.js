@@ -170,7 +170,7 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   setPhotos(el, name, photos.get(name), d.hide, d.cover);
   setPins(el, readPins(d));
   paintLook(el, d.look);
-  paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
+  paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, icon: moves.skillIcon, change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
   paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
 }
 /* 個人頁的四個欄位：自我介紹、常玩職業、上線時間、遊戲取向。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */

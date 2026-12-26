@@ -32,10 +32,12 @@ const CHANT = { 救贖神光: 1, 治癒之風: 2, 璀璨聖光: 3, 神之賜福:
 const tier = (a, slot, n = a.n) => (a.magic && !a.p ? CHANT[n] || { active1: 1, active2: 2, burst: 3 }[slot] || 0 : 0);
 export const chantText = (a, d) => (a.chant ? `按住唸 ${+(CFG.chantTime[a.chant] * d.cast).toFixed(1)} 秒，效果 ${CFG.chantMul[a.chant]} 倍` : "");
 
+/* 技能圖示在 skills.webp 的第幾格（一列 12 格，每個職業三格）；原作的天賦沒有圖，用 -1 */
+const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, active2: 1, burst: 2 }[slot]);
 /* SR 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p;
-  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}) };
+  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), icon: iconOf(c, slot) };
   a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */
@@ -47,7 +49,7 @@ export const firstClass = (name, jobs) => defaultClass(name, mainJob(name, jobs)
 export function slotArt(slot, pick, own, c, job) {
   const [code, nick] = String(pick?.[slot] || "").split("|"), [id, src] = code.split("."), from = CLASSES.get(id);
   if (from && src?.slice(0, 6) === slot.slice(0, 6) && from.arts[src]) { const a = classArt(from, src); return { ...a, n: nick || a.n, orig: a.n, by: "move" }; }
-  if (own[slot]) { const a = readArt(own[slot].name, own[slot].effect, slot, job); return { ...a, text: describe(a, slot), chant: tier(a, slot, ""), by: "own" }; }
+  if (own[slot]) { const a = readArt(own[slot].name, own[slot].effect, slot, job); return { ...a, text: describe(a, slot), chant: tier(a, slot, ""), icon: iconOf(c, slot), by: "own" }; }
   return { ...classArt(c, slot), by: "class" };
 }
 export function build(name, intro, stats = BASE, pick = {}) {

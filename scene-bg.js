@@ -8,10 +8,10 @@
    ============================================================ */
 (function () {
   const SET = {
-    rise: 0.075,      // 捲動整頁時，鏡頭升降的幅度
-    push: 0.14,       // 捲動整頁時，鏡頭往前推進的幅度
-    kick: 0.05,       // 正在捲動時額外的位移
-    idle: 0.011,      // 靜止時鏡頭輕輕飄動的幅度
+    rise: 0.07,       // 捲動整頁時，鏡頭升降的幅度
+    push: 0.13,       // 捲動整頁時，鏡頭往前推進的幅度
+    glide: 3.6,       // 運鏡跟上捲動的速度：越小越慢、越柔
+    idle: 0.009,      // 靜止時鏡頭輕輕飄動的幅度
     mouse: 0.014      // 滑鼠移動時的幅度（電腦）
   };
   /* 會有水波的區域：[中心x, 中心y, 半寬, 半高]，以整張圖為 0~1 */
@@ -33,17 +33,20 @@
   const FS = `precision highp float;varying vec2 u;uniform sampler2D c,d,b;uniform vec2 v,m,o;uniform float z,t,k;uniform vec4 w;
   vec2 at(float h){return o+((u-.5)*v-m*(h-.18))/(1.+z*h);}
   void main(){
-    const float N=18.;float h=1.,e=0.,g=0.;vec2 p=at(1.);
-    for(float i=0.;i<=N;i++){h=1.-i/N;p=at(h);e=texture2D(d,p).r-h;if(e>=0.)break;g=e;}
-    h+=clamp(e/max(e-g,.0001),0.,1.)/N*step(.0001,-g);p=at(h);
+    const float N=16.;float h=1.,lo=0.,top=1.02;
+    for(float i=0.;i<=N;i++){h=1.-i/N;if(texture2D(d,at(h)).r>=h)break;top=h;}      // 由近往遠找第一個碰到的東西
+    lo=h;for(int i=0;i<6;i++){h=(lo+top)*.5;if(texture2D(d,at(h)).r>=h)lo=h;else top=h;}   // 對半細找
+    h=lo;vec2 p=at(h),e=at(1.)-at(0.);e*=vec2(1.,.5625);e/=max(length(e),1e-5);e*=vec2(1.,1.7778)/1024.;   // e：視線在圖上移動的方向，長度一格
+    float near=max(texture2D(d,p-e*2.).r,texture2D(d,p-e*4.).r),far=min(texture2D(d,p+e*2.5).r,texture2D(d,p+e*5.).r);
+    float gap=smoothstep(.05,.08,near-far)*smoothstep(.015,.03,near-h);             // 落在物件邊緣後方：這裡原本被近景擋住
     float r=texture2D(d,p).r,sky=smoothstep(.1,.0,r)*smoothstep(.62,.3,p.y);
     p+=sky*vec2(sin(p.y*7.+t*.21)+.5*sin(p.x*9.-t*.16),.6*sin(p.x*8.+t*.18))*.0035;
     vec2 q=(p-w.xy)/w.zw;float wet=smoothstep(1.,.45,dot(q,q));
     p.x+=wet*(sin(p.y*230.+t*1.7)+.6*sin(p.y*131.-t*1.1+p.x*20.))*.0011;
     vec3 s=texture2D(c,p).rgb;
-    float near=texture2D(d,at(h-.1)).r,far=texture2D(d,at(h+.1)).r;          // 近景移開後露出的縫：改用補景圖，才不會拉出條紋
-    s=mix(s,texture2D(b,at(far)).rgb,smoothstep(.03,.09,h-far)*smoothstep(.02,.07,near-h));
-    float lamp=smoothstep(.72,.98,s.r)*smoothstep(.34,.6,s.r-s.b)*smoothstep(.04,.2,r);
+    vec2 f=at(far);float fit=smoothstep(.13,.07,abs(texture2D(d,f).g-far));        // 補景圖畫的遠近對得上就用補景圖，否則把旁邊露出的畫面鏡射過來
+    s=mix(s,mix(texture2D(c,p+e*3.+(p-f)).rgb,texture2D(b,f).rgb,fit),gap);        // 露出來的地方不留缺塊與殘影
+    float lamp=smoothstep(.72,.98,s.r)*smoothstep(.34,.6,s.r-s.b)*smoothstep(.04,.2,r)*(1.-gap);
     s+=s*lamp*.13*(sin(t*2.7+floor(p.x*14.)*2.1)+.5*sin(t*5.3+floor(p.x*14.)));
     gl_FragColor=vec4(s,k);}`;
   let U = {};
@@ -77,7 +80,7 @@
     if (!cache[url]) cache[url] = (async () => {
       const m = /^(.*\/)([^/?#]+)\.webp$/.exec(url);
       if (!m || new URL(url, location.href).origin !== location.origin) return null;
-      const [c, d, b] = await Promise.all([image(url), image(m[1] + "depth/" + m[2] + ".webp"), image(m[1] + "depth/" + m[2] + "-back.webp")]);
+      const [c, d, b] = await Promise.all([image(url), image(m[1] + "depth/" + m[2] + ".webp?v=2"), image(m[1] + "depth/" + m[2] + "-back.webp?v=2")]);
       return { c: texture(c), d: texture(d), b: texture(b), ar: c.width / c.height, w: WATER[decodeURIComponent(m[2])] || [9, 9, 0.1, 0.1] };
     })().catch(() => null);
     return cache[url];
@@ -94,19 +97,26 @@
   new MutationObserver(sync).observe(box, { subtree: true, attributes: true, attributeFilter: ["class"] });
   new MutationObserver(sync).observe(document.head, { childList: true, subtree: true, characterData: true });
 
-  let W = 0, H = 0, fast = false;                          // fast：正在捲動，用較低解析度換取順暢
+  let W = 0, H = 0;                                        // 解析度固定，捲動途中不切換，畫面才不會頓一下
   function size() {
-    const w = box.clientWidth, h = box.clientHeight, k = Math.min(Math.min(devicePixelRatio || 1, 1.5), Math.sqrt((fast ? 420000 : 1200000) / Math.max(1, w * h)));
+    const w = box.clientWidth, h = box.clientHeight, k = Math.min(Math.min(devicePixelRatio || 1, 1.5), Math.sqrt(640000 / Math.max(1, w * h)));
     W = Math.max(1, Math.round(w * k)); H = Math.max(1, Math.round(h * k));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); if (cur) frame(performance.now(), true); }
   }
 
   /* 捲動位置：整頁捲動，或知識王那種「頁面裡的捲動區」都算 */
-  let pos = 0, len = 1, sPos = 0, sProg = 0, seen = false, mx = 0, my = 0, sx = 0, sy = 0, busy = 0, last = 0;
+  /* 運鏡進度 goal 只跟著捲動方向走：往下一定前進、往上一定後退，到頂是 0、到底是 1。
+     頁面長度在途中變動（圖片陸續載入）時也不會倒退 */
+  let pos = 0, len = 0, goal = 0, prog = 0, mid = 0, mx = 0, my = 0, sx = 0, sy = 0, last = 0;
   function read(el) {
     const r = el && el !== document && el.scrollHeight ? el : document.scrollingElement;
     if (r !== document.scrollingElement && r.clientHeight < innerHeight * 0.5) return;
-    pos = r.scrollTop; len = Math.max(1, r.scrollHeight - r.clientHeight); busy = performance.now() + 900;
+    const n = Math.max(0, r.scrollTop), L = Math.max(0, r.scrollHeight - r.clientHeight), go = n - pos;
+    if (n <= 1) goal = 0;
+    else if (n >= L - 2) goal = 1;
+    else if (go > 0) goal += (1 - goal) * Math.min(1, go / Math.max(1, L - pos));
+    else if (go < 0) goal += goal * Math.max(-1, go / Math.max(1, pos));
+    pos = n; len = L;
   }
   addEventListener("scroll", (e) => read(e.target), { passive: true, capture: true });
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; } }, { passive: true });
@@ -120,24 +130,24 @@
     gl.uniform2f(U.v, vx, vy); gl.uniform2f(U.m, T[0] * Math.min(1, vx + 0.25), T[1]); gl.uniform2f(U.o, 0.5 + (prog - 0.5) * Math.min(0.24, room), 0.5);
     gl.uniform1f(U.z, z); gl.uniform1f(U.k, alpha); gl.uniform4fv(U.w, s.w); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  let seen = false;
   function frame(now, force) {
     if (dead || !cur) return;
-    if (!force && now - last < (now < busy || fade < 1 ? 14 : 32)) return;   // 沒在捲動時降到約 30 格，省電
+    if (!force && now - last < (Math.abs(goal - prog) > 0.0002 || fade < 1 ? 5 : 30)) return;   // 沒在捲動時降到約 30 格，省電
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (!seen) { read(); sPos = pos; sProg = pos / len; seen = true; }
-    const e = 1 - Math.exp(-dt * 6.5), t = now / 1000 % 3600;
-    sPos += (pos - sPos) * e; sProg += (Math.min(1, pos / len) - sProg) * e; sx += (mx - sx) * e * 0.5; sy += (my - sy) * e * 0.5;
-    const lag = Math.max(-1, Math.min(1, (pos - sPos) / innerHeight));
-    const T = [Math.sin(t * 0.31) * SET.idle - sx * SET.mouse, -(sProg - 0.5) * SET.rise - lag * SET.kick + Math.sin(t * 0.23 + 1) * SET.idle * 0.45 - sy * SET.mouse];
-    const z = 0.03 + sProg * SET.push + Math.abs(lag) * 0.05 + 0.012 * Math.sin(t * 0.19);
+    if (!seen) { read(); goal = prog = mid = len ? pos / len : 0; seen = true; }
+    /* 兩段柔化：起步和停下都是漸進的，只會慢慢靠近終點，不會衝過頭再彈回來 */
+    const e = 1 - Math.exp(-dt * SET.glide * 2), t = now / 1000 % 3600;
+    mid += (goal - mid) * e; prog += (mid - prog) * e; sx += (mx - sx) * e * 0.4; sy += (my - sy) * e * 0.4;
+    const T = [Math.sin(t * 0.31) * SET.idle - sx * SET.mouse, -(prog - 0.5) * SET.rise + Math.sin(t * 0.23 + 1) * SET.idle * 0.35 - sy * SET.mouse];
+    const z = 0.02 + prog * SET.push;
     gl.uniform1f(U.t, t);
-    if (old) { fade = Math.min(1, fade + dt / 1.4); paint(old, 1, T, z, sProg); paint(cur, fade, T, z, sProg); if (fade >= 1) old = null; }
-    else paint(cur, 1, T, z, sProg);
+    if (old) { fade = Math.min(1, fade + dt / 1.4); paint(old, 1, T, z, prog); paint(cur, fade, T, z, prog); if (fade >= 1) old = null; }
+    else paint(cur, 1, T, z, prog);
   }
   new ResizeObserver(size).observe(box); size(); sync(); addEventListener("load", sync);
   requestAnimationFrame(function loop(now) {
     requestAnimationFrame(loop);
-    if (cur && fast !== now < busy) { fast = !fast; size(); }
     frame(now);
   });
 })();

@@ -4,7 +4,7 @@
    ‧ main 主職、sub 次職、craft 採集與製作、goal 遊戲目標、time 上線時間、intro 自我介紹，沒有就省略
    ‧ like 是八項喜好的星數，順序同 LIKES；0 代表沒填 */
 (function () {
-  const LIKES = ["多人副本", "解任務", "採集", "製作", "PvP", "裝潢", "金碟", "幻卡"];
+  const LIKES = ["多人副本", "解任務", "採集", "製作", "PvP", "裝潢", "金碟", "幻卡"]; // 順序也用在會員存檔的 likes，不能調換
   const ROLES = {
     "坦克": ["騎士", "戰士", "暗黑騎士", "絕槍戰士"],
     "治療": ["白魔道士", "學者", "占星術士", "賢者"],
@@ -149,5 +149,5 @@
   [search, role, like].forEach((c) => c.addEventListener("input", draw));
   root.append(tools, list);
   draw();
-  window.yjcRoster = { list: ROSTER, draw }; // members-edit.js 用來更新自我介紹
+  window.yjcRoster = { list: ROSTER, likes: LIKES, draw }; // members-edit.js 用來更新自我介紹
 })();

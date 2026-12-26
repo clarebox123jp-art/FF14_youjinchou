@@ -1,4 +1,4 @@
-/* 會員自己編輯「一句話」「對話泡泡外框」「貼紙」「卡片外框、底色、背景」「介紹」「四招技能」和「最常玩的職業」（members.html）
+/* 會員自己編輯圖鑑：一句話、泡泡外框、照片和貼紙、外框底色背景、自我介紹、常玩職業、上線時間、遊戲取向、四招技能（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
@@ -6,15 +6,16 @@
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
-import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
+import { GROUPS, MAX_JOBS, cleanJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
 import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
-import { fitStickers, previewPage } from "./members-page.js";
+import { previewPage } from "./members-page.js";
+import { MAX_PHOTOS, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
-import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, paintStickers, placeSticker, readStickers, spanOf, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
+import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, placeSticker, readStickers, spanOf, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
-const LINE = 30, INTRO = 120;
+const LINE = 30, INTRO = 120, TIME = 40, GOAL = 40, REASON = 60;
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
 const btn = (text, onclick, className = "") => h("button", { type: "button", className: "me-b " + className, onclick }, text);
 const clean = (s) => s.replace(/\s+/g, " ").trim();
@@ -23,17 +24,22 @@ const fail = (text) => Object.assign(new Error(text), { show: text });
 const denied = (e) => /permission/i.test(e?.code || "");
 
 /* 會員沒選就不寫進資料庫的欄位 */
-const extras = (d) => ({ ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), ...(d.stickers?.length && { stickers: d.stickers }), ...(d.look?.length && { look: d.look }), ...(skillText(d.skills) && { skills: readSkills(d.skills) }) });
+const MORE = ["jobs", "shape", "stickers", "pins", "hide", "cover", "look", "skills", "time", "likes", "goal"];
+const extras = (d = {}) => Object.fromEntries(MORE.flatMap((k) => {
+  const v = k === "skills" ? skillText(d.skills) && readSkills(d.skills) : d[k];
+  return v && (k === "jobs" || typeof v !== "object" || !Array.isArray(v) || v.length) ? [[k, v]] : [];
+}));
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
-let user = null, waited = false, ready = null, intros = new Map();
+let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0;      // photos：會員上傳、已公開的照片；pending：待審張數（管理者）
 
 async function open() {
   const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
   await new Promise((ok) => cal.onUser((u) => {
     if (u && waited) { dlg.close(); toast(`${u.name}，已經放行，可以編輯了。`); }
     user = u; waited = !!cal.wait; ok(); marks();
+    if (u?.admin) db.queue().then((q) => { pending = q.length; marks(); }, () => {});
   }));
   return { cal, ...db };
 }
@@ -53,20 +59,41 @@ async function fireDb() {
     async log(name) {
       const s = await F.getDocs(F.query(F.collection(db, "memberIntroLog"), F.where("name", "==", name)));
       return s.docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() }));
-    }
+    },
+    /* 照片：本人和管理者看得到全部狀態 */
+    photos: async (name) => (await F.getDocs(F.query(F.collection(db, "memberPhotos"), F.where("name", "==", name)))).docs.map((x) => x.data()).sort((a, b) => a.slot - b.slot),
+    queue: async () => (await F.getDocs(F.query(F.collection(db, "memberPhotos"), F.where("state", "==", "wait")))).docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() })).sort((a, b) => a.at - b.at),
+    async image({ name, slot }) { const d = (await F.getDoc(F.doc(db, "memberPhotoData", `${name}_${slot}`))).data(); return `data:${d.type};base64,${d.data.toBase64()}`; },
+    async addPhoto({ name, slot, key, state }, blob) {
+      const b = F.writeBatch(db), at = F.serverTimestamp(), id = `${name}_${slot}`;
+      b.set(F.doc(db, "memberPhotos", id), { name, slot, key, state, reason: "", uid: user.uid, at });
+      b.set(F.doc(db, "memberPhotoData", id), { name, key, type: blob.type, data: F.Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())), at });
+      await b.commit();
+    },
+    async dropPhoto({ name, slot }) { const b = F.writeBatch(db), id = `${name}_${slot}`; b.delete(F.doc(db, "memberPhotos", id)); b.delete(F.doc(db, "memberPhotoData", id)); await b.commit(); },
+    /* 審核：看的時候和按下時必須是同一張，中途被換掉就不算 */
+    judge: ({ name, slot, key }, state, reason = "") => F.runTransaction(db, async (t) => {
+      const r = F.doc(db, "memberPhotos", `${name}_${slot}`), s = await t.get(r);
+      if (s.data()?.key !== key) throw fail("這張照片剛剛被會員換掉或刪除了，請重新整理清單。");
+      t.update(r, { state, reason });
+    })
   };
 }
 function demoDb() {
-  const K = "yjcIntroDemo", read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
+  const K = "yjcIntroDemo", tries = [], read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
   return {
     get: async (name) => read().now[name] || null,
     async put(name, d) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); localStorage.setItem(K, JSON.stringify(s)); },
     log: async (name) => read().log.filter((r) => r.name === name),
+    photos: async (name) => tries.filter((p) => p.name === name).sort((a, b) => a.slot - b.slot), queue: async () => tries.filter((p) => p.state === "wait"), image: async (p) => p.url,
+    async addPhoto(p, blob) { tries.push({ ...p, reason: "", at: Date.now(), url: await toUrl(blob) }); },
+    async dropPhoto(p) { tries.splice(tries.findIndex((x) => x.key === p.key), 1); },
+    async judge(p, state, reason = "") { Object.assign(tries.find((x) => x.key === p.key), { state, reason }); },
     all: () => Object.entries(read().now)
   };
 }
-/* REST 的巢狀欄位 → 一般物件 */
-const plain = (v) => v?.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)])) : v?.stringValue;
+/* REST 的欄位 → 一般物件（只有文字和清單，其他用不到） */
+const plain = (v) => v?.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)])) : v?.arrayValue ? (v.arrayValue.values || []).map(plain) : v?.stringValue;
 /* 顯示用的資料走 REST，不必等 Firebase 程式載入 */
 async function loadAll() {
   if (new URLSearchParams(location.search).has("demo")) return new Map(demoDb().all());
@@ -76,7 +103,7 @@ async function loadAll() {
     const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
     if (!r.ok) break;
     const j = await r.json();
-    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue, stickers: d.fields?.stickers?.arrayValue?.values?.map((v) => v.stringValue), look: d.fields?.look?.arrayValue?.values?.map((v) => v.stringValue), skills: plain(d.fields?.skills) });
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: "", intro: "", ...plain({ mapValue: d }) });
     page = j.nextPageToken || "";
   } while (page);
   return out;
@@ -111,30 +138,36 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   const text = d.intro || old.desc;
   if (!p && text) { p = h("p", { className: "me-intro" }); el.querySelector(".info").append(p); }
   if (p) { p.textContent = text; p.hidden = !text; }
-  applyJobs(el, fightJobs(jobsOf(name, d)));
-  paintStickers(el, d.stickers);
+  setPhotos(el, name, photos.get(name), d.hide, d.cover);
+  setPins(el, readPins(d));
   paintLook(el, d.look);
   paintSkills(el, d.skills);
+  paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
+}
+/* 個人頁的四個欄位：自我介紹、常玩職業、上線時間、遊戲取向。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */
+const LIKES = window.yjcRoster?.likes || [];
+function playOf(name, d) {
+  const m = roster().find((x) => x.name === name)?.sheet || {};
+  return { time: d?.time || m.time || "", goal: d?.goal || m.goal || "", likes: d?.likes || m.likes || "" };
+}
+function paintPlay(el, { intro, jobs, time, likes, goal }) {
+  const stars = [...likes].map((n, i) => +n ? h("span", { className: "mf-like" }, LIKES[i], h("b", { role: "img", ariaLabel: `${n} 顆星` }, "★".repeat(+n), h("i", {}, "★".repeat(5 - n)))) : null).filter(Boolean);
+  const row = (title, ...v) => { const has = v.some((x) => x && (x.nodeType || String(x).length)); return [h("dt", {}, title), h("dd", { className: has ? "" : "mf-none" }, ...(has ? v.filter(Boolean) : ["還沒有填寫"]))]; };
+  const dl = h("dl", { className: "mf" }, row("自我介紹", intro), row("常玩職業", jobs.length > 0 && h("div", { className: "mf-jobs" }, jobs.map((id) => h("span", {}, jobIcon(id), jobName(id))))), row("上線時間", time), row("遊戲取向", stars.length > 0 && h("div", { className: "mf-likes" }, stars), goal && h("div", {}, `其他目標：${goal}`)));
+  const old = el.querySelector(".info > .mf");
+  old ? old.replaceWith(dl) : el.querySelector(".info").append(dl);
 }
 /* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
 const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
-/* 職業圖示：有走路小人就放在頭上跟著走（.walk-jobs 由 members-walk.js 準備），沒有就放在名字下面 */
-function applyJobs(el, jobs) {
-  const info = el.querySelector(".info"), over = info.querySelector(".walk-jobs");
-  info.querySelectorAll(".me-jobs, .me-sr").forEach((x) => x.remove());
-  over?.replaceChildren(...jobs.map(jobIcon));
-  over?.closest(".walk-lane").classList.toggle("has-jobs", jobs.length > 0);
-  if (!jobs.length) return;
-  const text = h("span", { className: "me-sr" }, `最常玩的職業：${jobNames(jobs)}`);
-  if (over) info.append(text);
-  else (info.querySelector(".joined") || info.querySelector("h3")).after(h("div", { className: "me-jobs" }, jobs.map(jobIcon)), text);
-}
 function applyRoster() {
   let changed = false;
   for (const m of roster()) {
     m.intro0 ??= m.intro || "";
     const v = intros.get(m.name)?.intro || m.intro0;
     if (v !== (m.intro || "")) { m.intro = v; changed = true; }
+    m.sheet ??= { time: m.time || "", goal: m.goal || "", likes: m.like ? m.like.join("") : "" };
+    const p = playOf(m.name, intros.get(m.name)), like = p.likes && [...p.likes].map(Number);
+    if (p.time !== (m.time || "") || p.goal !== (m.goal || "") || String(like || "") !== String(m.like || "")) { Object.assign(m, { time: p.time, goal: p.goal, like: like || undefined }); changed = true; }
     const often = jobNames(cleanJobs(intros.get(m.name)?.jobs));
     if (often !== (m.often || "")) { m.often = often; changed = true; }
   }
@@ -147,11 +180,15 @@ const original = (name) => {
 function marks() {               // 自己的卡片（管理者是全部卡片）才有編輯鈕
   for (const { el, name } of cards()) {
     const on = user && (user.admin || user.name === name), b = el.querySelector(".me-mark");
-    if (on && !b) { const m = btn("✎ 編輯介紹", () => begin(name), "me-mark"); m.setAttribute("aria-label", `編輯 ${name} 的一句話和介紹`); el.querySelector(".info").append(m); }
+    if (on && !b) { const m = btn("✎ 編輯圖鑑", () => begin(name), "me-mark"); m.setAttribute("aria-label", `編輯 ${name} 的圖鑑`); el.querySelector(".info").append(m); }
     else if (!on && b) b.remove();
   }
+  const q = document.getElementById("mePhotoQueue"), n = user?.admin ? pending : 0;
+  if (user?.admin && !q) document.getElementById("memberEdit")?.append(h("button", { type: "button", id: "mePhotoQueue", className: "me-b", onclick: review }));
+  else if (!user?.admin) q?.remove();
+  const b = document.getElementById("mePhotoQueue"); if (b) b.textContent = `審核照片（${n} 張待審）`;
 }
-const applyAll = () => { cards().forEach((c) => applyCard(c)); applyRoster(); marks(); };
+const applyAll = () => { applyRoster(); cards().forEach((c) => applyCard(c)); marks(); };
 
 /* ---------- 選職業的視窗（疊在編輯視窗上面） ---------- */
 function pickJobs(now, done) {
@@ -167,11 +204,11 @@ function pickJobs(now, done) {
     boxes.set(id, c);
     return h("label", { className: "me-job" }, c, jobIcon(id), h("span", {}, jobName(id)));
   };
-  const title = h("h2", { id: "meJobTitle" }, "最常玩的職業");
+  const title = h("h2", { id: "meJobTitle" }, "常玩職業");
   box.setAttribute("aria-labelledby", "meJobTitle");
   box.append(h("div", { className: "me-box" },
     h("header", {}, title, btn("取消", () => box.close(), "me-x")),
-    h("p", {}, `最多選 ${MAX_JOBS} 個，會照你勾選的順序排列。小人頭上只顯示戰鬥職業，製作和採集只會記在公會資料裡。`),
+    h("p", {}, `最多選 ${MAX_JOBS} 個，會照你勾選的順序顯示在個人頁的「常玩職業」。`),
     GROUPS.map((g) => h("fieldset", { className: "me-jobs-g" }, h("legend", {}, g.title), h("div", {}, g.jobs.map(option)))),
     h("div", { className: "me-jobbar" }, count, h("div", { className: "me-bs" },
       btn("全部取消", () => { picked.length = 0; up(); }), btn("選好了", () => { done(picked); box.close(); }, "main")))));
@@ -185,8 +222,8 @@ function jobField(jobs) {
   up();
   return {
     get value() { return jobs; },
-    el: h("div", { className: "me-f" }, h("span", {}, "最常玩的職業"), list, btn("選擇職業", () => pickJobs(jobs, (v) => { jobs = [...v]; up(); })),
-      h("small", {}, `最多 ${MAX_JOBS} 個。戰鬥職業的圖示會跟著你的走路小人；沒有小人時顯示在名字下面。`))
+    el: h("div", { className: "me-f" }, h("span", {}, "常玩職業"), list, btn("選擇職業", () => pickJobs(jobs, (v) => { jobs = [...v]; up(); })),
+      h("small", {}, `最多 ${MAX_JOBS} 個，圖示和名稱顯示在個人頁。`))
   };
 }
 
@@ -207,13 +244,21 @@ function shapeField(now, line) {
   };
 }
 
-/* 貼紙：在自己的照片上拖曳；拉控制點或用兩指可以旋轉、縮放，也可以用方向鍵、滑桿和按鈕微調 */
+/* 照片和貼紙：上面選照片，每張照片各有自己的貼紙。在照片上拖曳；拉控制點或用兩指可以旋轉、縮放，也可以用方向鍵、滑桿和按鈕微調 */
 const STICKER = 56;                // 編輯視窗裡 100% 的邊長，和 members-edit.css 的 .stk 相同
-function stickerField(name, list) {
-  const all = readStickers(list), photo = cards().find((c) => c.name === name)?.el.querySelector(".pics img, :scope > img");
+function photoField(name, cur, db, mine) {
+  const sets = Object.fromEntries(Object.entries(readPins(cur)).map(([k, v]) => [k, readStickers(v)])), hide = new Set(cur?.hide || []), all = [];
+  let cover = cur?.cover || "";
+  const el = cards().find((c) => c.name === name).el;
+  let own = mine, on = null;                                    // own：這位會員上傳的照片（含審核中、退回）；on：正在看的照片
+  const shots = () => [...imagesOf(el).filter((im) => !im.yjcPhoto).sort((a, b) => (a.yjcAt || 0) - (b.yjcAt || 0)).map((im) => ({ key: keyOf(im), src: im.src })), ...own.map((p) => ({ ...p, up: true }))];
+  const shownNow = (p) => (!p.up || p.state === "ok") && !hide.has(p.key), front = () => { const l = shots().filter(shownNow); return (l.find((p) => p.key === cover) || l[0])?.key; };   // 封面：選的那張，沒有就第一張
+  const counts = (p) => p.state !== "no" && !hide.has(p.key), used = () => shots().filter(counts).length;
+  const strip = h("div", { className: "me-strip" }), about = h("div", { className: "me-photo" }), msg = message(), pic = h("img", { alt: "", draggable: false });
+  const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { const f = file.files[0]; file.value = ""; if (f) upload(f); } });
   const grip = h("div", { className: "me-grip", hidden: true, ariaHidden: "true" }, "⟳"), layer = h("div", { className: "me-stage" }, grip);
   const note = h("small", { role: "status" }), tools = h("div", { className: "me-bs me-tools" }), sliders = h("div", { className: "me-sliders" });
-  const board = h("div", { className: "me-board" }, photo && h("img", { src: photo.src, alt: "", draggable: false }), layer, h("div", { className: "me-keepout" }, "泡泡的位置"));
+  const board = h("div", { className: "me-board" }, pic, layer, h("div", { className: "me-keepout" }, "泡泡的位置"));
   const limit = (n, a = 0, z = 99) => Math.min(z, Math.max(a, Math.round(n)));
   const area = () => ({ w: layer.clientWidth, h: layer.clientHeight });
   let now = null, act = null, corner = 0, sync = () => {};
@@ -296,8 +341,75 @@ function stickerField(name, list) {
     sync = () => rows.forEach((r) => r.up()); sync();
     note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${!all.length ? "" : now ? "拖曳貼紙換位置；拉圓形控制點，或用兩指，可以旋轉和縮放。" : "點一下貼紙就能移動、旋轉和縮放。"}`;
   }
-  all.forEach(add); panel();
-  return { get value() { return writeStickers(all); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note, tools, sliders) };
+
+  /* 換照片：目前這張的貼紙先收好，再擺上另一張的 */
+  const stash = () => { sets[on?.key || "none"] = all.map((s) => ({ ...s })); };
+  const srcOf = async (p) => p.src || (p.state === "ok" ? picture(name, p) : db.image(p).then((url) => { keepPicture(p.key, url); return url; }));
+  function look(p) {
+    if (on !== null || all.length) stash();
+    choose(null); all.splice(0).forEach((s) => s.el.remove());
+    on = p; pic.removeAttribute("src"); pic.hidden = !p;
+    if (p) srcOf(p).then((url) => { if (on === p) pic.src = url; }, () => {});
+    for (const s of sets[p?.key || "none"] || []) { const x = { ...s }; all.push(x); add(x); }
+    panel(); draw();
+  }
+  const STATE = { wait: "審核中", no: "沒有通過", ok: "你上傳的" };
+  function draw() {
+    const list = shots(), n = used();
+    strip.replaceChildren(...list.map((p, i) => {
+      const im = h("img", { alt: "", loading: "lazy" }), b = h("button", { type: "button", className: `me-shot ${counts(p) ? "" : "off"}`, onclick: () => look(p) }, im, h("span", {}, p.key === front() ? "封面" : hide.has(p.key) ? "不顯示" : p.up ? STATE[p.state] : `照片 ${i + 1}`));
+      srcOf(p).then((url) => { im.src = url; }, () => {});
+      b.setAttribute("aria-pressed", p.key === on?.key); b.setAttribute("aria-label", `第 ${i + 1} 張照片，${b.textContent}`);
+      return b;
+    }), ...(n < MAX_PHOTOS && own.filter((p) => p.state !== "no").length < MAX_PHOTOS ? [h("button", { type: "button", className: "me-shot me-plus", onclick: () => file.click() }, h("b", {}, "＋"), h("span", {}, "加照片"))] : []));
+    const p = on, left = list.filter((x) => counts(x) && x.state !== "wait").length;
+    about.replaceChildren(...[
+      p?.state === "wait" && h("p", {}, "這張正在等管理者審核，通過後大家才看得到。可以先把貼紙貼好。"),
+      p?.state === "no" && h("p", {}, `這張沒有通過${p.reason ? `：${p.reason}` : ""}。刪除後可以換一張再送。`),
+      p && h("div", { className: "me-bs" },
+        shownNow(p) && p.key !== front() && btn("設為封面", () => { cover = p.key; draw(); }),
+        p.state !== "wait" && p.state !== "no" && (hide.has(p.key)
+          ? btn("恢復顯示這張", () => { if (used() >= MAX_PHOTOS) return say(`最多顯示 ${MAX_PHOTOS} 張，先收起或刪除一張。`); hide.delete(p.key); draw(); })
+          : left > 1 && btn("不要顯示這張", () => { hide.add(p.key); if (cover === p.key) cover = ""; draw(); })),
+        p.up && user.admin && p.state === "wait" && btn("通過", (e) => run(e, () => db.judge(p, "ok"), "已經公開。"), "main"),
+        p.up && sure("刪除這張照片", () => db.dropPhoto(p)))].filter(Boolean));
+    count.textContent = `${n}／${MAX_PHOTOS} 張`;
+  }
+  const count = h("small"), say = (text, bad = true) => { msg.textContent = text; msg.classList.toggle("bad", bad); };
+  function sure(text, job) {             // 按兩次才刪除
+    const b = btn(text, (e) => { if (b.dataset.sure) return run(e, job, "已經刪除。"); b.dataset.sure = "1"; b.textContent = "確定刪除？再按一次"; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 5000); });
+    return b;
+  }
+  async function reload(key) {
+    own = await db.photos(name); photos.set(name, own.filter((p) => p.state === "ok")); applyAll();
+    const list = shots(); look(list.find((p) => p.key === key) || list[0] || null);
+    el.dispatchEvent(new Event("yjc-edit"));
+  }
+  const run = (e, job, text) => work(e.currentTarget, msg, async () => { await job(); await reload(on?.key); say(text, false); });
+  async function upload(f) {
+    say("", false);
+    let blob; try { blob = await cropPhoto(f); } catch { return say("這個檔案打不開，請改用 JPG、PNG 或 WebP 照片。"); }
+    if (!blob) return;
+    say("上傳中…", false);
+    try {
+      const taken = own.filter((p) => p.state !== "no").map((p) => p.slot), slot = [1, 2, 3, 4, 5].find((n) => !own.some((p) => p.slot === n)) || [1, 2, 3, 4, 5].find((n) => !taken.includes(n));
+      const p = { name, slot, key: newKey(), state: user.admin ? "ok" : "wait" };
+      await db.addPhoto(p, blob); keepPicture(p.key, await toUrl(blob)); await reload(p.key);
+      say(user.admin ? "照片已經公開。" : "照片已送出，等管理者審核通過就會公開。", false);
+    } catch (x) { say(denied(x) ? "沒有上傳成功：這台裝置沒有修改權限，請聯絡管理者。" : "沒有上傳成功，請檢查網路後再試一次。"); }
+  }
+  { const list = shots(); look(list.find((p) => p.key === front()) || list[0] || null); }
+  return {
+    get photo() { return on?.key; },
+    get value() {
+      stash();
+      const keys = new Set([...shots().map((p) => p.key), "main", "none"]), keep = Object.fromEntries(Object.entries(sets).filter(([k, v]) => keys.has(k) && v.length).map(([k, v]) => [k, writeStickers(v)]));
+      if (keep.none && !keep.main) keep.main = keep.none; delete keep.none;
+      return { ...writePins(keep), hide: [...hide].filter((k) => keys.has(k)), cover: keys.has(cover) ? cover : "" };
+    },
+    el: h("div", { className: "me-f" }, h("span", {}, "照片和貼紙", count), strip, file, about, msg, board, note, tools, sliders,
+      h("small", {}, `封面會排在第一張，也是列表上的照片。每張照片可以貼不同的貼紙。每人最多 ${MAX_PHOTOS} 張，審核中的也算；不顯示的不算。自己上傳的照片要等管理者審核通過，大家才看得到。上傳前請先裁掉遊戲介面、別人的名字和聊天內容。`))
+  };
 }
 function pickSticker(now, done) {
   const box = h("dialog", { className: "me-dlg me-stkdlg" }), title = h("h2", { id: "meStkTitle" }, now ? "換一張貼紙" : "挑一張貼紙");
@@ -321,7 +433,7 @@ function lookField(name, list) {
   card.querySelectorAll(".me-mark, .admin-actions").forEach((x) => x.remove());
   card.querySelectorAll("[tabindex]").forEach((x) => x.removeAttribute("tabindex"));
   kept.set(card, kept.get(source));
-  const small = h("div", { className: "mp-view" }, card); fitStickers(small);
+  const small = h("div", { className: "mp-view" }, card);
   const ups = [], group = (kind, title, none, items, sample) => {
     const now = h("b"), radio = (id, text) => h("label", { className: "me-shape me-look" }, h("input", { type: "radio", name: `meLook-${kind}`, value: id, checked: (look[kind] || "") === id, onchange: () => { look[kind] = id; up(); } }), sample(id), h("span", {}, text));
     const all = [radio("", none), ...items.map(([id, text]) => radio(id, text))], up = () => { now.textContent = items.find(([id]) => id === look[kind])?.[1] || none; };
@@ -331,7 +443,11 @@ function lookField(name, list) {
   const swatch = (color) => { const e = h("i"); if (color) e.style.background = color; return e; };
   return {
     get value() { return writeLook(look); },
-    preview: (d) => applyCard({ el: card, name }, d),
+    preview(d) {
+      applyCard({ el: card, name }, d);
+      const pics = card.querySelector(":scope > .pics");      // 預覽停在正在貼貼紙的那張照片
+      if (pics && d.photo) { imagesOf(card).forEach((im) => im.classList.toggle("on", keyOf(im) === d.photo)); paintShown(card); }
+    },
     el: h("div", { className: "me-f" }, h("span", {}, "個人頁的外框、底色、背景"), h("div", { className: "me-lookbox" },
       h("div", { className: "me-card", ariaHidden: "true", inert: true }, small),
       h("div", { className: "me-bs" }, btn("看大頁預覽", () => previewPage(card, small))),
@@ -341,6 +457,26 @@ function lookField(name, list) {
         group("bg", "背景", "沒有背景", BACKS, (id) => id ? h("img", { loading: "lazy", src: backUrl(id), alt: "" }) : swatch()),
         btn("外框、底色、背景都還原", () => ups.forEach((f) => f())),
         h("small", {}, "用在點開後的個人頁，不會蓋到照片。深色底會自動換成淺色字。"))))
+  };
+}
+
+/* 上線時間和遊戲取向：和成員一覽表的欄位相同 */
+function playField(name, cur) {
+  const base = playOf(name, {}), now = playOf(name, cur), stars = [...(now.likes || "00000000")].map(Number);
+  const time = h("input", { type: "text", autocomplete: "off", value: now.time }), goal = h("input", { type: "text", autocomplete: "off", value: now.goal });
+  const row = (title, i) => {
+    const bs = [1, 2, 3, 4, 5].map((n) => { const b = h("button", { type: "button", onclick: () => { stars[i] = stars[i] === n ? 0 : n; up(); } }, "★"); b.setAttribute("aria-label", `${title} ${n} 顆星`); return b; });
+    const up = () => bs.forEach((b, k) => { b.classList.toggle("on", k < stars[i]); b.setAttribute("aria-pressed", k + 1 === stars[i]); });
+    up(); return h("div", { className: "me-stars", role: "group", ariaLabel: title }, h("span", {}, title), h("div", {}, bs));
+  };
+  return {
+    get value() {
+      const t = clean(time.value), g = clean(goal.value), l = stars.join("");
+      return { time: t !== base.time ? t : "", goal: g !== base.goal ? g : "", likes: l !== (base.likes || "00000000") ? l : "" };
+    },
+    el: [counted("上線時間", time, TIME, "例如「平日 20:00–24:00、假日全天」。留空會恢復成員一覽表的內容。"),
+      h("div", { className: "me-f" }, h("span", {}, "遊戲取向"), h("small", {}, "喜歡的程度，點星星選擇，再點一次同一顆就取消。"), h("div", { className: "me-starlist" }, LIKES.map(row))),
+      counted("其他遊戲目標", goal, GOAL)]
   };
 }
 
@@ -395,7 +531,7 @@ function guess(name) {
 
 async function begin(target) {
   const msg = message();
-  show("編輯我的介紹", msg); msg.textContent = "讀取中…";
+  show("編輯我的圖鑑", msg); msg.textContent = "讀取中…";
   try {
     const db = await store();
     if (!user) return db.cal.wait ? waiting(db.cal.wait, target) : joinForm(target);
@@ -462,12 +598,12 @@ function pickAny() {
 
 async function editor(db, name) {
   const msg = message();
-  const cur = await db.get(name), o = original(name);
+  const cur = await db.get(name), o = original(name), mine = o.hasCard ? await db.photos(name) : [];
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
-  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), stickers = o.hasCard && stickerField(name, cur?.stickers), look = o.hasCard && lookField(name, cur?.look), skills = o.hasCard && OPEN && skillField(cur?.skills);
-  const lookNow = () => { skills && skills.preview(); look.preview({ line: clean(line.value), intro: clean(intro.value), jobs: jobs.value, shape: shape.value, stickers: stickers.value, look: look.value, skills: skills ? skills.value : cur?.skills }); };
+  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), shots = o.hasCard && photoField(name, cur, db, mine), play = playField(name, cur), look = o.hasCard && lookField(name, cur?.look), skills = o.hasCard && OPEN && skillField(cur?.skills);
+  const lookNow = () => { skills && skills.preview(); look.preview({ line: clean(line.value), intro: clean(intro.value), jobs: jobs.value, shape: shape.value, ...shots.value, photo: shots.photo, ...play.value, look: look.value, skills: skills ? skills.value : cur?.skills }); };
   const save = async (d) => {
     const next = { line: d.line, intro: d.intro, ...extras(d), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
@@ -475,18 +611,18 @@ async function editor(db, name) {
     intros.set(name, next); applyAll();
   };
   const b = h("button", { type: "submit", className: "me-b main" }, "儲存");
-  const done = () => { dlg.close(); toast(`${name} 的介紹已更新。`); };
-  show(user.admin ? `編輯：${name}` : "編輯我的介紹",
+  const done = () => { dlg.close(); toast(`${name} 的圖鑑已更新。`); };
+  show(user.admin ? `編輯：${name}` : "編輯我的圖鑑",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
       skills && skills.check();
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, stickers: stickers ? stickers.value : cur?.stickers, look: look ? look.value : cur?.look, skills: skills ? skills.value : cur?.skills, locked: !!cur?.locked }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, ...(shots ? shots.value : { stickers: cur?.stickers, pins: cur?.pins, hide: cur?.hide, cover: cur?.cover }), ...play.value, look: look ? look.value : cur?.look, skills: skills ? skills.value : cur?.skills, locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在列表，和個人頁照片下的對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
-      shape && shape.el, stickers && stickers.el, look && look.el,
-      counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
+      shape && shape.el, shots && shots.el, look && look.el,
+      counted("自我介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
+      jobs.el, play.el,
       skills && skills.el,
-      jobs.el,
       msg, h("div", { className: "me-bs" }, b)),
     !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));
@@ -499,7 +635,7 @@ async function editor(db, name) {
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape, stickers: cur?.stickers, look: cur?.look, skills: cur?.skills }, locked = !!cur?.locked, log = await db.log(name);
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", ...extras(cur || {}) }, locked = !!cur?.locked, log = await db.log(name);
   const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
   const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || !sameLook(p, r); });
@@ -507,11 +643,11 @@ async function adminPart(db, name, cur, save, done) {
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${readStickers(r.stickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}`), h("span", {}, `外框、底色、背景：${lookName(readLook(r.look)) || "（原本的樣子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `技能：${skillText(r.skills) || "（沒有）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${Object.values(readPins(r)).flatMap(readStickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}${r.hide?.length ? `；不顯示 ${r.hide.length} 張照片` : ""}`), h("span", {}, `上線時間：${r.time || "（原本的內容）"}`), h("span", {}, `遊戲取向：${[r.likes && [...r.likes].map((n, i) => +n ? LIKES[i] + n + "星" : "").filter(Boolean).join("、"), r.goal].filter(Boolean).join("；") || "（原本的內容）"}`), h("span", {}, `外框、底色、背景：${lookName(readLook(r.look)) || "（原本的樣子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `技能：${skillText(r.skills) || "（沒有）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
-    (now.line || now.intro || now.jobs || now.shape || now.stickers || now.look || now.skills) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+    (now.line || now.intro || Object.keys(extras(now)).length > 0) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, stickers: r.stickers, look: r.look, skills: r.skills, locked }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, ...extras(r), locked }); done(); }));
     return x;
   }
 }
@@ -521,9 +657,33 @@ function toast(text) {
   ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(t); setTimeout(() => t.remove(), 4000);
 }
 
+/* 管理者：待審照片清單 */
+async function review() {
+  const msg = message(), list = h("div", { className: "me-queue" });
+  show("審核照片", msg, list); msg.textContent = "讀取中…";
+  try {
+    const db = await store(), q = await db.queue();
+    const left = () => { pending = list.children.length; marks(); msg.textContent = pending ? `還有 ${pending} 張待審，由舊到新。` : "沒有待審的照片。"; };
+    list.replaceChildren(...q.map((p) => {
+      const im = h("img", { alt: `${p.name} 送審的照片` }), m = message(), why = h("input", { type: "text", maxLength: REASON, placeholder: "退回的原因（本人看得到）" });
+      const card = h("article", {}, im, h("div", {}, h("h3", {}, p.name), h("p", {}, `${when(p.at)} 送出`),
+        h("div", { className: "me-bs" }, btn("通過，公開", (e) => done(e, "ok"), "main")), h("label", { className: "me-f" }, h("span", {}, "不適合時"), why), h("div", { className: "me-bs" }, btn("退回", (e) => done(e, "no"))), m));
+      const done = (e, state) => work(e.currentTarget, m, async () => {
+        await db.judge(p, state, state === "no" ? clean(why.value) : "");
+        if (state === "ok") { photos.set(p.name, [...(photos.get(p.name) || []), { key: p.key, slot: p.slot, state }].sort((a, b) => a.slot - b.slot)); applyAll(); }
+        card.remove(); left();
+      });
+      db.image(p).then((url) => { keepPicture(p.key, url); im.src = url; }, () => { m.textContent = "圖片讀不到。"; });
+      return card;
+    }));
+    left();
+  } catch { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
+}
+
 /* ---------- 啟動 ---------- */
-document.getElementById("memberEdit")?.append(btn("✎ 編輯我的一句話和介紹", () => begin(), "main"));
+document.getElementById("memberEdit")?.append(btn("✎ 編輯我的圖鑑", () => begin(), "main"));
 const grid = document.getElementById("officerGrid");
 if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
+loadPhotos().then((m) => { for (const [k, v] of m) if (!photos.has(k)) photos.set(k, v); applyAll(); }).catch(() => {});
 loadAll().then((m) => { for (const [k, v] of m) if (!intros.has(k)) intros.set(k, v); }).catch(() => {}).finally(applyAll);
 (window.requestIdleCallback || setTimeout)(() => store().catch(() => {}), { timeout: 4000 });

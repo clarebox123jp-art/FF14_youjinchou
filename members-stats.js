@@ -1,16 +1,16 @@
 /* 會員的等級和能力值（全公會共用，網頁和小遊戲都讀這一份）
-   ‧ BASE 是 LV.1 的基本能力；STATS 是六項能力和說明，順序就是六維圖從正上方開始順時針的順序
+   ‧ BASE 是 LV.1 的基本能力；STATS 是六項能力和說明，順序就是六維圖從正上方（12 點鐘）開始順時針的順序，由會長指定
    ‧ paintStats(卡片, 數值) 畫出 LV、HP、MP 和六維圖，可以重複呼叫；沒給的數值用 BASE
    ‧ 會員的實際數值由外部帶入：useStats((遊戲 ID) => ({ lv, hp, mp, str, … }))，資料更新後再呼叫一次就會重畫 */
 export const BASE = { lv: 1, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
 export const MAX = 99;                   // 單項能力的上限
 export const STATS = [
-  { id: "str", name: "力量", note: "影響近戰物理攻擊力和物理暴擊率" },
-  { id: "int", name: "智力", note: "影響魔法攻擊力、詠唱速度" },
-  { id: "dex", name: "靈巧", note: "影響遠程物理攻擊力和命中率及迴避率" },
-  { id: "mnd", name: "精神", note: "影響治療魔法威力、魔法防禦力、MP最大值" },
   { id: "vit", name: "耐力", note: "影響物理防禦力、HP最大值" },
-  { id: "spd", name: "速度", note: "影響移動速度、攻擊速度、冷卻時間" }
+  { id: "str", name: "力量", note: "影響近戰物理攻擊力和物理暴擊率" },
+  { id: "dex", name: "靈巧", note: "影響遠程物理攻擊力和命中率及迴避率" },
+  { id: "spd", name: "速度", note: "影響移動速度、攻擊速度、冷卻時間" },
+  { id: "int", name: "智力", note: "影響魔法攻擊力、詠唱速度" },
+  { id: "mnd", name: "精神", note: "影響治療魔法威力、魔法防禦力、MP最大值" }
 ];
 
 let source = () => BASE;
@@ -28,8 +28,8 @@ function build() {
   const map = make("div", "stats-map"), note = make("div", "stats-note", "點能力看說明");
   map.innerHTML = `<svg viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true">${GRID}<polygon class="stats-now"/></svg>`;
   note.setAttribute("role", "status");
-  const keys = STATS.map(({ id, name, note: text }) => {
-    const b = make("button", `stats-key stats-${id}`, make("span", "", name), make("b", ""));
+  const keys = STATS.map(({ id, name, note: text }, i) => {
+    const b = make("button", `stats-key stats-at${i}`, make("span", "", name), make("b", ""));
     const say = () => { note.replaceChildren(make("b", "", name), ` ${text}`); keys.forEach((k) => k.classList.toggle("on", k === b)); };
     b.type = "button"; b.dataset.stat = id;
     b.addEventListener("click", say); b.addEventListener("focus", say); b.addEventListener("pointerenter", say);

@@ -1,0 +1,54 @@
+/* 個人頁的小人：站在原地輪播走、跑、跳、翻滾、攻擊、詠唱、受傷、勝利（節奏和「小英雄大對抗」幻境迷宮首頁相同）
+   ‧ 圖和修練場共用 battle/men/<代號>_<動作>.webp（384×288，4×3 格，腳底在每格第 90 列），名單在 battle/data/men.js
+   ‧ 只有打開個人頁時才下載和播放；系統設定「減少動態效果」時只站著；沒有戰鬥圖的會員維持走路小人 */
+import { MEN } from "./battle/data/men.js";
+
+const TICK = 120, LONG = 12;             // 每格 120 毫秒，一個動作 12 格
+/* [動作圖, 第幾列, 12 格各用第幾張]。列：走跑跳滾詠唱是 0 正面、2 側面；攻擊 0 直拳、1 飛踢、2 大招；勝利 0 揮手、1 歡呼、2 舉拳 */
+const POSES = [
+  ["walk", 0, "012301230123"], ["run", 0, "012301230123"], ["jump", 0, "000112223333"],
+  ["walk", 2, "012301230123"], ["run", 2, "012301230123"], ["jump", 2, "000112223333"], ["roll", 2, "012301230123"],
+  ["atk", 0, "001122330123"], ["atk", 1, "000111223333"], ["chant", 2, "001122330011"], ["atk", 2, "000111223333"],
+  ["hit", 0, "000111222333"], ["win", 0, "001122330011"], ["win", 1, "001122330011"], ["win", 2, "001122333333"],
+];
+const LIFT = [0, 0, 0, 5, 10, 13, 13, 12, 9, 4, 0, 0];      // 跳起來的高度（一格的百分比）
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const codes = new Map(MEN.map(([name, code]) => [name, code]));
+const sheets = new Map();
+function sheet(code, act) {
+  const key = `${code}_${act}`;
+  if (!sheets.has(key)) { const im = new Image(); im.src = `battle/men/${key}.webp`; sheets.set(key, im); }
+  return sheets.get(key);
+}
+let now = null, timer = 0;               // 正在播的 { hero, code, tick }
+function draw() {
+  const { hero, code, tick } = now, still = calm.matches, at = Math.floor(tick / LONG) % POSES.length, t = still ? 1 : tick % LONG;
+  let [act, row, frames] = POSES[still ? 3 : at], frame = +frames[t];
+  if (!still && t === 4) sheet(code, POSES[(at + 1) % POSES.length][0]);      // 先準備下一個動作的圖
+  let im = sheet(code, act);
+  if (!im.naturalWidth) { act = "walk"; frame = 1; im = sheet(code, act); if (row > 2) row = 0; }
+  if (!im.naturalWidth) return;
+  hero.style.backgroundImage = `url("${im.src}")`;
+  hero.style.backgroundPosition = `${frame * 100 / 3}% ${row * 50}%`;
+  hero.style.transform = act === "jump" ? `translateY(-${LIFT[t]}%)` : "";
+  hero.dataset.pose = `${act}${row}`;
+}
+function run() {
+  clearInterval(timer); timer = 0;
+  if (!now || document.hidden) return;
+  draw();
+  if (calm.matches) sheet(now.code, "walk").addEventListener("load", () => now && draw(), { once: true });
+  else timer = setInterval(() => { now.tick++; draw(); }, TICK);
+}
+export function playFight(card, name) {
+  stopFight();
+  const lane = card.querySelector(".walk-lane"), code = codes.get(name);
+  if (!lane || !code) return;
+  let hero = lane.querySelector(".walk-fight");
+  if (!hero) { hero = document.createElement("div"); hero.className = "walk-fight"; lane.append(hero); }
+  lane.classList.add("fight");
+  now = { hero, code, tick: 0 }; run();
+}
+export function stopFight() { now = null; run(); }
+document.addEventListener("visibilitychange", run);
+calm.addEventListener("change", run);

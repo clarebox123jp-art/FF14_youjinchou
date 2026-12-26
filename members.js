@@ -34,37 +34,42 @@
   /* 照片輪播：在個人頁自動換張，點擊（或 Enter／空白鍵）看下一張 */
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function startCarousel(pics) {
-    const imgs = [...pics.querySelectorAll("img")];
-    if (imgs.length < 2 || pics.dataset.ready) return;
+    if (pics.dataset.ready) return;
     pics.dataset.ready = "1";
     const dots = document.createElement("div");
     dots.className = "pics-dots";
     dots.setAttribute("aria-hidden", "true");
-    dots.append(...imgs.map(() => document.createElement("i")));
     pics.append(dots);
-    pics.tabIndex = 0;
     pics.setAttribute("role", "button");
-    pics.setAttribute("aria-label", `${imgs[0].alt}，看下一張照片`);
 
-    let index = 0, timer = null, visible = false;
-    const show = (n) => {
-      index = n % imgs.length;
-      imgs.forEach((im, i) => im.classList.toggle("on", i === index));
-      [...dots.children].forEach((d, i) => d.classList.toggle("on", i === index));
+    let imgs = [], now = null, timer = null, visible = false;
+    const show = (im) => {
+      now = im;
+      pics.querySelectorAll("img").forEach((x) => x.classList.toggle("on", x === im));
+      [...dots.children].forEach((d, i) => d.classList.toggle("on", imgs[i] === im));
+      pics.dispatchEvent(new CustomEvent("yjc-photo", { bubbles: true }));   // members-photos.js 換上這張照片的貼紙
     };
     const schedule = () => {
       clearTimeout(timer);
-      if (visible && !calm && pics.closest(".mp")) timer = setTimeout(() => { show(index + 1); schedule(); }, 4500 + Math.random() * 2500);
+      if (visible && !calm && imgs.length > 1 && pics.closest(".mp")) timer = setTimeout(next, 4500 + Math.random() * 2500);
     };
-    const next = () => { show(index + 1); schedule(); };
+    const next = () => { if (imgs.length > 1) show(imgs[(imgs.indexOf(now) + 1) % imgs.length]); schedule(); };
+    const refresh = () => {                  // 照片有增減、有的改成不顯示時重算
+      imgs = [...pics.querySelectorAll("img:not([hidden])")];
+      dots.replaceChildren(...imgs.map(() => document.createElement("i")));
+      dots.hidden = imgs.length < 2;
+      if (imgs.length) { pics.setAttribute("aria-label", `${imgs[0].alt}${imgs.length > 1 ? "，看下一張照片" : ""}`); show(imgs.includes(now) ? now : imgs[0]); }
+    };
     pics.addEventListener("click", () => { if (!document.body.classList.contains("yjc-editing")) next(); });
     pics.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
     });
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(pics);
-    pics.addEventListener("yjc-open", (e) => { show(Math.max(0, imgs.indexOf(e.detail))); schedule(); });   // members-page.js 打開個人頁時，從列表上那張開始
-    show(0);
+    pics.addEventListener("yjc-open", (e) => { if (imgs.length) show(imgs.includes(e.detail) ? e.detail : imgs[0]); schedule(); });   // members-page.js 打開個人頁時，從列表上那張開始
+    pics.addEventListener("yjc-pics", refresh);
+    refresh();
   }
+  window.yjcCarousel = startCarousel;
 
   function dressOfficers(grid) {
     grid.querySelectorAll(".member").forEach((card) => {
@@ -79,15 +84,17 @@
       const extras = [];
       [].concat(o.shiho || []).forEach((name) => extras.push([`${name}-shiho`, "十穗攝影"]));
       (o.cards || []).forEach((name) => extras.push([name, "銘牌照"]));
-      if (extras.length && img) {
+      if (extras.length) {
         const pics = document.createElement("div");
         pics.className = "pics";
-        img.before(pics);
-        pics.append(img, ...extras.map(([name, note]) => {
+        const blank = card.querySelector(".noimg");   // 後台沒有放照片的人，直接用這裡的照片
+        (img || blank).before(pics);
+        if (!img) blank.hidden = true;
+        pics.append(...(img ? [img] : []), ...extras.map(([name, note]) => {
           const extra = document.createElement("img");
           extra.loading = "lazy";
           extra.src = `images/members/${name}.webp`;
-          extra.alt = `${img.alt}（${note}）`;
+          extra.alt = `${card.querySelector("h3").textContent.trim()}（${note}）`;
           return extra;
         }));
         startCarousel(pics);

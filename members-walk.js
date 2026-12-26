@@ -1,7 +1,6 @@
 /* 會員像素走路小人：在會員 ID 右邊的空白處來回散步
    ‧ 加一位：把走路圖放進 images/walk/<檔名>.webp（256×64，4 格，面向左），再在 HEROES 加一行
    ‧ rows 是小人的高度（像素格）、side 是圖格左右的留白，兩個都由製圖工具算好
-   ‧ .walk-jobs 是頭上的職業圖示，由 members-edit.js 填入；一開始就放好空的，才會和小人同步
    幹部卡會由 firebase-app.js 重新產生，所以用 MutationObserver 補放 */
 (function () {
   const HEROES = {
@@ -62,7 +61,7 @@
       lane.className = "walk-lane";
       lane.setAttribute("aria-hidden", "true");
       lane.style.cssText = `--rows:${rows};--side:${side};--trip:8s;--delay:${(-Math.random() * 8).toFixed(1)}s`;
-      lane.innerHTML = '<div class="walk-over"><div class="walk-jobs"></div></div><div class="walk-path"><div class="walk-turn"><div class="walk-hero"></div></div></div>';
+      lane.innerHTML = '<div class="walk-path"><div class="walk-turn"><div class="walk-hero"></div></div></div>';
       lane.querySelector(".walk-hero").style.backgroundImage = `url("images/walk/${file}.webp")`;
       const row = document.createElement("div");
       const id = document.createElement("div");

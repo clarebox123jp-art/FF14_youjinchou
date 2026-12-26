@@ -346,7 +346,7 @@ function showDetail(id, d) {
     ev.note && h("p", { className: "cal-note" }, ev.note),
     tm ? teamBox(ev, d, tm, msg) : h("div", { className: "cal-rsvp" },
       h("div", { className: "cal-seg", role: "group", "aria-label": "報名" }, Object.entries(SAY).map(([s, t]) => h("button", { type: "button", disabled: s === "yes" && full, "aria-pressed": me?.s === s, onclick: answer(me?.s === s ? "" : s) }, s === "yes" && full ? "已額滿" : t))),
-      raid && me && me.s !== "no" && h("div", { className: "cal-seg sm", role: "group", "aria-label": "職能" }, Object.entries(JOBS).map(([j, t]) => h("button", { type: "button", "aria-pressed": me.job === j, onclick: answer(me.s, j) }, t))),
+      raid && me && me.s !== "no" && h("div", { className: "cal-seg sm" + (ev.cat === "raid" ? " slots" : ""), role: "group", "aria-label": "職能" }, (ev.cat === "raid" ? [...SLOTS.map((j) => [j, j]), ["A", JOBS.A]] : Object.entries(JOBS)).map(([j, t]) => h("button", { type: "button", "aria-pressed": me.job === j, onclick: answer(me.s, j) }, t))),
       S.user ? Object.entries(SAY).map(([s, t]) => { const l = rs.filter((r) => r.s === s); return l.length > 0 && h("p", { className: "cal-names" }, h("b", {}, `${t} ${l.length}`), l.map((r) => h("span", {}, r.name + (r.job && raid ? `・${jobText(r.job)}` : "")))); })
         : h("p", { className: "cal-hint" }, "登記後可以報名，也看得到參加名單。")),
     msg,
@@ -428,7 +428,7 @@ function edit(ev, day, from) {
       closeDlg(); await goto(start.value); stampOn(start.value, id); toast(ev ? "已更新。" : "已寫上行事曆。");
     });
   } }, cats, field("活動名稱", title), h("div", { className: "cal-2" }, field("開始日期", start), field("結束日期", end)), h("label", { className: "cal-ck" }, all, "整天"), tf, h("div", { className: "cal-2" }, field("重複", rep), nf), uf, field("地點", place),
-    h("div", { className: "cal-2" }, h("div", {}, field("主辦人 ID", host, "請填完整遊戲 ID，打幾個字可從名冊點選"), pick), field("名額", cap)), field("說明", note, ev && ev.repeat !== "none" ? "變更會套用到整個系列。" : ""), msg, h("div", { className: "cal-bs" }, save));
+    h("div", { className: "cal-2" }, h("div", {}, field("主辦人 ID", host, "請填完整遊戲 ID，打幾個字可從名冊點選"), pick), field("名額", cap)), crewBox, field("說明", note, ev && ev.repeat !== "none" ? "變更會套用到整個系列。" : ""), msg, h("div", { className: "cal-bs" }, save));
   openDlg(ev ? "編輯活動" : "新增活動", form);
   if (innerWidth > 700) title.focus();
 }

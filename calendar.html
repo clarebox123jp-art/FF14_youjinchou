@@ -45,6 +45,9 @@
       <button type="button" class="cal-add" id="addBtn">＋ 新增活動</button>
     </div>
 
+    <!-- 近期活動通知：可收合，也可從頁面下方整塊關閉 -->
+    <section class="cal-near" id="near" aria-label="近期活動通知" hidden></section>
+
     <section class="cal-scroll" id="scroll" aria-label="活動行事曆">
       <div class="cal-cord" aria-hidden="true"></div>
       <div class="cal-rod" aria-hidden="true"></div>
@@ -67,10 +70,9 @@
       <div class="cal-rod cal-rod-b" id="rodB" aria-hidden="true"></div>
     </section>
 
-    <p class="cal-next" id="nextUp"></p>
     <div class="cal-cats" id="cats" role="group" aria-label="篩選活動類型"></div>
     <p class="cal-tools">
-      <button type="button" id="fxBtn"></button><button type="button" id="icsBtn">下載全部活動（.ics）</button><button type="button" id="gmBtn">GM 管理</button>
+      <button type="button" id="nearBtn"></button><button type="button" id="fxBtn"></button><button type="button" id="icsBtn">下載全部活動（.ics）</button><button type="button" id="gmBtn">GM 管理</button>
     </p>
     <p class="cal-tz">時間皆為台灣時間</p>
   </main>

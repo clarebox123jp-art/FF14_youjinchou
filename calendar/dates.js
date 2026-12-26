@@ -12,6 +12,8 @@ export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year
 export const stamp = (d, t) => Date.parse(`${d}T${t || "00:00"}:00+08:00`);
 export const nice = (s) => { const [y, m, d] = parts(s); return `${y}/${m}/${d}（${WD[dow(s)]}）`; };
 
+/* 每幾日／週／月／年一次；舊資料的 biweekly 等於每 2 週 */
+export const every = (ev) => ev.repeat === "biweekly" ? 2 : Math.max(1, ev.every || 1);
 /* 展開重複活動：回傳 from～to 之間每一次的 {ev, s, e} */
 export function expand(ev, from, to) {
   const out = [], span = Math.max(0, diff(ev.start, ev.end || ev.start));
@@ -20,12 +22,13 @@ export function expand(ev, from, to) {
     const e = add(s, span);
     if (s <= stop && e >= from && s >= ev.start && !(ev.ex || []).includes(s)) out.push({ ev, s, e });
   };
-  if (ev.repeat === "weekly" || ev.repeat === "biweekly") {
-    const step = ev.repeat === "weekly" ? 7 : 14;
+  const n = every(ev);
+  if (ev.repeat === "daily" || ev.repeat === "weekly" || ev.repeat === "biweekly") {
+    const step = (ev.repeat === "daily" ? 1 : 7) * n;
     const skip = Math.max(0, Math.floor((diff(ev.start, from) - span) / step));
     for (let s = add(ev.start, skip * step); s <= stop; s = add(s, step)) put(s);
   } else if (ev.repeat === "monthly" || ev.repeat === "yearly") {
-    const [y0, m0, d0] = parts(ev.start), step = ev.repeat === "monthly" ? 1 : 12;
+    const [y0, m0, d0] = parts(ev.start), step = (ev.repeat === "monthly" ? 1 : 12) * n;
     const [fy, fm] = parts(add(from, -span));
     let k = Math.max(0, Math.floor(((fy - y0) * 12 + fm - m0) / step) - 1);
     for (;; k++) {

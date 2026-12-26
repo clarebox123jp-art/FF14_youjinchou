@@ -15,6 +15,21 @@
 .cal-add { border: 0; border-radius: 0.5rem; background: var(--shu); color: #fff8ec; padding: 0.5rem 1.111rem; box-shadow: 0 0.222rem 0.667rem rgba(120,30,20,.3); transition: transform .2s; }
 .cal-add:hover { transform: translateY(-2px); }
 
+/* ---- 近期活動通知 ---- */
+.cal-near { border: 1px solid #c9a45c; border-radius: .5rem; background: var(--bg-2); box-shadow: 0 .25rem .8rem rgba(60,36,10,.12); overflow: hidden; }
+.cal-near-h { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .55rem .9rem; border: 0; background: none; color: var(--ink); text-align: left; }
+.cal-near-h b { font-family: var(--font-display); font-size: 1.1rem; white-space: nowrap; } .cal-near-h em { flex: none; min-width: 1.6em; padding: 0 .35em; border-radius: 1em; background: var(--shu); color: #fff8ec; font-style: normal; font-size: .85rem; line-height: 1.7; text-align: center; }
+.cal-near-h span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #54483a; } .cal-near-h i { flex: none; font-style: normal; color: #a5281f; text-decoration: underline; text-underline-offset: 4px; }
+.cal-near ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 1.4rem; padding: 0 .9rem .5rem; }
+.cal-near li { display: flex; align-items: center; gap: .6rem; min-width: 0; border-top: 1px solid var(--line); } .cal-near .cal-near-0 { padding: .5rem 0; color: #54483a; }
+.cal-near-e { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .6rem; align-items: center; padding: .45rem 0; border: 0; background: none; color: var(--ink); text-align: left; line-height: 1.5; }
+.cal-near-e i { grid-row: span 2; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: .28rem; background: var(--c); color: #fff8ec; font: 700 1.05rem/1 var(--font-display); } .cal-near-e b { font-weight: 700; overflow-wrap: anywhere; } .cal-near-e:hover b { text-decoration: underline; } .cal-near-e span { font-size: .85rem; color: #54483a; }
+.cal-near mark { margin-left: .4em; padding: 0 .4em; border-radius: .25rem; background: var(--shu); color: #fff8ec; font-size: .78rem; }
+.cal-near-id { flex: none; display: grid; justify-items: end; gap: .15rem; max-width: 45%; font-size: .88rem; } .cal-id { overflow-wrap: anywhere; margin-right: .5rem; } .cal-near-id .cal-id { margin: 0; text-align: right; }
+.cal-cp { padding: .1rem .6rem; border: 1px solid rgba(44,38,32,.35); border-radius: .35rem; background: #fffaf0; color: var(--ink); font-size: .85rem !important; white-space: nowrap; } .cal-cp:hover { border-color: var(--ink); }
+.cal-nth { display: flex; align-items: center; gap: .5rem; } .cal-nth input { flex: 0 1 5rem; } .cal-nth span { white-space: nowrap; }
+.cal-tools { margin-top: 1.2rem; }
+
 /* ---- 掛軸 ---- */
 .cal-scroll { position: relative; padding: 1.889rem 0.889rem 0.333rem; }
 .cal-cord { position: absolute; top: 0; left: 50%; width: 14.444rem; height: 2.222rem; transform: translateX(-50%); background: linear-gradient(to top right, transparent 49%, #7a5a2a 49.6%, #b98f4b 51%, transparent 51.6%) left / 50% 100% no-repeat, linear-gradient(to top left, transparent 49%, #7a5a2a 49.6%, #b98f4b 51%, transparent 51.6%) right / 50% 100% no-repeat; }
@@ -96,9 +111,6 @@
 .cal-one .cal-row { padding: .8rem 1rem; } .cal-one .cal-row b { font-size: 1.15rem; } .cal-one-n { margin-top: .3rem; white-space: pre-wrap; }
 
 /* ---- 捲軸下方 ---- */
-.cal-next { text-align: center; margin: 1.111rem 0 0.778rem; min-height: 2.667rem; }
-.cal-next button { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px 0.667rem; padding: 0.5rem 1.222rem; border: 1px solid #c9a45c; border-radius: 0.556rem; background: var(--bg-2); color: var(--ink); }
-.cal-next b { color: var(--shu); }
 .cal-cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.444rem; }
 .cal-cats button, .cal-pick button { display: inline-flex; align-items: center; gap: 0.333rem; padding: 0.278rem 0.667rem 0.278rem 0.333rem; border: 1px solid rgba(44,38,32,.25); border-radius: 0.444rem; background: var(--bg-2); color: var(--ink); }
 .cal-cats [aria-pressed=false] { opacity: .55; text-decoration: line-through; }

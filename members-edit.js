@@ -8,7 +8,7 @@ import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
 import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
-import { GROUPS as STICKERS, MAX_STICKERS, SLOTS, paintStickers, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
+import { GROUPS as STICKERS, MAX_STICKERS, freeSpot, paintStickers, placeSticker, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -198,29 +198,48 @@ function shapeField(now, line) {
   };
 }
 
-/* 貼紙：在小照片的四個角落點一下，從清單挑一張 */
+/* 貼紙：在自己的照片上拖曳，也可以用方向鍵或下面的按鈕微調 */
 function stickerField(name, list) {
-  let map = readStickers(list);
-  const photo = cards().find((c) => c.name === name)?.el.querySelector(".pics img, :scope > img");
-  const board = h("div", { className: "me-board" }), note = h("small", { role: "status" });
-  const up = () => {
-    const full = Object.keys(map).length >= MAX_STICKERS;
-    board.replaceChildren(...(photo ? [h("img", { src: photo.src, alt: "" })] : []), ...SLOTS.map(([slot, text]) => {
-      const id = map[slot], b = h("button", { type: "button", className: `me-slot stk-${slot}`, disabled: full && !id, onclick: () => pickSticker(text, id, (v) => { map = { ...map, [slot]: v }; if (!v) delete map[slot]; up(); board.querySelector(".stk-" + slot).focus(); }) }, id ? stickerIcon(id) : "＋");
-      b.setAttribute("aria-label", `${text}：${id ? stickerName(id) : "還沒有貼"}`);
-      return b;
-    }));
-    note.textContent = `已貼 ${Object.keys(map).length}／${MAX_STICKERS}。${full ? "要貼別的角落，先拿掉一張。" : "點照片的角落挑選。"}`;
-  };
-  up();
-  return { get value() { return writeStickers(map); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note) };
+  const all = readStickers(list), photo = cards().find((c) => c.name === name)?.el.querySelector(".pics img, :scope > img");
+  const layer = h("div", { className: "me-stage" }), note = h("small", { role: "status" }), tools = h("div", { className: "me-bs me-tools" });
+  const board = h("div", { className: "me-board" }, photo && h("img", { src: photo.src, alt: "", draggable: false }), layer, h("div", { className: "me-keepout" }, "泡泡的位置"));
+  const limit = (n) => Math.min(99, Math.max(0, Math.round(n)));
+  let now = null;
+  const move = (s, x, y) => { s.x = limit(x); s.y = limit(y); placeSticker(s.el, s); };
+  const choose = (s) => { now = s; for (const t of all) t.el.classList.toggle("on", t === s); panel(); };
+  const nudge = (s, key) => { const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[key]; if (d) move(s, s.x + d[0], s.y + d[1]); return !!d; };
+  function add(s) {
+    const e = s.el = h("button", { type: "button", className: "me-drag" }, stickerIcon(s.id));
+    e.setAttribute("aria-label", `${stickerName(s.id)}，用方向鍵移動`);
+    e.onfocus = () => choose(s);
+    e.onkeydown = (k) => { if (nudge(s, k.key)) k.preventDefault(); else if (k.key === "Delete") drop(s); };
+    e.onpointerdown = (p) => {
+      if (p.button) return;
+      const b = layer.getBoundingClientRect(), r = e.getBoundingClientRect(), w = b.width - r.width, t = b.height - r.height, gx = p.clientX - r.left, gy = p.clientY - r.top;
+      e.setPointerCapture(p.pointerId); e.focus({ preventScroll: true }); choose(s);
+      e.onpointermove = (m) => move(s, (m.clientX - gx - b.left) / w * 99, (m.clientY - gy - b.top) / t * 99);
+      e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; };
+    };
+    placeSticker(e, s); layer.append(e);
+  }
+  function drop(s) { all.splice(all.indexOf(s), 1); s.el.remove(); choose(null); tools.querySelector("button")?.focus(); }
+  function swap(s) { pickSticker(s.id, (id) => { s.id = id; s.el.replaceChildren(stickerIcon(id)); s.el.setAttribute("aria-label", `${stickerName(id)}，用方向鍵移動`); s.el.focus(); }); }
+  function panel() {
+    const arrow = (text, label, key) => { const b = btn(text, () => nudge(now, key), "me-arrow"); b.setAttribute("aria-label", label); return b; };
+    const plus = btn("＋ 加貼紙", () => pickSticker("", (id) => { const [x, y] = freeSpot(all), s = { x, y, id }; all.push(s); add(s); s.el.focus(); }));
+    plus.disabled = all.length >= MAX_STICKERS;
+    tools.replaceChildren(plus, ...(now ? [btn("換一張", () => swap(now)), btn("拿掉", () => drop(now)), h("span", { className: "me-arrows" }, arrow("←", "往左", "ArrowLeft"), arrow("↑", "往上", "ArrowUp"), arrow("↓", "往下", "ArrowDown"), arrow("→", "往右", "ArrowRight"))] : []));
+    note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${all.length ? "直接拖曳貼紙就能換位置。" : ""}`;
+  }
+  all.forEach(add); panel();
+  return { get value() { return writeStickers(all); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note, tools) };
 }
-function pickSticker(place, now, done) {
-  const box = h("dialog", { className: "me-dlg me-stkdlg" }), title = h("h2", { id: "meStkTitle" }, `貼在${place}`);
+function pickSticker(now, done) {
+  const box = h("dialog", { className: "me-dlg me-stkdlg" }), title = h("h2", { id: "meStkTitle" }, now ? "換一張貼紙" : "挑一張貼紙");
   const use = (v) => { box.close(); done(v); };
   box.setAttribute("aria-labelledby", "meStkTitle");
   box.append(h("div", { className: "me-box" },
-    h("header", {}, title, h("div", { className: "me-bs" }, now && btn("拿掉貼紙", () => use("")), btn("取消", () => box.close(), "me-x"))),
+    h("header", {}, title, h("div", { className: "me-bs" }, btn("取消", () => box.close(), "me-x"))),
     STICKERS.map((g) => h("section", {}, h("h3", {}, g.title), h("div", { className: "me-stks" }, g.items.map((s) => {
       const b = h("button", { type: "button", onclick: () => use(s.id) }, stickerIcon(s.id), h("span", {}, s.name));
       b.setAttribute("aria-pressed", s.id === now);
@@ -368,7 +387,7 @@ async function adminPart(db, name, cur, save, done) {
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${Object.values(readStickers(r.stickers)).map(stickerName).join("、") || "（沒有）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${readStickers(r.stickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
     (now.line || now.intro || now.jobs || now.shape || now.stickers) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {

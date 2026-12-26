@@ -1,5 +1,7 @@
 /* 會員卡的像素貼紙（樣式在 members-edit.css 的 .stk…，圖在 images/stickers.webp，一格 28×28、一排 8 格）
-   ‧ 會員在「編輯我的介紹」挑選，存在 Firestore memberIntros 的 stickers 欄，每張寫成「位置.代號」，例如 "tl.cat"，最多 3 張
+   ‧ 會員在「編輯我的介紹」挑選，存在 Firestore memberIntros 的 stickers 欄，每張寫成「左右-上下.代號」，例如 "0-99.cat"，最多 3 張
+     位置是 0～99：0 是可貼範圍的最左（最上），99 是最右（最下），所以電腦和手機看起來一致，也不會超出照片或蓋到泡泡
+     早期的資料只有四個角落，寫成 tl、tr、bl、br，一樣讀得到
    ‧ 加新貼紙：圖接在 stickers.webp 最後面，PICS 的最後面也加一組「分類、代號 名稱」（分類可以和前面重複）；
      圖格位置照這裡的順序，所以不能插在中間。Firestore 規則不用改（代號限小寫英數和 -，20 字以內） */
 const PICS = [
@@ -13,22 +15,23 @@ const PICS = [
   ["動物", "strider 旅行鳥, cloudling 雲朵精靈, potbuddy 盆栽仔"]
 ];
 export const MAX_STICKERS = 3;
-export const SLOTS = [["tl", "左上"], ["tr", "右上"], ["bl", "左下"], ["br", "右下"]];
+const CORNERS = { tl: [0, 0], tr: [99, 0], bl: [0, 99], br: [99, 99] };
 const COLS = 8, ALL = PICS.flatMap(([group, text]) => text.split(", ").map((s) => ({ group, id: s.split(" ")[0], name: s.split(" ")[1] })));
 const AT = new Map(ALL.map((s, i) => [s.id, i])), ROWS = Math.ceil(ALL.length / COLS);
 export const GROUPS = [...new Set(ALL.map((s) => s.group))].map((title) => ({ title, items: ALL.filter((s) => s.group === title) }));
 export const stickerName = (id) => ALL[AT.get(id)]?.name || "";
 
-/* 資料庫的清單 → {位置: 代號}；不認得的、重複位置的略過 */
+/* 資料庫的清單 → [{ x, y, id }]；不認得的略過 */
 export function readStickers(list) {
-  const out = {};
-  for (const s of Array.isArray(list) ? list : []) {
-    const [slot, id] = String(s).split(".");
-    if (SLOTS.some(([x]) => x === slot) && AT.has(id) && !out[slot] && Object.keys(out).length < MAX_STICKERS) out[slot] = id;
-  }
-  return out;
+  return (Array.isArray(list) ? list : []).flatMap((s) => {
+    const [at, id] = String(s).split("."), m = at.match(/^(\d{1,2})-(\d{1,2})$/), p = m ? [+m[1], +m[2]] : CORNERS[at];
+    return p && AT.has(id) ? [{ x: p[0], y: p[1], id }] : [];
+  }).slice(0, MAX_STICKERS);
 }
-export const writeStickers = (map) => SLOTS.filter(([s]) => map[s]).map(([s]) => `${s}.${map[s]}`);
+export const writeStickers = (list) => list.map((s) => `${s.x}-${s.y}.${s.id}`);
+/* 新貼的先放在還空著的角落 */
+export const freeSpot = (list) => Object.values(CORNERS).find(([x, y]) => !list.some((s) => Math.abs(s.x - x) < 30 && Math.abs(s.y - y) < 25)) || [50, 50];
+export function placeSticker(el, { x, y }) { el.style.setProperty("--x", x / 99); el.style.setProperty("--y", y / 99); }
 
 export function stickerIcon(id) {
   const e = document.createElement("span"), i = AT.get(id);
@@ -37,12 +40,12 @@ export function stickerIcon(id) {
   e.style.backgroundSize = `${COLS * 100}% ${ROWS * 100}%`;
   return e;
 }
-/* 貼在會員卡照片的四個角落 */
+/* 貼在會員卡的照片上 */
 export function paintStickers(card, list) {
-  const map = readStickers(list), old = card.querySelector(":scope > .stk-layer");
-  if (!Object.keys(map).length) return old?.remove();
+  const all = readStickers(list), old = card.querySelector(":scope > .stk-layer");
+  if (!all.length) return old?.remove();
   const layer = old || document.createElement("div");
   layer.className = "stk-layer"; layer.setAttribute("aria-hidden", "true");
-  layer.replaceChildren(...Object.entries(map).map(([slot, id]) => { const e = stickerIcon(id); e.classList.add("stk-" + slot); return e; }));
+  layer.replaceChildren(...all.map((s) => { const e = stickerIcon(s.id); placeSticker(e, s); return e; }));
   if (!old) card.append(layer);
 }

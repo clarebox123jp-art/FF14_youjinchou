@@ -75,21 +75,26 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 /* 像素貼紙 */
 .stk { display: block; width: calc(28px * var(--stk, 2)); height: calc(28px * var(--stk, 2)); background: url("images/stickers.webp") 0 0 no-repeat; image-rendering: pixelated; }
 .stk-layer { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; aspect-ratio: 4 / 5; pointer-events: none; }
-.stk-layer .stk { position: absolute; }
-.stk-tl { top: 6px; left: 6px; }
-.stk-tr { top: 6px; right: 6px; }
-.stk-bl { bottom: 40px; left: 6px; }
-.stk-br { bottom: 40px; right: 6px; }
+/* --x、--y 是 0～1，在扣掉邊距、泡泡和貼紙本身大小的範圍裡移動 */
+.stk-layer .stk {
+  position: absolute; left: calc(6px + (100% - 12px - 28px * var(--stk, 2)) * var(--x)); top: calc(6px + (100% - 46px - 28px * var(--stk, 2)) * var(--y));
+}
 @media (max-width: 680px) { .grid-roster .stk-layer { --stk: 1.3333; } }
 .me-board { position: relative; width: min(220px, 100%); aspect-ratio: 4 / 5; margin: 4px auto 8px; border-radius: 10px; overflow: hidden; background: #d9cdb8; }
 .me-board img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.me-slot {
-  position: absolute; width: 60px; height: 60px; padding: 0; display: grid; place-items: center; cursor: pointer; font: 700 26px/1 sans-serif;
-  color: #2c2620; background: rgba(255, 253, 248, 0.82); border: 2px dashed #2c2620; border-radius: 10px;
+.me-board img { user-select: none; -webkit-user-drag: none; }
+.me-stage { position: absolute; inset: 6px 6px 40px; }
+.me-drag {
+  position: absolute; left: calc((100% - 56px) * var(--x)); top: calc((100% - 56px) * var(--y)); width: 56px; height: 56px; padding: 0;
+  background: none; border: 0; border-radius: 8px; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
 }
-.me-slot:has(.stk) { background: none; border-color: rgba(255, 253, 248, 0.9); }
-.me-slot:disabled { opacity: 0.45; cursor: not-allowed; }
-.me-slot.stk-bl, .me-slot.stk-br { bottom: 28px; }
+.me-drag:active { cursor: grabbing; }
+.me-drag.on { outline: 2px dashed #fffdf8; box-shadow: 0 0 0 4px rgba(44, 38, 32, 0.55); z-index: 1; }
+.me-keepout { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; display: grid; place-items: center; font-size: 13px; color: #2c2620; background: rgba(255, 253, 248, 0.85); border-top: 2px dashed rgba(44, 38, 32, 0.5); }
+.me-tools { justify-content: center; }
+.me-tools .me-b { padding-inline: 0.8em; }
+.me-arrows { display: inline-flex; gap: 4px; }
+.me-tools .me-arrow { width: 44px; padding: 0; }
 .me-stkdlg header { position: sticky; top: 0; z-index: 1; margin: -20px -22px 0; padding: 12px 22px; background: #faf4e8; border-bottom: 1px solid rgba(44, 38, 32, 0.25); }
 .me-stkdlg header .me-bs { margin: 0; justify-content: flex-end; }
 .me-stks { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }

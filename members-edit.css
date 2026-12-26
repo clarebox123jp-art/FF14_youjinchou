@@ -1,0 +1,48 @@
+/* 會員編輯自己的一句話和介紹（members-edit.js） */
+#memberEdit { margin-top: 18px; }
+.me-b {
+  font: inherit; font-size: 1rem; line-height: 1.4; min-height: 44px; padding: 0.5em 1.1em; cursor: pointer;
+  color: #2c2620; background: #fffdf8; border: 1px solid rgba(44, 38, 32, 0.45); border-radius: 8px;
+}
+.me-b:hover { border-color: #2c2620; }
+.me-b.main { background: #a8362e; border-color: #a8362e; color: #fff; }
+.me-b.main:hover { background: #8f2f26; }
+.me-b:disabled { opacity: 0.6; cursor: wait; }
+.me-b.link { min-height: 0; padding: 0; border: 0; background: none; color: #2f4b6e; text-decoration: underline; }
+.me-b:focus-visible, .me-dlg :focus-visible { outline: 3px solid #2f4b6e; outline-offset: 2px; }
+.member .me-mark { margin-top: 12px; font-size: 0.9rem; }
+.member .me-intro { margin-top: 8px; overflow-wrap: anywhere; cursor: pointer; }
+.member .me-intro:not(.open):not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.member .say.me-long { font-size: 0.92rem; }
+.member .say-shout.me-long { padding: 36px 30px 32px; }
+
+.me-dlg {
+  width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto;
+  color: #2c2620; background: #faf4e8; border: 1px solid rgba(44, 38, 32, 0.35); border-radius: 14px;
+}
+.me-dlg::backdrop { background: rgba(20, 16, 12, 0.6); }
+.me-box { padding: 20px 22px 24px; }
+.me-box header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.me-box h2 { font-size: 1.4rem; margin: 0; overflow-wrap: anywhere; }
+.me-box h3 { font-size: 1.1rem; margin: 20px 0 6px; }
+.me-box p { font-size: 1rem; line-height: 1.7; margin: 0 0 10px; }
+.me-x { flex: none; }
+.me-f { display: block; margin: 14px 0; }
+.me-f > span { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; margin-bottom: 4px; }
+.me-f small, .me-box .me-hint { color: #5f5446; font-size: 0.9rem; font-weight: 400; line-height: 1.6; }
+.me-f input, .me-f select, .me-f textarea {
+  display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: max(1rem, 16px); line-height: 1.6; color: #2c2620;
+  background: #fffdf8; border: 1px solid rgba(44, 38, 32, 0.45); border-radius: 8px; padding: 9px 12px; min-height: 44px; resize: vertical;
+}
+.me-bs { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.me-box .me-msg { min-height: 1.7em; margin: 6px 0; }
+.me-box .me-msg.bad { color: #a8362e; }
+.me-admin { border-top: 1px solid rgba(44, 38, 32, 0.25); margin-top: 18px; }
+.me-c { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.me-c input { width: 1.2em; height: 1.2em; flex: none; }
+.me-log { list-style: none; margin: 0 0 12px; padding: 0; }
+.me-log li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid rgba(44, 38, 32, 0.16); }
+.me-log div { flex: 1 1 14rem; min-width: 0; }
+.me-log b, .me-log span { display: block; font-size: 0.92rem; overflow-wrap: anywhere; }
+.me-log i { font-style: normal; color: #5f5446; }
+.me-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; padding: 12px 20px; border-radius: 10px; background: #2c2620; color: #fffdf8; }

@@ -1,0 +1,276 @@
+/* 會員自己編輯「一句話」和「介紹」（members.html）
+   ‧ 登記沿用 calendar/store.js（公會通行碼＋遊戲 ID），行事曆、投票專區登記過的裝置不用再登記
+   ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
+   ‧ 每張卡片由第一台儲存的裝置持有（uids）；換裝置由管理者勾選放行，uids 是 ["locked"] 時只有管理者能改
+   ‧ 欄位留空就顯示 members.html／members.js／後台原本的內容
+   網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
+import { openStore } from "./calendar/store.js";
+
+const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+const LINE = 30, INTRO = 120;
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
+const btn = (text, onclick, className = "") => h("button", { type: "button", className: "me-b " + className, onclick }, text);
+const clean = (s) => s.replace(/\s+/g, " ").trim();
+const when = (ms) => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
+const fail = (text) => Object.assign(new Error(text), { show: text });
+const denied = (e) => /permission/i.test(e?.code || "");
+
+/* ---------- 資料 ---------- */
+let user = null, ready = null, intros = new Map();
+
+async function open() {
+  const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
+  await new Promise((ok) => cal.onUser((u) => { user = u; ok(); marks(); }));
+  return { cal, ...db };
+}
+const store = () => (ready ||= open().catch((e) => { ready = null; throw e; }));
+
+async function fireDb() {
+  const [A, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-firestore.js")]);
+  const db = F.getFirestore(A.getApp("calendar"));
+  return {
+    async get(name) { const s = await F.getDoc(F.doc(db, "memberIntros", name)); return s.exists() ? s.data() : null; },
+    async put(name, d) {
+      const b = F.writeBatch(db), at = F.serverTimestamp();
+      b.set(F.doc(db, "memberIntros", name), { ...d, at });
+      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, rev: d.rev, uid: user.uid, by: d.by, at });
+      await b.commit();
+    },
+    async log(name) {
+      const s = await F.getDocs(F.query(F.collection(db, "memberIntroLog"), F.where("name", "==", name)));
+      return s.docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() }));
+    }
+  };
+}
+function demoDb() {
+  const K = "yjcIntroDemo", read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
+  return {
+    get: async (name) => read().now[name] || null,
+    async put(name, d) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); localStorage.setItem(K, JSON.stringify(s)); },
+    log: async (name) => read().log.filter((r) => r.name === name),
+    all: () => Object.entries(read().now)
+  };
+}
+/* 顯示用的資料走 REST，不必等 Firebase 程式載入 */
+async function loadAll() {
+  if (new URLSearchParams(location.search).has("demo")) return new Map(demoDb().all());
+  const host = window.CAL_EMU ? "http://127.0.0.1:8080" : "https://firestore.googleapis.com", out = new Map();
+  let page = "";
+  do {
+    const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
+    if (!r.ok) break;
+    const j = await r.json();
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "" });
+    page = j.nextPageToken || "";
+  } while (page);
+  return out;
+}
+
+/* ---------- 把內容套到卡片與名冊 ---------- */
+const kept = new WeakMap();      // 卡片原本的內容，清空自訂內容時用來還原
+const cards = () => [...document.querySelectorAll("article.member")].map((el) => ({ el, name: el.querySelector("h3")?.textContent.trim() })).filter((c) => c.name);
+const roster = () => window.yjcRoster?.list || [];
+const names = () => [...new Set([...cards().map((c) => c.name), ...roster().map((m) => m.name)])];
+const descOf = (el) => el.querySelector(".info > p:not(.role):not(.joined)");
+
+function applyCard({ el, name }) {
+  const say = el.querySelector(".say > span");
+  if (!kept.has(el)) kept.set(el, { say: say ? [...say.childNodes].map((n) => n.cloneNode(true)) : [], desc: descOf(el)?.textContent || "" });
+  const old = kept.get(el), d = intros.get(name) || {};
+  if (say) say.replaceChildren(...(d.line ? d.line.split(/(?<=[，。！？、～…,!?~ ])(?![，。！？、～…,!?~ ])/).flatMap((t, i) => i ? [h("wbr"), t] : [t]) : old.say.map((n) => n.cloneNode(true))));
+  say?.parentElement.classList.toggle("me-long", (d.line || "").length > 16);
+  let p = descOf(el);
+  const text = d.intro || old.desc;
+  if (!p && text) { p = h("p", { className: "me-intro" }); el.querySelector(".info").append(p); }
+  if (p) { p.textContent = text; p.hidden = !text; }
+  if (p?.classList.contains("me-intro")) {   // 一般會員卡先收成兩行，點一下看全文
+    p.classList.remove("open"); p.onclick = () => p.classList.toggle("open");
+    p.title = "點一下看全文";
+  }
+}
+function applyRoster() {
+  let changed = false;
+  for (const m of roster()) {
+    m.intro0 ??= m.intro || "";
+    const v = intros.get(m.name)?.intro || m.intro0;
+    if (v !== (m.intro || "")) { m.intro = v; changed = true; }
+  }
+  if (changed) window.yjcRoster.draw();
+}
+const original = (name) => {
+  const c = cards().find((x) => x.name === name), o = c && kept.get(c.el);
+  return { hasCard: !!c, line: o ? o.say.map((n) => n.textContent).join("") : "", intro: o?.desc || roster().find((m) => m.name === name)?.intro0 || "" };
+};
+function marks() {               // 自己的卡片（管理者是全部卡片）才有編輯鈕
+  for (const { el, name } of cards()) {
+    const on = user && (user.admin || user.name === name), b = el.querySelector(".me-mark");
+    if (on && !b) { const m = btn("✎ 編輯介紹", () => begin(name), "me-mark"); m.setAttribute("aria-label", `編輯 ${name} 的一句話和介紹`); el.querySelector(".info").append(m); }
+    else if (!on && b) b.remove();
+  }
+}
+const applyAll = () => { cards().forEach(applyCard); applyRoster(); marks(); };
+
+/* ---------- 對話框 ---------- */
+const dlg = h("dialog", { className: "me-dlg" });
+dlg.addEventListener("click", (e) => { if (e.target === dlg && !dlg.querySelector("form")) dlg.close(); });
+function show(title, ...kids) {
+  const t = h("h2", { id: "meTitle" }, title);
+  dlg.setAttribute("aria-labelledby", "meTitle");
+  dlg.replaceChildren(h("div", { className: "me-box" }, h("header", {}, t, btn("關閉", () => dlg.close(), "me-x")), ...kids));
+  if (!dlg.isConnected) document.body.append(dlg);
+  if (!dlg.open) dlg.showModal();
+}
+const message = () => h("p", { className: "me-msg", role: "status" });
+async function work(b, msg, job) {
+  if (b.disabled) return;
+  b.disabled = true; msg.textContent = "處理中…"; msg.classList.remove("bad");
+  try { await job(); if (msg.textContent === "處理中…") msg.textContent = ""; }
+  catch (e) { msg.classList.add("bad"); msg.textContent = e.show || (denied(e) ? "沒有存成功：這台裝置沒有修改權限，請聯絡管理者。" : "連不上，請檢查網路後再試一次。"); }
+  b.disabled = false;
+}
+const field = (label, input, hint) => h("label", { className: "me-f" }, h("span", {}, label), input, hint && h("small", {}, hint));
+function counted(label, input, max, hint) {
+  const n = h("small", { className: "me-n" }), up = () => { n.textContent = `${input.value.length}／${max}`; };
+  input.maxLength = max; input.addEventListener("input", up); up();
+  return h("label", { className: "me-f" }, h("span", {}, label, n), input, h("small", {}, hint));
+}
+const idList = () => h("datalist", { id: "meIds" }, names().map((n) => h("option", { value: n })));
+
+const same = (s) => s.normalize("NFKC").toLowerCase().replace(/[\s·・．.•‧]/g, "");
+function guess(name) {
+  const k = same(name), all = names();
+  if (!k) return "";
+  const hit = all.find((n) => same(n) === k);
+  if (hit) return hit;
+  const near = all.filter((n) => same(n).includes(k) || k.includes(same(n)));
+  return near.length === 1 ? near[0] : "";
+}
+
+async function begin(target) {
+  const msg = message();
+  show("編輯我的介紹", msg); msg.textContent = "讀取中…";
+  try {
+    const db = await store();
+    if (!user) return joinForm(target);
+    if (user.admin) return target ? await editor(db, target) : pickAny();
+    const name = user.name;
+    if (!names().includes(name)) return fixName(db);
+    await editor(db, name);
+  } catch (e) { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
+}
+
+function joinForm(target) {
+  const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", autocomplete: "off", maxLength: 24 }), msg = message();
+  name.setAttribute("list", "meIds");
+  try { name.value = localStorage.getItem("yjcCalName") || ""; } catch {}
+  const b = h("button", { type: "submit", className: "me-b main" }, "登記並繼續");
+  show("會員登記", h("p", {}, "登記後就能改自己卡片上的一句話和介紹。這台裝置登記一次就好，行事曆和投票專區也通用。通行碼請問管理者。"),
+    h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
+      const n = clean(name.value);
+      if (!code.value.trim() || !n) throw fail("通行碼和遊戲 ID 都要填。");
+      const full = guess(n);
+      if (!full) throw fail(`會員列表裡找不到「${n}」。請填完整的遊戲 ID，可以從選單挑。剛加入、列表上還沒有名字的人，請先請管理者補上。`);
+      if (full !== n) { name.value = full; throw fail(`列表上的完整 ID 是「${full}」，已幫你填好。確認是你本人後再按一次。`); }
+      const { cal } = await store();
+      try { await cal.join(code.value.trim(), n); } catch (x) { throw denied(x) ? fail("通行碼不正確，請再確認一次。") : x; }
+      try { localStorage.setItem("yjcCalName", n); } catch {}
+      await begin(n);
+    }); } }, field("公會通行碼", code), field("遊戲 ID", name, "要和會員列表上的名字完全一樣。"), idList(), msg, h("div", { className: "me-bs" }, b)),
+    h("p", { className: "me-hint" }, "管理者可以改任何人的卡片：", btn("管理者登入", (e) => work(e.currentTarget, msg, async () => {
+      const { cal } = await store();
+      try { await cal.gmLogin(); } catch (x) { throw fail(x.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : x.code ? "登入沒有成功，請再試一次。" : x.message); }
+      await begin(target);
+    }), "link")));
+}
+
+function fixName(db) {
+  const pick = h("select", {}, h("option", { value: "" }, "請選擇你的角色"), names().map((n) => h("option", { value: n }, n))), msg = message();
+  pick.value = guess(user.name);
+  const b = btn("改用這個 ID", () => work(b, msg, async () => {
+    if (!pick.value) throw fail("請先選擇你的角色。");
+    const n = pick.value;
+    await db.cal.rename(n);
+    try { localStorage.setItem("yjcCalName", n); } catch {}
+    await begin(n);
+  }), "main");
+  show("找不到你的卡片", h("p", {}, `你登記的名字是「${user.name}」，和會員列表上的完整 ID 不一樣，所以對不到卡片。選好自己的角色，就會把登記的名字改成完整 ID。`),
+    field("我的角色", pick, "行事曆和投票之後也會用這個名字，已經填過的紀錄不變。"), msg, h("div", { className: "me-bs" }, b),
+    h("p", { className: "me-hint" }, "選單裡沒有你的名字，請管理者先把你加進會員列表。"));
+}
+
+function pickAny() {
+  const pick = h("select", {}, names().map((n) => h("option", { value: n }, n))), msg = message();
+  const b = btn("編輯", () => begin(pick.value), "main");
+  show("管理者：選擇會員", field("會員", pick), msg, h("div", { className: "me-bs" }, b, btn("登出管理者", async () => { const { cal } = await store(); await cal.signOut(); dlg.close(); })));
+}
+
+async function editor(db, name) {
+  const cur = await db.get(name), o = original(name), uids = cur?.uids || [];
+  if (cur) { intros.set(name, cur); applyAll(); }
+  if (!user.admin && uids.length && !uids.includes(user.uid)) {
+    return show(name, h("p", {}, uids[0] === "locked" ? "這張卡片目前由管理者代管，要修改請聯絡管理者。" : "這張卡片已經由另一台裝置在管理，這台裝置還不能改。"),
+      uids[0] !== "locked" && h("p", {}, "如果那是你的手機或電腦，用那一台改就可以。換了裝置、清過瀏覽資料，或是你從來沒有改過這張卡片，請告訴管理者，由管理者放行這台裝置。"),
+      h("p", { className: "me-hint" }, "這台裝置的識別碼末四碼：", h("b", {}, user.uid.slice(-4))));
+  }
+  const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), msg = message();
+  const save = async (d) => {
+    const next = { line: d.line, intro: d.intro, uids: d.uids, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
+    try { await db.put(name, next); }
+    catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
+    intros.set(name, next); applyAll();
+  };
+  const b = h("button", { type: "submit", className: "me-b main" }, "儲存");
+  const keep = user.admin ? uids : uids.length ? uids : [user.uid];
+  const done = () => { dlg.close(); toast(`${name} 的介紹已更新。`); };
+  show(user.admin ? `編輯：${name}` : "編輯我的介紹",
+    h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
+      const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", uids: keep }); done();
+    }); } },
+      o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
+      counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
+      msg, h("div", { className: "me-bs" }, b)),
+    !user.admin && !uids.length && h("p", { className: "me-hint" }, "第一次儲存後，這張卡片就由這台裝置管理。換手機或清除瀏覽資料後，要請管理者放行新裝置。"),
+    user.admin && await adminPart(db, name, cur, save, done));
+}
+
+async function adminPart(db, name, cur, save, done) {
+  const msg = message(), uids = cur?.uids || [], now = { line: cur?.line || "", intro: cur?.intro || "" };
+  const [mem, log] = await Promise.all([db.cal.members(), db.log(name)]);
+  const own = mem.filter((m) => m.name === name || uids.includes(m.id));
+  const locked = h("input", { type: "checkbox", checked: uids[0] === "locked" });
+  const boxes = own.map((m) => ({ id: m.id, box: h("input", { type: "checkbox", checked: uids.includes(m.id) }), m }));
+  const gone = uids.filter((u) => u !== "locked" && !own.some((m) => m.id === u));
+  const b = btn("儲存權限", () => work(b, msg, async () => {
+    const on = boxes.filter((x) => x.box.checked).map((x) => x.id);
+    await save({ ...now, uids: locked.checked ? ["locked"] : on.slice(0, 10) }); done();
+  }));
+  log.sort((x, y) => y.rev - x.rev);
+  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro; });
+  return h("section", { className: "me-admin" }, h("h3", {}, "可以修改的裝置"),
+    h("p", { className: "me-hint" }, "勾選的裝置才能改。全部不勾，就由下一台用這個 ID 登記的裝置接手。"),
+    boxes.map((x) => h("label", { className: "me-c" }, x.box, `${x.m.name}（末四碼 ${x.id.slice(-4)}${x.m.at?.toMillis ? "，登記於 " + when(x.m.at.toMillis()) : ""}）`)),
+    !boxes.length && h("p", {}, "目前沒有裝置用這個 ID 登記。"),
+    gone.length > 0 && h("p", { className: "me-hint" }, `另有 ${gone.length} 台原本持有的裝置已被移除登記，儲存權限後會一併清掉。`),
+    h("label", { className: "me-c" }, locked, "鎖定，只有管理者能改"), h("div", { className: "me-bs" }, b), msg,
+    h("h3", {}, "修改紀錄"),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`)),
+      i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
+    (now.line || now.intro) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+  function restore(text, r) {
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, uids }); done(); }));
+    return x;
+  }
+}
+
+function toast(text) {
+  const t = h("div", { className: "me-toast", role: "status" }, text);
+  document.body.append(t); setTimeout(() => t.remove(), 4000);
+}
+
+/* ---------- 啟動 ---------- */
+document.getElementById("memberEdit")?.append(btn("✎ 編輯我的一句話和介紹", () => begin(), "main"));
+const grid = document.getElementById("officerGrid");
+if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
+loadAll().then((m) => { for (const [k, v] of m) if (!intros.has(k)) intros.set(k, v); }).catch(() => {}).finally(applyAll);
+(window.requestIdleCallback || setTimeout)(() => store().catch(() => {}));

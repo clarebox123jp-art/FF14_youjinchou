@@ -148,4 +148,5 @@
   [search, role, like].forEach((c) => c.addEventListener("input", draw));
   root.append(tools, list);
   draw();
+  window.yjcRoster = { list: ROSTER, draw }; // members-edit.js 用來更新自我介紹
 })();

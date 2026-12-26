@@ -1,4 +1,4 @@
-/* 會員自己編輯「一句話」「對話泡泡外框」「介紹」和「最常玩的職業」（members.html）
+/* 會員自己編輯「一句話」「對話泡泡外框」「貼紙」「介紹」和「最常玩的職業」（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
@@ -8,6 +8,7 @@ import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
 import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
+import { GROUPS as STICKERS, MAX_STICKERS, SLOTS, paintStickers, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -17,6 +18,10 @@ const clean = (s) => s.replace(/\s+/g, " ").trim();
 const when = (ms) => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
 const fail = (text) => Object.assign(new Error(text), { show: text });
 const denied = (e) => /permission/i.test(e?.code || "");
+
+/* 會員沒選就不寫進資料庫的欄位 */
+const extras = (d) => ({ ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), ...(d.stickers?.length && { stickers: d.stickers }) });
+const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
 let user = null, waited = false, ready = null, intros = new Map();
@@ -39,7 +44,7 @@ async function fireDb() {
     async put(name, d) {
       const b = F.writeBatch(db), at = F.serverTimestamp();
       b.set(F.doc(db, "memberIntros", name), { ...d, at });
-      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), rev: d.rev, uid: user.uid, by: d.by, at });
+      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...extras(d), rev: d.rev, uid: user.uid, by: d.by, at });
       await b.commit();
     },
     async log(name) {
@@ -66,7 +71,7 @@ async function loadAll() {
     const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
     if (!r.ok) break;
     const j = await r.json();
-    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue });
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue, stickers: d.fields?.stickers?.arrayValue?.values?.map((v) => v.stringValue) });
     page = j.nextPageToken || "";
   } while (page);
   return out;
@@ -100,6 +105,7 @@ function applyCard({ el, name }) {
     p.title = "點一下看全文";
   }
   applyJobs(el, fightJobs(jobsOf(name, d)));
+  paintStickers(el, d.stickers);
 }
 /* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
 const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
@@ -190,6 +196,39 @@ function shapeField(now, line) {
     el: h("fieldset", { className: "me-f me-shapes" }, h("legend", {}, "對話泡泡外框"),
       h("div", { className: "me-bubble me-try", ariaHidden: "true" }, say), h("div", { className: "me-bubble me-shapelist" }, list))
   };
+}
+
+/* 貼紙：在小照片的四個角落點一下，從清單挑一張 */
+function stickerField(name, list) {
+  let map = readStickers(list);
+  const photo = cards().find((c) => c.name === name)?.el.querySelector(".pics img, :scope > img");
+  const board = h("div", { className: "me-board" }), note = h("small", { role: "status" });
+  const up = () => {
+    const full = Object.keys(map).length >= MAX_STICKERS;
+    board.replaceChildren(...(photo ? [h("img", { src: photo.src, alt: "" })] : []), ...SLOTS.map(([slot, text]) => {
+      const id = map[slot], b = h("button", { type: "button", className: `me-slot stk-${slot}`, disabled: full && !id, onclick: () => pickSticker(text, id, (v) => { map = { ...map, [slot]: v }; if (!v) delete map[slot]; up(); board.querySelector(".stk-" + slot).focus(); }) }, id ? stickerIcon(id) : "＋");
+      b.setAttribute("aria-label", `${text}：${id ? stickerName(id) : "還沒有貼"}`);
+      return b;
+    }));
+    note.textContent = `已貼 ${Object.keys(map).length}／${MAX_STICKERS}。${full ? "要貼別的角落，先拿掉一張。" : "點照片的角落挑選。"}`;
+  };
+  up();
+  return { get value() { return writeStickers(map); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note) };
+}
+function pickSticker(place, now, done) {
+  const box = h("dialog", { className: "me-dlg me-stkdlg" }), title = h("h2", { id: "meStkTitle" }, `貼在${place}`);
+  const use = (v) => { box.close(); done(v); };
+  box.setAttribute("aria-labelledby", "meStkTitle");
+  box.append(h("div", { className: "me-box" },
+    h("header", {}, title, h("div", { className: "me-bs" }, now && btn("拿掉貼紙", () => use("")), btn("取消", () => box.close(), "me-x"))),
+    STICKERS.map((g) => h("section", {}, h("h3", {}, g.title), h("div", { className: "me-stks" }, g.items.map((s) => {
+      const b = h("button", { type: "button", onclick: () => use(s.id) }, stickerIcon(s.id), h("span", {}, s.name));
+      b.setAttribute("aria-pressed", s.id === now);
+      return b;
+    }))))));
+  box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
+  box.addEventListener("close", () => box.remove());
+  document.body.append(box); box.showModal();
 }
 
 /* ---------- 對話框 ---------- */
@@ -297,9 +336,9 @@ async function editor(db, name) {
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
-  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line);
+  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), stickers = o.hasCard && stickerField(name, cur?.stickers);
   const save = async (d) => {
-    const next = { line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
+    const next = { line: d.line, intro: d.intro, ...extras(d), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
     catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
     intros.set(name, next); applyAll();
@@ -309,10 +348,10 @@ async function editor(db, name) {
   show(user.admin ? `編輯：${name}` : "編輯我的介紹",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, locked: !!cur?.locked }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, stickers: stickers ? stickers.value : cur?.stickers, locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
-      shape && shape.el,
+      shape && shape.el, stickers && stickers.el,
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       jobs.el,
       msg, h("div", { className: "me-bs" }, b)),
@@ -321,19 +360,19 @@ async function editor(db, name) {
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape }, locked = !!cur?.locked, log = await db.log(name);
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape, stickers: cur?.stickers }, locked = !!cur?.locked, log = await db.log(name);
   const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
-  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || JSON.stringify(p.jobs) !== JSON.stringify(r.jobs) || p.shape !== r.shape; });
+  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || !sameLook(p, r); });
   return h("section", { className: "me-admin" }, h("h3", {}, "誰能修改"),
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${Object.values(readStickers(r.stickers)).map(stickerName).join("、") || "（沒有）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
-    (now.line || now.intro || now.jobs || now.shape) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+    (now.line || now.intro || now.jobs || now.shape || now.stickers) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, locked }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, stickers: r.stickers, locked }); done(); }));
     return x;
   }
 }

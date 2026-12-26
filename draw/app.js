@@ -347,7 +347,7 @@ const COL = ["2c2620", "7a7a7a", "c4c4c4", "ffffff", "c0392b", "f07c3e", "f6c945
 })();
 
 /* ---- 開始 ---- */
-$("demoNote").hidden = !DEMO; drawLobby();
+$("demoNote").hidden = !DEMO; $("tryBtn").hidden = DEMO; drawLobby();
 openNet().then((n) => {
   net = n; let tried = false;
   net.onUser((u, err) => {

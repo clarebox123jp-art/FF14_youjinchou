@@ -3,6 +3,7 @@
 .dg h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); text-align: center; } .dg h2 { font-size: 1.5rem; }
 .dg button, .dg input { font: inherit; letter-spacing: 0; } .dg button { cursor: pointer; } .dg button:disabled { cursor: default; }
 .dg :focus-visible { outline: 3px solid var(--aether); outline-offset: 2px; } .dg [hidden] { display: none !important; }
+.dg a.cal-b { text-decoration: none; } #demoNote a { color: inherit; font-weight: 700; margin-left: .4em; }
 #lobby { max-width: 54rem; margin: 0 auto; } .dg-lead { text-align: center; }
 .dg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 30px 0 14px; } .dg-head h2 { margin-right: auto; }
 .dg-link { border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; padding: 8px 2px; overflow-wrap: anywhere; }
@@ -52,6 +53,7 @@
 .dg-chk { display: flex; gap: .6rem; align-items: center; margin-top: 12px; } .dg-chk input { width: 1.1rem; height: 1.1rem; accent-color: var(--shu); }
 
 @media (max-width: 44em) {
+  .dg-head h2 { width: 100%; } .dg-head .dg-link { margin-right: auto; }
   .in-room .nav { display: none; } .in-room .dg { padding: 0 0 30px; }
   .dg-top { border-radius: 0; padding: 5px 8px 10px; gap: 2px 8px; min-height: 0; } .dg-top > b { display: none; } .dg-btns { gap: 4px; } .dg-btns .cal-b { padding: .2em .5em; font-size: .92em; } #rMask { order: 5; width: 100%; min-height: 2em; } .dg-cs i { font-size: 1.2em; }
   .dg-grid { display: block; border-radius: 0; } #room aside { height: auto; contain: none; display: block; border: 0; } #chat { max-height: 16rem; } .dg-cols { grid-template-columns: repeat(11, minmax(0, 1fr)); } #guess { padding: 8px 8px 4px; } #emos { flex-wrap: nowrap; overflow-x: auto; padding: 4px 8px 8px; } #emos button { flex: none; } #tools { padding: 8px; } #works { padding: 0 14px; }

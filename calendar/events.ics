@@ -17,14 +17,15 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:05i4Dm6u8Gh7RQrvf8eP@youjinchou
-DTSTAMP:20261226T041659Z
-LAST-MODIFIED:20261226T041659Z
+DTSTAMP:20261226T130037Z
+LAST-MODIFIED:20261226T130037Z
 DTSTART;TZID=Asia/Taipei:20270101T193000
 DTEND;TZID=Asia/Taipei:20270101T203000
 RRULE:FREQ=WEEKLY
 SUMMARY:小鬼鬼藏寶團
-DESCRIPTION:主辦：小鬼鬼ouo\n每週一至五 19:30–20:00 開組\n
- https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html
+DESCRIPTION:主辦：小鬼鬼ouo\n每週一、三、四、五 19:30–20
+ :00 開組\nhttps://clarebox123jp-art.github.io/FF14_youjinchou/calendar
+ .html
 END:VEVENT
 BEGIN:VEVENT
 UID:0NDKLE6ypsAS6PQqjsvi@youjinchou
@@ -51,25 +52,27 @@ DESCRIPTION:主辦：小克瑞爾\nhttps://clarebox123jp-art.github.io/FF
 END:VEVENT
 BEGIN:VEVENT
 UID:GfQrMsJxHKRGuEt17PVS@youjinchou
-DTSTAMP:20261226T041653Z
-LAST-MODIFIED:20261226T041653Z
+DTSTAMP:20261226T130037Z
+LAST-MODIFIED:20261226T130037Z
 DTSTART;TZID=Asia/Taipei:20261231T193000
 DTEND;TZID=Asia/Taipei:20261231T203000
 RRULE:FREQ=WEEKLY
 SUMMARY:小鬼鬼藏寶團
-DESCRIPTION:主辦：小鬼鬼ouo\n每週一至五 19:30–20:00 開組\n
- https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html
+DESCRIPTION:主辦：小鬼鬼ouo\n每週一、三、四、五 19:30–20
+ :00 開組\nhttps://clarebox123jp-art.github.io/FF14_youjinchou/calendar
+ .html
 END:VEVENT
 BEGIN:VEVENT
 UID:L7CFcNuOIdPt0Ck5zAck@youjinchou
-DTSTAMP:20261226T041637Z
-LAST-MODIFIED:20261226T041637Z
+DTSTAMP:20261226T130037Z
+LAST-MODIFIED:20261226T130037Z
 DTSTART;TZID=Asia/Taipei:20261228T193000
 DTEND;TZID=Asia/Taipei:20261228T203000
 RRULE:FREQ=WEEKLY
 SUMMARY:小鬼鬼藏寶團
-DESCRIPTION:主辦：小鬼鬼ouo\n每週一至五 19:30–20:00 開組\n
- https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html
+DESCRIPTION:主辦：小鬼鬼ouo\n每週一、三、四、五 19:30–20
+ :00 開組\nhttps://clarebox123jp-art.github.io/FF14_youjinchou/calendar
+ .html
 END:VEVENT
 BEGIN:VEVENT
 UID:O5FDFRScDTx6w7yapBqa@youjinchou
@@ -149,17 +152,6 @@ DESCRIPTION:外部展覽，會員相約一起逛。\nhttps://clarebox123j
  p-art.github.io/FF14_youjinchou/calendar.html
 END:VEVENT
 BEGIN:VEVENT
-UID:bn2XLMPqqIzJaFiDB3CL@youjinchou
-DTSTAMP:20261226T041643Z
-LAST-MODIFIED:20261226T041643Z
-DTSTART;TZID=Asia/Taipei:20261229T193000
-DTEND;TZID=Asia/Taipei:20261229T203000
-RRULE:FREQ=WEEKLY
-SUMMARY:小鬼鬼藏寶團
-DESCRIPTION:主辦：小鬼鬼ouo\n每週一至五 19:30–20:00 開組\n
- https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html
-END:VEVENT
-BEGIN:VEVENT
 UID:fS8TgHMgiHqStNIrd55M@youjinchou
 DTSTAMP:20261225T173013Z
 LAST-MODIFIED:20261225T173013Z
@@ -205,14 +197,15 @@ DESCRIPTION:中午聚餐，下午續攤，晚上逛夜市。\nhttps://cla
 END:VEVENT
 BEGIN:VEVENT
 UID:vHnVYSNBDQ3V48UUx6rL@youjinchou
-DTSTAMP:20261226T041649Z
-LAST-MODIFIED:20261226T041649Z
+DTSTAMP:20261226T130037Z
+LAST-MODIFIED:20261226T130037Z
 DTSTART;TZID=Asia/Taipei:20261230T193000
 DTEND;TZID=Asia/Taipei:20261230T203000
 RRULE:FREQ=WEEKLY
 SUMMARY:小鬼鬼藏寶團
-DESCRIPTION:主辦：小鬼鬼ouo\n每週一至五 19:30–20:00 開組\n
- https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html
+DESCRIPTION:主辦：小鬼鬼ouo\n每週一、三、四、五 19:30–20
+ :00 開組\nhttps://clarebox123jp-art.github.io/FF14_youjinchou/calendar
+ .html
 END:VEVENT
 BEGIN:VEVENT
 UID:xX94i4H8q0jKqdCkE6sG@youjinchou

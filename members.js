@@ -2,21 +2,23 @@
    幹部卡由 firebase-app.js 從資料庫重新產生，所以在這裡依名字補上對白。
    ‧ 改對白：改 text（| 是可以換行的位置）；款式 type 為 talk（說話）、shout（大喊）、think（心裡話）
    ‧ photo 只在資料庫仍是舊照片（was）時替換；之後在管理列換照片，會以管理列的為準
-   ‧ shiho 是十穗拍的特寫照（images/members/<名字>-shiho.webp），會和原照片輪播
+   ‧ shiho 是十穗拍的特寫照（images/members/<名字>-shiho.webp），會和原照片輪播；多張寫成 ["a", "b"]
+   ‧ cards 是其他銘牌照（images/members/<檔名>.webp），接在後面一起輪播
    ‧ joined 是加入公會日期
+   ‧ last: true 會排到幹部最後面
    一般會員的卡片直接寫在 members.html。 */
 (function () {
   const OFFICERS = {
-    "小克瑞爾": { joined: "2025.11.27", text: "這個溫度|我們繼續|珍惜維持～", shiho: "clair" },
+    "小克瑞爾": { joined: "2025.11.27", text: "這個溫度|我們繼續|珍惜維持～", shiho: "clair", cards: ["clair-card1", "clair-card2"] },
     "Izumi澄": { joined: "2025.11.27", text: "畢竟是|開服元老，不可能放手。", photo: "izumi", was: "images/officer-izumi.webp" },
-    "九里斯蒂安": { joined: "2025.11.27", text: "拜託房屋的家具位|快點提升吧！", type: "shout", photo: "christian", was: "images/officer-christian.webp", wasLength: 43975, shiho: "christian" },
-    "拉可帕萩琴": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp" },
-    "骸梅十穗": { joined: "2025.12.02", text: "這裡有|最純粹的友誼。" },
-    "九尾焱狐": { joined: "2025.12.08", text: "俯衝這一下，保證命中。", type: "shout", photo: "kitsune", was: "images/officer-kitsune.webp" },
-    "豐川奏": { joined: "2025.11.27", text: "有事就密我，我都在。" },
+    "九里斯蒂安": { joined: "2025.11.27", text: "拜託房屋的家具位|快點提升吧！", type: "shout", photo: "christian", was: "images/officer-christian.webp", wasLength: 43975, shiho: "christian", cards: ["christian-card1", "christian-card2"] },
+    "拉可帕萩琴": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp", shiho: ["rakopa", "rakopa2"] },
+    "骸梅十穗": { joined: "2025.12.02", text: "這裡有|最純粹的友誼。", cards: ["shiho-card1", "shiho-card2"] },
+    "九尾焱狐": { joined: "2025.12.08", text: "俯衝這一下，保證命中。", type: "shout", photo: "kitsune", was: "images/officer-kitsune.webp", cards: ["kitsune-card1"] },
+    "豐川奏": { joined: "2025.11.27", text: "AFK", last: true },
     "狂月巴": { joined: "2025.11.29", text: "希望大家能|快樂的打高難！", type: "shout", photo: "kyogetsuba", was: "images/officer-kyogetsuba.webp" },
-    "Yumu": { joined: "2025.11.27", text: "別怕，我帶你打。" },
-    "珈納希亞": { joined: "2026.07.14", text: "……（繼續安靜地演奏）", type: "think" },
+    "Yumu": { joined: "2025.11.27", text: "你要與我們|龍騎玩家|為敵嗎！", type: "shout", shiho: "yumu" },
+    "珈納希亞": { joined: "2026.07.14", text: "那我會直接|黑化成無影喔。" },
   };
   const BURST = "M50.0 2.3L58.2 11.4L70.7 3.5L75.0 15.6L88.7 15.2L86.9 28.7L99.0 34.1L90.5 45.7L99.3 55.2L88.5 62.5L95.3 76.2L82.1 78.9L80.5 92.0L66.7 87.4L60.1 97.4L50.0 90.8L39.5 99.3L32.6 89.1L18.2 93.7L18.0 78.8L5.3 75.8L10.5 62.8L0.8 55.2L9.4 45.7L1.1 34.1L13.9 29.1L10.0 14.0L24.2 14.5L24.0 -16.0L41.8 11.2Z";
 
@@ -64,20 +66,25 @@
     grid.querySelectorAll(".member").forEach((card) => {
       const o = OFFICERS[card.querySelector("h3")?.textContent.trim()];
       if (!o || card.querySelector(".say")) return;
+      if (o.last) card.style.order = 1;
       const img = card.querySelector("img");
       const src = img?.getAttribute("src") || "";
       if (o.photo && (src === o.was || (o.wasLength && src.length === o.wasLength))) {
         img.src = `images/members/${o.photo}.webp`;
       }
-      if (o.shiho && img) {
+      const extras = [];
+      [].concat(o.shiho || []).forEach((name) => extras.push([`${name}-shiho`, "十穗攝影"]));
+      (o.cards || []).forEach((name) => extras.push([name, "銘牌照"]));
+      if (extras.length && img) {
         const pics = document.createElement("div");
         pics.className = "pics";
         img.before(pics);
-        const extra = document.createElement("img");
-        extra.src = `images/members/${o.shiho}-shiho.webp`;
-        extra.alt = `${img.alt}（十穗攝影）`;
-       
-        pics.append(img, extra);
+        pics.append(img, ...extras.map(([name, note]) => {
+          const extra = document.createElement("img");
+          extra.src = `images/members/${name}.webp`;
+          extra.alt = `${img.alt}（${note}）`;
+          return extra;
+        }));
         startCarousel(pics);
       }
       const say = document.createElement("div");

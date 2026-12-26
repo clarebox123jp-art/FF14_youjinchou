@@ -1,0 +1,57 @@
+/* 會員卡的外框、底色、背景（members-look.js） */
+.member.look { isolation: isolate; background: var(--card, var(--bg-2)); }
+.member.look-dark { --ink: #fbf5e9; --muted: #f2ebdd; --aether: #c4e2fb; color: var(--ink); }
+.member.look:not(.look-dark) { --muted: #3a3128; --aether: #1c3450; }
+.member.look-dark .walk-lane::after { background: repeating-linear-gradient(90deg, rgba(255, 250, 235, 0.6) 0 6px, transparent 6px 10px); }
+/* 深色底時，小人外圍加一圈淺色邊，輪廓才看得清楚 */
+.member.look-dark .walk-path { filter: drop-shadow(1px 0 #fbf5e9) drop-shadow(-1px 0 #fbf5e9) drop-shadow(0 1px #fbf5e9) drop-shadow(0 -1px #fbf5e9); }
+
+/* 泡泡、按鈕和「留影待補」是淺色底，維持深色字 */
+.member.look-dark :is(.say, .noimg, .me-mark) { --ink: #2c2620; --muted: #6f6353; }
+
+/* 背景只放在照片下面的文字區：上面空出和照片一樣高的位置 */
+.look-back { position: absolute; z-index: -1; inset: 0; display: flex; flex-direction: column; }
+.look-back::before { content: ""; flex: none; aspect-ratio: 4 / 5; }
+.look-back > div { position: relative; flex: 1; overflow: hidden; }
+.look-back i { position: absolute; inset: 0; background: center / cover no-repeat; }
+.look-back > div::after { content: ""; position: absolute; inset: 0; background: var(--card, var(--bg-2)); opacity: 0.48; }
+/* 深色底：背景圖反轉明暗、保留色相，圖案變成淡淡發亮 */
+.look-dark .look-back i { filter: invert(1) hue-rotate(180deg); }
+.look-dark .look-back > div::after { opacity: 0.6; }
+
+.look-frame { position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none; }
+.look-frame[data-frame="gold"] { box-shadow: inset 0 0 0 4px #c79a3a, inset 0 0 0 5px #7a5a18; }
+.look-frame[data-frame="ink"] { box-shadow: inset 0 0 0 4px #2a211b; }
+.look-frame[data-frame="shu"] { box-shadow: inset 0 0 0 4px #c0433a, inset 0 0 0 6px #fffdf8; }
+.look-frame[data-frame="double"] { box-shadow: inset 0 0 0 2px #2a211b, inset 0 0 0 4px #fffdf8, inset 0 0 0 6px #2a211b; }
+.look-frame[data-frame="stitch"] { box-shadow: inset 0 0 0 7px #e9d3b0; }
+.look-frame[data-frame="stitch"]::after { content: ""; position: absolute; inset: 3px; border: 2px dashed #a8362e; border-radius: 11px; }
+.look-frame[data-frame="dots"] { border: 6px dotted #d9667d; }
+.look-frame[data-frame="pixel"] { border-radius: 0; border: 5px solid #2a211b; border-image: conic-gradient(#2a211b 25%, #ffd24a 0 50%, #2a211b 0 75%, #ffd24a 0) 1; border-image: repeating-linear-gradient(45deg, #2a211b 0 5px, #ffd24a 5px 10px) 5; }
+.look-frame[data-frame="corner"] {
+  --c: #c79a3a; box-shadow: inset 0 0 0 1px #c79a3a;
+  background: linear-gradient(var(--c) 0 0) 0 0 / 34px 6px, linear-gradient(var(--c) 0 0) 0 0 / 6px 34px, linear-gradient(var(--c) 0 0) 100% 0 / 34px 6px, linear-gradient(var(--c) 0 0) 100% 0 / 6px 34px,
+    linear-gradient(var(--c) 0 0) 0 100% / 34px 6px, linear-gradient(var(--c) 0 0) 0 100% / 6px 34px, linear-gradient(var(--c) 0 0) 100% 100% / 34px 6px, linear-gradient(var(--c) 0 0) 100% 100% / 6px 34px; background-repeat: no-repeat;
+}
+.look-frame[data-frame="neon"] { box-shadow: inset 0 0 0 3px #38d6e8, inset 0 0 12px 3px rgba(224, 70, 200, 0.85); }
+.look-frame[data-frame="rainbow"] { padding: 5px; background: conic-gradient(#e8574c, #f3a53c, #f6d84c, #6dbb52, #4aa3e0, #9a6fd6, #e8574c); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+
+/* 編輯視窗：左邊預覽、右邊挑選 */
+.me-lookbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.me-card { position: sticky; top: 8px; }
+.me-card .member { width: 260px; zoom: 0.5; transform: none; color: var(--ink); text-align: center; }
+.me-card .info { padding: 10px 12px 16px; }
+.me-lookbox details { border: 2px solid #cfc3ae; border-radius: 10px; margin-bottom: 8px; background: #fffdf8; }
+.me-lookbox summary { padding: 10px 12px; font-weight: 700; cursor: pointer; }
+.me-lookbox summary b { display: block; color: #a8362e; font-size: 0.9rem; }
+.me-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(4.2rem, 76px), 1fr)); gap: 8px; padding: 4px 10px 12px; }
+.me-look { display: flex; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 0.85rem; line-height: 1.3; text-align: center; }
+.me-look > i, .me-look > img { position: relative; display: block; width: 100%; height: 56px; border-radius: 8px; object-fit: cover; background: var(--bg-2); }
+.me-look > i { box-shadow: inset 0 0 0 1px #cfc3ae; }
+@media (min-width: 700px) { .me-card .member { zoom: 0.8; } }
+@media (max-width: 699px) {
+  .me-lookbox { gap: 8px; }
+  .me-looks { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; padding: 2px 6px 8px; }
+  .me-look { font-size: 13px; }
+  .me-look > i, .me-look > img { height: 44px; }
+}

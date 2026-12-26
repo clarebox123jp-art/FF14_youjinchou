@@ -75,24 +75,38 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 /* 像素貼紙 */
 .stk { display: block; width: calc(28px * var(--stk, 2)); height: calc(28px * var(--stk, 2)); background: url("images/stickers.webp") 0 0 no-repeat; image-rendering: pixelated; }
 .stk-layer { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; aspect-ratio: 4 / 5; pointer-events: none; }
-/* --x、--y 是 0～1，在扣掉邊距、泡泡和貼紙本身大小的範圍裡移動 */
-.stk-layer .stk {
-  position: absolute; left: calc(6px + (100% - 12px - 28px * var(--stk, 2)) * var(--x)); top: calc(6px + (100% - 46px - 28px * var(--stk, 2)) * var(--y));
+/* --x、--y 是 0～1，在扣掉邊距、泡泡和貼紙外圍（--span，含旋轉）的範圍裡移動；--size 是大小，--turn 是角度 */
+.stk-layer .stk, .me-drag {
+  --box: calc(28px * var(--stk, 2)); --in: calc(var(--box) * (var(--span) - var(--size)) / 2);
+  position: absolute; width: calc(var(--box) * var(--size)); height: calc(var(--box) * var(--size)); transform: rotate(var(--turn));
 }
+.stk-layer .stk { left: calc(6px + (100% - 12px - var(--box) * var(--span)) * var(--x) + var(--in)); top: calc(6px + (100% - 46px - var(--box) * var(--span)) * var(--y) + var(--in)); }
 @media (max-width: 680px) { .grid-roster .stk-layer { --stk: 1.3333; } }
 .me-board { position: relative; width: min(220px, 100%); aspect-ratio: 4 / 5; margin: 4px auto 8px; border-radius: 10px; overflow: hidden; background: #d9cdb8; }
 .me-board img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .me-board img { user-select: none; -webkit-user-drag: none; }
 .me-stage { position: absolute; inset: 6px 6px 40px; }
+.me-stage.live { touch-action: none; }
 .me-drag {
-  position: absolute; left: calc((100% - 56px) * var(--x)); top: calc((100% - 56px) * var(--y)); width: 56px; height: 56px; padding: 0;
+  left: calc((100% - var(--box) * var(--span)) * var(--x) + var(--in)); top: calc((100% - var(--box) * var(--span)) * var(--y) + var(--in)); padding: 0;
   background: none; border: 0; border-radius: 8px; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
 }
+.me-drag .stk { width: 100%; height: 100%; pointer-events: none; }
+.me-grip {
+  position: absolute; z-index: 2; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center; border-radius: 50%; cursor: grab; touch-action: none; user-select: none;
+  color: #fff; background: #a8362e; border: 2px solid #fffdf8; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); font: 700 18px/1 sans-serif;
+}
+.me-grip[hidden] { display: none; }
+.me-grip::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
 .me-drag:active { cursor: grabbing; }
 .me-drag.on { outline: 2px dashed #fffdf8; box-shadow: 0 0 0 4px rgba(44, 38, 32, 0.55); z-index: 1; }
 .me-keepout { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; display: grid; place-items: center; font-size: 13px; color: #2c2620; background: rgba(255, 253, 248, 0.85); border-top: 2px dashed rgba(44, 38, 32, 0.5); }
 .me-tools { justify-content: center; }
 .me-tools .me-b { padding-inline: 0.8em; }
+.me-sliders { display: grid; gap: 4px; justify-items: center; }
+.me-sliders label { display: block; width: min(320px, 100%); }
+.me-sliders label span { display: flex; justify-content: space-between; }
+.me-sliders input { padding: 0; border: 0; background: none; min-height: 36px; accent-color: #a8362e; }
 .me-arrows { display: inline-flex; gap: 4px; }
 .me-tools .me-arrow { width: 44px; padding: 0; }
 .me-stkdlg header { position: sticky; top: 0; z-index: 1; margin: -20px -22px 0; padding: 12px 22px; background: #faf4e8; border-bottom: 1px solid rgba(44, 38, 32, 0.25); }

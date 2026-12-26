@@ -1,4 +1,4 @@
-/* 會員自己編輯「一句話」「對話泡泡外框」「貼紙」「介紹」和「最常玩的職業」（members.html）
+/* 會員自己編輯「一句話」「對話泡泡外框」「貼紙」「卡片外框、底色、背景」「介紹」和「最常玩的職業」（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
@@ -8,7 +8,8 @@ import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
 import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
-import { GROUPS as STICKERS, MAX_STICKERS, freeSpot, paintStickers, placeSticker, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
+import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
+import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, paintStickers, placeSticker, readStickers, spanOf, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -20,7 +21,7 @@ const fail = (text) => Object.assign(new Error(text), { show: text });
 const denied = (e) => /permission/i.test(e?.code || "");
 
 /* 會員沒選就不寫進資料庫的欄位 */
-const extras = (d) => ({ ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), ...(d.stickers?.length && { stickers: d.stickers }) });
+const extras = (d) => ({ ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), ...(d.stickers?.length && { stickers: d.stickers }), ...(d.look?.length && { look: d.look }) });
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
@@ -71,7 +72,7 @@ async function loadAll() {
     const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
     if (!r.ok) break;
     const j = await r.json();
-    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue, stickers: d.fields?.stickers?.arrayValue?.values?.map((v) => v.stringValue) });
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue, stickers: d.fields?.stickers?.arrayValue?.values?.map((v) => v.stringValue), look: d.fields?.look?.arrayValue?.values?.map((v) => v.stringValue) });
     page = j.nextPageToken || "";
   } while (page);
   return out;
@@ -86,10 +87,10 @@ const descOf = (el) => el.querySelector(".info > p:not(.role):not(.joined)");
 
 /* 標點後面可以換行 */
 const broken = (s) => s.split(/(?<=[，。！？、～…,!?~ ])(?![，。！？、～…,!?~ ])/).flatMap((t, i) => i ? [h("wbr"), t] : [t]);
-function applyCard({ el, name }) {
+function applyCard({ el, name }, d = intros.get(name) || {}) {
   const say = el.querySelector(".say > span");
   if (!kept.has(el)) kept.set(el, { say: say ? [...say.childNodes].map((n) => n.cloneNode(true)) : [], desc: descOf(el)?.textContent || "", shape: say && shapeOf(say.parentElement) });
-  const old = kept.get(el), d = intros.get(name) || {};
+  const old = kept.get(el);
   if (say) {
     const shape = isShape(d.shape) ? d.shape : old.shape;
     say.replaceChildren(...(d.line ? broken(d.line) : old.say.map((n) => n.cloneNode(true))));
@@ -106,6 +107,7 @@ function applyCard({ el, name }) {
   }
   applyJobs(el, fightJobs(jobsOf(name, d)));
   paintStickers(el, d.stickers);
+  paintLook(el, d.look);
 }
 /* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
 const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
@@ -142,7 +144,7 @@ function marks() {               // 自己的卡片（管理者是全部卡片�
     else if (!on && b) b.remove();
   }
 }
-const applyAll = () => { cards().forEach(applyCard); applyRoster(); marks(); };
+const applyAll = () => { cards().forEach((c) => applyCard(c)); applyRoster(); marks(); };
 
 /* ---------- 選職業的視窗（疊在編輯視窗上面） ---------- */
 function pickJobs(now, done) {
@@ -198,41 +200,97 @@ function shapeField(now, line) {
   };
 }
 
-/* 貼紙：在自己的照片上拖曳，也可以用方向鍵或下面的按鈕微調 */
+/* 貼紙：在自己的照片上拖曳；拉控制點或用兩指可以旋轉、縮放，也可以用方向鍵、滑桿和按鈕微調 */
+const STICKER = 56;                // 編輯視窗裡 100% 的邊長，和 members-edit.css 的 .stk 相同
 function stickerField(name, list) {
   const all = readStickers(list), photo = cards().find((c) => c.name === name)?.el.querySelector(".pics img, :scope > img");
-  const layer = h("div", { className: "me-stage" }), note = h("small", { role: "status" }), tools = h("div", { className: "me-bs me-tools" });
+  const grip = h("div", { className: "me-grip", hidden: true, ariaHidden: "true" }, "⟳"), layer = h("div", { className: "me-stage" }, grip);
+  const note = h("small", { role: "status" }), tools = h("div", { className: "me-bs me-tools" }), sliders = h("div", { className: "me-sliders" });
   const board = h("div", { className: "me-board" }, photo && h("img", { src: photo.src, alt: "", draggable: false }), layer, h("div", { className: "me-keepout" }, "泡泡的位置"));
-  const limit = (n) => Math.min(99, Math.max(0, Math.round(n)));
-  let now = null;
-  const move = (s, x, y) => { s.x = limit(x); s.y = limit(y); placeSticker(s.el, s); };
-  const choose = (s) => { now = s; for (const t of all) t.el.classList.toggle("on", t === s); panel(); };
-  const nudge = (s, key) => { const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[key]; if (d) move(s, s.x + d[0], s.y + d[1]); return !!d; };
+  const limit = (n, a = 0, z = 99) => Math.min(z, Math.max(a, Math.round(n)));
+  const area = () => ({ w: layer.clientWidth, h: layer.clientHeight });
+  let now = null, act = null, corner = 0, sync = () => {};
+
+  /* 中心點（像素）和存檔用的 0～99 互換 */
+  const center = (s) => { const { w, h: t } = area(), b = spanOf(s) * STICKER; return { x: b / 2 + (w - b) * s.x / 99, y: b / 2 + (t - b) * s.y / 99 }; };
+  function set(s, c, turn = s.turn, size = s.size) {
+    s.turn = ((Math.round(turn) % 360) + 360) % 360; s.size = limit(size, MIN_SIZE, MAX_SIZE);
+    const { w, h: t } = area(), b = spanOf(s) * STICKER;
+    s.x = limit((c.x - b / 2) / (w - b) * 99); s.y = limit((c.y - b / 2) / (t - b) * 99);
+    placeSticker(s.el, s); if (s === now) { hold(); sync(); }
+  }
+  /* 控制點放在貼紙四個角裡離照片中央最近的一個，才不會被切掉 */
+  function hold() {
+    grip.hidden = !now; if (!now) return;
+    const c = center(now), { w, h: t } = area(), r = now.size / 100 * STICKER * Math.SQRT1_2 + 6;
+    const spots = [45, 135, 225, 315].map((d) => { const a = (d + now.turn) * Math.PI / 180; return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]; });
+    const far = (p) => Math.hypot(p[0] - w / 2, p[1] - t / 2);
+    if (act?.kind !== "grip") corner = spots.reduce((m, p, i) => far(p) < far(spots[m]) ? i : m, 0);      // 正在拉的時候不換角
+    const [x, y] = spots[corner];
+    grip.style.left = x + "px"; grip.style.top = y + "px";
+  }
+  const choose = (s) => { if (s === now) return; now = s; for (const t of all) t.el.classList.toggle("on", t === s); layer.classList.toggle("live", !!s); hold(); panel(); };
+  const nudge = (s, key) => {
+    const d = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[key];
+    if (d) { s.x = limit(s.x + d[0]); s.y = limit(s.y + d[1]); placeSticker(s.el, s); hold(); }
+    return !!d;
+  };
+
+  /* 滑鼠與觸控：一指拖曳、拉控制點，或兩指旋轉縮放 */
+  const fingers = new Map();
+  const at = (e) => { const b = layer.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const from = (a, b) => ({ d: Math.max(8, Math.hypot(b.x - a.x, b.y - a.y)), a: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const snap = (turn) => { const near = Math.round(turn / 90) * 90; return Math.abs(turn - near) < 5 ? near : turn; };
+  layer.onpointerdown = (e) => {
+    if (e.button || fingers.size > 1) return;
+    const p = at(e), s = all.find((x) => x.el.contains(e.target));
+    if (!fingers.size && s) { s.el.focus({ preventScroll: true }); choose(s); }
+    fingers.set(e.pointerId, p); layer.setPointerCapture(e.pointerId);
+    if (!now) return;
+    const base = { c: center(now), turn: now.turn, size: now.size };
+    if (fingers.size === 2) act = { ...base, kind: "two", start: from(...fingers.values()) };
+    else if (e.target === grip) act = { ...base, kind: "grip", start: from(base.c, p) };
+    else act = s ? { ...base, kind: "drag", start: p } : { kind: "tap" };
+  };
+  layer.onpointermove = (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    const p = at(e); fingers.set(e.pointerId, p);
+    if (!now || !act) return;
+    if (act.kind === "drag") set(now, { x: act.c.x + p.x - act.start.x, y: act.c.y + p.y - act.start.y });
+    if (act.kind === "grip") { const v = from(act.c, p); set(now, act.c, snap(act.turn + v.a - act.start.a), act.size * v.d / act.start.d); }
+    if (act.kind === "two" && fingers.size === 2) { const v = from(...fingers.values()); set(now, { x: act.c.x + v.x - act.start.x, y: act.c.y + v.y - act.start.y }, snap(act.turn + v.a - act.start.a), act.size * v.d / act.start.d); }
+  };
+  layer.onpointerup = layer.onpointercancel = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (act?.kind === "tap" && e.type === "pointerup") choose(null);      // 點照片空白處就取消選取
+    act = null; hold();
+  };
+
+  const label = (s) => s.el.setAttribute("aria-label", `${stickerName(s.id)}，用方向鍵移動`);
   function add(s) {
     const e = s.el = h("button", { type: "button", className: "me-drag" }, stickerIcon(s.id));
-    e.setAttribute("aria-label", `${stickerName(s.id)}，用方向鍵移動`);
     e.onfocus = () => choose(s);
     e.onkeydown = (k) => { if (nudge(s, k.key)) k.preventDefault(); else if (k.key === "Delete") drop(s); };
-    e.onpointerdown = (p) => {
-      if (p.button) return;
-      const b = layer.getBoundingClientRect(), r = e.getBoundingClientRect(), w = b.width - r.width, t = b.height - r.height, gx = p.clientX - r.left, gy = p.clientY - r.top;
-      e.setPointerCapture(p.pointerId); e.focus({ preventScroll: true }); choose(s);
-      e.onpointermove = (m) => move(s, (m.clientX - gx - b.left) / w * 99, (m.clientY - gy - b.top) / t * 99);
-      e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; };
-    };
-    placeSticker(e, s); layer.append(e);
+    label(s); placeSticker(e, s); grip.before(e);
   }
   function drop(s) { all.splice(all.indexOf(s), 1); s.el.remove(); choose(null); tools.querySelector("button")?.focus(); }
-  function swap(s) { pickSticker(s.id, (id) => { s.id = id; s.el.replaceChildren(stickerIcon(id)); s.el.setAttribute("aria-label", `${stickerName(id)}，用方向鍵移動`); s.el.focus(); }); }
+  function swap(s) { pickSticker(s.id, (id) => { s.id = id; s.el.replaceChildren(stickerIcon(id)); label(s); s.el.focus(); }); }
+  function slider(text, min, max, get, put, unit) {
+    const out = h("output"), input = h("input", { type: "range", min, max, oninput: () => put(+input.value) });
+    return { el: h("label", {}, h("span", {}, text, out), input), up: () => { input.value = get(); out.textContent = `${get()}${unit}`; } };
+  }
   function panel() {
-    const arrow = (text, label, key) => { const b = btn(text, () => nudge(now, key), "me-arrow"); b.setAttribute("aria-label", label); return b; };
-    const plus = btn("＋ 加貼紙", () => pickSticker("", (id) => { const [x, y] = freeSpot(all), s = { x, y, id }; all.push(s); add(s); s.el.focus(); }));
+    const arrow = (text, name, key) => { const b = btn(text, () => nudge(now, key), "me-arrow"); b.setAttribute("aria-label", name); return b; };
+    const plus = btn("＋ 加貼紙", () => pickSticker("", (id) => { const [x, y] = freeSpot(all), s = { x, y, turn: 0, size: 100, more: "", id }; all.push(s); add(s); s.el.focus(); }));
     plus.disabled = all.length >= MAX_STICKERS;
     tools.replaceChildren(plus, ...(now ? [btn("換一張", () => swap(now)), btn("拿掉", () => drop(now)), h("span", { className: "me-arrows" }, arrow("←", "往左", "ArrowLeft"), arrow("↑", "往上", "ArrowUp"), arrow("↓", "往下", "ArrowDown"), arrow("→", "往右", "ArrowRight"))] : []));
-    note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${all.length ? "直接拖曳貼紙就能換位置。" : ""}`;
+    const rows = now ? [slider("角度", -180, 180, () => now.turn > 180 ? now.turn - 360 : now.turn, (v) => set(now, center(now), v), "°"), slider("大小", MIN_SIZE, MAX_SIZE, () => now.size, (v) => set(now, center(now), now.turn, v), "%")] : [];
+    sliders.replaceChildren(...rows.map((r) => r.el), ...(now ? [btn("還原角度和大小", () => set(now, center(now), 0, 100))] : []));
+    sync = () => rows.forEach((r) => r.up()); sync();
+    note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${!all.length ? "" : now ? "拖曳貼紙換位置；拉圓形控制點，或用兩指，可以旋轉和縮放。" : "點一下貼紙就能移動、旋轉和縮放。"}`;
   }
   all.forEach(add); panel();
-  return { get value() { return writeStickers(all); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note, tools) };
+  return { get value() { return writeStickers(all); }, el: h("div", { className: "me-f" }, h("span", {}, "貼紙"), board, note, tools, sliders) };
 }
 function pickSticker(now, done) {
   const box = h("dialog", { className: "me-dlg me-stkdlg" }), title = h("h2", { id: "meStkTitle" }, now ? "換一張貼紙" : "挑一張貼紙");
@@ -248,6 +306,33 @@ function pickSticker(now, done) {
   box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
   box.addEventListener("close", () => box.remove());
   document.body.append(box); box.showModal();
+}
+
+/* 整張卡片的外框、底色、背景：旁邊是卡片的預覽，編輯視窗裡改的其他內容也會一起顯示 */
+function lookField(name, list) {
+  const look = readLook(list), source = cards().find((c) => c.name === name).el, card = h("div", { className: "member" }, [...source.cloneNode(true).childNodes]);
+  card.querySelectorAll(".me-mark, .admin-actions").forEach((x) => x.remove());
+  card.querySelectorAll("[tabindex]").forEach((x) => x.removeAttribute("tabindex"));
+  kept.set(card, kept.get(source));
+  const ups = [], group = (kind, title, none, items, sample) => {
+    const now = h("b"), radio = (id, text) => h("label", { className: "me-shape me-look" }, h("input", { type: "radio", name: `meLook-${kind}`, value: id, checked: (look[kind] || "") === id, onchange: () => { look[kind] = id; up(); } }), sample(id), h("span", {}, text));
+    const all = [radio("", none), ...items.map(([id, text]) => radio(id, text))], up = () => { now.textContent = items.find(([id]) => id === look[kind])?.[1] || none; };
+    up(); ups.push(() => { look[kind] = ""; all[0].querySelector("input").checked = true; up(); });
+    return h("details", {}, h("summary", {}, `${title}（${items.length} 種）`, now), h("div", { className: "me-looks", role: "radiogroup", ariaLabel: title }, all));
+  };
+  const swatch = (color) => { const e = h("i"); if (color) e.style.background = color; return e; };
+  return {
+    get value() { return writeLook(look); },
+    preview: (d) => applyCard({ el: card, name }, d),
+    el: h("div", { className: "me-f" }, h("span", {}, "卡片外框、底色、背景"), h("div", { className: "me-lookbox" },
+      h("div", { className: "me-card", ariaHidden: "true", inert: true }, card),
+      h("div", {},
+        group("frame", "外框", "原本的細框", FRAMES, (id) => { const e = swatch(); if (id) { const f = h("i", { className: "look-frame" }); f.dataset.frame = id; e.append(f); } return e; }),
+        group("color", "底色", "原本的底色", COLORS, (id) => swatch(COLORS.find(([x]) => x === id)?.[2])),
+        group("bg", "背景", "沒有背景", BACKS, (id) => id ? h("img", { loading: "lazy", src: backUrl(id), alt: "" }) : swatch()),
+        btn("外框、底色、背景都還原", () => ups.forEach((f) => f())),
+        h("small", {}, "只會改照片下面的文字區和卡片邊框，不會蓋到照片。深色底會自動換成淺色字。"))))
+  };
 }
 
 /* ---------- 對話框 ---------- */
@@ -355,7 +440,8 @@ async function editor(db, name) {
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
-  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), stickers = o.hasCard && stickerField(name, cur?.stickers);
+  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), stickers = o.hasCard && stickerField(name, cur?.stickers), look = o.hasCard && lookField(name, cur?.look);
+  const lookNow = () => look.preview({ line: clean(line.value), intro: clean(intro.value), jobs: jobs.value, shape: shape.value, stickers: stickers.value, look: look.value });
   const save = async (d) => {
     const next = { line: d.line, intro: d.intro, ...extras(d), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
@@ -367,19 +453,25 @@ async function editor(db, name) {
   show(user.admin ? `編輯：${name}` : "編輯我的介紹",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, stickers: stickers ? stickers.value : cur?.stickers, locked: !!cur?.locked }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, stickers: stickers ? stickers.value : cur?.stickers, look: look ? look.value : cur?.look, locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
-      shape && shape.el, stickers && stickers.el,
+      shape && shape.el, stickers && stickers.el, look && look.el,
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       jobs.el,
       msg, h("div", { className: "me-bs" }, b)),
     !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));
+  if (look) {                      // 視窗裡改了什麼，預覽就跟著變
+    let next = 0;
+    const soon = () => { cancelAnimationFrame(next); next = requestAnimationFrame(lookNow); };
+    for (const type of ["input", "change", "click", "pointerup", "keyup"]) dlg.querySelector("form").addEventListener(type, soon);
+    lookNow();
+  }
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape, stickers: cur?.stickers }, locked = !!cur?.locked, log = await db.log(name);
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape, stickers: cur?.stickers, look: cur?.look }, locked = !!cur?.locked, log = await db.log(name);
   const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
   const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || !sameLook(p, r); });
@@ -387,11 +479,11 @@ async function adminPart(db, name, cur, save, done) {
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${readStickers(r.stickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${readStickers(r.stickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}`), h("span", {}, `外框、底色、背景：${lookName(readLook(r.look)) || "（原本的樣子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
-    (now.line || now.intro || now.jobs || now.shape || now.stickers) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+    (now.line || now.intro || now.jobs || now.shape || now.stickers || now.look) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, stickers: r.stickers, locked }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, stickers: r.stickers, look: r.look, locked }); done(); }));
     return x;
   }
 }

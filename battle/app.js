@@ -33,7 +33,7 @@ function paintCard() {
   const own = SLOTS.filter((k) => u.arts[k].own).length, src = u.arts.active1.from || u.arts.burst.from;
   const note = own === 4 ? "這四招讀自你在會員頁寫的技能。寫法不同，效果就會跟著變。" : `${own ? `${4 - own} 招還沒寫，先` : "還沒寫自創技能，先"}借用小英雄「${src}」的招式。到會員頁的「編輯我的介紹」寫好四招，這裡就會換成你的。`;
   box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), el("p", "bt-note", note));
-  $("myLv").textContent = `（你是 LV.${s.lv}）`;
+  $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
 function paintStages() {
   const ICON = { waves: "goblin", cat: "cat", tree: "tree" };
@@ -59,6 +59,7 @@ const music = (src) => { if (typeof bgm === "undefined" || bgm.src.endsWith(src)
 async function start() {
   if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   unlock(); const go = $("go"); go.disabled = true; go.textContent = "準備中…";
+  await Promise.race([readStats(), new Promise((r) => setTimeout(r, 2500))]); // 網路太慢就用上次讀到的
   party = [me, ...allies].map(unit);
   await preload(party, STAGES[stage].waves, STAGES[stage].map);
   go.disabled = false; go.textContent = "開始練習"; begin();
@@ -146,4 +147,5 @@ if (matchMedia("(pointer: coarse)").matches) $("stage").classList.add("touch");
 /* ---------- 開場 ---------- */
 home(); paintMen(); paintCard(); paintStages();
 loadIntros().then((m) => { intros = m; paintCard(); });
-memberStats().then((m) => { stats = m; if (me) $("foeLv").value = statOf(me).lv; paintCard(); });
+async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
+readStats().then(() => { if (me) $("foeLv").value = statOf(me).lv; });

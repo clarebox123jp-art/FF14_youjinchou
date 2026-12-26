@@ -46,6 +46,13 @@
     .anniv-video:hover .anniv-play, .anniv-video:focus-visible .anniv-play { transform: translate(-50%, -50%) scale(1.08); }
     .anniv-link { display: inline-block; margin-top: 18px; color: var(--aether); }
     @media (max-width: 560px) { .anniv { margin-bottom: 48px; } .anniv-play { width: 64px; height: 64px; } }
+
+    /* ★ 走進友人帳：五張卡片，電腦版上排三張、下排兩張置中（手機版維持一排一張） */
+    @media (min-width: 821px) {
+      .portals { grid-template-columns: repeat(6, 1fr); }
+      .portal { grid-column: span 2; }
+      .portal:nth-child(4) { grid-column: 2 / span 2; }
+    }
   </style>
 </head>
 <body class="home">
@@ -78,8 +85,8 @@
       <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
       <a href="members.html" class="sfx" data-short="司">全會員列表</a>
       <a href="gallery.html" class="sfx" data-short="影">相簿</a>
-      <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
       <a href="events.html" class="sfx" data-short="祭">活動專區</a>
+      <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
     </div>
   </nav>
 
@@ -166,8 +173,8 @@
           <p class="eyebrow">02 · Members</p>
           <h3>全會員列表</h3>
           <!-- 原：…隨時歡迎密你入會。 -->
-          <p>會長與幹部們在這裡，等你申請入會。</p>
-          <span class="go">認識幹部 →</span>
+          <p>會長、幹部和夥伴們都在這裡。看看大家的照片和想說的話，下一位就等你來。</p>
+          <span class="go">認識大家 →</span>
         </a>
         <a href="gallery.html" class="portal sfx">
           <p class="eyebrow">03 · Gallery</p>
@@ -176,6 +183,18 @@
           <!-- 原：知識王比賽、公會網聚、極副本通關的回憶。 -->
           <p>各種珍貴的公會回憶照片，隨著我們的互動交流，越來越豐富。</p>
           <span class="go">翻開相簿 →</span>
+        </a>
+        <a href="events.html" class="portal sfx">
+          <p class="eyebrow">04 · Events</p>
+          <h3>活動專區</h3>
+          <p>公會行事曆、投票和知識王問答都在這裡，看看最近有什麼好玩的，一起來參加。</p>
+          <span class="go">看看活動 →</span>
+        </a>
+        <a href="shop.html" class="portal sfx">
+          <p class="eyebrow">05 · RP Shop</p>
+          <h3>RP 商店</h3>
+          <p>我們的角色扮演店「茶談百緣」。選一位店員、挑一間包廂，坐下來喝杯茶、聊聊天。</p>
+          <span class="go">進店坐坐 →</span>
         </a>
       </div>
     </div>

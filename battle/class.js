@@ -96,7 +96,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
   function paintMine() {
     const P = pickOf(name), own = readSkills(intro?.skills), c = classOf(name, jobs);
     const items = movesOf(name, intro).map((m) => {
-      if (m.by === "own") return row(m.slot, m.kind, el("b", "", m.n), el("small", "", "自己寫的"), el("p", "", m.text || "沒有寫效果"), el("p", "cls-from", "名稱和效果到會員頁「編輯我的介紹」修改。"));
+      if (m.by === "own") return row(m.slot, m.kind, el("b", "", m.n), el("small", "", "自己寫的"), el("p", "", m.text || "沒有寫效果"), el("p", "cls-from", "要修改就到會員頁按「編輯我的圖鑑」，改完要再審核。"));
       const src = (P[m.slot] || `${c.id}.${m.slot}|`).split("|")[0], box = el("input"), save = btn("cls-use", "儲存名稱"), form = el("form", "cls-name", box, save);
       box.value = m.n; box.maxLength = NAME; box.setAttribute("aria-label", `${m.kind}的名稱`); box.id = "clsN-" + m.slot; save.type = "submit"; save.hidden = true; box.oninput = () => { save.hidden = box.value.trim() === m.n; };
       form.onsubmit = (e) => { e.preventDefault(); const v = [...box.value.replace(/[|\n]/g, "").trim()].slice(0, NAME).join(""); set({ ...P, [m.slot]: `${src}|${v === (m.orig || m.n) && m.by === "move" ? "" : v}` }, v ? `名稱改成「${v}」了。` : "名稱改回原本的了。", m.slot); };

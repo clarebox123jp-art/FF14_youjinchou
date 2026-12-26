@@ -176,3 +176,17 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-stars div { display: flex; }
 .me-stars button { width: 32px; height: 44px; padding: 0; cursor: pointer; font-size: 21px; line-height: 1; color: rgba(44, 38, 32, 0.25); background: none; border: 0; }
 .me-stars button.on { color: #a8362e; }
+
+/* 技能審核 */
+.me-state { margin: 6px 0; padding: 4px 10px; border-left: 4px solid #a9771c; background: #fff3d6; color: #5c3f08; font-weight: 700; }
+.me-state.no { border-color: #a8362e; background: #fbe5e1; color: #7d211b; }
+.me-askqueue article { display: block; }
+.me-askqueue .me-skill { padding: 8px 12px; }
+.me-askqueue .me-skill b { color: var(--tone); }
+.me-askqueue .me-skill p { margin: 4px 0; }
+.me-askqueue .me-skill small { display: block; }
+
+/* 個人頁：職業和招式來源 */
+.skills > .skill-job { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; color: #2c2620; font-size: max(15px, min(1rem, 24px) * var(--fit, 1)); }
+.skill-job .me-b { margin: 0; padding: 4px 12px; font-size: inherit; }
+.skill-from { display: block; margin-top: 2px; color: #6b5a41; font-size: max(13px, min(0.85rem, 20px) * var(--fit, 1)); }

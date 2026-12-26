@@ -1,6 +1,8 @@
 /* 會員自己編輯圖鑑：一句話、泡泡外框、照片和貼紙、外框底色背景、自我介紹、常玩職業、上線時間、遊戲取向、四招技能（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
+   ‧ 自創技能要審核：送審的內容在 memberSkillReview/<完整 ID>（只有本人和管理者可讀），管理者通過後才寫進 memberIntros 的 skills。
+     通過前個人頁和修練場用已通過的版本；沒有的話用套用的招式或職業招式（battle/class.js）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
    ‧ 欄位留空就顯示 members.html／members.js／後台原本的內容
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
@@ -32,14 +34,15 @@ const extras = (d = {}) => Object.fromEntries(MORE.flatMap((k) => {
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
-let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0;      // photos：會員上傳、已公開的照片；pending：待審張數（管理者）
+let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0, asking = 0, moves = null, member = null;      // photos：會員上傳、已公開的照片；pending、asking：待審的照片張數、技能份數（管理者）；moves：battle/class.js，載入後才有；member：給轉職選單用的登入狀態
 
 async function open() {
   const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
   await new Promise((ok) => cal.onUser((u) => {
     if (u && waited) { dlg.close(); toast(`${u.name}，已經放行，可以編輯了。`); }
-    user = u; waited = !!cal.wait; ok(); marks();
+    user = u; waited = !!cal.wait; ok(); applyAll();
     if (u?.admin) db.queue().then((q) => { pending = q.length; marks(); }, () => {});
+    if (u?.admin) db.asks().then((q) => { asking = q.length; marks(); }, () => {});
   }));
   return { cal, ...db };
 }
@@ -48,14 +51,35 @@ const store = () => (ready ||= open().catch((e) => { ready = null; throw e; }));
 async function fireDb() {
   const [A, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-firestore.js")]);
   const db = F.getFirestore(A.getApp("calendar"));
+  member = { F, ref: (n, id) => F.doc(db, n, id), get user() { return user; } };
   return {
     async get(name) { const s = await F.getDoc(F.doc(db, "memberIntros", name)); return s.exists() ? s.data() : null; },
-    async put(name, d) {
-      const b = F.writeBatch(db), at = F.serverTimestamp();
+    /* ask：要送審的技能；false＝撤回；沒給＝不動 */
+    async put(name, d, ask) {
+      const b = F.writeBatch(db), at = F.serverTimestamp(), wait = F.doc(db, "memberSkillReview", name);
       b.set(F.doc(db, "memberIntros", name), { ...d, at });
       b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...extras(d), rev: d.rev, uid: user.uid, by: d.by, at });
+      if (ask) b.set(wait, { skills: ask, state: "wait", reason: "", at }); else if (ask === false) b.delete(wait);
       await b.commit();
     },
+    /* 送審中或被退回的技能 */
+    async ask(name) { const s = await F.getDoc(F.doc(db, "memberSkillReview", name)); return s.exists() ? { name, ...s.data(), at: s.data().at.toMillis() } : null; },
+    asks: async () => (await F.getDocs(F.query(F.collection(db, "memberSkillReview"), F.where("state", "==", "wait")))).docs.map((x) => ({ name: x.id, ...x.data(), at: x.data().at.toMillis() })).sort((a, b) => a.at - b.at),
+    refuse: (p, reason) => F.runTransaction(db, async (t) => {
+      const r = F.doc(db, "memberSkillReview", p.name), s = await t.get(r);
+      if (s.data()?.at.toMillis() !== p.at) throw fail(CHANGED);
+      t.update(r, { state: "no", reason });
+    }),
+    /* 通過：寫進公開的介紹和修改紀錄，同時清掉同一格套用的現成招式，讓自創的上場 */
+    accept: (p) => F.runTransaction(db, async (t) => {
+      const r = F.doc(db, "memberSkillReview", p.name), i = F.doc(db, "memberIntros", p.name), c = F.doc(db, "memberClass", p.name);
+      const [s, now, pick] = await Promise.all([r, i, c].map((x) => t.get(x))), at = F.serverTimestamp();
+      if (s.data()?.at.toMillis() !== p.at) throw fail(CHANGED);
+      const d = accepted(now.exists() ? now.data() : null, p), { locked, ...log } = d;
+      t.set(i, { ...d, at }); t.set(F.doc(db, "memberIntroLog", `${p.name}_${d.rev}`), { name: p.name, ...log, uid: user.uid, at });
+      if (pick.exists()) t.set(c, { ...pick.data(), ...Object.fromEntries(Object.keys(p.skills).map((k) => [k, ""])), at });
+      t.delete(r); return d;
+    }),
     async log(name) {
       const s = await F.getDocs(F.query(F.collection(db, "memberIntroLog"), F.where("name", "==", name)));
       return s.docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() }));
@@ -79,11 +103,16 @@ async function fireDb() {
     })
   };
 }
+const CHANGED = "這份技能剛剛被會員改過或撤回了，請重新整理清單。";
+const accepted = (cur, p) => ({ line: cur?.line || "", intro: cur?.intro || "", ...extras({ ...cur, skills: { ...readSkills(cur?.skills), ...readSkills(p.skills) } }), locked: !!cur?.locked, by: user.name.slice(0, 24), rev: (cur?.rev || 0) + 1 });
 function demoDb() {
   const K = "yjcIntroDemo", tries = [], read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
   return {
     get: async (name) => read().now[name] || null,
-    async put(name, d) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); localStorage.setItem(K, JSON.stringify(s)); },
+    async put(name, d, ask) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); s.ask ??= {}; if (ask) s.ask[name] = { name, skills: ask, state: "wait", reason: "", at: Date.now() }; else if (ask === false) delete s.ask[name]; localStorage.setItem(K, JSON.stringify(s)); },
+    ask: async (name) => read().ask?.[name] || null, asks: async () => Object.values(read().ask || {}).filter((p) => p.state === "wait"),
+    async refuse(p, reason) { const s = read(); Object.assign(s.ask[p.name], { state: "no", reason }); localStorage.setItem(K, JSON.stringify(s)); },
+    async accept(p) { const s = read(), d = accepted(s.now[p.name], p); s.now[p.name] = d; delete s.ask[p.name]; localStorage.setItem(K, JSON.stringify(s)); return d; },
     log: async (name) => read().log.filter((r) => r.name === name),
     photos: async (name) => tries.filter((p) => p.name === name).sort((a, b) => a.slot - b.slot), queue: async () => tries.filter((p) => p.state === "wait"), image: async (p) => p.url,
     async addPhoto(p, blob) { tries.push({ ...p, reason: "", at: Date.now(), url: await toUrl(blob) }); },
@@ -141,7 +170,7 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   setPhotos(el, name, photos.get(name), d.hide, d.cover);
   setPins(el, readPins(d));
   paintLook(el, d.look);
-  paintSkills(el, d.skills);
+  paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
   paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
 }
 /* 個人頁的四個欄位：自我介紹、常玩職業、上線時間、遊戲取向。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */
@@ -187,6 +216,9 @@ function marks() {               // 自己的卡片（管理者是全部卡片�
   if (user?.admin && !q) document.getElementById("memberEdit")?.append(h("button", { type: "button", id: "mePhotoQueue", className: "me-b", onclick: review }));
   else if (!user?.admin) q?.remove();
   const b = document.getElementById("mePhotoQueue"); if (b) b.textContent = `審核照片（${n} 張待審）`;
+  const a = document.getElementById("meSkillQueue");
+  if (user?.admin && !a) b.after(h("button", { type: "button", id: "meSkillQueue", className: "me-b", onclick: reviewSkills })); else if (!user?.admin) a?.remove();
+  const c = document.getElementById("meSkillQueue"); if (c) c.textContent = `審核技能（${asking} 位待審）`;
 }
 const applyAll = () => { applyRoster(); cards().forEach((c) => applyCard(c)); marks(); };
 
@@ -480,20 +512,28 @@ function playField(name, cur) {
   };
 }
 
-/* 四招技能：名稱和效果，都可以留空 */
-function skillField(now) {
-  const old = readSkills(now), rows = SLOTS.map(([id, kind, icon]) => {
+/* 四招技能：名稱和效果，都可以留空。have：已經公開的；ask：送審中或被退回的，有的話先顯示這一份 */
+function skillField(have, ask) {
+  have = readSkills(have);
+  const asked = readSkills(ask?.skills), old = { ...have, ...asked }, same = (a, b) => a?.name === b?.name && a?.effect === b?.effect, rows = SLOTS.map(([id, kind, icon]) => {
     const title = id === "active1" ? "主動 1" : id === "active2" ? "主動 2" : kind;
     const name = h("input", { type: "text", autocomplete: "off", value: old[id]?.name || "" }), effect = h("textarea", { rows: 2, value: old[id]?.effect || "" });
-    return { id, title, name, effect, el: h("fieldset", { className: `me-skill me-skill-${id}` }, h("legend", {}, `${icon} ${title}`), counted("名稱", name, NAME), counted("效果", effect, EFFECT)) };
+    return { id, title, name, effect, el: h("fieldset", { className: `me-skill me-skill-${id}` }, h("legend", {}, `${icon} ${title}`), asked[id] && h("p", { className: `me-state ${ask.state === "no" ? "no" : ""}` }, ask.state === "no" ? "沒有通過" : "審核中，只有你和管理者看得到"), counted("名稱", name, NAME), counted("效果", effect, EFFECT)) };
   });
   const show = h("div", { className: "member me-skillcard", ariaHidden: "true" }, h("div", { className: "info" }));
   const read = () => Object.fromEntries(rows.map((r) => [r.id, { name: clean(r.name.value), effect: clean(r.effect.value) }]).filter(([, s]) => s.name));
   return {
+    /* 存檔時分成兩份：keep 是已經公開、繼續留著的；ask 是要送審的（沒變就是 undefined，不用送審就是 false） */
+    split() {
+      const v = read(), keep = Object.fromEntries(Object.entries(have).filter(([id]) => v[id])), want = Object.fromEntries(Object.entries(v).filter(([id, s]) => !same(s, have[id]))), n = Object.keys(want).length;
+      const still = n === Object.keys(asked).length && Object.entries(want).every(([id, s]) => same(s, asked[id]));
+      return { keep, ask: still ? undefined : n ? want : false };
+    },
     get value() { return read(); },
     preview: () => paintSkills(show, read()),
     check() { const r = rows.find((x) => !clean(x.name.value) && clean(x.effect.value)); if (r) { r.name.focus(); throw fail(`「${r.title}」寫了效果但沒有名稱，取個名字再儲存。`); } },
-    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自創技能的名稱和效果，顯示在個人頁，所有訪客都看得到。沒填的招式不會顯示。"), rows.map((r) => r.el), show)
+    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自己寫的技能要等管理者審核通過，大家才看得到。通過之前，個人頁和修練場會先用現在的招式。只想換現成招式或改名字，按個人頁的「換職業和招式」，不用審核。"),
+      ask?.state === "no" && h("p", { className: "me-state no" }, `上次送審沒有通過${ask.reason ? `：${ask.reason}` : ""}。改好再儲存就會重新送審。`), rows.map((r) => r.el), show)
   };
 }
 
@@ -598,25 +638,25 @@ function pickAny() {
 
 async function editor(db, name) {
   const msg = message();
-  const cur = await db.get(name), o = original(name), mine = o.hasCard ? await db.photos(name) : [];
+  const cur = await db.get(name), o = original(name), mine = o.hasCard ? await db.photos(name) : [], asked = await db.ask(name).catch(() => null);
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
-  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), shots = o.hasCard && photoField(name, cur, db, mine), play = playField(name, cur), look = o.hasCard && lookField(name, cur?.look), skills = o.hasCard && OPEN && skillField(cur?.skills);
+  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), shots = o.hasCard && photoField(name, cur, db, mine), play = playField(name, cur), look = o.hasCard && lookField(name, cur?.look), skills = o.hasCard && OPEN && skillField(cur?.skills, asked);
   const lookNow = () => { skills && skills.preview(); look.preview({ line: clean(line.value), intro: clean(intro.value), jobs: jobs.value, shape: shape.value, ...shots.value, photo: shots.photo, ...play.value, look: look.value, skills: skills ? skills.value : cur?.skills }); };
-  const save = async (d) => {
+  const save = async (d, ask) => {
     const next = { line: d.line, intro: d.intro, ...extras(d), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
-    try { await db.put(name, next); }
+    try { await db.put(name, next, ask); }
     catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
     intros.set(name, next); applyAll();
   };
   const b = h("button", { type: "submit", className: "me-b main" }, "儲存");
-  const done = () => { dlg.close(); toast(`${name} 的圖鑑已更新。`); };
+  const done = (ask) => { dlg.close(); toast(!ask ? `${name} 的圖鑑已更新。` : user.admin ? "已存檔。技能在「審核技能」等你通過。" : "已存檔。技能送出審核了，通過後大家就看得到。"); };
   show(user.admin ? `編輯：${name}` : "編輯我的圖鑑",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      skills && skills.check();
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, ...(shots ? shots.value : { stickers: cur?.stickers, pins: cur?.pins, hide: cur?.hide, cover: cur?.cover }), ...play.value, look: look ? look.value : cur?.look, skills: skills ? skills.value : cur?.skills, locked: !!cur?.locked }); done();
+      skills && skills.check(); const part = skills ? skills.split() : { keep: cur?.skills };
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, ...(shots ? shots.value : { stickers: cur?.stickers, pins: cur?.pins, hide: cur?.hide, cover: cur?.cover }), ...play.value, look: look ? look.value : cur?.look, skills: part.keep, locked: !!cur?.locked }, part.ask); if (part.ask && user.admin) { asking = (await db.asks()).length; marks(); } done(part.ask);
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在列表，和個人頁照片下的對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
       shape && shape.el, shots && shots.el, look && look.el,
@@ -680,10 +720,35 @@ async function review() {
   } catch { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
 }
 
+/* 管理者：待審技能清單。左邊是送審的內容，下面附上修練場會怎麼讀、目前公開的是什麼 */
+async function reviewSkills() {
+  const msg = message(), list = h("div", { className: "me-queue me-askqueue" });
+  show("審核技能", msg, list); msg.textContent = "讀取中…";
+  try {
+    const db = await store(), q = await db.asks(), party = await import("./battle/party.js").catch(() => null);
+    const left = () => { asking = list.children.length; marks(); msg.textContent = asking ? `還有 ${asking} 位待審，由舊到新。` : "沒有待審的技能。"; };
+    list.replaceChildren(...q.map((p) => {
+      const m = message(), why = h("input", { type: "text", maxLength: REASON, placeholder: "退回的原因（本人看得到）" }), now = intros.get(p.name), skills = readSkills(p.skills), old = readSkills(now?.skills);
+      const arts = party?.build(p.name, { jobs: now?.jobs, skills }, undefined, {}).arts;
+      const card = h("article", {}, h("div", {}, h("h3", {}, p.name), h("p", {}, `${when(p.at)} 送出`),
+        SLOTS.filter(([id]) => skills[id]).map(([id, , icon]) => h("div", { className: `me-skill me-skill-${id}` }, h("b", {}, `${icon} ${{ passive: "被動", active1: "主動 1", active2: "主動 2", burst: "極限爆發" }[id]}　${skills[id].name}`), h("p", {}, skills[id].effect || "（沒有寫效果）"),
+          arts?.[id]?.text && h("small", {}, `修練場讀成：${arts[id].text}`), old[id] && h("small", {}, `目前公開：${old[id].name}${old[id].effect && "：" + old[id].effect}`))),
+        h("div", { className: "me-bs" }, btn("全部通過，公開", (e) => done(e, true), "main")), h("label", { className: "me-f" }, h("span", {}, "不適合時"), why), h("div", { className: "me-bs" }, btn("退回", (e) => done(e, false))), m));
+      const done = (e, yes) => work(e.currentTarget, m, async () => {
+        if (yes) { intros.set(p.name, await db.accept(p)); await moves?.loadPicks(); applyAll(); } else await db.refuse(p, clean(why.value));
+        card.remove(); left();
+      });
+      return card;
+    }));
+    left();
+  } catch { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
+}
+
 /* ---------- 啟動 ---------- */
 document.getElementById("memberEdit")?.append(btn("✎ 編輯我的圖鑑", () => begin(), "main"));
 const grid = document.getElementById("officerGrid");
 if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
 loadPhotos().then((m) => { for (const [k, v] of m) if (!photos.has(k)) photos.set(k, v); applyAll(); }).catch(() => {});
 loadAll().then((m) => { for (const [k, v] of m) if (!intros.has(k)) intros.set(k, v); }).catch(() => {}).finally(applyAll);
+import("./battle/class.js").then(async (m) => { await m.loadPicks(); moves = m; applyAll(); }).catch(() => {});      // 大家的職業和套用的招式
 (window.requestIdleCallback || setTimeout)(() => store().catch(() => {}), { timeout: 4000 });

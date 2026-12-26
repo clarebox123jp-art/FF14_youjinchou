@@ -31,7 +31,7 @@
 
   window.yjcBurst = addBurst; // members-say.js 換外框時也用
 
-  /* 照片輪播：自動換張，點擊（或 Enter／空白鍵）看下一張 */
+  /* 照片輪播：在個人頁自動換張，點擊（或 Enter／空白鍵）看下一張 */
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function startCarousel(pics) {
     const imgs = [...pics.querySelectorAll("img")];
@@ -54,7 +54,7 @@
     };
     const schedule = () => {
       clearTimeout(timer);
-      if (visible && !calm) timer = setTimeout(() => { show(index + 1); schedule(); }, 4500 + Math.random() * 2500);
+      if (visible && !calm && pics.closest(".mp")) timer = setTimeout(() => { show(index + 1); schedule(); }, 4500 + Math.random() * 2500);
     };
     const next = () => { show(index + 1); schedule(); };
     pics.addEventListener("click", () => { if (!document.body.classList.contains("yjc-editing")) next(); });
@@ -62,6 +62,7 @@
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
     });
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(pics);
+    pics.addEventListener("yjc-open", (e) => { show(Math.max(0, imgs.indexOf(e.detail))); schedule(); });   // members-page.js 打開個人頁時，從列表上那張開始
     show(0);
   }
 
@@ -84,6 +85,7 @@
         img.before(pics);
         pics.append(img, ...extras.map(([name, note]) => {
           const extra = document.createElement("img");
+          extra.loading = "lazy";
           extra.src = `images/members/${name}.webp`;
           extra.alt = `${img.alt}（${note}）`;
           return extra;
@@ -108,22 +110,11 @@
     });
   }
 
-  /* 卡片高低不同：每張卡佔的列數照自己的高度算，後面的卡片會往上補空位 */
-  const GAP = 22;
-  const sized = new ResizeObserver((list) => {
-    for (const { target: card } of list) card.style.setProperty("--rows6", Math.ceil((card.offsetHeight + GAP) / 6));   // 一列 6px
-  });
-  function stack(box) {
-    box.classList.add("stacked");
-    box.querySelectorAll(":scope > .member").forEach((card) => sized.observe(card));
-  }
-
   document.querySelectorAll(".say-shout").forEach(addBurst);
   document.querySelectorAll(".pics").forEach(startCarousel);
-  document.querySelectorAll(".grid-roster").forEach(stack);
   const grid = document.getElementById("officerGrid");
   if (!grid) return;
-  const dress = () => { dressOfficers(grid); stack(grid); };
+  const dress = () => dressOfficers(grid);
   dress();
   new MutationObserver(dress).observe(grid, { childList: true });
 })();

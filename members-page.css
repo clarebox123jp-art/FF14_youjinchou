@@ -1,0 +1,183 @@
+/* 會員圖鑑（members-page.js）：列表的小卡，和點開後接近全螢幕的個人頁 */
+
+/* ---------- 列表：銘牌照、ID、一句話 ---------- */
+.grid-members, .grid-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 46%), 1fr)); gap: 16px; margin-top: 34px; }
+:is(#officerGrid, .grid-roster) > .member {
+  display: flex; flex-direction: column; min-width: 0; cursor: pointer; text-align: center;
+  background: #fffdf8; color: #2c2620; border: 3px solid #e2d6bf; border-radius: 16px; box-shadow: 0 3px 0 rgba(44, 38, 32, 0.12);
+}
+#officerGrid > .member { border-color: #d3b265; }
+:is(#officerGrid, .grid-roster) > .member:is(:hover, :focus-visible) { transform: translateY(-3px); border-color: #a8362e; outline: none; box-shadow: 0 0 0 3px rgba(168, 54, 46, 0.25), 0 6px 14px rgba(44, 38, 32, 0.18); }
+:is(#officerGrid, .grid-roster) > .member :is(.stk-layer, .look-back, .look-frame, .skills, .stats, .pics-dots, .walk-lane, .role, .joined, .me-jobs, .me-sr, .me-mark, .info > p, .say > svg) { display: none; }
+:is(#officerGrid, .grid-roster) > .member .pics img { display: none; }
+:is(#officerGrid, .grid-roster) > .member .pics img.face { display: block; opacity: 1; transition: none; }
+:is(#officerGrid, .grid-roster) > .member .info { order: 1; padding: 9px 8px 0; }
+:is(#officerGrid, .grid-roster) > .member h3 { margin: 0; font-size: min(1.12rem, 27px); line-height: 1.3; overflow-wrap: anywhere; }
+:is(#officerGrid, .grid-roster) > .member > .say {
+  order: 2; display: block; min-height: 0; margin: 3px 9px 12px; padding: 0; border: 0; background: none; box-shadow: none; color: #5a4e40;
+  font: 400 min(0.92rem, 19px)/1.5 var(--font-body); letter-spacing: 0;
+}
+:is(#officerGrid, .grid-roster) > .member > .say::before, :is(#officerGrid, .grid-roster) > .member > .say::after { content: none; }
+/* 網站管理模式：平常收起來的文字也要能點來改 */
+.yjc-editing .grid-roster > .member :is(.joined, .info > p) { display: block; }
+.mp-seat { min-width: 0; }
+
+/* ---------- 個人頁的視窗 ---------- */
+.mp-on { overflow: hidden; }
+.mp {
+  width: calc(100vw - 28px); height: calc(100dvh - 24px); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden;
+  border: 4px solid #fffdf8; border-radius: 22px; background: var(--bg-2); color: var(--ink); box-shadow: 0 0 0 3px #c79a3a, 0 20px 60px rgba(20, 12, 4, 0.5);
+}
+.mp[open] { display: flex; flex-direction: column; animation: mp-in 0.22s ease-out; }
+.mp::backdrop { background: rgba(20, 16, 12, 0.66); }
+.mp-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: #fffdf8; border-bottom: 3px solid #ecd9ae; color: #2c2620; }
+.mp-count { margin: 0 auto; font-weight: 700; font-size: min(1rem, 24px); }
+.mp-b { min-height: 44px; padding: 4px 18px; cursor: pointer; font: 700 min(1rem, 24px)/1.3 var(--font-body); color: #fff; background: #5a4a3c; border: 0; border-radius: 12px; box-shadow: 0 3px 0 #33281f; }
+.mp-b + .mp-count + .mp-b { color: #4a3208; background: #ffe39a; box-shadow: 0 3px 0 #c79a3a; }
+.mp-b:active { transform: translateY(2px); }
+.mp :focus-visible { outline: 3px solid #2f4b6e; outline-offset: 2px; }
+.mp-view:focus-visible { outline: none; }
+.mp-nav {
+  position: absolute; z-index: 5; top: 50%; width: 54px; height: 96px; cursor: pointer; font-size: 28px; line-height: 1; color: #5a3500;
+  background: linear-gradient(#ffe9a0, #f3b53a); border: 0; border-radius: 16px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 4px 0 #a26a10, 0 8px 16px rgba(0, 0, 0, 0.25);
+}
+.mp-nav:active { transform: translateY(3px); }
+.mp-prev { left: 12px; }
+.mp-next { right: 12px; }
+
+/* ---------- 個人頁的內容（.mp-view 也用在編輯視窗的預覽） ---------- */
+.mp-view { flex: 1; min-height: 0; overflow: hidden auto; container-type: inline-size; overscroll-behavior: contain; }
+.mp-view > .member {
+  --pw: min(32cqw, 400px, max(210px, (100dvh - 285px) * 0.8));      /* 照片寬度：連同泡泡放得進一個畫面 */
+  position: relative; display: grid; grid-template: auto 1fr / calc(var(--pw) + 70px) minmax(0, 1fr) auto; column-gap: 24px; align-items: start;
+  min-height: 100%; box-sizing: border-box; padding: 22px 88px 20px 84px; border: 0; border-radius: 0; transform: none; transition: none;
+}
+.me-card .mp-view > .member { --pw: 230px; padding: 24px 30px; }
+.mp-view > .member:not(.look) { background: radial-gradient(ellipse at 24% 45%, #fffefb, var(--bg-2) 45%, #f1e2c2); }
+.from-left > .member > :not(.look-back, .look-frame) { animation: mp-left 0.3s ease-out; }
+.from-right > .member > :not(.look-back, .look-frame) { animation: mp-right 0.3s ease-out; }
+
+/* 左邊：光環、立繪、對話泡泡 */
+.mp-view > .member::before {
+  content: ""; grid-area: 1 / 1 / 3 / 2; justify-self: center; width: calc(var(--pw) + 60px); aspect-ratio: 1; margin-top: calc(var(--pw) * 0.62 - var(--pw) / 2 - 30px); box-sizing: border-box; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(244, 205, 120, 0.5)); border: 4px dashed rgba(255, 255, 255, 0.9); animation: mp-spin 40s linear infinite;
+}
+.mp-view > .member > :is(img, .pics, .noimg, .stk-layer) {
+  position: relative; grid-area: 1 / 1 / 3 / 2; justify-self: center; width: var(--pw); height: calc(var(--pw) * 1.25); aspect-ratio: auto; border-radius: 16px; rotate: -1.5deg;
+}
+.mp-view > .member > :is(img, .pics, .noimg) { box-shadow: 0 0 0 6px #fffdf8, 0 0 0 9px #c79a3a, 0 14px 28px rgba(40, 24, 8, 0.35); }
+.mp-view > .member > .say {
+  grid-area: 1 / 1 / 3 / 2; justify-self: center; box-sizing: border-box; width: calc(var(--pw) + 34px); min-height: 3.3em; margin: calc(var(--pw) * 1.25 - 12px) 0 0; padding: 0.7em 1em;
+  font-size: min(1.1rem, 25px, var(--pw) / 11.5); line-height: 1.42;
+}
+.mp-view > .member > .say-shout { width: calc(var(--pw) + 60px); padding: 1.7em 2em 1.5em; }
+.mp-view > .member > .say-cloud { width: calc(var(--pw) + 54px); padding: 1.5em 1.9em 1.3em; }
+.mp-view > .member > .say-sketch { padding: 1em 1.2em; }
+.mp-view > .member > .say-heart { width: calc(var(--pw) + 60px); padding: 1.7em 1.9em 3em; }
+.mp-view > .member > .say-pixel { width: calc(var(--pw) + 14px); margin-bottom: 10px; }
+.mp-view > .member > .say-shout.me-long { padding: 2.3em 2.6em 2.1em; }
+.mp-view > .member > .say-cloud.me-long { padding: 1.9em 2.2em 1.7em; }
+.mp-view > .member > .say-heart.me-long { padding: 2em 2.4em 4.2em; }
+
+/* 右邊：名字、加入日期、職業、小人、介紹 */
+.mp-view > .member > .info { grid-area: 1 / 2; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 0 0 14px; }
+.mp-view .walk-row { display: flex; align-items: flex-end; gap: 22px; width: 100%; }
+.mp-view .walk-id { flex: none; max-width: 62%; }
+.mp-view .walk-lane { flex: 1; min-width: 0; --u: 2.5; }
+.mp-view .member h3 {
+  margin: 0; font-size: min(2.6rem, 58px, 7.4cqw); font-weight: 700; line-height: 1.15; letter-spacing: 0.04em; overflow-wrap: anywhere;
+  color: #7a2a1c; -webkit-text-stroke: 7px #fffdf8; paint-order: stroke fill; filter: drop-shadow(0 2px 3px rgba(40, 24, 8, 0.25));
+}
+.mp-view .member .info > .role, .mp-view .member .joined, .mp-view .member .me-sr {
+  position: static; width: auto; height: auto; clip-path: none; white-space: normal; overflow: visible;
+  margin: 0; padding: 2px 14px; border-radius: 99px; background: #fffdf8; border: 2px solid #c79a3a; color: #4a3520; font-size: min(0.92rem, 22px); font-weight: 700; line-height: 1.5; letter-spacing: 0.02em; text-transform: none;
+}
+.mp-view .member .joined { display: inline-block; margin-top: 8px; }
+.mp-view .member .info > .role { order: 1; }
+.mp-view .member .me-sr { order: 1; border-color: #6f8fb4; border-radius: 16px; color: #24405f; }
+.mp-view .member .info > .joined, .mp-view .member .me-jobs { order: 1; margin: 0; }
+.mp-view .member .info > h3 { width: 100%; }
+.mp-view .member .info > p:not(.role, .joined) { order: 2; width: 100%; margin: 2px 0 0; font-size: max(15px, min(1.08rem, 26px) * var(--fit, 1)); line-height: 1.55; color: var(--ink); }
+.mp-view .member .me-mark { order: 3; margin-top: 4px; }
+
+/* 四招技能：白底卡片加色條，放在任何底色和背景上都清楚。被動＝青綠虛線、主動＝藍、極限爆發＝暖金橘 */
+.mp-view > .member > .skills { grid-area: 2 / 2 / 3 / 4; }
+.mp-view > .member:not(:has(> .skills))::after {
+  content: "還沒有寫下自創技能"; grid-area: 2 / 2 / 3 / 4; padding: 14px 18px; border: 2px dashed #bfa77c; border-radius: 12px; background: rgba(255, 253, 248, 0.88); color: #5f5446; font-size: min(1rem, 24px);
+}
+.skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.skill { --tone: #2a68b0; min-width: 0; padding: 8px 13px 10px; border: 2px solid #c6d9ee; border-left: 8px solid var(--tone); border-radius: 12px; background: #fff; color: #33291f; overflow-wrap: anywhere; }
+.skill-passive { --tone: #14776a; border: 2px dashed #1f9c86; border-left: 8px solid #1f9c86; background: linear-gradient(135deg, #f0fcf8, #d5f0e8); }
+.skill-burst { --tone: #b8380f; border: 3px solid #e8791a; border-left: 8px solid #e0461c; background: linear-gradient(135deg, #fff6df, #ffdcb0); box-shadow: 0 0 0 2px rgba(255, 170, 60, 0.3), 0 0 10px rgba(255, 140, 30, 0.5); }
+.skill:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.skill-top { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
+.skill-kind { flex: none; padding: 1px 9px; border-radius: 6px; background: var(--tone); color: #fff; font-size: max(13px, min(0.84rem, 20px) * var(--fit, 1)); font-weight: 700; line-height: 1.5; }
+.skill-kind i { margin-right: 4px; font-style: normal; }
+.skill b { min-width: 0; color: #2a1d12; font-family: var(--font-display); font-size: max(16px, min(1.2rem, 29px) * var(--fit, 1)); line-height: 1.35; }
+.skill-burst b { color: #8a2a05; }
+.skill-fx { margin-top: 2px; font-size: max(15px, min(1rem, 24px) * var(--fit, 1)); line-height: 1.45; }
+
+/* 等級和六維圖：有自己的淺色底，任何底色和背景上都清楚 */
+.stats { grid-area: 1 / 3; box-sizing: border-box; width: 318px; margin-bottom: 14px; padding: 9px 12px 8px; border: 2px solid #c79a3a; border-radius: 16px; background: rgba(255, 253, 248, 0.95); color: #33291f; font-size: 17px; line-height: 1.4; }
+.me-card .stats { display: none; }
+.stats-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700; }
+.stats-top i { margin-right: 6px; font-style: normal; font-size: 15px; }
+.stats-lv { padding: 1px 13px; border-radius: 99px; background: #7a2a1c; color: #fff; font-size: 19px; }
+.stats-hp i { color: #b3261e; }
+.stats-mp i { color: #1f5fa8; }
+.stats-map { position: relative; height: 200px; margin-top: 4px; }
+.stats-map svg { position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; translate: -50% -50%; overflow: visible; }
+.stats-ring { fill: none; stroke: #cbb78f; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.stats-now { fill: rgba(232, 121, 26, 0.45); stroke: #c2410c; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.stats-key {
+  position: absolute; display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; translate: -50% -50%; cursor: pointer; white-space: nowrap;
+  font: 700 17px/1.3 var(--font-body); color: #33291f; background: #fff3d6; border: 1px solid #d9bd80; border-radius: 99px;
+}
+.stats-key::after { content: ""; position: absolute; inset: -7px -2px; }
+.stats-key.on { background: #7a2a1c; border-color: #7a2a1c; color: #fff; }
+.stats-str { left: 50%; top: 15px; }
+.stats-int { left: 84%; top: 32%; }
+.stats-dex { left: 84%; top: 68%; }
+.stats-mnd { left: 50%; top: calc(100% - 15px); }
+.stats-vit { left: 16%; top: 68%; }
+.stats-spd { left: 16%; top: 32%; }
+.stats-note { min-height: 2.8em; margin-top: 5px; text-align: center; }
+.stats-more:empty { display: none; }
+
+/* 中等寬度：六維圖排在介紹下面 */
+@container (max-width: 1320px) {
+  .mp-view > .member:not(.me-card *) { grid-template: auto auto 1fr / calc(var(--pw) + 70px) minmax(0, 1fr); }
+  .mp-view > .member:not(.me-card *)::before, .mp-view > .member:not(.me-card *) > :is(img, .pics, .noimg, .stk-layer, .say) { grid-area: 1 / 1 / 4 / 2; }
+  .mp-view > .member > .stats { grid-area: 2 / 2; width: auto; max-width: 420px; }
+  .mp-view > .member:not(.me-card *) > .skills, .mp-view > .member:not(.me-card *, :has(> .skills))::after { grid-area: 3 / 2; }
+  .mp-view .walk-row:not(.me-card *) { flex-wrap: wrap; }
+  .mp-view .walk-id:not(.me-card *) { max-width: 100%; }
+  .mp-view .walk-lane:not(.me-card *) { flex: 1 1 130px; }
+}
+
+/* 窄畫面：上下排，箭頭收到最上面一排 */
+@container (max-width: 760px) {
+  .mp-view > .member:not(.me-card *) { --pw: min(62cqw, 290px); grid-template: auto auto auto auto / minmax(0, 1fr); padding: 24px 16px 28px; row-gap: 16px; }
+  .mp-view > .member:not(.me-card *)::before, .mp-view > .member:not(.me-card *) > :is(img, .pics, .noimg, .stk-layer, .say) { grid-area: 1 / 1; }
+  .mp-view > .member:not(.me-card *) > .info { grid-area: 2 / 1; padding: 0; }
+  .mp-view > .member > .stats { grid-area: 3 / 1; justify-self: stretch; max-width: none; margin: 0; }
+  .mp-view > .member:not(.me-card *) > .skills, .mp-view > .member:not(.me-card *, :has(> .skills))::after { grid-area: 4 / 1; }
+  .skills { grid-template-columns: minmax(0, 1fr); }
+  .mp-view .member:not(.me-card *) h3 { font-size: min(2.2rem, 11cqw); }
+}
+@media (max-width: 788px) {
+  .mp { width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+  .mp-head { padding: 6px 8px; gap: 6px; }
+  .mp-b { padding: 4px 12px; font-size: min(1rem, 19px); }
+  .mp-nav { top: 6px; width: 42px; height: 44px; font-size: 20px; border-radius: 12px; box-shadow: 0 3px 0 #a26a10; }
+  .mp-prev { left: calc(50% - 80px); }
+  .mp-next { right: calc(50% - 68px); }
+  .mp-count { font-size: 15px; }
+}
+.me-skillcard .skills { grid-template-columns: minmax(0, 1fr); }
+
+@keyframes mp-in { from { opacity: 0; scale: 0.97; } }
+@keyframes mp-left { from { opacity: 0; translate: -50px; } }
+@keyframes mp-right { from { opacity: 0; translate: 50px; } }
+@keyframes mp-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .mp[open], .mp-view > .member::before, .mp-view > .member > * { animation: none !important; } }

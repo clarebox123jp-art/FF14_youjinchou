@@ -1,9 +1,5 @@
 /* 會員像素走路小人（members.html 專用，由 members-walk.js 放進會員卡） */
-/* 名字和加入日期在右欄最上面，小人在右欄最下面來回走，中間是介紹 */
-.walk-row { display: contents; }
-.member .joined { margin: 2px 0 0; line-height: 1.45; }
-.walk-lane { order: 3; margin-top: auto; }
-.member .info > :is(.me-mark, .me-sr) { order: 2; }
+/* 只在個人頁出現：名字右邊的空白處來回走（位置在 members-page.css） */
 .walk-lane {
   --u: 2.5; /* 一個像素點放大幾倍，全員相同，身高比例才會對 */
   --cell: calc(64px * var(--u));

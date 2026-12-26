@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="members-edit.css" />
   <link rel="stylesheet" href="members-walk.css" />
   <link rel="stylesheet" href="members-look.css" />
+  <link rel="stylesheet" href="members-page.css" />
 </head>
 <body class="has-bg">
 
@@ -160,7 +161,7 @@
 
       <!-- ★ 一般會員：新增就複製一整個 <article class="member">，照片放 images/members/（4:5 webp）
            對白款式：say-talk 說話、say-shout 大喊、say-think 心裡話；沒有照片用 .noimg 佔位
-           多張照片用 .pics 包起來就會輪播
+           多張照片用 .pics 包起來，個人頁會輪播；alt 寫「（銘牌照）」的那張會放在列表
            幹部的對白、加入日期與特寫照在 members.js -->
       <div class="members-head">
         <p class="eyebrow">Friends</p>
@@ -587,5 +588,7 @@
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
   <script type="module" src="members-edit.js"></script>
+  <!-- ★ 會員圖鑑：列表點一下打開滿版個人頁（網址 members.html#member=ID 可以分享） -->
+  <script type="module" src="members-page.js"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
 /* 泡泡、按鈕和「留影待補」是淺色底，維持深色字 */
 .member.look-dark :is(.say, .noimg, .me-mark) { --ink: #2c2620; --muted: #6f6353; }
 
-/* 背景鋪在整張卡片後面，照片和技能有自己的底，所以只會在文字區看到 */
+/* 背景鋪滿整個個人頁，照片、泡泡和技能有自己的底 */
 .look-back { position: absolute; z-index: -1; inset: 0; display: flex; }
 .look-back > div { position: relative; flex: 1; overflow: hidden; }
 .look-back i { position: absolute; inset: 0; background: center / cover no-repeat; }
@@ -35,11 +35,13 @@
 .look-frame[data-frame="neon"] { box-shadow: inset 0 0 0 3px #38d6e8, inset 0 0 12px 3px rgba(224, 70, 200, 0.85); }
 .look-frame[data-frame="rainbow"] { padding: 5px; background: conic-gradient(#e8574c, #f3a53c, #f6d84c, #6dbb52, #4aa3e0, #9a6fd6, #e8574c); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
-/* 編輯視窗：預覽固定在上面，下面挑選（四招技能的預覽在技能欄） */
+/* 編輯視窗：縮小的個人頁固定在上面，下面挑選（四招技能的預覽在技能欄） */
 .me-card { position: sticky; z-index: 2; top: 0; margin: 0 -6px 10px; padding: 8px 6px; background: #faf4e8; }
-.me-card .member { width: 460px; margin: 0 auto; zoom: 0.62; transform: none; color: var(--ink); }
+.me-card .mp-view { --pw: 230px; width: 800px; margin: 0 auto; zoom: 0.38; border-radius: 16px; overflow: hidden; color: var(--ink); }
 .me-card .skills { display: none; }
-.me-skillcard.member { display: block; margin: 10px 0; border: 0; background: none; transform: none; }
+.me-card .member:not(.x)::after { content: none; }
+.me-card + .me-bs { justify-content: center; margin: 0 0 10px; }
+.me-skillcard.member { display: block; margin: 10px 0; border: 0; background: none; overflow: visible; }
 .me-skillcard .info { display: none; }
 .me-lookbox details { border: 2px solid #cfc3ae; border-radius: 10px; margin-bottom: 8px; background: #fffdf8; }
 .me-lookbox summary { padding: 10px 12px; font-weight: 700; cursor: pointer; }
@@ -48,7 +50,7 @@
 .me-look { display: flex; flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 0.85rem; line-height: 1.3; text-align: center; }
 .me-look > i, .me-look > img { position: relative; display: block; width: 100%; height: 56px; border-radius: 8px; object-fit: cover; background: var(--bg-2); }
 .me-look > i { box-shadow: inset 0 0 0 1px #cfc3ae; }
-@media (min-width: 700px) { .me-card .member { zoom: 0.8; } }
+@media (min-width: 700px) { .me-card .mp-view { zoom: 0.62; } }
 @media (max-width: 699px) {
   .me-looks { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; padding: 2px 6px 8px; }
   .me-look { font-size: 13px; }

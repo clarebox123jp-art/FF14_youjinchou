@@ -9,6 +9,7 @@ import { waitText } from "./calendar/member.js";
 import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
 import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
+import { fitStickers, previewPage } from "./members-page.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
 import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, paintStickers, placeSticker, readStickers, spanOf, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
@@ -110,10 +111,6 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   const text = d.intro || old.desc;
   if (!p && text) { p = h("p", { className: "me-intro" }); el.querySelector(".info").append(p); }
   if (p) { p.textContent = text; p.hidden = !text; }
-  if (p?.classList.contains("me-intro")) {   // 一般會員卡先收成兩行，點一下看全文
-    p.classList.remove("open"); p.onclick = () => p.classList.toggle("open");
-    p.title = "點一下看全文";
-  }
   applyJobs(el, fightJobs(jobsOf(name, d)));
   paintStickers(el, d.stickers);
   paintLook(el, d.look);
@@ -324,6 +321,7 @@ function lookField(name, list) {
   card.querySelectorAll(".me-mark, .admin-actions").forEach((x) => x.remove());
   card.querySelectorAll("[tabindex]").forEach((x) => x.removeAttribute("tabindex"));
   kept.set(card, kept.get(source));
+  const small = h("div", { className: "mp-view" }, card); fitStickers(small);
   const ups = [], group = (kind, title, none, items, sample) => {
     const now = h("b"), radio = (id, text) => h("label", { className: "me-shape me-look" }, h("input", { type: "radio", name: `meLook-${kind}`, value: id, checked: (look[kind] || "") === id, onchange: () => { look[kind] = id; up(); } }), sample(id), h("span", {}, text));
     const all = [radio("", none), ...items.map(([id, text]) => radio(id, text))], up = () => { now.textContent = items.find(([id]) => id === look[kind])?.[1] || none; };
@@ -334,14 +332,15 @@ function lookField(name, list) {
   return {
     get value() { return writeLook(look); },
     preview: (d) => applyCard({ el: card, name }, d),
-    el: h("div", { className: "me-f" }, h("span", {}, "卡片外框、底色、背景"), h("div", { className: "me-lookbox" },
-      h("div", { className: "me-card", ariaHidden: "true", inert: true }, card),
+    el: h("div", { className: "me-f" }, h("span", {}, "個人頁的外框、底色、背景"), h("div", { className: "me-lookbox" },
+      h("div", { className: "me-card", ariaHidden: "true", inert: true }, small),
+      h("div", { className: "me-bs" }, btn("看大頁預覽", () => previewPage(card, small))),
       h("div", {},
         group("frame", "外框", "原本的細框", FRAMES, (id) => { const e = swatch(); if (id) { const f = h("i", { className: "look-frame" }); f.dataset.frame = id; e.append(f); } return e; }),
         group("color", "底色", "原本的底色", COLORS, (id) => swatch(COLORS.find(([x]) => x === id)?.[2])),
         group("bg", "背景", "沒有背景", BACKS, (id) => id ? h("img", { loading: "lazy", src: backUrl(id), alt: "" }) : swatch()),
         btn("外框、底色、背景都還原", () => ups.forEach((f) => f())),
-        h("small", {}, "只會改照片下面的文字區和卡片邊框，不會蓋到照片。深色底會自動換成淺色字。"))))
+        h("small", {}, "用在點開後的個人頁，不會蓋到照片。深色底會自動換成淺色字。"))))
   };
 }
 
@@ -358,7 +357,7 @@ function skillField(now) {
     get value() { return read(); },
     preview: () => paintSkills(show, read()),
     check() { const r = rows.find((x) => !clean(x.name.value) && clean(x.effect.value)); if (r) { r.name.focus(); throw fail(`「${r.title}」寫了效果但沒有名稱，取個名字再儲存。`); } },
-    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自創技能的名稱和效果，顯示在卡片最下面，所有訪客都看得到。沒填的招式不會顯示。"), rows.map((r) => r.el), show)
+    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自創技能的名稱和效果，顯示在個人頁，所有訪客都看得到。沒填的招式不會顯示。"), rows.map((r) => r.el), show)
   };
 }
 
@@ -483,7 +482,7 @@ async function editor(db, name) {
       skills && skills.check();
       await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, stickers: stickers ? stickers.value : cur?.stickers, look: look ? look.value : cur?.look, skills: skills ? skills.value : cur?.skills, locked: !!cur?.locked }); done();
     }); } },
-      o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
+      o.hasCard ? counted("一句話", line, LINE, "顯示在列表，和個人頁照片下的對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
       shape && shape.el, stickers && stickers.el, look && look.el,
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       skills && skills.el,
@@ -519,7 +518,7 @@ async function adminPart(db, name, cur, save, done) {
 
 function toast(text) {
   const t = h("div", { className: "me-toast", role: "status" }, text);
-  document.body.append(t); setTimeout(() => t.remove(), 4000);
+  ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(t); setTimeout(() => t.remove(), 4000);
 }
 
 /* ---------- 啟動 ---------- */

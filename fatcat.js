@@ -3,6 +3,7 @@
    - 圖在 images/fatcat/<代號>.webp（動畫）與 <代號>-still.webp（系統設定「減少動態」時用的靜態圖）
    - 不擋操作：點擊會穿過貓小胖；點到牠、底下又沒有按鈕或連結時，牠會跳一下並說話
    - 螢幕較窄（左邊沒有空白）時，捲到頁面中段牠會縮下去只露出頭，回到頂端或底端再站起來，不擋內文
+   - 管理模式的視窗（或登入鈕）在左下角時，牠坐到視窗上面；上面放不下就站到視窗右邊
    - 換圖後把 VER 加 1；大小改 CSS 的 --k（圖的像素 × --k ＝ 畫面上的大小）
    ============================================================ */
 (() => {
@@ -31,7 +32,7 @@
   css.textContent = `
 .fatcat{--k:.56;position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));z-index:14;
   width:calc(${w}px*var(--k));height:calc(${h}px*var(--k));pointer-events:none;user-select:none;-webkit-user-select:none;
-  opacity:0;transform:translateY(30%);transition:opacity .5s,transform .5s}
+  opacity:0;transform:translateY(30%);transition:opacity .5s,transform .5s,left .3s,bottom .3s}
 .fatcat.in{opacity:1;transform:none}
 .fatcat.in.peek:not(.talk){transform:translateY(58%)}
 .fatcat img{display:block;width:100%;height:100%;max-width:none;transform-origin:50% 100%}
@@ -43,7 +44,6 @@
 @keyframes fatcat-hop{0%{transform:scale(1.08,.88)}35%{transform:translateY(-22%) scale(.95,1.06)}70%{transform:scale(1.07,.92)}100%{transform:none}}
 @media(max-width:820px),(max-height:520px){.fatcat{--k:.36;left:max(4px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom))}}
 @media(max-width:820px){html:not(.locked) body:has(#gate) .fatcat{--k:.2;left:0}}  /* 手機抽獎中：縮小，避開下方按鈕 */
-body:has(.admin-fab) .fatcat{bottom:70px}
 /* 答題中、作畫中、打字中把畫面讓出來 */
 body:has(header.on) .fatcat,body:has(#room:not([hidden])) .fatcat{display:none}
 @media(max-width:820px){body:has(input:focus,textarea:focus) .fatcat{display:none}}
@@ -76,15 +76,47 @@ body:has(header.on) .fatcat,body:has(#room:not([hidden])) .fatcat{display:none}
     timer = setTimeout(() => box.classList.remove("talk", "hop"), 2600);
   });
 
+  // 管理模式的視窗佔了左下角：量它的實際大小再讓位，展開、收合、開群組時都會重算
+  let panel = null;
+  const place = () => {
+    box.style.left = box.style.bottom = "";
+    if (!panel) return;
+    const r = panel.getBoundingClientRect(), nav = document.querySelector(".nav");
+    const top = Math.max(0, nav ? nav.getBoundingClientRect().bottom : 0);
+    if (r.top - top >= box.offsetHeight + 4) {              // 坐在視窗上
+      box.style.left = r.left + "px";
+      box.style.bottom = innerHeight - r.top - 2 + "px";
+      return;
+    }
+    box.style.left = r.right + 6 + "px";                    // 站在視窗右邊；碰到右下角音樂鈕就再往上
+    const right = r.right + 6 + box.offsetWidth;
+    const audio = [...document.querySelectorAll(".audio-btn,.vol-wrap")].map((e) => e.getBoundingClientRect())
+      .filter((a) => a.width && a.left < right);
+    if (audio.length) box.style.bottom = innerHeight - Math.min(...audio.map((a) => a.top)) + 6 + "px";
+  };
+  const size = new ResizeObserver(place);
+  const findPanel = () => {
+    const now = document.querySelector("#adminBar,#adminFab");
+    if (now === panel) return;
+    size.disconnect();
+    panel = now;
+    if (panel) size.observe(panel);
+    place();
+    peek();
+  };
+  addEventListener("resize", place);
+
   // 左邊空白不夠放牠時，閱讀途中縮下去
   const peek = () => {
     const max = document.documentElement.scrollHeight - innerHeight;
-    box.classList.toggle("peek", innerWidth < 1480 && scrollY > 80 && scrollY < max - 60);
+    box.classList.toggle("peek", !panel && innerWidth < 1480 && scrollY > 80 && scrollY < max - 60);
   };
   addEventListener("scroll", peek, { passive: true });
   addEventListener("resize", peek);
 
   // 等頁面本身載完再放貓小胖，不拖慢開頁
-  const start = () => { document.body.append(box); peek(); load(); };
+  const start = () => { document.body.append(box); findPanel(); peek(); load();
+    new MutationObserver(findPanel).observe(document.body, { childList: true });
+  };
   if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
 })();

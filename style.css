@@ -2652,7 +2652,7 @@ img { -webkit-user-drag: none; user-select: none; }
 /* ============================================================
    ★ 2026-12-26 管理選單簡化：群組收合＋「點字換圖」開關
    ============================================================ */
-.admin-bar { width: 216px; }
+.admin-bar { width: 216px; flex-wrap: nowrap; }   /* 不換行：視窗矮時才會往下捲，不會折到看不見的第二欄 */
 .admin-bar > * { flex-shrink: 0; }
 .admin-bar .admin-btn { padding: 9px 12px; line-height: 1.4; }
 .admin-bar.folded { width: max-content; }

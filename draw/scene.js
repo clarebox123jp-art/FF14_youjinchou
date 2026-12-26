@@ -9,7 +9,7 @@ const root = new URL("../", import.meta.url), pic = (u) => { const i = new Image
 let heroes = null;
 const loadHeroes = () => heroes ||= fetch(new URL("members-walk.js", root)).then((r) => r.ok ? r.text() : "").then((t) => Object.fromEntries([...t.matchAll(/"([^"]+)":\s*\["([\w-]+)",\s*(\d+),\s*(\d+)\]/g)].map((m) => [m[1], { file: `images/walk/${m[2]}.webp`, rows: +m[3], side: +m[4] }]))).catch(() => ({}));
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7);
-export async function lookOf(name) { return (await loadHeroes())[name] || { file: `draw/art/moogle-${hash(name) % 5 + 1}.webp`, rows: 54, side: 18 }; }
+export async function lookOf(name) { return (await loadHeroes())[name] || { file: `draw/art/moogle-${hash(name) % 5 + 1}.webp`, rows: 54, side: 18, sit: 46 }; }
 
 export class Scene {
   constructor(cv, layer) {
@@ -39,7 +39,7 @@ export class Scene {
     for (const m of this.men.values()) {
       const L = this.L;
       if (m.stage) [m.tx, m.ty, m.end] = [...L.stand, 1];
-      else if (this.sit) { const [x, y] = this.seat(m.seat); m.tx = x; m.ty = y + Math.max(0, Math.min(23, (m.look?.rows || 42) - 30)); m.end = x < L.w / 2 ? 1 : -1; }
+      else if (this.sit) { const [x, y] = this.seat(m.seat); m.tx = x; m.ty = y + Math.max(0, Math.min(23, (m.look?.sit || m.look?.rows || 42) - 30)); m.end = x < L.w / 2 ? 1 : -1; }
       else { const p = m.pos || { x: (m.seat % 6 + .5) / 6, y: .25 + (m.seat % 3) * .25 }; [m.tx, m.ty] = this.spot(p.x, p.y); m.end = 0; }
       if (m.x === null || this.still.matches) { m.x = m.tx; m.y = m.ty; if (m.end) m.face = m.end; }
       m.tag.textContent = m.label ?? m.name; m.el.className = "dg-man " + (m.cls || "") + (m.on ? "" : " off");

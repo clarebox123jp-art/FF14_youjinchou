@@ -2,6 +2,8 @@
 import { BANKS } from "./words.js";
 export const SECS = [20, 120], TOTAL = [3, 40], SEATS = 12, PICK = 15, SHOW = 9;
 export const DEFAULTS = { title: "", secs: 80, total: 10, max: SEATS, hint: true, banks: ["mob", "mount", "emote", "food"] };
+/* 「作畫參考」關閉時，題庫清單裡多一個 noref 記號（資料庫規則只收固定欄位，題庫清單可以放短字串） */
+export const NOREF = "noref", hasRef = (set) => !(set?.banks || []).includes(NOREF), bankNames = (set) => (set?.banks || []).filter((b) => b !== NOREF).map(bankName).join("、");
 export const bankName = (id) => id === "own" ? "自訂題庫" : BANKS.find((b) => b.id === id)?.name || "";
 
 /* 比對答案前先統一寫法：全形半形、大小寫、標點、常見異體字 */

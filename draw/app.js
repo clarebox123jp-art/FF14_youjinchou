@@ -1,6 +1,7 @@
 /* 你畫我猜的畫面與流程。規則計算在 game.js、畫板在 board.js、小人場景在 scene.js、連線在 net.js、題庫在 words.js。 */
 import { openNet, DEMO, TS, denied } from "./net.js";
 import { BANKS } from "./words.js";
+import { REF } from "./ref.js";
 import * as G from "./game.js";
 import { Board, pen } from "./board.js";
 import { Scene, LAY } from "./scene.js";
@@ -12,6 +13,8 @@ const btn = (t, f, c = "") => h("button", { type: "button", className: "cal-b " 
 const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 3200); };
 const fail = (t) => Object.assign(new Error(t), { show: t });
 const work = async (b, msg, f) => { b.disabled = true; msg.textContent = ""; try { await f(); } catch (e) { if (!e.show) console.error(e); msg.textContent = e.show || "沒有成功，請檢查網路後再試一次。"; } finally { b.disabled = false; } };
+const refImg = h("img", { alt: "作畫參考圖", decoding: "async" }), refBox = h("figure", { className: "dg-ref" }, refImg, h("figcaption", {}));
+refImg.onerror = () => { refImg.hidden = true; };
 const field = (label, el, hint) => h("label", { className: "cal-f" }, h("span", {}, label), el, hint && h("small", {}, hint));
 const dlg = $("dlg");
 function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); dlg.classList.remove("dg-set"); if (!dlg.open) dlg.showModal(); }
@@ -73,7 +76,7 @@ function settings(cur, own = "") {
   const range = (min, max, step, v, unit) => { const o = h("output", {}, `${v} ${unit}`), i = h("input", { type: "range", min, max, step, value: v, oninput: () => { o.textContent = `${i.value} ${unit}`; note(); } }); return { i, el: h("span", { className: "dg-range" }, i, o) }; };
   const about = h("small", {}), note = () => { const m = total.i.value * (+secs.i.value + 14) / 60; about.textContent = `全部畫滿時間大約 ${Math.round(m)} 分鐘；大家都猜中就提早換下一題。`; };
   const secs = range(...G.SECS, 5, s.secs, "秒"), total = range(...G.TOTAL, 1, s.total, "題"), max = range(2, G.SEATS, 1, s.max, "人"); note();
-  const hint = h("input", { type: "checkbox", checked: s.hint }), text = h("textarea", { rows: 3, maxLength: 2500, value: own, placeholder: "例：會長的翅膀、公會溫泉、九宮幻卡" }), ownBox = field("自訂題目", text, "用空白、逗號或換行分開，每題最多 20 字。");
+  const hint = h("input", { type: "checkbox", checked: s.hint }), refOn = h("input", { type: "checkbox", checked: G.hasRef(s) }), text = h("textarea", { rows: 3, maxLength: 2500, value: own, placeholder: "例：會長的翅膀、公會溫泉、九宮幻卡" }), ownBox = field("自訂題目", text, "用空白、逗號或換行分開，每題最多 20 字。");
   const picks = [...BANKS.map((x) => [x.id, x.name, `${x.words.length} 題`, x.note]), ["own", "自訂題庫", "自己打", "只有房主和輪到的畫家看得到"]].map(([id, n, c, d]) => { const i = h("input", { type: "checkbox", value: id, checked: s.banks.includes(id), onchange: () => { ownBox.hidden = !picks.at(-1).i.checked; } }); return { i, el: h("label", { title: d }, i, h("b", {}, n), h("small", {}, c)) }; });
   ownBox.hidden = !s.banks.includes("own");
   openDlg(cur ? "房間設定" : "開房間", h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
@@ -82,14 +85,15 @@ function settings(cur, own = "") {
     if (banks.includes("own") && !G.ownWords(text.value).length) throw fail("選了自訂題庫，請至少填一題。");
     if (G.pickWords(v, text.value, [], 3).length < 3) throw fail("題目至少要有三題，請多填幾題或加選其他題庫。");
     if (cur && G.order(R?.players).length > v.max) throw fail("人數上限不能比房裡的人少。");
+    if (!refOn.checked) banks.push(G.NOREF);
     store("yjcDrawSet", JSON.stringify({ ...v, own: text.value })); const o = banks.includes("own") ? text.value : null;
     if (cur) await net.update({ [`rooms/${R.id}/set`]: v, [`rooms/${R.id}/own`]: o }); else await create(v, o);
     dlg.close();
-  }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el)), about, field("人數上限", max.el),
-    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), ownBox, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), msg, h("div", { className: "cal-bs" }, b)));
+  }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el), field("人數上限", max.el)), about,
+    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), ownBox, h("div", { className: "dg-chks" }, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), h("label", { className: "dg-chk" }, refOn, "作畫參考：畫家的左邊會出現參考圖（只有遊戲內容的題目有）")), h("small", {}, "參考圖取自 ", h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "FF14 灰機 wiki"), "（CC BY-NC-SA 3.0），© SQUARE ENIX。"), msg, h("div", { className: "cal-bs" }, b)));
   dlg.classList.add("dg-set");
 }
-const lobbyRow = (r) => { const p = G.order(r.players).filter((x) => x.on); return { title: r.set.title, host: r.players[r.host]?.name || "", n: p.length, max: r.set.max, ph: r.state.ph, q: r.state.n || 0, total: r.set.total, secs: r.set.secs, banks: r.set.banks.map(G.bankName).join("、").slice(0, 120), at: TS }; };
+const lobbyRow = (r) => { const p = G.order(r.players).filter((x) => x.on); return { title: r.set.title, host: r.players[r.host]?.name || "", n: p.length, max: r.set.max, ph: r.state.ph, q: r.state.n || 0, total: r.set.total, secs: r.set.secs, banks: `${G.bankNames(r.set)}。作畫參考：${G.hasRef(r.set) ? "開" : "關"}`.slice(0, 120), at: TS }; };
 async function create(set, own) {
   const id = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join(""), me = { name: user.name, at: net.now(), on: true };
   const r = { host: user.uid, set, players: { [user.uid]: me }, state: { ph: "wait", n: 0 } }; if (own) r.own = own;
@@ -289,19 +293,28 @@ function maskEl() {
   const cs = know && w ? [...w] : [...t.info.mask].map((c, i) => t.hint?.["i" + i] || c), n = [...t.info.mask].filter((c) => c === "○").length;
   return [h("small", {}, G.bankName(t.info.cat)), h("span", { className: "dg-cs", data: { "aria-label": know && w ? w : `${n} 個字` } }, cs.map((c) => h("i", { className: c === "○" ? "un" : "" }, c === "○" ? "" : c))), !know && h("small", {}, `${n} 個字`)];
 }
+/* 作畫參考圖：作畫時只放在畫家自己的畫具上方，公布答案後大家都看得到。別人的瀏覽器在公布前不會載入，也不知道檔名。 */
+function refer() {
+  const s = R.state, on = G.hasRef(R.set), mine = s.ph === "draw" && isBy(), x = on && (mine || s.ph === "show") ? R.words[s.n] : null, f = x && REF[x.c]?.[x.w];
+  $("refNote").textContent = `作畫參考：${on ? "開" : "關"}`;
+  if (!x || (!f && !mine)) return refBox.remove();
+  const src = f ? new URL(`ref/${f}.webp`, import.meta.url).href : ""; if (f && refImg.src !== src) { refImg.hidden = false; refImg.src = src; }
+  if (!f) refImg.hidden = true; refBox.classList.toggle("none", !f); refBox.lastChild.replaceChildren(...(f ? [h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "圖：FF14 灰機 wiki")] : ["這題沒有參考圖"]));
+  const to = mine ? $("tools") : $("tip"); if (refBox.parentNode !== to) to.prepend(refBox);
+}
 function draw() {
   if (!R) return; const s = R.state, r = R; men(); clock();
   $("rTitle").textContent = r.set.title; $("rTurn").textContent = s.n ? `第 ${s.n}／${s.total || r.set.total} 題` : ""; $("rMask").replaceChildren(...maskEl().filter(Boolean));
   const me = drawing() || (s.ph === "draw" && isBy()); $("tools").hidden = !me; $("guess").hidden = me; $("over").style.pointerEvents = me ? "auto" : "none";
   $("gIn").placeholder = s.ph !== "draw" ? "和大家聊天" : iGot() ? "猜中了，這裡的話只有猜中的人和畫家看得到" : "輸入你的答案"; $("paper").classList.toggle("mine", me);
-  sheet(); answer(); rank(); works(); $("room").dataset.ph = me ? "mine" : s.ph;
+  sheet(); answer(); rank(); works(); refer(); $("room").dataset.ph = me ? "mine" : s.ph;
 }
 /* 畫板上的說明紙：等人、選題、結算 */
 let sheetKey = "";
 function sheet() {
   const s = R.state, r = R, on = G.order(r.players).filter((p) => p.on), key = JSON.stringify([s.ph, s.n, on.length, r.host, r.set, r.opts, r.chosen, s.ph === "end" && [r.turns, Object.keys(r.words).length]]); if (key === sheetKey) return; sheetKey = key;
   const box = $("sheet"), put = (...k) => { box.hidden = false; box.replaceChildren(...k.filter(Boolean)); }, by = r.players[s.by]?.name || "";
-  if (s.ph === "wait") return put(h("h2", {}, r.set.title), h("p", {}, `每題 ${r.set.secs} 秒，共 ${r.set.total} 題`), h("p", { className: "dg-sm" }, "題庫：" + r.set.banks.map(G.bankName).join("、")), h("p", {}, on.length < 2 ? "再等一個人就能開始。按「邀請」把連結傳給大家。" : `${on.length} 個人到了。`),
+  if (s.ph === "wait") return put(h("h2", {}, r.set.title), h("p", {}, `每題 ${r.set.secs} 秒，共 ${r.set.total} 題`), h("p", { className: "dg-sm" }, `題庫：${G.bankNames(r.set)}。作畫參考：${G.hasRef(r.set) ? "開" : "關"}`), h("p", {}, on.length < 2 ? "再等一個人就能開始。按「邀請」把連結傳給大家。" : `${on.length} 個人到了。`),
     isHost() ? h("div", { className: "cal-bs" }, btn("開始上課", start, "main"), btn("改設定", async () => settings(r.set, await net.get(`rooms/${r.id}/own`).catch(() => "") || ""))) : h("p", { className: "dg-sm" }, `等${r.players[r.host]?.name || "房主"}按開始。`), h("p", { className: "dg-sm" }, "點地板或用方向鍵可以走動。"));
   if (s.ph === "pick") return isBy() ? put(h("h2", {}, "選一個來畫"), h("div", { className: "dg-opts" }, (r.opts || []).map((x) => h("button", { type: "button", disabled: r.chosen, onclick: () => choose(x) }, x.w, h("small", {}, G.bankName(x.c)))))) : put(h("h2", {}, `${by}正在選題目`), h("p", {}, "準備好你的靈感。"));
   if (s.ph === "end") {

@@ -27,6 +27,7 @@
 .cal-near mark { margin-left: .4em; padding: 0 .4em; border-radius: .25rem; background: var(--shu); color: #fff8ec; font-size: .78rem; }
 .cal-near-id { flex: none; display: grid; justify-items: end; gap: .15rem; max-width: 45%; font-size: .88rem; } .cal-id { overflow-wrap: anywhere; margin-right: .5rem; } .cal-near-id .cal-id { margin: 0; text-align: right; }
 .cal-cp { padding: .1rem .6rem; border: 1px solid rgba(44,38,32,.35); border-radius: .35rem; background: #fffaf0; color: var(--ink); font-size: .85rem !important; white-space: nowrap; } .cal-cp:hover { border-color: var(--ink); }
+.cal-sug { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; } .cal-sug:empty { display: none; } .cal-sug .cal-cp { padding: .3rem .7rem; font-size: 1rem !important; }
 .cal-nth { display: flex; align-items: center; gap: .5rem; } .cal-nth input { flex: 0 1 5rem; } .cal-nth span { white-space: nowrap; }
 .cal-tools { margin-top: 1.2rem; }
 

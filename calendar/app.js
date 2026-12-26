@@ -91,7 +91,7 @@ function chip(o, day, compact) {
 function row(o) {
   const c = catOf(o.ev), go = rsOf(o.ev.id, o.s).filter((r) => r.s === "yes").length;
   return h("button", { type: "button", className: "cal-row", style: `--c:${c.c}`, onclick: () => showDetail(o.ev.id, o.s) },
-    h("i", {}, c.s), h("b", {}, o.ev.title), h("span", {}, [timeText(o.ev), o.ev.place, S.user && go ? `${go} 人參加` : "", o.ev.by && "登記者 " + o.ev.by].filter(Boolean).join("　")));
+    h("i", {}, c.s), h("b", {}, o.ev.title), h("span", {}, [timeText(o.ev), o.ev.place, S.user && go ? `${go} 人參加` : "", o.ev.host && "主辦 " + o.ev.host].filter(Boolean).join("　")));
 }
 function monthView(a, b) {
   const [, m] = parts(S.day), t = today(), all = between(a, b), LANES = innerWidth < 700 ? 2 : 3;
@@ -182,7 +182,7 @@ function nextUp() {
       h("b", {}, "近期活動"), l.length > 0 && h("em", {}, String(l.length)), h("span", {}, o ? `下一場：${o.ev.title}，${until(o)}` : "目前沒有即將開始的活動"), h("i", {}, S.nearOpen ? "收合" : "展開")),
     ...!S.nearOpen ? [] : [h("ul", { id: "nearList" }, l.slice(0, top).map((x) => h("li", { style: `--c:${catOf(x.ev).c}` },
       h("button", { type: "button", className: "cal-near-e", onclick: () => open(x) }, h("i", {}, catOf(x.ev).s), h("b", {}, x.ev.title, x.fresh && h("mark", {}, "新")), h("span", {}, `${nice(x.s)} ${timeText(x.ev)}　${x.s < t ? "進行中" : until(x)}`)),
-      x.ev.by && h("span", { className: "cal-near-id" }, h("span", { className: "cal-id" }, x.ev.by), copyId(x.ev.by)))),
+      x.ev.host && h("span", { className: "cal-near-id" }, h("span", { className: "cal-id" }, x.ev.host), copyId(x.ev.host)))),
       !l.length && h("li", { className: "cal-near-0" }, `未來 ${NEAR} 天還沒有活動。`), l.length > top && h("li", { className: "cal-near-0" }, `還有 ${l.length - top} 個，請看下面的月曆。`))]);
 }
 
@@ -256,7 +256,11 @@ function announce(ev, d) {
   return [`📜 **【${catOf(ev).n}】${ev.title}**`, `🕗 ${t}`, ev.place && `📍 ${ev.place}`, ev.host && `🏮 主辦：${ev.host}`, ev.cap && `👥 名額 ${ev.cap} 人`, ev.note && `\n${ev.note}`, `\n報名：<${link(ev, d)}>`].filter(Boolean).join("\n");
 }
 const link = (ev, d) => `${location.origin}${location.pathname}?e=${ev.id}&d=${d}`;
-const copyId = (id) => h("button", { type: "button", className: "cal-cp", "aria-label": `複製登記者 ID ${id}`, onclick: () => copy(id, `已複製「${id}」，貼到遊戲或 Discord 就能聯絡。`) }, "複製 ID");
+/* 會員完整 ID：直接讀全會員列表的名冊（members-roster.js），只維護那一份 */
+let roster = null;
+const loadRoster = () => (roster ||= fetch("members-roster.js").then((r) => r.ok ? r.text() : "").then((t) => [...t.matchAll(/\{ name: "([^"]+)"/g)].map((m) => m[1])).catch(() => { roster = null; return []; }));
+/* 複製的一律是主辦人 ID（不一定是登記的人）；沒填主辦人就不顯示按鈕 */
+const copyId = (id) => h("button", { type: "button", className: "cal-cp", "aria-label": `複製主辦人 ID ${id}`, onclick: () => copy(id, `已複製「${id}」，貼到遊戲或 Discord 就能聯絡。`) }, "複製 ID");
 async function copy(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (_) { openDlg("請手動複製", h("textarea", { className: "cal-copy", value: t, rows: 9, readOnly: true })); } }
 
 const RR = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
@@ -295,7 +299,7 @@ function showDetail(id, d) {
   const c = catOf(ev), rs = rsOf(id, d), me = S.user && rs.find((r) => r.uid === S.user.uid), msg = h("p", { className: "cal-msg", role: "alert" }), yes = rs.filter((r) => r.s === "yes"), end = add(d, diff(ev.start, ev.end));
   const raid = ev.cat === "raid" || ev.cat === "map", full = ev.cap && yes.length >= ev.cap && me?.s !== "yes";
   const answer = (s, job) => async (e) => { if (!S.user) return join(() => showDetail(id, d)); await work(e.currentTarget, msg, () => store.rsvp(id, d, s, job ?? me?.job ?? "")); };
-  const info = [["時間", `${nice(d)}${end !== d ? " 到 " + nice(end) : ""}　${timeText(ev)}`], ["重複", ev.repeat !== "none" && repText(ev) + (ev.until ? `，到 ${nice(ev.until)}` : "")], ["地點", ev.place], ["主辦", ev.host], ["名額", ev.cap && `${ev.cap} 人`], ["登記者", ev.by && [h("span", { className: "cal-id" }, ev.by), copyId(ev.by)]]].filter((x) => x[1]);
+  const info = [["時間", `${nice(d)}${end !== d ? " 到 " + nice(end) : ""}　${timeText(ev)}`], ["重複", ev.repeat !== "none" && repText(ev) + (ev.until ? `，到 ${nice(ev.until)}` : "")], ["地點", ev.place], ["主辦人", ev.host && [h("span", { className: "cal-id" }, ev.host), copyId(ev.host)]], ["名額", ev.cap && `${ev.cap} 人`], ["登記者", ev.by]].filter((x) => x[1]);
   openDlg(ev.title,
     h("p", { className: "cal-tag", style: `--c:${c.c}` }, h("i", {}, c.s), c.n),
     h("dl", {}, info.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
@@ -323,6 +327,13 @@ function edit(ev, day, from) {
   const all = I({ type: "checkbox", checked: !!b.allDay }), t1 = I({ type: "time", value: b.time || "21:00" }), t2 = I({ type: "time", value: b.endTime || "" });
   const place = I({ type: "text", value: b.place || "", maxLength: 60, placeholder: "例：公會房溫泉區" }), host = I({ type: "text", value: b.host ?? S.user.name, maxLength: 30 }), cap = I({ type: "number", value: b.cap || "", min: 1, max: 200, inputMode: "numeric", placeholder: "不限" });
   const rep = sel(REPEAT, b.repeat === "biweekly" ? "weekly" : b.repeat || "none"), nth = I({ type: "number", value: every(b), min: 1, max: 99, inputMode: "numeric" }), unit = h("span", {}), till = I({ type: "date", value: b.until || "", max: "2099-12-31" }), note = h("textarea", { rows: 4, maxLength: 1000, value: b.note || "" });
+  /* 主辦人只打一部分時，列出名冊裡的完整 ID 讓人點選 */
+  const pick = h("div", { className: "cal-sug" }), hint = async () => {
+    const all = await loadRoster(), q = host.value.trim().toLowerCase();
+    const l = !q || all.includes(host.value.trim()) ? [] : all.filter((n) => n.toLowerCase().includes(q)).slice(0, 5);
+    pick.replaceChildren(...l.map((n) => h("button", { type: "button", className: "cal-cp", "aria-label": `主辦人填入 ${n}`, onclick: () => { host.value = n; hint(); host.focus(); } }, n)));
+  };
+  host.oninput = hint; hint();
   const msg = h("p", { className: "cal-msg", role: "alert" }), tf = h("div", { className: "cal-2" }, field("開始時間", t1), field("結束時間", t2, "可不填")), nf = h("label", { className: "cal-f" }, h("span", {}, "多久一次"), h("div", { className: "cal-nth" }, "每", nth, unit)), uf = field("重複到哪一天", till, "不填就一直重複");
   const cats = h("div", { className: "cal-pick", role: "group", "aria-label": "活動類型" }, Object.entries(CATS).map(([k, c]) => h("button", { type: "button", style: `--c:${c.c}`, "aria-pressed": k === cat, onclick: (e) => { cat = k; cats.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === e.currentTarget)); if (k === "birth" && !ev) { all.checked = true; rep.value = "yearly"; vis(); } } }, h("i", {}, c.s), c.n)));
   const vis = () => { tf.hidden = all.checked; uf.hidden = nf.hidden = rep.value === "none"; unit.textContent = rep.value === "monthly" ? "個月" : UNIT[rep.value] || ""; };
@@ -346,7 +357,7 @@ function edit(ev, day, from) {
       closeDlg(); await goto(start.value); stampOn(start.value, id); toast(ev ? "已更新。" : "已寫上行事曆。");
     });
   } }, cats, field("活動名稱", title), h("div", { className: "cal-2" }, field("開始日期", start), field("結束日期", end)), h("label", { className: "cal-ck" }, all, "整天"), tf, h("div", { className: "cal-2" }, field("重複", rep), nf), uf, field("地點", place),
-    h("div", { className: "cal-2" }, field("主辦人", host), field("名額", cap)), field("說明", note, ev && ev.repeat !== "none" ? "變更會套用到整個系列。" : ""), msg, h("div", { className: "cal-bs" }, save));
+    h("div", { className: "cal-2" }, h("div", {}, field("主辦人 ID", host, "請填完整遊戲 ID，打幾個字可從名冊點選"), pick), field("名額", cap)), field("說明", note, ev && ev.repeat !== "none" ? "變更會套用到整個系列。" : ""), msg, h("div", { className: "cal-bs" }, save));
   openDlg(ev ? "編輯活動" : "新增活動", form);
   if (innerWidth > 700) title.focus();
 }

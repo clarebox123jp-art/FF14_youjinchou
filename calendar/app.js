@@ -180,10 +180,10 @@ function nextUp() {
   box.replaceChildren(
     h("button", { type: "button", className: "cal-near-h", "aria-expanded": S.nearOpen, "aria-controls": "nearList", onclick: () => { S.nearOpen = !S.nearOpen; localStorage.setItem("yjcCalNearOpen", S.nearOpen ? "1" : "0"); nextUp(); $("near").firstChild.focus(); } },
       h("b", {}, "近期活動"), l.length > 0 && h("em", {}, String(l.length)), h("span", {}, o ? `下一場：${o.ev.title}，${until(o)}` : "目前沒有即將開始的活動"), h("i", {}, S.nearOpen ? "收合" : "展開")),
-    S.nearOpen && h("ul", { id: "nearList" }, l.slice(0, top).map((x) => h("li", { style: `--c:${catOf(x.ev).c}` },
+    ...!S.nearOpen ? [] : [h("ul", { id: "nearList" }, l.slice(0, top).map((x) => h("li", { style: `--c:${catOf(x.ev).c}` },
       h("button", { type: "button", className: "cal-near-e", onclick: () => open(x) }, h("i", {}, catOf(x.ev).s), h("b", {}, x.ev.title, x.fresh && h("mark", {}, "新")), h("span", {}, `${nice(x.s)} ${timeText(x.ev)}　${x.s < t ? "進行中" : until(x)}`)),
       x.ev.by && h("span", { className: "cal-near-id" }, h("span", { className: "cal-id" }, x.ev.by), copyId(x.ev.by)))),
-      !l.length && h("li", { className: "cal-near-0" }, `未來 ${NEAR} 天還沒有活動。`), l.length > top && h("li", { className: "cal-near-0" }, `還有 ${l.length - top} 個，請看下面的月曆。`)));
+      !l.length && h("li", { className: "cal-near-0" }, `未來 ${NEAR} 天還沒有活動。`), l.length > top && h("li", { className: "cal-near-0" }, `還有 ${l.length - top} 個，請看下面的月曆。`))]);
 }
 
 /* ---------- 換月：捲軸捲起、換畫、再展開 ---------- */

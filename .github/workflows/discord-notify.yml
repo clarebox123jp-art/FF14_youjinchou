@@ -1,0 +1,39 @@
+# 活動開始前 12 小時到對應的 Discord 討論區通知（落在 21:00–08:00 的改在前一晚 21:00）。設定在 discord/notify-config.json。
+# Secret：DISCORD_NOTIFY_WEBHOOKS（每行一個 webhook 網址）和 DISCORD_CALENDAR_WEBHOOK。網址等同密碼，不要寫進檔案。
+name: 活動前 12 小時通知
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: discord-notify
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DISCORD_CALENDAR_WEBHOOK: ${{ secrets.DISCORD_CALENDAR_WEBHOOK }}
+      DISCORD_NOTIFY_WEBHOOKS: ${{ secrets.DISCORD_NOTIFY_WEBHOOKS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cat > "$RUNNER_TEMP/save.sh" <<'S'
+          git add discord/notify-sent.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "$1"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 3; done
+          exit 1
+          S
+      - run: node discord/notify.mjs plan
+      - name: 先登記要發的場次（登記失敗就不發，避免重複提醒）
+        run: bash "$RUNNER_TEMP/save.sh" "登記活動通知"
+      - run: node discord/notify.mjs send
+      - name: 儲存發送結果
+        if: always()
+        run: bash "$RUNNER_TEMP/save.sh" "記錄活動通知結果"

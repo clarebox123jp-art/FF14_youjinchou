@@ -1,0 +1,16 @@
+{
+  "hours": 12,
+  "quietFrom": 21,
+  "quietTo": 8,
+  "holdFrom": 23,
+  "lateLimitHours": 2,
+  "skipCats": ["map"],
+  "maxPingsPerDay": 3,
+  "pingUids": ["cwDQivd73zZ9AJcoOFTVmVDNisQ2"],
+  "defaultChannel": "1586235462480171078",
+  "routes": [
+    { "event": "xX94i4H8q0jKqdCkE6sG", "name": "漸進式高難本團", "channel": "1451795221707886726", "thread": "1465339340875104309" },
+    { "event": "AfTl6D242iVrkwuZqDf4", "name": "7.0翅膀團", "channel": "1451795221707886726", "thread": "1526278616223318189" },
+    { "event": "O5FDFRScDTx6w7yapBqa", "name": "朱諾2+M8", "channel": "1538884358503399514" }
+  ]
+}

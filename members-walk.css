@@ -1,0 +1,39 @@
+/* 會員像素走路小人（members.html 專用，由 members-walk.js 放進卡片） */
+.walk-lane {
+  --u: 2; /* 一個像素點放大幾倍 */
+  --cell: calc(64px * var(--u));
+  position: relative; height: calc(var(--rows) * 1px * var(--u) + 14px);
+  margin: auto 10px 0; overflow: hidden; pointer-events: none;
+}
+.walk-lane + .walk-lane { display: none; }
+.member:has(.walk-lane) { display: flex; flex-direction: column; }
+.member:has(.walk-lane) .info { margin-top: 0; padding-bottom: 6px; }
+/* 地面 */
+.walk-lane::after {
+  content: ""; position: absolute; left: 6px; right: 6px; bottom: 8px; height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(90, 70, 45, 0.5) 0 6px, transparent 6px 10px);
+}
+/* 左右來回的路線：圖格兩側有留白，所以路線往外放寬 */
+.walk-path {
+  position: absolute; left: calc(var(--side) * -1px * var(--u)); bottom: 8px;
+  width: calc(100% - var(--cell) + 2px * var(--side) * var(--u));
+  animation: walk-path var(--trip) linear var(--delay) infinite;
+}
+.walk-turn { width: var(--cell); height: var(--cell); animation: walk-turn var(--trip) step-end var(--delay) infinite; }
+.walk-hero {
+  width: 100%; height: 100%;
+  background-repeat: no-repeat; background-size: 400% 100%; image-rendering: pixelated;
+  animation: walk-step 0.72s steps(4) infinite;
+}
+.walk-lane:not(.on) * { animation-play-state: paused; }
+/* 原圖面向左，往右走時翻面 */
+@keyframes walk-path { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(100%); } }
+@keyframes walk-turn { 0% { transform: scaleX(-1); } 50% { transform: none; } }
+@keyframes walk-step { to { background-position-x: 133.3333%; } }
+
+@media (max-width: 680px) { .walk-lane { --u: 1.5; margin-inline: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .walk-path { animation: none; left: calc(50% - var(--cell) / 2); width: auto; }
+  .walk-turn { animation: none; }
+  .walk-hero { animation: none; background-position-x: 33.3333%; }
+}

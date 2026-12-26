@@ -159,6 +159,12 @@ async function begin(target) {
   } catch (e) { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
 }
 
+const gmLink = (target, msg) => h("p", { className: "me-hint" }, "管理者可以改任何人的卡片：", btn("管理者登入", (e) => work(e.currentTarget, msg, async () => {
+  const { cal } = await store();
+  try { await cal.gmLogin(); } catch (x) { throw fail(x.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : x.code ? "登入沒有成功，請再試一次。" : x.message); }
+  await begin(target);
+}), "link"));
+
 function joinForm(target) {
   const code = h("input", { type: "text", autocomplete: "off", maxLength: 40 }), name = h("input", { type: "text", autocomplete: "off", maxLength: 24 }), msg = message();
   name.setAttribute("list", "meIds");
@@ -176,11 +182,7 @@ function joinForm(target) {
       try { localStorage.setItem("yjcCalName", n); } catch {}
       await begin(n);
     }); } }, field("公會通行碼", code), field("遊戲 ID", name, "要和會員列表上的名字完全一樣。"), idList(), msg, h("div", { className: "me-bs" }, b)),
-    h("p", { className: "me-hint" }, "管理者可以改任何人的卡片：", btn("管理者登入", (e) => work(e.currentTarget, msg, async () => {
-      const { cal } = await store();
-      try { await cal.gmLogin(); } catch (x) { throw fail(x.code === "auth/popup-closed-by-user" ? "登入視窗已關閉。" : x.code ? "登入沒有成功，請再試一次。" : x.message); }
-      await begin(target);
-    }), "link")));
+    gmLink(target, msg));
 }
 
 function fixName(db) {
@@ -195,7 +197,7 @@ function fixName(db) {
   }), "main");
   show("找不到你的卡片", h("p", {}, `你登記的名字是「${user.name}」，和會員列表上的完整 ID 不一樣，所以對不到卡片。選好自己的角色，就會把登記的名字改成完整 ID。`),
     field("我的角色", pick, "行事曆和投票之後也會用這個名字，已經填過的紀錄不變。"), msg, h("div", { className: "me-bs" }, b),
-    h("p", { className: "me-hint" }, "選單裡沒有你的名字，請管理者先把你加進會員列表。"));
+    h("p", { className: "me-hint" }, "選單裡沒有你的名字，請管理者先把你加進會員列表。"), gmLink(undefined, msg));
 }
 
 function pickAny() {
@@ -205,14 +207,15 @@ function pickAny() {
 }
 
 async function editor(db, name) {
+  const msg = message();
   const cur = await db.get(name), o = original(name), uids = cur?.uids || [];
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && uids.length && !uids.includes(user.uid)) {
     return show(name, h("p", {}, uids[0] === "locked" ? "這張卡片目前由管理者代管，要修改請聯絡管理者。" : "這張卡片已經由另一台裝置在管理，這台裝置還不能改。"),
       uids[0] !== "locked" && h("p", {}, "如果那是你的手機或電腦，用那一台改就可以。換了裝置、清過瀏覽資料，或是你從來沒有改過這張卡片，請告訴管理者，由管理者放行這台裝置。"),
-      h("p", { className: "me-hint" }, "這台裝置的識別碼末四碼：", h("b", {}, user.uid.slice(-4))));
+      h("p", { className: "me-hint" }, "這台裝置的識別碼末四碼：", h("b", {}, user.uid.slice(-4))), msg, gmLink(name, msg));
   }
-  const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), msg = message();
+  const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro });
   const save = async (d) => {
     const next = { line: d.line, intro: d.intro, uids: d.uids, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
@@ -231,6 +234,7 @@ async function editor(db, name) {
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       msg, h("div", { className: "me-bs" }, b)),
     !user.admin && !uids.length && h("p", { className: "me-hint" }, "第一次儲存後，這張卡片就由這台裝置管理。換手機或清除瀏覽資料後，要請管理者放行新裝置。"),
+    !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));
 }
 

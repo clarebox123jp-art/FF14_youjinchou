@@ -193,7 +193,7 @@
   .cal-main { padding: 14px 8px; }
   .cal-bar { padding: 0 4px; } .cal-bar input { max-width: none; } .cal-add { flex: 1; } .cal-who { margin: 0; }
   .cal-scroll { padding-inline: 8px; } .cal-silk { padding: 9px 9px 12px; }
-  .cal-art, .cal-foot { left: 50%; right: auto; width: 190%; transform: translateX(-50%); }
+  .cal-art, .cal-foot { left: 50%; right: auto; width: 190%; transform: translateX(-50%); } .cal-art { left: 0; transform: translateX(calc(var(--mx, 24) * -1%)); }
   .cal-head { height: 206px; padding-inline: 8px; } .cal-today { top: auto; bottom: 14px; right: 8px; }
   .cal-title { padding-inline: 14px; font-size: min(1.15rem, 5.4vw) !important; } .cal-view { padding: 0 5px 24px; } .cal-walk { margin: 0 8px; }
   .cal-cell { min-height: 84px; padding-bottom: 3px; } .cal-num { flex-direction: column; align-items: center; gap: 0; padding: 0; line-height: 1.2; } .cal-num b { font-size: 1.05rem; } .cal-num small { font-size: .64rem; max-width: 100%; }

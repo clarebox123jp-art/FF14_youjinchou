@@ -231,9 +231,11 @@ async function roll(open) {
   if (open) an.forEach((x) => x.cancel());
   return an;
 }
+const MX = [20, 15, 15, 12, 8, 9, 7, 14, 6, 44, 5, 20]; // 手機版各月取景：圖的左緣往左移幾 %（0～47），讓會長和會員都在畫面裡
 async function setArt(i) {
   const im = await art(i), n = String(i + 1).padStart(2, "0"), u = im ? `url("${im.src}")` : "none";
   document.documentElement.style.setProperty("--silk", MONTHS[i][0]);
+  $("art").style.setProperty("--mx", MX[i]);
   $("art").style.backgroundImage = u; $("foot").style.backgroundImage = u;
   $("pet").firstChild.src = `calendar/img/pet-${n}.webp`;
   fx.setMonth(i, im); shown = i;

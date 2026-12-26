@@ -12,18 +12,18 @@
   <link rel="stylesheet" href="style.css" />
   <style>
     /* 大事記：左邊日期、中間墨線與朱印、右邊內容 */
-    .annals { list-style: none; max-width: 760px; margin: 34px auto 0; }
-    .annals li { position: relative; display: grid; grid-template-columns: 150px 1fr; gap: 0 44px; padding-bottom: 26px; }
-    .annals li::before { content: ""; position: absolute; left: 171px; top: 12px; bottom: -12px; width: 2px; background: linear-gradient(rgba(44,38,32,.5), rgba(44,38,32,.22)); }
+    .annals { list-style: none; max-width: 42.222rem; margin: 1.889rem auto 0; }
+    .annals li { position: relative; display: grid; grid-template-columns: 8.333rem 1fr; gap: 0 2.444rem; padding-bottom: 1.444rem; }
+    .annals li::before { content: ""; position: absolute; left: 9.5rem; top: 0.667rem; bottom: -0.667rem; width: 2px; background: linear-gradient(rgba(44,38,32,.5), rgba(44,38,32,.22)); }
     .annals li:last-child::before { display: none; }
-    .annals li::after { content: ""; position: absolute; left: 165px; top: 9px; width: 14px; height: 14px; border-radius: 3px; background: var(--shu); transform: rotate(45deg); }
+    .annals li::after { content: ""; position: absolute; left: 9.167rem; top: 0.5rem; width: 0.778rem; height: 0.778rem; border-radius: 0.167rem; background: var(--shu); transform: rotate(45deg); }
     .annals time { text-align: right; font: 700 1.08rem/1.7 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
     .annals h3 { font-size: 1.28rem; line-height: 1.5; }
     .annals p { color: #54483a; line-height: 1.85; }
     @media (max-width: 640px) {
-      .annals li { grid-template-columns: 1fr; padding-left: 32px; }
+      .annals li { grid-template-columns: 1fr; padding-left: 1.778rem; }
       .annals time { text-align: left; }
-      .annals li::before { left: 7px; } .annals li::after { left: 1px; }
+      .annals li::before { left: 0.389rem; } .annals li::after { left: .02rem; }
     }
   </style>
 </head>

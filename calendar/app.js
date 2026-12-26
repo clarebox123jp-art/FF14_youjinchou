@@ -363,7 +363,7 @@ function petWalk() {
       if (wait > 0) wait -= dt; else { x += dir * dt * 0.028 / Math.max(200, W); hop = Math.abs(Math.sin(t / 170)) * 5; tilt = Math.sin(t / 170) * 4; if (x > 1 || x < 0) { x = Math.max(0, Math.min(1, x)); dir *= -1; wait = 1500; } else if (Math.random() < 0.0022) wait = 2500; }
     }
     p.style.transform = `translate(${x * W}px,${-hop}px)`; im.style.transform = `scaleX(${dir}) rotate(${tilt}deg)`;
-    $("say").style.left = Math.min(Math.max(x * W + p.offsetWidth / 2, 110), w.clientWidth - 110) + "px";
+    const sw = $("say").offsetWidth / 2; $("say").style.left = Math.min(Math.max(x * W + p.offsetWidth / 2, sw), w.clientWidth - sw) + "px";
   };
   requestAnimationFrame(go);
   let n = 0;

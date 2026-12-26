@@ -12,7 +12,7 @@
     "小克瑞爾": { joined: "2025.11.27", text: "這個溫度|我們繼續|珍惜維持～", shiho: "clair", cards: ["clair-card1", "clair-card2"] },
     "Izumi澄": { joined: "2025.11.27", text: "畢竟是|開服元老，不可能放手。", photo: "izumi", was: "images/officer-izumi.webp" },
     "九里斯蒂安": { joined: "2025.11.27", text: "拜託房屋的家具位|快點提升吧！", type: "shout", photo: "christian", was: "images/officer-christian.webp", wasLength: 43975, shiho: "christian", cards: ["christian-card1", "christian-card2"] },
-    "拉可帕萩琴": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp", shiho: ["rakopa", "rakopa2"] },
+    "拉可歐": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp", shiho: ["rakopa", "rakopa2"] },
     "骸梅十穗": { joined: "2025.12.02", text: "這裡有|最純粹的友誼。", cards: ["shiho-card1", "shiho-card2"] },
     "九尾焱狐": { joined: "2025.12.08", text: "俯衝這一下，保證命中。", type: "shout", photo: "kitsune", was: "images/officer-kitsune.webp", cards: ["kitsune-card1"] },
     "豐川奏": { joined: "2025.11.27", text: "AFK", last: true },
@@ -20,6 +20,7 @@
     "Yumu": { joined: "2025.11.27", text: "你要與我們|龍騎玩家|為敵嗎！", type: "shout", shiho: "yumu" },
     "珈納希亞": { joined: "2026.07.14", text: "那我會直接|黑化成無影喔。" },
   };
+  OFFICERS["拉可帕萩琴"] = OFFICERS["拉可歐"]; // 改名前的舊名，後台資料還沒更新時也對得到
   const BURST = "M50.0 2.3L58.2 11.4L70.7 3.5L75.0 15.6L88.7 15.2L86.9 28.7L99.0 34.1L90.5 45.7L99.3 55.2L88.5 62.5L95.3 76.2L82.1 78.9L80.5 92.0L66.7 87.4L60.1 97.4L50.0 90.8L39.5 99.3L32.6 89.1L18.2 93.7L18.0 78.8L5.3 75.8L10.5 62.8L0.8 55.2L9.4 45.7L1.1 34.1L13.9 29.1L10.0 14.0L24.2 14.5L24.0 -16.0L41.8 11.2Z";
 
   function addBurst(say) {

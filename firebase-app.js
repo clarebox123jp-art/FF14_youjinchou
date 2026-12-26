@@ -1689,7 +1689,7 @@ const staffEmpty = document.getElementById("staffEmpty");
 const DEFAULT_STAFF = [
   { name: "小克瑞爾",   role: "帳簿主", services: "公會長 · 網站維護",   photo: "images/officer-clair.webp",     order: 1 },
   { name: "卡爾",       role: "店員",   services: "角色扮演／陪座聊天", photo: "images/卡爾.jpg",               order: 2 },
-  { name: "拉可帕萩琴", role: "店員",   services: "角色扮演／陪座聊天", photo: "images/officer-rakopa.webp",    order: 3 },
+  { name: "拉可歐", role: "店員",   services: "角色扮演／陪座聊天", photo: "images/officer-rakopa.webp",    order: 3 },
   { name: "小露貓",     role: "店員",   services: "角色扮演／陪座聊天", photo: "images/小露貓.jpg",             order: 4 },
   /* ★ 2026-07-11 追加兩位店員：order 用 4.1／4.2 小數插隊，
      這樣就算資料庫先前已匯入過（九里斯蒂安=5 起跳），

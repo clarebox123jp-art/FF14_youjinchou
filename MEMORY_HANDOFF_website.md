@@ -82,5 +82,5 @@ A1=IMPORTRANGE(訂單回應表)（Excel 開會 #NAME 屬正常、上 Google 即�
 ## 八、協作鐵則／公會資料／驗證（不變）
 
 ①str_replace 精修＋舊文留註解＋CSS 檔尾疊加＋JS 模組段｜②先說明等「輸出」（小修正與明確 bug 可直接交）、「我去睡覺」＝預授權｜③精緻文青版文案｜④動頁面文字前先取線上內容→烘入→🧹——**取法已自動化：Claude 自行 web_fetch 本文件開頭的 Firestore 直讀網址**，失敗才請老師跑 📋 匯出。
-鳳凰服；公會房白銀鄉 9 區 30 號；會長小克瑞爾（DC ke7235）；幹部 Izumi澄/九里斯蒂安/拉可帕萩琴/豐川奏/九尾焱狐；Discord https://discord.com/invite/ff14yujincho 。
+鳳凰服；公會房白銀鄉 9 區 30 號；會長小克瑞爾（DC ke7235）；幹部 Izumi澄/九里斯蒂安/拉可歐/豐川奏/九尾焱狐；Discord https://discord.com/invite/ff14yujincho 。
 驗證：node --check main.js；firebase-app.js ES import 檢查（僅 SyntaxError 算錯）；CSS 括號、HTML 註解/section 成對；圖檔引用存在；xlsx 交付前 recalc.py（訂單核對 A1 的 IMPORTRANGE #NAME 屬預期例外）。

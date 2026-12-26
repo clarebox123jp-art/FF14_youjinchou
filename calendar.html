@@ -35,6 +35,8 @@
   <main class="cal-main">
     <div class="cal-demo" id="demoNote" hidden>試玩版：這裡填的內容只存在你自己的瀏覽器，其他人看不到。</div>
 
+    <div class="cal-cats" id="cats" role="group" aria-label="篩選活動類型"></div>
+
     <div class="cal-bar">
       <div class="cal-views" role="group" aria-label="檢視方式">
         <button type="button" data-view="month">整月</button><button type="button" data-view="week">本週</button><button type="button" data-view="day">本日</button><button type="button" data-view="list">清單</button>
@@ -45,7 +47,7 @@
       <button type="button" class="cal-add" id="addBtn">＋ 新增活動</button>
     </div>
 
-    <!-- 近期活動通知：可收合，也可從頁面下方整塊關閉 -->
+    <!-- 近期活動通知：跟著整月／本週／本日變，可收合，也可從頁面下方整塊關閉 -->
     <section class="cal-near" id="near" aria-label="近期活動通知" hidden></section>
 
     <section class="cal-scroll" id="scroll" aria-label="活動行事曆">
@@ -70,9 +72,8 @@
       <div class="cal-rod cal-rod-b" id="rodB" aria-hidden="true"></div>
     </section>
 
-    <div class="cal-cats" id="cats" role="group" aria-label="篩選活動類型"></div>
     <p class="cal-tools">
-      <button type="button" id="nearBtn"></button><button type="button" id="fxBtn"></button><button type="button" id="icsBtn">下載全部活動（.ics）</button><button type="button" id="gmBtn">GM 管理</button>
+      <button type="button" id="nearBtn"></button><button type="button" id="fxBtn"></button><button type="button" id="subBtn">訂閱公會行事曆</button><button type="button" id="icsBtn">下載全部活動（.ics）</button><button type="button" id="gmBtn">GM 管理</button>
     </p>
     <p class="cal-tz">時間皆為台灣時間</p>
   </main>

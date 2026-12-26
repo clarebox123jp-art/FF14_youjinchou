@@ -34,7 +34,13 @@ async function fireStore() {
     demo: false,
     onUser(cb) { tell = cb; U.onAuthStateChanged(auth, () => joining || refresh()); },
     watchEvents: (min, cb, err) => F.onSnapshot(F.query(col("calendarEvents"), F.where("last", ">=", min)), (s) => cb(list(s)), err),
-    watchRsvp: (a, b, cb) => F.onSnapshot(F.query(col("calendarRsvp"), F.where("date", ">=", a), F.where("date", "<=", b)), (s) => cb(list(s)), () => cb([])),
+    /* 日期 0000-00-00 的是固定成員自己選的位置，不屬於任何一天，另外讀 */
+    watchRsvp(a, b, cb) {
+      let days = [], std = []; const out = () => cb([...days, ...std]), q = (...w) => F.query(col("calendarRsvp"), ...w);
+      const s1 = F.onSnapshot(q(F.where("date", ">=", a), F.where("date", "<=", b)), (s) => { days = list(s); out(); }, () => { days = []; out(); });
+      const s2 = F.onSnapshot(q(F.where("date", "==", "0000-00-00")), (s) => { std = list(s); out(); }, () => {});
+      return () => { s1(); s2(); };
+    },
     async join(code, name) {
       joining = true;
       try {
@@ -88,7 +94,7 @@ function demoStore() {
     },
     async skip(id, d) { db.ev.find((e) => e.id === id).ex.push(d); flush(); },
     async remove(id) { db.ev = db.ev.filter((e) => e.id !== id); flush(); },
-    async rsvp(ev, date, s, job) { db.rs = db.rs.filter((r) => !(r.ev === ev && r.date === date && r.uid === "me")); if (s) db.rs.push({ ev, date, uid: "me", name: db.user.name, s, job }); flush(); },
+    async rsvp(ev, date, s, job) { db.rs = db.rs.filter((r) => !(r.ev === ev && r.date === date && r.uid === "me")); if (s) db.rs.push({ ev, date, uid: "me", name: db.user.name, s, job, t: Date.now() }); flush(); },
     async gmLogin() { db.user = { uid: "me", name: db.user?.name || "GM", admin: true }; flush(); cu(db.user); },
     async signOut() { db.user = null; flush(); cu(null); },
     getCode: async () => db.code, async setCode(c) { db.code = c; flush(); },

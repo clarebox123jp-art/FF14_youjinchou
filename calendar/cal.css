@@ -112,7 +112,7 @@
 .cal-one .cal-row { padding: .8rem 1rem; } .cal-one .cal-row b { font-size: 1.15rem; } .cal-one-n { margin-top: .3rem; white-space: pre-wrap; }
 
 /* ---- 捲軸下方 ---- */
-.cal-cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.444rem; }
+.cal-cats { margin-bottom: .8rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.444rem; }
 .cal-cats button, .cal-pick button { display: inline-flex; align-items: center; gap: 0.333rem; padding: 0.278rem 0.667rem 0.278rem 0.333rem; border: 1px solid rgba(44,38,32,.25); border-radius: 0.444rem; background: var(--bg-2); color: var(--ink); }
 .cal-cats [aria-pressed=false] { opacity: .55; text-decoration: line-through; }
 .cal-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.222rem 1.111rem; margin-top: 0.778rem; }
@@ -157,6 +157,38 @@
 .cal-steps img { width: 100%; height: auto; border-radius: .5rem; box-shadow: 0 0 0 1px #c9a45c, 0 .3rem .9rem rgba(40,24,8,.2); }
 .cal-qa details { border-top: 1px solid var(--line); } .cal-qa summary { padding: .55rem 0; cursor: pointer; font-weight: 500; } .cal-qa p { padding: 0 0 .7rem 1.1em; }
 
+/* ---- 過去的日子變淡（大事記保持清楚） ---- */
+.cal-cell.past { background: rgba(244,235,215,.93); } .cal-cell.past:hover { background: rgba(255,253,246,.9); }
+.cal-cell.past .cal-num, .cal-cell.past .cal-more, .cal-cell.past .cal-chip:not(.annal) { opacity: .45; filter: saturate(.5); } .cal-cell.past.out .cal-num { opacity: .32; }
+.cal-day.past { background: rgba(250,244,232,.7); } .cal-day.past .cal-date, .cal-day.past .cal-row:not(.annal) { opacity: .55; filter: saturate(.5); }
+
+/* ---- 大事記：金色書法字 ---- */
+.cal-chip.annal, .cal-chip.annal.multi { color: #6b1f14; background: linear-gradient(100deg, #f7dd95, #fff3c9 55%, #efc86c); box-shadow: inset 0 0 0 1px #b98a2c; }
+.cal-chip.annal i, .cal-row.annal i { background: #8e2417; color: #ffe9b0; } .cal-chip.annal span, .cal-row.annal b { font-family: "EduKaiStd", "PoemKai", var(--font-display); font-weight: 700; letter-spacing: .02em; } .cal-chip.annal span { font-size: .95rem; } .cal-chip.annal:not(.multi) { height: auto; min-height: 1.278rem; padding-block: .06rem; } .cal-chip.annal:not(.multi) span { white-space: normal; line-height: 1.22; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cal-row.annal { color: #6b1f14; background: linear-gradient(100deg, #f7dd95, #fff3c9 55%, #efc86c); box-shadow: inset 0 0 0 1px #b98a2c; } .cal-row.annal b { font-size: 1.18rem; } .cal-row.annal span { color: #5b3a17; }
+
+/* 回憶書頁：字級跟著書的寬度走（cqw），整本書一定放得進視窗 */
+.cal-dlg.book { width: min(66rem, calc(100vw - 2rem), calc((100dvh - 2rem) * 1.5)); max-height: none; background: none; box-shadow: none; overflow: visible; container-type: inline-size; }
+.cal-book { position: relative; aspect-ratio: 3 / 2; display: grid; grid-template-columns: 1fr 1fr; background: url("img/annal-book.webp") center / 100% 100%; border-radius: 1cqw; box-shadow: 0 1.4rem 4rem rgba(20,12,4,.6); color: #3a2616; perspective: 160cqw; }
+.cal-leaf { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; } .cal-leaf.l { padding: 6cqw 3.4cqw 7cqw 5.4cqw; align-items: center; } .cal-leaf.r { position: relative; padding: 7cqw 8cqw 9cqw 5cqw; }
+.cal-book h2 { margin: .6cqw 0 1.4cqw; padding: 0 0 1cqw; font: 700 3.5cqw/1.3 "EduKaiStd", "PoemKai", var(--font-display); color: #7c2116; border-bottom: 1px solid rgba(140,96,36,.5); text-wrap: balance; }
+.cal-pg-d { font: 700 1.55cqw/1.5 var(--font-display); color: #73511f; } .cal-pg-x { font: 400 1.75cqw/1.95 var(--font-display); white-space: pre-line; }
+.cal-pg-u { display: flex; flex-wrap: wrap; gap: .4cqw 1.6cqw; margin-top: 1.4cqw; font-size: 1.4cqw; } .cal-pg-u a, .cal-pg-u button { padding: .3cqw 0; border: 0; background: none; font: inherit; color: #7c2116; text-decoration: underline; text-underline-offset: .3em; }
+.cal-mon { flex: none; aspect-ratio: 1; width: 9cqw; background: url("img/annal-mon.webp") calc(mod(var(--k), 3) * 50%) calc(round(down, var(--k) / 3, 1) * 50%) / 300% 300%; mix-blend-mode: multiply; } .cal-mon.big { width: 34cqw; } .cal-leaf.r .cal-mon { margin: 1.4cqw 0 0 auto; opacity: .9; }
+.cal-photos { position: relative; width: 100%; display: grid; gap: 1.2cqw; } .cal-photos figure { margin: 0; padding: .9cqw .9cqw 0; background: #fffdf6; box-shadow: 0 .5cqw 1.4cqw rgba(60,36,10,.35); transform: rotate(-1.6deg); } .cal-photos figure + figure { width: 70%; margin-left: auto; transform: rotate(2deg); } .cal-photos.n2 figure:first-child { width: 92%; }
+.cal-photos figure::before { content: ""; position: absolute; left: 50%; top: -1cqw; width: 9cqw; height: 2cqw; transform: translateX(-50%) rotate(-2deg); background: rgba(214,170,92,.55); } .cal-photos img { display: block; width: 100%; height: auto; } .cal-photos.n2 figure + figure img { aspect-ratio: 16 / 9; object-fit: cover; } .cal-photos figcaption { padding: .5cqw 0 .6cqw; text-align: center; font: 400 1.35cqw/1.5 var(--font-display); }
+.cal-turn { position: absolute; left: 50%; right: 8.5cqw; bottom: 4.2cqw; display: flex; justify-content: center; align-items: center; gap: 1.4cqw; font-size: 1.4cqw; } .cal-turn button { padding: .5cqw 1cqw; border: 0; background: none; color: #7c2116; } .cal-turn button:hover:enabled { text-decoration: underline; text-underline-offset: .3em; } .cal-turn button:disabled { opacity: .35; cursor: default; } .cal-turn span { color: #73511f; font-variant-numeric: tabular-nums; }
+.cal-book .cal-x { border-radius: 50%; background: rgba(255,250,238,.9); z-index: 2; right: 2.6cqw; top: 13cqw; width: 4cqw; height: 4cqw; font-size: 2.6cqw !important; }
+.cal-book.next .cal-leaf.r { transform-origin: left; animation: cal-leaf-n .5s ease-out; } .cal-book.prev .cal-leaf.l { transform-origin: right; animation: cal-leaf-p .5s ease-out; } .cal-book.next .cal-leaf.l, .cal-book.prev .cal-leaf.r { animation: cal-ink .5s; }
+@keyframes cal-leaf-n { from { transform: rotateY(-70deg); opacity: 0; } } @keyframes cal-leaf-p { from { transform: rotateY(70deg); opacity: 0; } } @keyframes cal-ink { from { opacity: 0; } }
+
+/* ---- 固定團 ---- */
+.cal-chip em { flex: none; padding: 0 .25rem; border-radius: .2rem; background: #a5281f; color: #fff8ec; font-style: normal; font-size: .72rem; line-height: 1.4; }
+.cal-seg.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.2rem, 1fr)); margin-top: .7rem; }
+.cal-team { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .3rem .9rem; margin-top: .8rem; } .cal-team li { display: flex; align-items: center; gap: .5rem; min-width: 0; } .cal-team i { flex: none; min-width: 2.9em; padding: 0 .35em; border-radius: .25rem; background: rgba(47,75,110,.14); font-style: normal; font-size: .85rem; line-height: 1.75; text-align: center; } .cal-team span { overflow-wrap: anywhere; } .cal-team small { flex: none; color: #54483a; }
+.cal-team .off span { text-decoration: line-through; } .cal-team .off { color: #6a5a44; } .cal-team .sub i { background: #2f4b6e; color: #fff8ec; } .cal-team .need { color: #a5281f; } .cal-team .need i { background: none; box-shadow: inset 0 0 0 1px #a5281f; } .cal-team .need small { flex: 1; color: inherit; }
+.cal-f summary { cursor: pointer; font-size: .92rem; color: #54483a; } .cal-f > small { display: block; } .cal-crew { list-style: none; } .cal-crew li { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; } .cal-crew li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cal-crew select { flex: 0 1 11rem; } .cal-f details .cal-nth, .cal-crew + .cal-nth { margin-top: .45rem; } .cal-crew + .cal-nth input { flex: 1; }
+
 @media (max-width: 700px) {
   .cal-main { padding: 14px 8px; }
   .cal-bar { padding: 0 4px; } .cal-bar input { max-width: none; } .cal-add { flex: 1; } .cal-who { margin: 0; }
@@ -168,9 +200,17 @@
   .cal-chip { height: 18px; width: calc(100% - 2px); margin: 1px 1px 0; padding: 0 2px; border-radius: 3px; } .cal-chip i, .cal-chip small { display: none; } .cal-chip span { font-size: .68rem; text-overflow: clip; } .cal-chip:not(.multi) { box-shadow: inset 3px 0 var(--c); padding-left: 5px; } .cal-chip.mine:not(.multi) { box-shadow: inset 3px 0 var(--c), 0 0 0 1.5px var(--c); }
   .cal-gap { height: 18px; margin-top: 1px; } .cal-more { padding: 0; text-align: center; font-size: .64rem; }
   .cal-day { grid-template-columns: 4.9rem 1fr; gap: 6px; padding: 6px 7px 6px 2px; } .cal-date { column-gap: 4px; white-space: nowrap; } .cal-date b { font-size: 1.4rem; }
+  .cal-cats { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 2px 4px 6px; } .cal-cats button { flex: none; }
   .cal-views { flex: 1 0 100%; } .cal-views button { flex: 1; } .cal-guide { flex: 1; }
   .cal-one { padding: 1rem .8rem; } .cal-one-h > b { font-size: 3.4rem; } .cal-one-h strong { font-size: 1.05rem; }
   .cal-steps > li { grid-template-columns: 1fr; gap: .9rem; } .cal-steps img { max-width: 20rem; margin: 0 auto; }
+  .cal-chip em { display: none; } .cal-chip.annal span { font-size: .72rem; letter-spacing: 0; } .cal-chip.annal:not(.multi) { min-height: 18px; } .cal-chip.annal:not(.multi) { box-shadow: inset 0 0 0 1px #b98a2c; padding-left: 2px; }
+  .cal-dlg.book { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); overflow: auto; border-radius: 8px; }
+  .cal-book { aspect-ratio: auto; min-height: 150cqw; grid-template-columns: 1fr; align-content: center; gap: 5cqw; padding: 19cqw 7cqw 17cqw; background-image: url("img/annal-page.webp"); }
+  .cal-leaf.l, .cal-leaf.r { padding: 0; } .cal-book h2 { font-size: 1.75rem; margin: .2rem 0 .7rem; padding-bottom: .5rem; } .cal-pg-d { font-size: 1rem; } .cal-pg-x { font-size: 1.08rem; line-height: 1.9; } .cal-pg-u { font-size: 1rem; gap: .3rem 1.2rem; margin-top: .8rem; } .cal-pg-u a, .cal-pg-u button { padding: .4rem 0; }
+  .cal-mon.big { width: 52cqw; } .cal-leaf.r .cal-mon { display: none; } .cal-photos { gap: 4cqw; } .cal-photos figure { padding: 2cqw 2cqw 0; } .cal-photos figcaption { font-size: .92rem; padding: .3rem 0 .4rem; } .cal-photos figure::before { width: 22cqw; height: 5cqw; top: -2.5cqw; }
+  .cal-turn { position: static; font-size: 1rem; gap: .6rem; justify-content: space-between; } .cal-turn button { padding: .5rem .2rem; }
+  .cal-book .cal-x { right: 1cqw; top: 14cqw; width: 2.75rem; height: 2.75rem; font-size: 1.7rem !important; }
   .cal-dlg-in { padding: 20px 16px; } .cal-pick button { flex-direction: column; gap: 2px; font-size: .86rem; }
 }
 .cal-still *, .cal-still *::before { animation: none !important; }

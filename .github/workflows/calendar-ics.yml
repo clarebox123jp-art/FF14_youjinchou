@@ -1,0 +1,28 @@
+# 每小時把公會活動寫成訂閱檔 calendar/events.ics，有變動才提交。要立刻更新可在 Actions 頁手動執行。
+name: 更新行事曆訂閱檔
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: calendar-ics
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node calendar/build-ics.mjs
+      - name: 有變動才提交
+        run: |
+          git add calendar/events.ics
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "更新行事曆訂閱檔"
+          git pull --rebase
+          git push

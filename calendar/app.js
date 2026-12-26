@@ -25,6 +25,7 @@ const CATS = {
   meet:  { n: "聚會",   s: "宴", c: "#b4506e" },
   game:  { n: "競賽",   s: "祭", c: "#2f5f8f" },
   help:  { n: "互助",   s: "助", c: "#3c6e4d" },
+  wed:   { n: "婚禮",   s: "囍", c: "#c2185b" },
   birth: { n: "生日",   s: "壽", c: "#b85c1e" },
   other: { n: "其他",   s: "記", c: "#5c5347" }
 };
@@ -39,7 +40,7 @@ const JOBS = { T: "坦克", H: "治療", D: "輸出", A: "都可以" };
 const SAY = { yes: "參加", maybe: "看情況", no: "不克參加" };
 
 const S = {
-  view: localStorage.getItem("yjcCalView") || (innerWidth < 560 ? "list" : "month"),
+  view: "month",   // ★ 每次打開都先顯示整月；想改預設：month 整月、week 本週、day 本日、list 清單
   day: today(), events: null, error: false, rsvp: [], user: null, off: new Set(), q: "", min: "", fxOn: localStorage.getItem("yjcCalFx") !== "0" && !matchMedia("(prefers-reduced-motion: reduce)").matches
 };
 let store, stopEv = null, stopRs = null, rsRange = "", fx, shown = -1, busy = false;
@@ -57,6 +58,7 @@ const between = (a, b, all) => (S.events || []).filter((e) => all || match(e)).f
 function range() {
   const [y, m] = parts(S.day);
   if (S.view === "week") { const a = add(S.day, -dow(S.day)); return [a, add(a, 6)]; }
+  if (S.view === "day") return [S.day, S.day];
   const f = ymd(y, m, 1), l = add(ymd(y, m + 1, 1), -1);
   return S.view === "list" ? [f, l] : [add(f, -dow(f)), add(l, 6 - dow(l))];
 }
@@ -120,13 +122,25 @@ function dayBlock(d, list) {
     h("button", { type: "button", className: "cal-date", onclick: () => showDay(d), "aria-label": nice(d) }, h("b", {}, String(parts(d)[2])), h("span", {}, "週" + WD[dow(d)]), h("small", {}, info.fest[0] || info.lunar)),
     h("div", { className: "cal-rows" }, list.map(row)));
 }
+/* 本日：大字日期＋當天每個活動的內容 */
+function dayView(d) {
+  const info = dayInfo(d), l = between(d, d), rel = { "-1": "昨天", 0: "今天", 1: "明天" }[diff(today(), d)];
+  return h("div", { className: "cal-one", "data-d": d },
+    h("div", { className: "cal-one-h" + (dow(d) % 6 ? "" : " we") }, h("b", {}, String(parts(d)[2])),
+      h("div", {}, h("strong", {}, h("i", {}, `${parts(d)[0]} 年 ${parts(d)[1]} 月`), h("i", {}, `星期${WD[dow(d)]}${rel ? "　" + rel : ""}`)), h("span", {}, [info.lunar && "農曆 " + info.lunar, ...info.fest].filter(Boolean).join("　")))),
+    l.length ? h("div", { className: "cal-rows" }, l.map((o) => { const e = row(o); if (o.ev.note) e.append(h("span", { className: "cal-one-n" }, o.ev.note)); return e; }))
+      : S.events && empty(S.q || S.off.size ? "這天沒有符合篩選的活動。" : "這天還沒有活動。"),
+    h("div", { className: "cal-bs" }, btn("在這天新增活動", () => edit(null, d), "main")));
+}
 function render() {
   if (!store) return;
   const [y, m] = parts(S.day), [a, b] = range();
   document.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === S.view));
-  $("title").replaceChildren(h("b", {}, String(y)), " 年 ", h("b", {}, String(m)), " 月");
+  $("title").replaceChildren(...(S.view === "day" ? [h("b", {}, String(m)), " 月 ", h("b", {}, String(parts(S.day)[2])), " 日"] : [h("b", {}, String(y)), " 年 ", h("b", {}, String(m)), " 月"]));
+  const unit = { week: "週", day: "天" }[S.view] || "個月"; $("prev").setAttribute("aria-label", "前一" + unit); $("next").setAttribute("aria-label", "後一" + unit);
   let v;
   if (S.view === "month") v = monthView(a, b);
+  else if (S.view === "day") v = dayView(S.day);
   else {
     const list = between(a, b), days = [];
     for (let d = a; d <= b; d = add(d, 1)) { const l = list.filter((o) => o.s <= d && o.e >= d); if (S.view === "week" || l.length || d === today()) days.push(dayBlock(d, l)); }
@@ -188,7 +202,7 @@ async function goto(d) {
   const p = roll(true); old.forEach((x) => x.cancel());
   await p; busy = false;
 }
-const step = (n) => { const [y, m] = parts(S.day); goto(S.view === "week" ? add(S.day, n * 7) : ymd(y, m + n, 1)); };
+const step = (n) => { const [y, m] = parts(S.day); goto(S.view === "week" ? add(S.day, n * 7) : S.view === "day" ? add(S.day, n) : ymd(y, m + n, 1)); };
 
 /* ---------- 對話框 ---------- */
 let detail = null;
@@ -406,7 +420,10 @@ function fxLabel() { $("fxBtn").textContent = S.fxOn ? "特效：開" : "特效�
   $("fxBtn").onclick = () => { S.fxOn = !S.fxOn; localStorage.setItem("yjcCalFx", S.fxOn ? "1" : "0"); fxLabel(); };
   $("icsBtn").onclick = () => S.events?.length ? ics(S.events) : toast("目前沒有活動可以下載。");
   $("calSearch").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); render(); };
-  document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { S.view = b.dataset.view; localStorage.setItem("yjcCalView", S.view); subscribe(); render(); }));
+  document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { const v = b.dataset.view;
+    if (busy) return;
+    S.view = v; goto(v === "week" || v === "day" ? today() : S.day);      // 「本週」「本日」一律回到今天
+  }));
   addEventListener("keydown", (e) => { if ($("dlg").open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); else if (e.key === "t") goto(today()); else if (e.key === "n") edit(null, S.day); });
   let tx = null, ty = 0;
   $("paper").addEventListener("touchstart", (e) => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; ty = e.touches[0].clientY; }, { passive: true });

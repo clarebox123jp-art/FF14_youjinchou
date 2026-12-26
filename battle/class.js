@@ -1,0 +1,126 @@
+/* 轉職與套用招式：每位會員用哪一個 SR 職業、哪幾格套用現成招式。修練場和會員圖鑑共用。
+   ‧ await loadPicks()                讀大家的選擇（不用登入）
+   ‧ pickOf(名字)                     { cls, passive, active1, active2, burst }，沒選的欄位不存在。每格寫成「職業.招式欄位|自己取的名字」，例如 "priest.active1|天使的撫慰"
+   ‧ classOf(名字, jobs)              實際使用的職業（沒選就照最常玩的職業），內容見 data/classes.js
+   ‧ movesOf(名字, intro)             實際上場的四招 [{ slot, kind, n, text, by, p, from, orig }]。by：own 自己寫、move 套用現成招式、class 職業預設；own 時 text 是會員自己寫的原文
+   ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
+   ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
+   存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
+import { CLASSES, FILTERS, GROUPS } from "./data/classes.js";
+import { classArt, firstClass, build, SLOTS } from "./party.js";
+import { readSkills } from "../members-skills.js";
+
+export const NAME = 12;     // 招式名稱字數上限；改了，資料庫規則 memberClass 要一起改
+const KEY = "classPick", FIELDS = ["cls", ...SLOTS], REST = () => `${window.CAL_EMU ? "http://127.0.0.1:8080" : "https://firestore.googleapis.com"}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberClass?pageSize=300`;
+const local = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(), cloud = new Map();
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(local)); } catch { /* 無痕模式存不了就算了 */ } };
+
+export async function loadPicks() {
+  try {
+    for (let page = ""; ;) {
+      const r = await fetch(REST() + page); if (!r.ok) return false;
+      const d = await r.json();
+      for (const x of d.documents || []) { const name = decodeURIComponent(x.name.split("/").pop()), t = Date.parse(x.fields?.at?.timestampValue) || 0; cloud.set(name, { ...Object.fromEntries(FIELDS.map((k) => [k, x.fields?.[k]?.stringValue || ""])), t }); if (local[name]?.t < t) delete local[name]; }
+      if (!d.nextPageToken) break;
+      page = "&pageToken=" + encodeURIComponent(d.nextPageToken);
+    }
+    keep(); return true;
+  } catch { return false; }
+}
+export const pickOf = (name) => { const d = local[name] || cloud.get(name) || {}; return Object.fromEntries(FIELDS.filter((k) => d[k]).map((k) => [k, d[k]])); };
+export const classOf = (name, jobs) => CLASSES.get(pickOf(name).cls) || CLASSES.get(firstClass(name, jobs));
+export const fromText = (a) => `效果來自${a.from}${a.n === a.orig ? "" : `「${a.orig}」`}`;
+const KIND = { passive: "被動", active1: "主動一", active2: "主動二", burst: "極限爆發" };
+export function movesOf(name, intro) {
+  const u = build(name, intro, undefined, pickOf(name)), own = readSkills(intro?.skills);
+  return SLOTS.map((slot) => { const a = u.arts[slot]; return { slot, kind: KIND[slot], n: a.n, text: a.by === "own" ? own[slot].effect : a.text, by: a.by, p: !!a.p, from: a.from, orig: a.orig }; });
+}
+
+/* 存檔：回傳 true 表示存進資料庫，false 表示只存在這台裝置 */
+async function savePick(name, pick, M) {
+  const d = Object.fromEntries(FIELDS.map((k) => [k, pick[k] || ""]));
+  local[name] = { ...d, t: Date.now() }; keep();
+  if (!mine(M, name)) return false;
+  try { await M.F.setDoc(M.ref("memberClass", name), { ...d, at: M.F.serverTimestamp() }); cloud.set(name, { ...d, t: Date.now() }); delete local[name]; keep(); return true; }
+  catch (e) { console.warn("memberClass", e.code || e); return false; }
+}
+const mine = (M, name) => !!M?.user && (M.user.admin || M.user.name === name);
+let opening = null;
+const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMember }) => openMember()).then((M) => new Promise((ok) => { M.api.onUser(() => ok(M)); setTimeout(() => ok(M), 6000); })).catch(() => (opening = null)));
+
+/* ---------- 畫面 ---------- */
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const btn = (cls, ...kids) => { const b = el("button", cls, ...kids); b.type = "button"; return b; };
+export function classIcon(c) { const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 3}%`; i.setAttribute("aria-hidden", "true"); return i; }
+function css() { if (document.getElementById("clsCss")) return; const l = el("link"); l.id = "clsCss"; l.rel = "stylesheet"; l.href = new URL("class.css", import.meta.url); document.head.append(l); }
+
+export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
+  css();
+  const jobs = intro?.jobs, hasOwn = Object.keys(readSkills(intro?.skills)).length;
+  let M = member || null, tag = "all", see = classOf(name, jobs).id, tab = "class", busy = false;
+  const d = el("dialog", "cls"), chips = el("div", "cls-chips"), list = el("div", "cls-list"), info = el("section", "cls-info"), say = el("p", "cls-say"), sel = el("select"), tabs = el("div", "cls-tabs"), body = el("div", "cls-pane");
+  d.setAttribute("aria-labelledby", "clsT"); say.setAttribute("role", "status"); for (const [x, t] of [[chips, "類型"], [tabs, "顯示內容"]]) { x.setAttribute("role", "group"); x.setAttribute("aria-label", t); }
+  const h = el("h2", "", `${name}的職業與招式`); h.id = "clsT"; const x = btn("cls-x", "關閉");
+  sel.append(new Option("全部職業", ""), ...GROUPS.map((g) => { const o = el("optgroup"); o.label = g.title; o.append(...g.ids.map((id) => new Option(CLASSES.get(id).n, id))); return o; }));
+  info.append(tabs, body); d.append(el("header", "", h, x), el("div", "cls-find", chips, el("label", "", "職業 ", sel)), el("div", "cls-body", info, list), say);
+
+  const where = () => (mine(M, name) ? "" : "這裡選的只存在這台裝置。用本人的遊戲 ID 登記過的裝置，才會存到會員資料。");
+  const pressed = (b, on) => { b.setAttribute("aria-pressed", on); return b; };
+  function paintChips() {
+    chips.replaceChildren(...[{ id: "all", name: "全部", ids: [...CLASSES.keys()] }, ...FILTERS].map((f) => { const b = pressed(btn("", f.name, el("small", "", String(f.ids.length))), f.id === tag); b.onclick = () => { tag = f.id; sel.value = ""; paintChips(); paintList(); chips.querySelector("[aria-pressed=true]").focus(); }; return b; }));
+  }
+  function paintList() {
+    const ids = sel.value ? [sel.value] : tag === "all" ? GROUPS.flatMap((g) => g.ids) : FILTERS.find((f) => f.id === tag).ids, now = classOf(name, jobs).id;
+    if (!ids.includes(see)) see = ids[0];
+    list.replaceChildren(...ids.map((id) => { const c = CLASSES.get(id), b = pressed(btn("", classIcon(c), el("b", "", c.n), el("span", "", c.tags.join("、"))), id === see); if (id === now) b.append(el("em", "", "使用中")); b.dataset.id = id; return b; }));
+    paintInfo();
+  }
+  const row = (slot, kind, ...kids) => el("li", slot, el("i", "", kind), el("div", "", ...kids));
+  function paintInfo() {
+    tabs.replaceChildren(...[["class", "職業招式"], ["mine", "目前的四招"]].map(([k, t]) => { const b = pressed(btn("", t), k === tab); b.onclick = () => { tab = k; paintInfo(); tabs.querySelector("[aria-pressed=true]").focus(); }; return b; }));
+    tab === "class" ? paintClass() : paintMine();
+  }
+  function paintClass() {
+    const c = CLASSES.get(see), P = pickOf(name), now = classOf(name, jobs).id, moves = SLOTS.map((s) => [s, classArt(c, s)]), allSet = SLOTS.every((s) => P[s]?.split("|")[0] === `${see}.${s}`);
+    const go = btn("cal-b main", see === now ? "目前的職業" : `轉職成${c.n}`), all = btn("cal-b", allSet ? "四招都套用了" : "四招都換成這個職業的");
+    go.disabled = see === now; all.disabled = allSet; all.hidden = !hasOwn && !SLOTS.some((s) => P[s]);
+    go.onclick = () => { const p = { ...P, cls: see }; for (const s of SLOTS) if (p[s]?.startsWith(now + ".")) delete p[s]; set(p, `已轉職成${c.n}。`); };
+    all.onclick = () => set({ cls: see, ...Object.fromEntries(SLOTS.map((s) => [s, `${see}.${s}|`])) }, `四招都換成${c.n}的了。`);
+    body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))),
+      ...(hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
+      el("ul", "", ...moves.map(([s, a]) => {
+        const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => set({ ...P, [t]: `${see}.${s}|` }, `${KIND[t]}換成「${a.n}」了，名稱可以自己取。`, t); return b; });
+        return row(s, s.startsWith("active") ? "主動" : KIND[s], el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), el("div", "cls-uses", ...use));
+      })), el("div", "cls-act", go, all));
+  }
+  function paintMine() {
+    const P = pickOf(name), own = readSkills(intro?.skills), c = classOf(name, jobs);
+    const items = movesOf(name, intro).map((m) => {
+      if (m.by === "own") return row(m.slot, m.kind, el("b", "", m.n), el("small", "", "自己寫的"), el("p", "", m.text || "沒有寫效果"), el("p", "cls-from", "名稱和效果到會員頁「編輯我的介紹」修改。"));
+      const src = (P[m.slot] || `${c.id}.${m.slot}|`).split("|")[0], box = el("input"), save = btn("cls-use", "儲存名稱"), form = el("form", "cls-name", box, save);
+      box.value = m.n; box.maxLength = NAME; box.setAttribute("aria-label", `${m.kind}的名稱`); box.id = "clsN-" + m.slot; save.type = "submit"; save.hidden = true; box.oninput = () => { save.hidden = box.value.trim() === m.n; };
+      form.onsubmit = (e) => { e.preventDefault(); const v = [...box.value.replace(/[|\n]/g, "").trim()].slice(0, NAME).join(""); set({ ...P, [m.slot]: `${src}|${v === (m.orig || m.n) && m.by === "move" ? "" : v}` }, v ? `名稱改成「${v}」了。` : "名稱改回原本的了。", m.slot); };
+      const undo = btn("cls-use", own[m.slot] ? `改回自己寫的「${own[m.slot].name}」` : `改回${c.n}的招式`); undo.hidden = m.by !== "move"; undo.onclick = () => { const p = { ...P }; delete p[m.slot]; set(p, `${m.kind}改回來了。`); };
+      return row(m.slot, m.kind, form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), el("div", "cls-uses", undo));
+    });
+    const back = btn("cal-b", "全部改回預設"); back.hidden = !Object.keys(P).length; back.onclick = () => set({}, "已改回預設。");
+    body.replaceChildren(el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), el("ul", "", ...items), el("div", "cls-act", back));
+  }
+  async function set(pick, text, focus) {
+    if (busy) return; busy = true;
+    const saving = savePick(name, pick, M); see = pick.cls && pick.cls !== see && tab === "mine" ? pick.cls : see; tab = "mine"; paintList(); onChange(); say.textContent = text + "儲存中…";
+    const box = focus && document.getElementById("clsN-" + focus); if (box) { box.focus({ preventScroll: true }); box.select(); box.closest("li").scrollIntoView({ block: "nearest" }); } else tabs.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+    const ok = await saving; busy = false; say.textContent = text + (ok ? "已存到會員資料，換裝置也一樣。" : mine(M, name) ? "暫時只存在這台裝置，下次打開這個視窗會再試著存到會員資料。" : where());
+  }
+  list.onclick = (e) => { const id = e.target.closest("button")?.dataset.id; if (!id) return; see = id; tab = "class"; for (const b of list.children) pressed(b, b.dataset.id === id); paintInfo(); info.scrollTop = 0; };
+  sel.onchange = () => { tag = "all"; tab = "class"; if (sel.value) see = sel.value; paintChips(); paintList(); };
+  x.onclick = () => d.close(); d.onclick = (e) => { if (e.target === d) d.close(); }; d.addEventListener("close", () => d.remove()); d.addEventListener("keydown", (e) => e.stopPropagation());
+  paintChips(); paintList(); document.body.append(d); d.showModal(); x.focus({ preventScroll: true }); list.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); d.scrollTop = 0;
+  (async () => {
+    if (!M) M = await signIn(); if (!d.isConnected || busy) return;
+    // 本人之前只存在這台裝置的選擇，補存到會員資料
+    if (M?.user?.name === name && local[name]) await savePick(name, pickOf(name), M);
+    if (!say.textContent) say.textContent = where();
+  })();
+  return d;
+}

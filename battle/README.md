@@ -11,7 +11,10 @@
 | `party.js` | 把職業、自創技能、六維組成上場單位（`build`） |
 | `data/arts.js` | 102 位小英雄的招式（由原始碼取出） |
 | `data/foes.js` | 敵人、練習關、地圖 |
-| `data/jobs.js` | 職業對應的攻擊方式、屬性、借用的招式 |
+| `data/jobs.js` | FF14 職業對應的攻擊方式、屬性 |
+| `data/classes.js` | 38 個 SR 職業：分組、類型標籤、FF14 職業的預設對應 |
+| `data/sr.js` | 其中 13 位的招式（原本寫死在小英雄程式裡，手動改寫） |
+| `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `growth.js` | 接成長系統的等級和六維 |

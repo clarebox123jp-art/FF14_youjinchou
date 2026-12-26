@@ -10,7 +10,7 @@ const num = (s) => ZH[s] ?? parseFloat(s);
 const cap = (v, a, b) => Math.max(a, Math.min(b, v));
 export const EL = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", earth: "土", grass: "草", light: "光", dark: "暗" };
 const EL_RE = [["thunder", /雷|閃電|電擊|電流/], ["ice", /冰|寒|霜|雪|凍/], ["fire", /火|炎|焰|燃|灼|燒|熔|爆裂/], ["water", /水|海|浪|雨|潮/], ["wind", /風|嵐|颶|羽/], ["dark", /暗|闇|黑|冥|影|死神|惡魔|詛咒/], ["light", /光|聖|天使|女神|神之|星|陽|月/], ["grass", /草|木|花|葉|藤|樹|森|自然/], ["earth", /土|岩|石|沙|大地|地震|山/]];
-export const ST = { stun: "暈眩", freeze: "冰凍", sleep: "睡眠", para: "麻痺", charm: "魅惑", confuse: "混亂", root: "定身", magic: "封印招式", blind: "失明", slow: "緩速", weak: "攻擊變弱", vuln: "受傷加重", burn: "燃燒", poison: "中毒", wet: "濕身", nobuff: "有利失效", atkup: "攻擊提高", haste: "加速", dr: "減傷", evade: "閃避", regen: "再生", invinc: "無敵", deathless: "不會倒下", thorn: "反彈傷害", pure: "免疫不利", critup: "暴擊提高", taunt: "嘲諷" };
+export const ST = { stun: "暈眩", freeze: "冰凍", sleep: "睡眠", para: "麻痺", charm: "魅惑", confuse: "混亂", root: "定身", magic: "封印招式", blind: "失明", slow: "緩速", weak: "攻擊變弱", vuln: "受傷加重", burn: "燃燒", poison: "中毒", wet: "濕身", nobuff: "有利失效", atkup: "攻擊提高", haste: "加速", dr: "減傷", evade: "閃避", regen: "再生", invinc: "無敵", deathless: "不會倒下", thorn: "反彈傷害", pure: "免疫不利", critup: "暴擊提高", taunt: "嘲諷", blood: "嗜血", suzaku: "朱雀庇佑", seiryu: "青龍助攻", fortune: "轉禍為福", quick: "冷卻加速", ambush: "下一擊必定暴擊" };
 const BAD_RE = [["stun", /暈眩|眩暈|擊暈|昏迷|昏厥|暈倒/], ["freeze", /冰凍|凍結|結冰|冰封/], ["sleep", /睡眠|催眠|沉睡|睡著|昏睡/], ["para", /麻痺|麻痹|感電/], ["charm", /魅惑|迷惑|誘惑/], ["confuse", /混亂/], ["root", /束縛|定身|止步|無法移動|纏繞|禁錮/], ["magic", /沉默|封印|無法(?:使用|施放)(?:技能|招式|魔法)/], ["blind", /失明|致盲|目眩|命中率?(?:下降|降低|減少)/], ["burn", /燃燒|灼燒|灼傷|燒傷|點燃/], ["poison", /中毒|劇毒|毒素|猛毒|流血|出血|持續傷害/], ["slow", /緩速|減速|遲緩|速度(?:下降|降低|減少|變慢)/], ["wet", /濕身|潮濕/]];
 
 function target(s, prev) {
@@ -80,7 +80,8 @@ function readActive(text, D, maxM, job, sm) {
       const rate = every ? pctOf(p.slice(every.index)) : first ? null : v, gap = every?.[1] ? num(every[1]) : 1;
       ops.push(["B", "regen", { r: rounds("regen", cap(sec ?? 10, 1, A.maxBuff)), v: cap((rate ?? .03 * gap) / gap, .005, .2), t: who }]); return;
     }
-    if (healing) { ops.push(lastHeal = ["H", v != null ? cap(v, .01, A.maxHeal) : 1.2, { ...(v != null ? { of: "m" } : {}), t: tgt || (job.healer ? "low" : "self"), ...(revive ? { rev: 1 } : {}) }]); used = true; }
+    if (/(?:治療|治癒|恢復|回復)威力/.test(p) && v != null) { ops.push(lastHeal = ["H", cap(v, .1, maxM), { s: 1, t: tgt || (job.healer ? "low" : "self"), ...(revive ? { rev: 1 } : {}) }]); used = true; }
+    else if (healing) { ops.push(lastHeal = ["H", v != null ? cap(v, .01, A.maxHeal) : 1.2, { ...(v != null ? { of: "m" } : {}), t: tgt || (job.healer ? "low" : "self"), ...(revive ? { rev: 1 } : {}) }]); used = true; }
     /* 解除不利／拆掉有利 */
     if (/(?:解除|淨化|清除|移除|消除|驅散).{0,8}(?:不利|負面|異常|減益|debuff|狀態)/i.test(p) && !/敵/.test(p) && !/有利|增益/.test(p)) { ops.push(["C", 99, { t: who }]); used = true; }
     if (/(?:解除|清除|移除|消除|驅散|拆|剝奪).{0,8}(?:有利|增益|強化|buff)/i.test(p)) { ops.push(["E", 3, { all: 1 }]); used = true; }
@@ -133,6 +134,7 @@ function readPassive(s, job, cd, sm) {
   if (/(?:恢復|回復|治療|回血|再生)/.test(s)) {
     const e = s.match(new RegExp(`每(?:隔)?${N}?\\s*秒`)), k = CFG.round * 2 / (e?.[1] ? num(e[1]) : e ? 1 : CFG.round * 2);
     if (/治療(?:量|效果|威力).{0,5}(?:提|增|\+)/.test(s)) out.push(["teamHealAmp", 1 + cap(v ?? .15, .02, .5)]);
+    else if (/普通攻擊|普攻/.test(s) && /最低|最少/.test(s)) { const c = s.match(new RegExp(`每(?:隔)?${N}\\s*秒`)); out.push(["lowHeal", cap(pr ?? .25, .05, 1), cap(v ?? .1, .01, .5), c ? cap(num(c[1]), 1, 60) : 3]); }
     else if (/攻擊(?:時|命中|到)|命中(?:時|後)|普攻/.test(s)) out.push(["hitHeal", cap(pr ?? .25, .05, 1), cap(v ?? .05, .01, .15)]);
     else out.push([team ? "teamRegen" : "regen", cap((v ?? .04) * k, .005, .5)]);
   }
@@ -154,33 +156,41 @@ function fallback(full, slot, D, job, sm) {
 }
 
 /* ---------- 白話 ---------- */
-const P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", all: "全隊" };
+const P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", all: "全隊", rand: "隨機 1 位隊友" };
+const BUFF = { blood: (v) => `，造成傷害的 ${P(v)} 變成自己的 HP，HP 越少傷害越高`, suzaku: (v) => `，受傷時恢復 HP（治療威力 ${P(v)}）`, seiryu: (v) => `，普通攻擊追加魔法威力 ${P(v)} 的傷害`, fortune: () => "，每次受傷能量多 1 點", quick: () => "，冷卻快 3 倍" };
 const stText = (st, join = "、") => (Array.isArray(st[0]) ? st : [st]).map(([k, r, p, v]) => `${p != null && p < 1 ? P(p) + " 機率" : ""}${ST[k] || k}${v != null ? " " + P(v) : ""} ${S(k, r)}`).join(join);
 function one([k, v, o = {}]) {
-  const kind = o.el && EL[o.el] ? EL[o.el] + "屬性" : "", x = `${o.ig ? "（無視護盾）" : ""}${o.st ? "，附加" + stText(o.st) : ""}${o.lif ? `，傷害的 ${P(o.lif)} 變成治療` : ""}${o.strip ? "，拆掉有利狀態" : ""}${o.kb ? "，擊退" : ""}`, n = o.n > 1 ? ` ${o.n} 下` : "", w = WHO[o.t] || "全隊";
+  const kind = o.el && EL[o.el] ? EL[o.el] + "屬性" : "", x = `${o.ig ? "（無視護盾）" : ""}${o.st ? `，${o.last ? "最後一下" : ""}附加` + stText(o.st) : ""}${o.lif ? `，傷害的 ${P(o.lif)} 變成${o.own ? "自己的 HP" : "治療"}` : ""}${o.strip ? "，拆掉有利狀態" : ""}${o.kb ? "，擊退" : ""}${o.exec ? `，小怪 HP 低於 ${P(o.exec)} 直接打倒` : ""}${o.spill ? "，打倒後多出的傷害轉給最近的敵人" : ""}${o.boss > 1 ? `，對 BOSS 傷害 ×${o.boss}` : ""}`, n = o.n > 1 ? ` ${o.n} 下` : "", w = WHO[o.t] || "全隊";
   if (k === "h") return `打 1 名敵人${n} ${P(v)} ${kind}傷害${x}`;
   if (k === "a") return `打範圍內敵人${n} ${P(v)} ${kind}傷害${o.split ? "（人多會分攤）" : ""}${x}`;
-  if (k === "x") return `隨機打附近敵人${n} ${P(v)} ${kind}傷害${x}`;
+  if (k === "x") return `${o.hop ? "在敵人之間彈跳" : "隨機打附近敵人"}${n} ${P(v)} ${kind}傷害${x}`;
   if (k === "H") return `${w}恢復 ${o.of === "m" ? P(v) + " HP" : "HP（治療威力 " + P(v) + "）"}${o.rev ? "，倒下的也能站起來" : ""}${o.over ? "，多出來的變護盾" : ""}`;
   if (k === "M") return `${w}恢復 ${o.of === "m" ? P(v) : v} MP`;
-  if (k === "B") return `${w}${ST[v]}${v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}，${S(v, o.r || 2)}`;
+  if (k === "B") return `${w}${ST[v]}${BUFF[v] ? BUFF[v](o.v) : v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}，${S(v, o.r || 2)}`;
   if (k === "S") return `${w}得到護盾（${o.of === "m" ? "最大 HP 的 " + P(v) : "威力 " + P(v)}）`;
   if (k === "C") return `${w}解除不利狀態`;
   if (k === "R") return `救起倒下的隊友（${P(v)} HP）`;
   if (k === "D") return `${o.all ? "範圍內敵人" : o.rand ? `隨機 ${o.rand} 名敵人` : "1 名敵人"}${stText(v)}`;
   if (k === "E") return "拆掉敵人的有利狀態";
-  if (k === "K") return `自己先扣目前 HP 的 ${P(v)}`;
+  if (k === "K") return `自己先扣${o.of ? "最大" : "目前"} HP 的 ${P(v)}${o.of ? "（不夠就不能用）" : ""}`;
+  if (k === "N") return `${o.p ? P(o.p) + " 機率讓" : ""}${w}能量 +${v}`;
+  if (k === "Q") return "全隊技能冷卻立刻歸零";
+  if (k === "U") return `${w} HP 上限 +${P(v)}（一場一次）`;
+  if (k === "Z") return "隨機抽 1 張牌：" + v.map(([n, ...x]) => `${n}（${x.map(one).join("、")}）`).join("、");
+  if (k === "W") return `宣告 1 名敵人，${v} 秒後小怪只剩 1 HP；BOSS 受到最大 HP ${P(o.boss)} 的傷害（最多威力 ${P(o.cap)}）`;
   if (k === "T") return `讓附近敵人都來打自己，${S("taunt", o.r || 1)}`;
   if (k === "G") return "把附近敵人拉過來";
   if (k === "P") return `每 ${o.every} 秒自動${v.map(one).join("、")}，共 ${o.n} 次`;
   return "";
 }
 const TAL = {
-  guts: ([, p, v]) => `受到致命傷時 ${P(p)} 機率撐住${v ? `，並恢復 ${P(v)} HP` : ""}`, teamGuts: ([, p, c]) => `隊友受到致命傷時 ${P(p)} 機率不會倒下，發動後 ${c} 秒冷卻`,
+  guts: ([, p, v, c, up]) => `受到致命傷時 ${p < 1 ? P(p) + " 機率" : ""}撐住${v ? `，並恢復 ${P(v)} HP` : ""}${up ? `，之後造成傷害 +${P(up)}（一場一次）` : ""}`, teamGuts: ([, p, c]) => `隊友受到致命傷時 ${P(p)} 機率不會倒下，發動後 ${c} 秒冷卻`,
   in: ([, m]) => `自己受到傷害 -${P(1 - m)}`, teamDr: ([, m]) => `全隊受到傷害 -${P(1 - m)}`, evade: ([, p]) => `${P(p)} 機率閃過攻擊`, teamEvade: ([, p]) => `全隊 ${P(p)} 機率閃過攻擊`, blk: ([, p, c]) => `${P(p)} 機率格擋，傷害 -${P(c)}`, ref: ([, p, c]) => `被打時 ${P(p)} 機率反彈 ${P(c)} 傷害`,
   pure: ([, p]) => `${P(p)} 機率擋掉不利狀態`, teamHealAmp: ([, m]) => `全隊受到的治療 +${P(m - 1)}`, hitHeal: ([, p, v]) => `普通攻擊 ${P(p)} 機率讓全隊恢復 ${P(v)} HP`, teamRegen: ([, v]) => `全隊每 10 秒恢復 ${P(v)} HP`, regen: ([, v]) => `自己每 10 秒恢復 ${P(v)} HP`, teamHealTick: ([, v]) => `每 10 秒幫全隊恢復 HP（治療威力 ${P(v)}）`,
   thorn: ([, p, s]) => `被打時 ${P(p)} 機率讓對方${stText(s)}`, teamThorn: ([, p, s]) => `隊友被打時 ${P(p)} 機率讓對方${stText(s)}`, onHit: ([, p, s]) => `普通攻擊 ${P(p)} 機率讓敵人${stText(s)}`, poisonOut: ([, p]) => `普通攻擊 ${P(p)} 機率讓敵人中毒`, startShield: ([, v]) => `每 10 秒給血最少的隊友護盾（最大 HP 的 ${P(v)}）`, lowShield: ([, v]) => `隊友 HP 低於三成時，每 10 秒給護盾（最大 HP 的 ${P(v)}）`,
   double: ([, p]) => `普通攻擊 ${P(p)} 機率多打一下`, ampAll: ([, m]) => `全隊造成傷害 +${P(m - 1)}`, out: ([, m, c]) => `造成傷害 +${P(m - 1)}${c === "low" ? "（自己 HP 低於一半時）" : c === "burn" ? "（對燃燒中的敵人）" : c === "boss" ? "（對 BOSS）" : ""}`, teamCleanse: () => "每 10 秒幫全隊解除 1 個不利狀態", selfCleanse: () => "每 10 秒解除自己 1 個不利狀態",
-  splash: ([, v]) => `打中時旁邊的敵人也受到 ${P(v)} 傷害`, stack: ([, v, m]) => `每 10 秒造成傷害 +${P(v)}（最多 ${P(m)}）`, castHeal: ([, p]) => `隊友放招時 ${P(p)} 機率幫血最少的人補血`, again: ([, p]) => `放招後 ${P(p)} 機率追加一擊`, tick: ([, o]) => `每 10 秒自動${o.map(one).join("、")}`,
+  splash: ([, v]) => `打中時旁邊的敵人也受到 ${P(v)} 傷害`, stack: ([, v, m]) => `每 10 秒造成傷害 +${P(v)}（最多 ${P(m)}）`, castHeal: ([, p]) => `隊友放招時 ${P(p)} 機率幫血最少的人補血`, again: ([, p]) => `放招後 ${P(p)} 機率追加一擊`, quickcd: ([, p, s, c]) => `招式或連擊最後一下打中後 ${P(p)} 機率讓冷卻少 ${s} 秒（每 ${c} 秒最多一次）`, lowHeal: ([, p, v, c]) => `普通攻擊 ${P(p)} 機率讓血最少的隊友恢復 ${P(v)} HP（每 ${c} 秒最多一次）`, share: ([, v]) => `替隊友分擔 ${P(v)} 傷害`, hitStrip: ([, p]) => `普通攻擊 ${P(p)} 機率拆掉敵人 1 個有利狀態`, nova: ([, p, v]) => `普通攻擊 ${P(p)} 機率對附近敵人全部造成 ${P(v)} 傷害`,
+  trap: ([, p, c]) => `普通攻擊 ${P(p)} 機率佈下陷阱，擋掉敵人下一次攻擊（大招除外，每 ${c} 秒最多一次）`, drain: ([, v]) => `普通攻擊吸回傷害的 ${P(v)}`, counter: ([, p, v]) => `被打時 ${P(p)} 機率閃開，並用 ${P(v)} 傷害反擊`, pursue: ([, p, v]) => `隊友普通攻擊時 ${P(p)} 機率一起追擊，造成 ${P(v)} 傷害`, proxy: ([, p]) => `有朱雀或青龍時，${P(p)} 機率由式神代替承受攻擊`, legacy: ([, v]) => `自己倒下時，對附近敵人造成自己最大 HP ${P(v)} 的傷害，並分給血最少的隊友（倒下的也能站起來）`, ward: ([, p, v]) => `隊友中了不利狀態時 ${P(p)} 機率立刻解除並恢復 HP（治療威力 ${P(v)}）`,
+  tick: ([, o]) => `每 10 秒自動${o.map(one).join("、")}`,
 };
-export const describe = (a, slot) => (slot === "passive" ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");
+export const describe = (a, slot) => (slot === "passive" || a.p ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");

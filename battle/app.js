@@ -6,12 +6,13 @@ import { createView, preload } from "./view.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
+import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText } from "./class.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
 const known = (n) => MEN.some((m) => m[0] === n);
 let me = known(save.me) ? save.me : null, allies = (save.allies || []).filter((n) => known(n) && n !== save.me).slice(0, 3), stage = STAGES[save.stage] ? save.stage : "waves", mode = "me", intros = new Map(), stats = new Map();
-const statOf = (n) => stats.get(n) || BASE, unit = (n) => build(n, intros.get(n), statOf(n));
+const statOf = (n) => stats.get(n) || BASE, unit = (n) => build(n, intros.get(n), statOf(n), pickOf(n));
 const keep = () => localStorage.setItem("battlePick", JSON.stringify({ me, allies, stage }));
 
 /* ---------- 選單 ---------- */
@@ -29,10 +30,11 @@ function paintCard() {
   const box = $("card"); if (!me) { box.hidden = true; return; } box.hidden = false;
   const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
-  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n)); if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); t.append(el("p", "", a.text || "沒有額外效果")); li.append(t); return li; });
-  const own = SLOTS.filter((k) => u.arts[k].own).length, src = u.arts.active1.from || u.arts.burst.from;
-  const note = own === 4 ? "這四招讀自你在會員頁寫的技能。寫法不同，效果就會跟著變。" : `${own ? `${4 - own} 招還沒寫，先` : "還沒寫自創技能，先"}借用小英雄「${src}」的招式。到會員頁的「編輯我的介紹」寫好四招，這裡就會換成你的。`;
-  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), el("p", "bt-note", note));
+  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
+  const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
+  change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: paintCard }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業只影響普通攻擊的方式。")), change);
+  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
 function paintStages() {
@@ -94,7 +96,7 @@ const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 function tick() {
   for (const h of hud.p) { const u = h.u; h.hp.style.transform = `scaleX(${u.hp / u.mh})`; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${u.en / CFG.energyMax})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
   const m = b.me;
-  for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), lack = m.mp < A.mp; hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", lack); }
+  for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), lack = !A.p && m.mp < A.mp; hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", lack); }
   const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - m.en / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.floor(m.en * 10)}%`); hud.burst.x.classList.toggle("full", full);
   const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　LV.${b.foeLv}`); $("boss").querySelector("i > i").style.transform = `scaleX(${boss.hp / boss.mh})`; }
   put($("info"), stage === "dummy" ? dps() : `${b.waves.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
@@ -146,6 +148,6 @@ if (matchMedia("(pointer: coarse)").matches) $("stage").classList.add("touch");
 
 /* ---------- 開場 ---------- */
 home(); paintMen(); paintCard(); paintStages();
-loadIntros().then((m) => { intros = m; paintCard(); });
+loadIntros().then((m) => { intros = m; paintCard(); }); loadPicks().then(paintCard);
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
 readStats().then(() => { if (me) $("foeLv").value = statOf(me).lv; });

@@ -1,0 +1,32 @@
+# 每天凌晨把「近 7 天公會活動」更新到 Discord 的 📅公會行事曆 頻道。
+# 需要在 Settings → Secrets and variables → Actions 建立 DISCORD_CALENDAR_WEBHOOK（webhook 網址，等同密碼，不要寫進檔案）。
+name: 更新 Discord 近期活動
+on:
+  schedule:
+    - cron: "7 16 * * *" # 台灣時間每天 00:07
+  workflow_dispatch:
+permissions:
+  contents: write # 第一次發文後，把訊息編號存回 discord/message-id.txt
+concurrency: discord-calendar
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node discord/update.mjs
+        env:
+          DISCORD_CALENDAR_WEBHOOK: ${{ secrets.DISCORD_CALENDAR_WEBHOOK }}
+      - name: 儲存訊息編號
+        if: always()
+        run: |
+          git add discord
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "記錄 Discord 近期活動訊息編號"
+          git pull --rebase
+          git push

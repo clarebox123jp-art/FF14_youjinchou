@@ -29,15 +29,26 @@
   animation: walk-step 0.72s steps(4) infinite;
 }
 .walk-lane:not(.on) * { animation-play-state: paused; }
+/* 頭上的職業圖示：跟小人同時來回，走到兩端也不會超出範圍；放不下一排時自動換行 */
+.walk-lane { --job: 22px; }
+.walk-lane.has-jobs { min-width: calc(2 * var(--job) + 3px); height: auto; padding-bottom: calc(var(--rows) * 1px * var(--u) + 9px); }
+.walk-over { width: 100%; animation: walk-path var(--trip) linear var(--delay) infinite; }
+.walk-jobs {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: max-content; max-width: 100%;
+  animation: walk-back var(--trip) linear var(--delay) infinite;
+}
+.job-i { display: block; flex: none; width: var(--job, 24px); height: var(--job, 24px); background: url("images/jobs.webp") 0 0 / 900% 400% no-repeat; }
+@keyframes walk-back { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-100%); } }
 /* 原圖面向左，往右走時翻面 */
 @keyframes walk-path { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(100%); } }
 @keyframes walk-turn { 0% { transform: scaleX(-1); } 50% { transform: none; } }
 @keyframes walk-step { to { background-position-x: 133.3333%; } }
 
-@media (max-width: 680px) { .walk-lane { --u: 1.3333; } .grid-roster .walk-row { gap: 4px; } }
-@media (max-width: 385px) { .walk-lane { --u: 1; } .grid-roster .member .walk-row .joined { font-size: 0.72rem; } }
+@media (max-width: 680px) { .walk-lane { --u: 1.3333; --job: 18px; } .grid-roster .walk-row { gap: 4px; } }
+@media (max-width: 385px) { .walk-lane { --u: 1; --job: 16px; } .grid-roster .member .walk-row .joined { font-size: 0.72rem; } }
 @media (prefers-reduced-motion: reduce) {
   .walk-path { animation: none; left: calc(50% - var(--cell) / 2); width: auto; }
-  .walk-turn { animation: none; }
+  .walk-turn, .walk-over { animation: none; }
+  .walk-jobs { animation: none; margin: 0 auto; }
   .walk-hero { animation: none; background-position-x: 33.3333%; }
 }

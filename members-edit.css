@@ -47,3 +47,28 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-log b, .me-log span { display: block; font-size: 0.92rem; overflow-wrap: anywhere; }
 .me-log i { font-style: normal; color: #5f5446; }
 .me-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; padding: 12px 20px; border-radius: 10px; background: #2c2620; color: #fffdf8; }
+
+/* 最常玩的職業 */
+.me-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.member .info:has(> .me-sr) { position: relative; }
+.me-jobs { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 8px 0 2px; --job: 26px; }
+.me-joblist { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; }
+.me-joblist span { display: inline-flex; align-items: center; gap: 6px; --job: 26px; }
+.me-f .me-b + small { display: block; margin-top: 6px; }
+.me-jobs-g { border: 0; margin: 0 0 12px; padding: 0; }
+.me-jobs-g legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.me-jobs-g > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 6px; }
+.me-job {
+  display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 8px; cursor: pointer; --job: 30px;
+  background: #fffdf8; border: 1px solid rgba(44, 38, 32, 0.3); border-radius: 8px;
+}
+.me-job input { width: 1.1em; height: 1.1em; flex: none; margin: 0; accent-color: #a8362e; }
+.me-job:has(:checked) { border-color: #a8362e; box-shadow: inset 0 0 0 1px #a8362e; }
+.me-job:has(:disabled) { opacity: 0.45; cursor: not-allowed; }
+.me-jobbar { position: sticky; bottom: 0; margin: 0 -22px -24px; padding: 8px 22px 12px; background: #faf4e8; border-top: 1px solid rgba(44, 38, 32, 0.25); }
+.me-jobbar .me-msg, .me-jobbar .me-bs { margin: 0; }
+.me-jobbar .me-bs { margin-top: 6px; }
+@media (max-width: 480px) {
+  .me-jobs-g > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.9rem), 1fr)); }
+  .me-job { --job: 24px; gap: 5px; padding: 4px 6px; font-size: 0.88rem; }
+}

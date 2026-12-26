@@ -82,6 +82,7 @@
   function details(m) {
     const dl = el("dl", "ros-more");
     const add = (label, value) => { if (value) dl.append(el("dt", "", label), el("dd", "", value)); };
+    add("最常玩", m.often); // 會員自己選的，由 members-edit.js 填入
     add("次職", m.sub);
     add("採集製作", m.craft);
     add("上線時間", m.time);
@@ -103,7 +104,7 @@
   }
 
   function row(m) {
-    const more = m.main || m.sub || m.craft || m.time || m.goal || m.intro || m.like;
+    const more = m.often || m.main || m.sub || m.craft || m.time || m.goal || m.intro || m.like;
     const box = el(more ? "details" : "div", "ros-row");
     const head = el(more ? "summary" : "div", "ros-head");
     head.append(
@@ -139,7 +140,7 @@
     const q = search.value.trim().toLowerCase();
     const likeIndex = LIKES.indexOf(like.value);
     const found = ROSTER.filter((m) =>
-      (!q || [m.name, m.rank, ...jobsOf(m)].join(" ").toLowerCase().includes(q)) &&
+      (!q || [m.name, m.rank, ...jobsOf(m), m.often || ""].join(" ").toLowerCase().includes(q)) &&
       (!role.value || hasRole(m, role.value)) &&
       (likeIndex < 0 || (m.like && m.like[likeIndex] >= 4)));
     count.textContent = `${found.length} 位`;

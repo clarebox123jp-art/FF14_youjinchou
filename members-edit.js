@@ -1,4 +1,4 @@
-/* 會員自己編輯「一句話」和「介紹」（members.html）
+/* 會員自己編輯「一句話」「介紹」和「最常玩的職業」（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
@@ -6,6 +6,7 @@
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
 import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
+import { GROUPS, MAX_JOBS, cleanJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -37,7 +38,7 @@ async function fireDb() {
     async put(name, d) {
       const b = F.writeBatch(db), at = F.serverTimestamp();
       b.set(F.doc(db, "memberIntros", name), { ...d, at });
-      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, rev: d.rev, uid: user.uid, by: d.by, at });
+      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), rev: d.rev, uid: user.uid, by: d.by, at });
       await b.commit();
     },
     async log(name) {
@@ -64,7 +65,7 @@ async function loadAll() {
     const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
     if (!r.ok) break;
     const j = await r.json();
-    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "" });
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue) });
     page = j.nextPageToken || "";
   } while (page);
   return out;
@@ -91,6 +92,20 @@ function applyCard({ el, name }) {
     p.classList.remove("open"); p.onclick = () => p.classList.toggle("open");
     p.title = "點一下看全文";
   }
+  applyJobs(el, jobsOf(name, d));
+}
+/* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
+const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
+/* 職業圖示：有走路小人就放在頭上跟著走（.walk-jobs 由 members-walk.js 準備），沒有就放在名字下面 */
+function applyJobs(el, jobs) {
+  const info = el.querySelector(".info"), over = info.querySelector(".walk-jobs");
+  info.querySelectorAll(".me-jobs, .me-sr").forEach((x) => x.remove());
+  over?.replaceChildren(...jobs.map(jobIcon));
+  over?.closest(".walk-lane").classList.toggle("has-jobs", jobs.length > 0);
+  if (!jobs.length) return;
+  const text = h("span", { className: "me-sr" }, `最常玩的職業：${jobNames(jobs)}`);
+  if (over) info.append(text);
+  else (info.querySelector(".joined") || info.querySelector("h3")).after(h("div", { className: "me-jobs" }, jobs.map(jobIcon)), text);
 }
 function applyRoster() {
   let changed = false;
@@ -98,6 +113,8 @@ function applyRoster() {
     m.intro0 ??= m.intro || "";
     const v = intros.get(m.name)?.intro || m.intro0;
     if (v !== (m.intro || "")) { m.intro = v; changed = true; }
+    const often = jobNames(cleanJobs(intros.get(m.name)?.jobs));
+    if (often !== (m.often || "")) { m.often = often; changed = true; }
   }
   if (changed) window.yjcRoster.draw();
 }
@@ -113,6 +130,43 @@ function marks() {               // 自己的卡片（管理者是全部卡片�
   }
 }
 const applyAll = () => { cards().forEach(applyCard); applyRoster(); marks(); };
+
+/* ---------- 選職業的視窗（疊在編輯視窗上面） ---------- */
+function pickJobs(now, done) {
+  const box = h("dialog", { className: "me-dlg me-jobdlg" }), picked = [...now];
+  const count = h("p", { className: "me-msg", role: "status" }), boxes = new Map();
+  const up = () => {
+    const full = picked.length >= MAX_JOBS;
+    for (const [id, c] of boxes) { c.checked = picked.includes(id); c.disabled = full && !c.checked; }
+    count.textContent = `已選 ${picked.length}／${MAX_JOBS}${full ? "，要換的話先取消一個。" : ""}`;
+  };
+  const option = (id) => {
+    const c = h("input", { type: "checkbox", onchange: () => { c.checked ? picked.push(id) : picked.splice(picked.indexOf(id), 1); up(); } });
+    boxes.set(id, c);
+    return h("label", { className: "me-job" }, c, jobIcon(id), h("span", {}, jobName(id)));
+  };
+  const title = h("h2", { id: "meJobTitle" }, "最常玩的職業");
+  box.setAttribute("aria-labelledby", "meJobTitle");
+  box.append(h("div", { className: "me-box" },
+    h("header", {}, title, btn("取消", () => box.close(), "me-x")),
+    h("p", {}, `最多選 ${MAX_JOBS} 個，會照你勾選的順序排列。`),
+    GROUPS.map((g) => h("fieldset", { className: "me-jobs-g" }, h("legend", {}, g.title), h("div", {}, g.jobs.map(option)))),
+    h("div", { className: "me-jobbar" }, count, h("div", { className: "me-bs" },
+      btn("全部取消", () => { picked.length = 0; up(); }), btn("選好了", () => { done(picked); box.close(); }, "main")))));
+  box.addEventListener("close", () => box.remove());
+  up(); document.body.append(box); box.showModal();
+}
+/* 編輯視窗裡的那一欄 */
+function jobField(jobs) {
+  const list = h("div", { className: "me-joblist" });
+  const up = () => list.replaceChildren(...(jobs.length ? jobs.map((id) => h("span", {}, jobIcon(id), jobName(id))) : [h("small", {}, "還沒有選。")]));
+  up();
+  return {
+    get value() { return jobs; },
+    el: h("div", { className: "me-f" }, h("span", {}, "最常玩的職業"), list, btn("選擇職業", () => pickJobs(jobs, (v) => { jobs = [...v]; up(); })),
+      h("small", {}, `最多 ${MAX_JOBS} 個，圖示會跟著你的走路小人；沒有小人時顯示在名字下面。`))
+  };
+}
 
 /* ---------- 對話框 ---------- */
 const dlg = h("dialog", { className: "me-dlg" });
@@ -218,9 +272,9 @@ async function editor(db, name) {
   const cur = await db.get(name), o = original(name);
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
-  const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro });
+  const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
   const save = async (d) => {
-    const next = { line: d.line, intro: d.intro, locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
+    const next = { line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
     catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
     intros.set(name, next); applyAll();
@@ -230,29 +284,30 @@ async function editor(db, name) {
   show(user.admin ? `編輯：${name}` : "編輯我的介紹",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", locked: !!cur?.locked }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
+      jobs.el,
       msg, h("div", { className: "me-bs" }, b)),
     !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "" }, locked = !!cur?.locked, log = await db.log(name);
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs }, locked = !!cur?.locked, log = await db.log(name);
   const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
-  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro; });
+  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || JSON.stringify(p.jobs) !== JSON.stringify(r.jobs); });
   return h("section", { className: "me-admin" }, h("h3", {}, "誰能修改"),
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
-    (now.line || now.intro) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+    (now.line || now.intro || now.jobs) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, locked }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, locked }); done(); }));
     return x;
   }
 }
@@ -267,4 +322,4 @@ document.getElementById("memberEdit")?.append(btn("✎ 編輯我的一句話和�
 const grid = document.getElementById("officerGrid");
 if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
 loadAll().then((m) => { for (const [k, v] of m) if (!intros.has(k)) intros.set(k, v); }).catch(() => {}).finally(applyAll);
-(window.requestIdleCallback || setTimeout)(() => store().catch(() => {}));
+(window.requestIdleCallback || setTimeout)(() => store().catch(() => {}), { timeout: 4000 });

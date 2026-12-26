@@ -1,4 +1,4 @@
-/* 會員自己編輯「一句話」「介紹」和「最常玩的職業」（members.html）
+/* 會員自己編輯「一句話」「對話泡泡外框」「介紹」和「最常玩的職業」（members.html）
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
@@ -7,6 +7,7 @@
 import { openStore } from "./calendar/store.js";
 import { waitText } from "./calendar/member.js";
 import { GROUPS, MAX_JOBS, cleanJobs, fightJobs, firstJobs, jobIcon, jobName, jobNames } from "./members-jobs.js";
+import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120;
@@ -38,7 +39,7 @@ async function fireDb() {
     async put(name, d) {
       const b = F.writeBatch(db), at = F.serverTimestamp();
       b.set(F.doc(db, "memberIntros", name), { ...d, at });
-      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), rev: d.rev, uid: user.uid, by: d.by, at });
+      b.set(F.doc(db, "memberIntroLog", `${name}_${d.rev}`), { name, line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), rev: d.rev, uid: user.uid, by: d.by, at });
       await b.commit();
     },
     async log(name) {
@@ -65,7 +66,7 @@ async function loadAll() {
     const r = await fetch(`${host}/v1/projects/ff14-youjinchou/databases/(default)/documents/memberIntros?pageSize=300${page && "&pageToken=" + encodeURIComponent(page)}`);
     if (!r.ok) break;
     const j = await r.json();
-    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue) });
+    for (const d of j.documents || []) out.set(decodeURIComponent(d.name.split("/").pop()), { line: d.fields?.line?.stringValue || "", intro: d.fields?.intro?.stringValue || "", jobs: d.fields?.jobs && (d.fields.jobs.arrayValue?.values || []).map((v) => v.stringValue), shape: d.fields?.shape?.stringValue });
     page = j.nextPageToken || "";
   } while (page);
   return out;
@@ -78,12 +79,18 @@ const roster = () => window.yjcRoster?.list || [];
 const names = () => [...new Set([...cards().map((c) => c.name), ...roster().map((m) => m.name)])];
 const descOf = (el) => el.querySelector(".info > p:not(.role):not(.joined)");
 
+/* 標點後面可以換行 */
+const broken = (s) => s.split(/(?<=[，。！？、～…,!?~ ])(?![，。！？、～…,!?~ ])/).flatMap((t, i) => i ? [h("wbr"), t] : [t]);
 function applyCard({ el, name }) {
   const say = el.querySelector(".say > span");
-  if (!kept.has(el)) kept.set(el, { say: say ? [...say.childNodes].map((n) => n.cloneNode(true)) : [], desc: descOf(el)?.textContent || "" });
+  if (!kept.has(el)) kept.set(el, { say: say ? [...say.childNodes].map((n) => n.cloneNode(true)) : [], desc: descOf(el)?.textContent || "", shape: say && shapeOf(say.parentElement) });
   const old = kept.get(el), d = intros.get(name) || {};
-  if (say) say.replaceChildren(...(d.line ? d.line.split(/(?<=[，。！？、～…,!?~ ])(?![，。！？、～…,!?~ ])/).flatMap((t, i) => i ? [h("wbr"), t] : [t]) : old.say.map((n) => n.cloneNode(true))));
-  say?.parentElement.classList.toggle("me-long", (d.line || "").length > 16);
+  if (say) {
+    const shape = isShape(d.shape) ? d.shape : old.shape;
+    say.replaceChildren(...(d.line ? broken(d.line) : old.say.map((n) => n.cloneNode(true))));
+    setShape(say.parentElement, shape);
+    say.parentElement.classList.toggle("me-long", (d.line || shape !== old.shape ? say.textContent : "").length > 16);
+  }
   let p = descOf(el);
   const text = d.intro || old.desc;
   if (!p && text) { p = h("p", { className: "me-intro" }); el.querySelector(".info").append(p); }
@@ -120,7 +127,7 @@ function applyRoster() {
 }
 const original = (name) => {
   const c = cards().find((x) => x.name === name), o = c && kept.get(c.el);
-  return { hasCard: !!c, line: o ? o.say.map((n) => n.textContent).join("") : "", intro: o?.desc || roster().find((m) => m.name === name)?.intro0 || "" };
+  return { hasCard: !!c, shape: o?.shape || "talk", line: o ? o.say.map((n) => n.textContent).join("") : "", intro: o?.desc || roster().find((m) => m.name === name)?.intro0 || "" };
 };
 function marks() {               // 自己的卡片（管理者是全部卡片）才有編輯鈕
   for (const { el, name } of cards()) {
@@ -165,6 +172,23 @@ function jobField(jobs) {
     get value() { return jobs; },
     el: h("div", { className: "me-f" }, h("span", {}, "最常玩的職業"), list, btn("選擇職業", () => pickJobs(jobs, (v) => { jobs = [...v]; up(); })),
       h("small", {}, `最多 ${MAX_JOBS} 個。戰鬥職業的圖示會跟著你的走路小人；沒有小人時顯示在名字下面。`))
+  };
+}
+
+/* 對話泡泡的外框：上面是目前的樣子，下面點小圖挑選 */
+function shapeField(now, line) {
+  const text = h("span"), say = h("div", { className: "say say-talk" }, text);
+  const up = () => { text.replaceChildren(...broken(clean(line.value) || "……")); setShape(say, now); say.classList.toggle("me-long", text.textContent.length > 16); };
+  const list = SHAPES.map(([id, name]) => {
+    const mini = h("div", { className: "say say-talk" }, h("span", {}, name));
+    setShape(mini, id);
+    return h("label", { className: "me-shape" }, h("input", { type: "radio", name: "meShape", value: id, checked: id === now, onchange: () => { now = id; up(); } }), mini);
+  });
+  line.addEventListener("input", up); up();
+  return {
+    get value() { return now; },
+    el: h("fieldset", { className: "me-f me-shapes" }, h("legend", {}, "對話泡泡外框"),
+      h("div", { className: "me-bubble me-try", ariaHidden: "true" }, say), h("div", { className: "me-bubble me-shapelist" }, list))
   };
 }
 
@@ -273,8 +297,9 @@ async function editor(db, name) {
   if (cur) { intros.set(name, cur); applyAll(); }
   if (!user.admin && cur?.locked) return show(name, h("p", {}, "這張卡片目前由管理者代管，要修改請聯絡管理者。"), msg, gmLink(name, msg));
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
+  const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line);
   const save = async (d) => {
-    const next = { line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
+    const next = { line: d.line, intro: d.intro, ...(d.jobs && { jobs: d.jobs }), ...(d.shape && { shape: d.shape }), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next); }
     catch (e) { const now = await db.get(name).catch(() => null); if ((now?.rev || 0) !== (cur?.rev || 0)) throw fail("這張卡片剛剛在別的地方改過了，請關閉後重新打開再改。"); throw e; }
     intros.set(name, next); applyAll();
@@ -284,9 +309,10 @@ async function editor(db, name) {
   show(user.admin ? `編輯：${name}` : "編輯我的介紹",
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, locked: !!cur?.locked }); done();
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, locked: !!cur?.locked }); done();
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在照片下的漫畫對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
+      shape && shape.el,
       counted("介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       jobs.el,
       msg, h("div", { className: "me-bs" }, b)),
@@ -295,19 +321,19 @@ async function editor(db, name) {
 }
 
 async function adminPart(db, name, cur, save, done) {
-  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs }, locked = !!cur?.locked, log = await db.log(name);
+  const msg = message(), now = { line: cur?.line || "", intro: cur?.intro || "", jobs: cur?.jobs, shape: cur?.shape }, locked = !!cur?.locked, log = await db.log(name);
   const b = btn(locked ? "解除鎖定，讓本人能改" : "鎖定，只有管理者能改", () => work(b, msg, async () => { await save({ ...now, locked: !locked }); done(); }));
   log.sort((x, y) => y.rev - x.rev);
-  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || JSON.stringify(p.jobs) !== JSON.stringify(r.jobs); });
+  const list = log.filter((r, i) => { const p = log[i + 1]; return !p || p.line !== r.line || p.intro !== r.intro || JSON.stringify(p.jobs) !== JSON.stringify(r.jobs) || p.shape !== r.shape; });
   return h("section", { className: "me-admin" }, h("h3", {}, "誰能修改"),
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
-    (now.line || now.intro || now.jobs) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
+    (now.line || now.intro || now.jobs || now.shape) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {
-    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, locked }); done(); }));
+    const x = btn(text, () => work(x, msg, async () => { await save({ line: r.line, intro: r.intro, jobs: r.jobs, shape: r.shape, locked }); done(); }));
     return x;
   }
 }

@@ -29,6 +29,8 @@
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${BURST}"/></svg>`);
   }
 
+  window.yjcBurst = addBurst; // members-say.js 換外框時也用
+
   /* 照片輪播：自動換張，點擊（或 Enter／空白鍵）看下一張 */
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function startCarousel(pics) {

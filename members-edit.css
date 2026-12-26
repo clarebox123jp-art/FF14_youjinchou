@@ -15,7 +15,7 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .member .me-intro { margin-top: 8px; overflow-wrap: anywhere; cursor: pointer; }
 .member .me-intro:not(.open):not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .member .say.me-long { font-size: 0.92rem; }
-.member .say-shout.me-long { padding: 36px 30px 32px; }
+.member .say-shout.me-long { padding: max(36px, 2.6em) max(30px, 2.1em) max(32px, 2.4em); }
 
 .me-dlg {
   width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto;
@@ -47,6 +47,30 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-log b, .me-log span { display: block; font-size: 0.92rem; overflow-wrap: anywhere; }
 .me-log i { font-style: normal; color: #5f5446; }
 .me-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; padding: 12px 20px; border-radius: 10px; background: #2c2620; color: #fffdf8; }
+
+/* 對話泡泡外框 */
+.member .say-cloud.me-long { padding: max(28px, 2.2em) max(24px, 1.9em) max(26px, 2em); }
+.member .say-heart.me-long { padding: 34px 28px 74px; }
+.me-shapes { border: 0; padding: 0; min-width: 0; }
+.me-shapes legend { font-weight: 700; padding: 0; }
+.me-bubble .say { margin: 0; }
+.me-try { display: grid; align-items: center; width: min(250px, 100%); min-height: 150px; margin: 0 auto 6px; padding: 34px 0 8px; }
+.me-try .say.me-long { font-size: 0.92rem; }
+.me-shapelist { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(4.6rem, 28%), 1fr)); gap: 8px; }
+.me-shape {
+  position: relative; display: grid; align-items: center; min-width: 0; padding: 36px 12px 14px; cursor: pointer;
+  background: #efe5d2; border: 1px solid rgba(44, 38, 32, 0.3); border-radius: 8px;
+}
+.me-shape .say { min-height: 48px; padding: 6px 2px; font-size: 0.9rem; }
+.me-shape .say:is(.say-shout, .say-cloud, .say-heart) { min-height: 64px; padding: 8px 2px; }
+.me-shape .say-heart { padding-bottom: 16px; }
+.me-shape input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.me-shape:has(:checked) { border-color: #a8362e; box-shadow: inset 0 0 0 2px #a8362e; }
+.me-shape:has(:checked)::after {
+  content: "✓"; position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+  background: #a8362e; color: #fff; font-size: 14px; line-height: 22px; text-align: center;
+}
+.me-shape:has(:focus-visible) { outline: 3px solid #2f4b6e; outline-offset: 2px; }
 
 /* 最常玩的職業 */
 .me-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

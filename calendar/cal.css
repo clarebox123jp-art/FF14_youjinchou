@@ -5,6 +5,10 @@
 .cal-main :focus-visible, .cal-dlg :focus-visible { outline: 2px solid var(--aether); outline-offset: 2px; }
 .cal-demo { margin-bottom: 0.778rem; padding: 0.444rem 0.889rem; border-radius: 0.444rem; background: #2f4b6e; color: #faf4e8; text-align: center; }
 
+/* 最上方「看其他活動」：回活動專區 */
+.cal-other { display: flex; align-items: center; gap: .8rem; width: fit-content; max-width: 100%; margin-bottom: .778rem; padding: .5rem 1.1rem; border: 1px solid #c9a45c; border-radius: .5rem; background: #2f4b6e; color: #fff8ec; text-decoration: none; box-shadow: 0 .222rem .667rem rgba(30,45,70,.28); transition: transform .2s; }
+.cal-other:hover { transform: translateY(-2px); color: #fff8ec; } .cal-other b { font-size: 1.1rem; white-space: nowrap; } .cal-other span { font-size: .9rem; line-height: 1.45; word-break: keep-all; color: #f0e2c4; }
+
 .cal-bar { display: flex; flex-wrap: wrap; gap: 0.556rem; align-items: center; margin-bottom: 0.778rem; }
 .cal-views { display: flex; border-radius: 0.5rem; overflow: hidden; background: var(--bg-2); border: 1px solid rgba(44,38,32,.3); }
 .cal-views button { border: 0; background: none; color: var(--ink); padding: 0.389rem 0.8rem; white-space: nowrap; }
@@ -190,7 +194,7 @@
 .cal-f summary { cursor: pointer; font-size: .92rem; color: #54483a; } .cal-f > small { display: block; } .cal-crew { list-style: none; } .cal-crew li { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; } .cal-crew li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cal-crew select { flex: 0 1 11rem; } .cal-f details .cal-nth, .cal-crew + .cal-nth { margin-top: .45rem; } .cal-crew + .cal-nth input { flex: 1; }
 
 @media (max-width: 700px) {
-  .cal-main { padding: 14px 8px; }
+  .cal-main { padding: 14px 8px; } .cal-other { width: auto; justify-content: space-between; margin-inline: 4px; padding: .6rem .8rem; }
   .cal-bar { padding: 0 4px; } .cal-bar input { max-width: none; } .cal-add { flex: 1; } .cal-who { margin: 0; }
   .cal-scroll { padding-inline: 8px; } .cal-silk { padding: 9px 9px 12px; }
   .cal-art, .cal-foot { left: 50%; right: auto; width: 190%; transform: translateX(-50%); } .cal-art { left: 0; transform: translateX(calc(var(--mx, 24) * -1%)); }

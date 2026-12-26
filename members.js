@@ -12,7 +12,7 @@
     "小克瑞爾": { joined: "2025.11.27", text: "這個溫度|我們繼續|珍惜維持～", shiho: "clair", cards: ["clair-card1", "clair-card2"] },
     "Izumi澄": { joined: "2025.11.27", text: "畢竟是|開服元老，不可能放手。", photo: "izumi", was: "images/officer-izumi.webp" },
     "九里斯蒂安": { joined: "2025.11.27", text: "拜託房屋的家具位|快點提升吧！", type: "shout", photo: "christian", was: "images/officer-christian.webp", wasLength: 43975, shiho: "christian", cards: ["christian-card1", "christian-card2"] },
-    "拉可歐": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp", shiho: ["rakopa", "rakopa2"] },
+    "拉可歐": { joined: "2026.04.10", text: "我還沒看到|小克破完 9.x。", photo: "rakopa", was: "images/officer-rakopa.webp", shiho: "rakopa" },
     "骸梅十穗": { joined: "2025.12.02", text: "這裡有|最純粹的友誼。", cards: ["shiho-card1", "shiho-card2"] },
     "九尾焱狐": { joined: "2025.12.08", text: "俯衝這一下，保證命中。", type: "shout", photo: "kitsune", was: "images/officer-kitsune.webp", cards: ["kitsune-card1"] },
     "豐川奏": { joined: "2025.11.27", text: "AFK", last: true },

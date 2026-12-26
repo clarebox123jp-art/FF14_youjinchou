@@ -1,11 +1,13 @@
 import { WD, add, dow, diff, ymd, parts, today, stamp, nice, expand, dayInfo } from "./dates.js";
 import { openStore } from "./store.js";
 import { createFx } from "./fx.js";
+import { openGuide } from "./guide.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("aria-") && typeof v === "boolean") { el.setAttribute(k, v); continue; }   // aria-pressed 要寫成 true／false，按下的樣式才會出現
     if (v == null || v === false) continue;
     if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k in el && k !== "list" && k !== "style") el[k] = v;
@@ -192,7 +194,7 @@ const step = (n) => { const [y, m] = parts(S.day); goto(S.view === "week" ? add(
 let detail = null;
 const closeDlg = () => { detail = null; $("dlg").close(); };
 function openDlg(title, ...body) {
-  const d = $("dlg");
+  const d = $("dlg"); d.classList.toggle("wide", title === "會員填寫教學");
   d.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", "aria-label": "關閉", onclick: closeDlg }, "×"), h("h2", {}, title), ...body));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
@@ -399,6 +401,8 @@ function fxLabel() { $("fxBtn").textContent = S.fxOn ? "特效：開" : "特效�
   drawCats(); fxLabel();
   $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("today").onclick = () => goto(today()); $("title").onclick = pickMonth;
   $("addBtn").onclick = () => edit(null, S.day); $("whoBtn").onclick = me; $("gmBtn").onclick = gm;
+  const guide = () => { detail = null; openGuide({ h, openDlg, btn, user: S.user, join: () => join(), add: () => edit(null, S.day) }); };
+  $("guideBtn").onclick = guide;
   $("fxBtn").onclick = () => { S.fxOn = !S.fxOn; localStorage.setItem("yjcCalFx", S.fxOn ? "1" : "0"); fxLabel(); };
   $("icsBtn").onclick = () => S.events?.length ? ics(S.events) : toast("目前沒有活動可以下載。");
   $("calSearch").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); render(); };
@@ -416,6 +420,7 @@ function fxLabel() { $("fxBtn").textContent = S.fxOn ? "特效：開" : "特效�
   render(); await im; await setArt(parts(S.day)[1] - 1); subscribe();
   if (S.fxOn) roll(true);
   petWalk(); setInterval(nextUp, 30000);
+  if (new URLSearchParams(location.search).has("guide")) guide();
 })();
 
 function sample() {

@@ -2648,3 +2648,25 @@ img { -webkit-user-drag: none; user-select: none; }
   .nav-links a.active::after { font-size: 1.5rem; }
   .corner-fx { top: 72px; }                        /* 導覽列變矮，GIF 回到列下方（覆蓋 v19 補的 150px） */
 }
+
+/* ============================================================
+   ★ 2026-12-26 管理選單簡化：群組收合＋「點字換圖」開關
+   ============================================================ */
+.admin-bar { width: 216px; }
+.admin-bar > * { flex-shrink: 0; }
+.admin-bar .admin-btn { padding: 9px 12px; line-height: 1.4; }
+.admin-bar.folded { width: max-content; }
+.admin-bar.folded > .ab-group { display: none; }
+.ab-group > summary { list-style: none; }
+.ab-group > summary::-webkit-details-marker { display: none; }
+.ab-group > summary::after { content: "▾"; float: right; opacity: .6; }
+.ab-group[open] > summary::after { content: "▴"; }
+.ab-group > div {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 6px; padding-left: 10px; border-left: 2px solid rgba(255,255,255,.25);
+}
+.admin-bar .ab-out { background: transparent; color: #ddd; border-color: rgba(255,255,255,.3); }
+.admin-bar .admin-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* 開關關閉時：畫面與訪客看到的一致 */
+body:not(.yjc-editmode) :is(.img-badge, .imglist-add, .yjc-ghost) { display: none !important; }
+body:not(.yjc-editmode) .edit-able:hover { outline: none; cursor: inherit; }

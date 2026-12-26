@@ -245,48 +245,81 @@ function buildAdminUI() {
   document.body.appendChild(fab);
 }
 
+/* ★ 2026-12-26：「點字換圖」開關。預設關閉，管理員登入後可照常點連結瀏覽，不會誤改；
+   打開後才出現文字虛線框、圖片的 隱藏／換圖／尺寸 與「＋ 加照片」。狀態記在這台瀏覽器。 */
+let YJC_EDITMODE = false;
+try { YJC_EDITMODE = localStorage.getItem("yjcEditMode") === "1"; } catch (_) {}
+function setEditMode(on) {
+  if (!on && YJC_EDITMODE) finishEdit(false);     // 關閉時，還沒儲存的那一段還原（等同按「取消」）
+  YJC_EDITMODE = on;
+  try { localStorage.setItem("yjcEditMode", on ? "1" : "0"); } catch (_) {}
+  document.body.classList.toggle("yjc-editmode", on);
+  const b = document.getElementById("abEditMode");
+  if (!b) return;
+  b.textContent = on ? "✎ 點字換圖：開" : "✎ 點字換圖：關";
+  b.classList.toggle("primary", on);
+  b.setAttribute("aria-pressed", String(on));
+}
+
 function buildAdminBar(email) {
   removeAdminBar();
   const bar = document.createElement("div");
   bar.id = "adminBar";
   bar.className = "admin-bar";
-  bar.innerHTML = `
-    <span>🔧 管理模式（${esc(email)}）</span>
-    ${partnerList ? '<button type="button" id="abAdd" class="admin-btn primary">＋ 新增夥伴</button>' : ""}
-    ${document.getElementById("staffList") ? '<button type="button" id="abStaffAdd" class="admin-btn primary">＋ 新增店員</button><button type="button" id="abStaffSeed" class="admin-btn">⤓ 匯入預設店員</button>' : ""}
-    ${document.getElementById("menuList") ? '<button type="button" id="abMenuAdd" class="admin-btn primary">＋ 新增餐點</button><button type="button" id="abMenuSeed" class="admin-btn">⤓ 匯入預設餐單</button>' : ""}
-    ${document.getElementById("roomList") ? '<button type="button" id="abRoomAdd" class="admin-btn primary">＋ 新增包廂</button><button type="button" id="abRoomSeed" class="admin-btn">⤓ 匯入預設包廂</button>' : ""}
-    ${document.getElementById("orderSection") ? '<button type="button" id="abFees" class="admin-btn">💰 價目設定</button><button type="button" id="abOrderCfg" class="admin-btn">🛎 送單/通知設定</button><button type="button" id="abStaffSync" class="admin-btn">⟳ 更新店員排班表</button>' : ""}
-    ${document.getElementById("lyricsTrack") ? '<button type="button" id="abLyrics" class="admin-btn">🎼 歌詞設定</button>' : ""}
-    ${document.getElementById("bookingBtn") ? '<button type="button" id="abBooking" class="admin-btn">🏮 預約開關</button>' : ""}
-    ${document.getElementById("officerGrid") ? '<button type="button" id="abOfficerAdd" class="admin-btn primary">＋ 新增幹部</button>' : ""}
-    ${document.querySelector(".rank-table") ? '<button type="button" id="abRankEdit" class="admin-btn primary">✎ 編輯職掌表</button><button type="button" id="abRanks" class="admin-btn">⤓ 匯入職掌表</button>' : ""}
-    ${document.getElementById("menuList") ? '<button type="button" id="abSheet" class="admin-btn">📊 排班表</button>' : ""}
-    <button type="button" id="abBg" class="admin-btn">🖼 背景設定</button>
-    <button type="button" id="abFonts" class="admin-btn">🖋 字型庫</button>
-    <button type="button" id="abExport" class="admin-btn">📋 匯出內容</button>
-    <button type="button" id="abClean" class="admin-btn">🧹 清理失效編輯</button>
-    <button type="button" id="abOut" class="admin-btn">登出</button>`;
+  /* ★ 2026-12-26 選單簡化：網站更新多半交給 Claude 改檔，選單只留「AI 改不到、要自己按」的日常功能，
+     少用的收進「進階工具」。店員／餐點／包廂的「⤓ 匯入預設」與舊「新增夥伴」已下架：
+     資料早已入庫，誤按反而可能刪掉線上資料（函式仍保留在各段，備查）。 */
+  const has = (q) => !!document.querySelector(q);
+  const btn = (id, label, cls = "") => `<button type="button" id="${id}" class="admin-btn${cls}">${label}</button>`;
+  const group = (label, items) => {
+    const inner = items.filter(Boolean).join("");
+    return inner ? `<details class="ab-group"><summary class="admin-btn">${label}</summary><div>${inner}</div></details>` : "";
+  };
+  bar.innerHTML = [
+    `<span title="${esc(email)}">🔧 管理模式</span>`,
+    btn("abEditMode", ""),
+    has("#officerGrid") && btn("abOfficerAdd", "＋ 新增幹部"),
+    has(".rank-table") && btn("abRankEdit", "✎ 編輯職掌表"),
+    has("#bookingBtn") && btn("abBooking", "🏮 預約開關"),
+    has("#menuList") && btn("abSheet", "📊 開啟排班表"),
+    has("#orderSection") && btn("abStaffSync", "⟳ 同步排班到網站"),
+    has("#orderSection") && btn("abFees", "💰 價目設定"),
+    group("＋ 新增項目", [
+      has("#staffList") && btn("abStaffAdd", "店員"),
+      has("#menuList") && btn("abMenuAdd", "餐點"),
+      has("#roomList") && btn("abRoomAdd", "包廂")
+    ]),
+    group("⚙ 進階工具", [
+      has("#orderSection") && btn("abOrderCfg", "🛎 送單／通知設定"),
+      has(".rank-table") && btn("abRanks", "⤓ 從試算表匯入職掌"),
+      has("#lyricsTrack") && btn("abLyrics", "🎼 歌詞設定"),
+      btn("abBg", "🖼 本頁背景"),
+      btn("abFonts", "🖋 字型庫"),
+      btn("abExport", "📋 匯出修改給 AI"),
+      btn("abClean", "🧹 清理失效編輯")
+    ]),
+    btn("abOut", "登出", " ab-out")
+  ].filter(Boolean).join("");
   document.body.appendChild(bar);
   /* ★ 2026-07-11：直式選單可收合——套用上次記住的收合狀態（點標題列切換，見第 12 段） */
   try { if (localStorage.getItem("yjcAdminFold") === "1") bar.classList.add("folded"); } catch (_) {}
-  const add = document.getElementById("abAdd");
-  if (add) add.onclick = () => openPartnerForm();
+  document.getElementById("abEditMode").onclick = () => setEditMode(!YJC_EDITMODE);
+  setEditMode(YJC_EDITMODE);
+  /* 群組一次只開一個；展開後捲到看得見的位置（手機畫面矮） */
+  bar.querySelectorAll(".ab-group").forEach((g) => g.addEventListener("toggle", () => {
+    if (!g.open) return;
+    bar.querySelectorAll(".ab-group[open]").forEach((o) => { if (o !== g) o.open = false; });
+    g.scrollIntoView({ block: "nearest" });
+  }));
   /* ★ 2026-07-11：店員名簿（實作在第 13 段） */
   const sAdd = document.getElementById("abStaffAdd");
   if (sAdd) sAdd.onclick = () => openStaffForm();
-  const sSeed = document.getElementById("abStaffSeed");
-  if (sSeed) sSeed.onclick = seedDefaultStaff;
   /* ★ 2026-07-12：餐單（實作在第 16 段） */
   const mAdd = document.getElementById("abMenuAdd");
   if (mAdd) mAdd.onclick = () => openMenuForm();
-  const mSeed = document.getElementById("abMenuSeed");
-  if (mSeed) mSeed.onclick = seedDefaultMenu;
   /* ★ 2026-07-12：包廂（實作在第 18 段） */
   const rAdd = document.getElementById("abRoomAdd");
   if (rAdd) rAdd.onclick = () => openRoomForm();
-  const rSeed = document.getElementById("abRoomSeed");
-  if (rSeed) rSeed.onclick = seedDefaultRooms;
   /* ★ 2026-07-12 v2.1：預約價目線上設定（實作在第 18 段，經 window.YJC_ORDER 呼叫） */
   /* ★ 2026-07-13：管理列按鈕變多後可捲動——滾輪原生支援（CSS overflow），
      這裡補「滑鼠按住拖曳」捲動：位移超過 6px 才視為拖曳，並攔下拖曳後的誤點擊 */
@@ -874,7 +907,7 @@ async function enableEditing() {
   editingEnabled = true;
   // 文字：點一下開始編輯（管理模式中，可編輯段落內的連結不會跳轉、改為進入編輯）
   document.addEventListener("click", (e) => {
-    if (!isAdmin) return;
+    if (!isAdmin || !YJC_EDITMODE) return;
     if (e.target.closest(".img-badge,.edit-bar,.admin-bar,.admin-modal")) return;
     const el = e.target.closest("[data-edit-key], figcaption[data-doc-id]");
     if (!el || editingEl === el) return;
@@ -948,7 +981,7 @@ async function exportOverrides() {
   } catch (e) {
     optReport = ["⚠ 優化過程發生問題：" + (e.message || e)];
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "📋 匯出內容"; }
+    if (btn) { btn.disabled = false; btn.textContent = "📋 匯出修改給 AI"; }
   }
   const lines = [];
   lines.push("=== 幻想友人帳 線上編輯匯出 ===");
@@ -1852,7 +1885,7 @@ function renderStaff() {
   if (isAdmin && staffUsingDefault && rows.length) {
     const hint = document.createElement("p");
     hint.className = "staff-default-hint";
-    hint.textContent = "目前顯示內建預設名單；按管理列「⤓ 匯入預設店員」寫入資料庫後，才能逐張編輯／刪除。";
+    hint.textContent = "線上資料暫時讀不到，目前顯示的是內建預設名單。請重新整理頁面，讀到後才能編輯。";
     staffList.appendChild(hint);
   }
   /* ★ 2026-07-12：通知點餐模組（第 17 段）重建「指名店員」勾選清單 */
@@ -2290,7 +2323,7 @@ function renderMenu() {
         const pe = card.querySelector(".menu-price-edit");
         if (pe) pe.onclick = async (ev) => {
           ev.stopPropagation();
-          if (!id) { alert("目前顯示的是內建預設餐單。請先按管理列「⤓ 匯入預設餐單」寫進資料庫，才能標價。"); return; }
+          if (!id) { alert("線上資料暫時讀不到，目前顯示的是內建預設餐單。請重新整理頁面後再標價。"); return; }
           const v = prompt(`「${m.name}」的價格（例：500 Gil；留空＝不標價）`, m.price || "");
           if (v === null) return;
           try {
@@ -2345,7 +2378,7 @@ function renderMenu() {
   if (isAdmin && menuUsingDefault && rows.length) {
     const hint = document.createElement("p");
     hint.className = "staff-default-hint";
-    hint.textContent = "目前顯示內建預設餐單；按管理列「⤓ 匯入預設餐單」寫入資料庫後，才能逐張編輯／刪除、上傳照片。";
+    hint.textContent = "線上資料暫時讀不到，目前顯示的是內建預設餐單。請重新整理頁面，讀到後才能編輯。";
     menuList.appendChild(hint);
   }
   /* ★ 2026-07-12：通知點餐模組（第 17 段）在每張餐點卡補上「−／＋」數量鈕 */
@@ -2596,7 +2629,7 @@ function renderRooms() {
       const pe = card.querySelector(".menu-price-edit");
       if (pe) pe.onclick = async (ev) => {
         ev.stopPropagation();
-        if (!id) { alert("目前顯示的是內建預設包廂。請先按管理列「⤓ 匯入預設包廂」寫進資料庫，才能標價。"); return; }
+        if (!id) { alert("線上資料暫時讀不到，目前顯示的是內建預設包廂。請重新整理頁面後再標價。"); return; }
         const v = prompt(`「${r.name}」的包廂費（每次；例：3,000 Gil；留空＝不標價）`, r.price || "");
         if (v === null) return;
         try { await updateDoc(doc(db, "shopPartners", id), { price: v.trim() }); loadRooms(); }
@@ -2621,7 +2654,7 @@ function renderRooms() {
   if (isAdmin && roomUsingDefault && rows.length) {
     const hint = document.createElement("p");
     hint.className = "staff-default-hint";
-    hint.textContent = "目前顯示內建預設包廂；按管理列「⤓ 匯入預設包廂」寫入資料庫後，才能逐間編輯／刪除、設定開放與費用。";
+    hint.textContent = "線上資料暫時讀不到，目前顯示的是內建預設包廂。請重新整理頁面，讀到後才能編輯。";
     roomList.appendChild(hint);
   }
   if (window.YJC_ORDER) window.YJC_ORDER.refreshRooms();
@@ -3758,9 +3791,9 @@ loadRooms();
      寫回店員資料庫：可被指名/指名費/可接扮演身分/性別呈現/可接風格/加拍。
      店員名簿卡片與預約表單的逐位可選項會立即更新。 */
   async function syncStaffSchedule() {
-    if (!OCFG.staffCsvUrl) { openOrderCfg(); alert("請先在 🛎 設定裡貼上「排班登記表」發布的 CSV 連結。"); return; }
+    if (!OCFG.staffCsvUrl) { openOrderCfg(); alert("請先在「進階工具 → 🛎 送單／通知設定」貼上「排班登記表」發布的 CSV 連結。"); return; }
     if (typeof staffCache === "undefined" || !staffCache.length) {
-      alert("店員名簿還沒匯入資料庫——請先按「⤓ 匯入預設店員」再更新排班。"); return;
+      alert("店員名簿暫時讀不到，請重新整理頁面後再同步排班。"); return;
     }
     try {
       const res = await fetch(OCFG.staffCsvUrl, { cache: "no-store" });

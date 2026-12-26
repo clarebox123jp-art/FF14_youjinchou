@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>幹部成員 | 幻想友人帳</title>
-  <meta name="description" content="幻想友人帳的會長與幹部。" />
+  <title>全會員列表 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳的會長、幹部與全體會員，每個人都有一句專屬對白。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="members.css" />
 </head>
 <body class="has-bg">
 
@@ -32,7 +33,7 @@
     <div class="nav-links" id="navLinks">
       <a href="index.html" class="sfx" data-short="門">首頁</a>
       <a href="about.html" class="sfx" data-short="緣">公會介紹</a>
-      <a href="members.html" class="active sfx" data-short="司">幹部成員</a>
+      <a href="members.html" class="active sfx" data-short="司">全會員列表</a>
       <a href="gallery.html" class="sfx" data-short="影">相簿</a>
       <a href="shop.html" class="sfx" data-short="茶">RP 商店</a>
       <a href="events.html" class="sfx" data-short="祭">活動專區</a>
@@ -42,7 +43,7 @@
   <section class="section" style="padding-bottom:20px">
     <div class="wrap reveal" style="text-align:center">
       <p class="eyebrow">Members</p>
-      <h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">幹部成員</h1>
+      <h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">全會員列表</h1>
       <p class="body" style="margin:16px auto 0">有問題或想加入公會，可以用遊戲線上密語以下活躍幹部。<!-- 原：可以於線上密下面這些夥伴。 --></p>
     </div>
   </section>
@@ -152,6 +153,310 @@
 
       </div>
 
+      <!-- ★ 一般會員：新增就複製一整個 <article class="member">，照片放 images/members/（4:5 webp）
+           對白款式：say-talk 說話、say-shout 大喊、say-think 心裡話；沒有照片用 .noimg 佔位
+           多張照片用 .pics 包起來就會輪播
+           幹部的對白、加入日期與特寫照在 members.js -->
+      <div class="members-head">
+        <p class="eyebrow">Friends</p>
+        <h2>帳上的友人們</h2>
+        <p class="body" style="margin:14px auto 0">每一枚名字，都有一句想說的話。</p>
+      </div>
+      <div class="grid-roster">
+
+        <article class="member">
+          <img src="images/members/hazel.webp" alt="榛果布朗尼" loading="lazy" />
+          <div class="say say-talk"><span>別看我長這樣，我很溫柔的。</span></div>
+          <div class="info">
+            <h3>榛果布朗尼</h3>
+            <p class="joined">加入公會 2025.11.30</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/jellyfish.webp" alt="水母·苦拉給" loading="lazy" />
+          <div class="say say-talk"><span>缺人嗎？算我一個。</span></div>
+          <div class="info">
+            <h3>水母·苦拉給</h3>
+            <p class="joined">加入公會 2025.12.03</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/karl.webp" alt="卡爾" loading="lazy" />
+          <div class="say say-talk"><span>待久了<wbr>就留下來了。</span></div>
+          <div class="info">
+            <h3>卡爾</h3>
+            <p class="joined">加入公會 2025.12.09</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/hoyaki.webp" alt="火烤就是美味" loading="lazy" />
+          <div class="say say-shout"><span>烤肉的火，我隨身帶著。</span></div>
+          <div class="info">
+            <h3>火烤就是美味</h3>
+            <p class="joined">加入公會 2025.12.09</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/ujirin.webp" alt="宇治凜" loading="lazy" />
+          <div class="say say-talk"><span>比個心，今天也要<wbr>開心上線！</span></div>
+          <div class="info">
+            <h3>宇治凜</h3>
+            <p class="joined">加入公會 2025.12.10</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/fiammetta.webp" alt="菲亞梅塔" loading="lazy" />
+          <div class="say say-think"><span>龍女也想<wbr>喝杯熱茶。</span></div>
+          <div class="info">
+            <h3>菲亞梅塔</h3>
+            <p class="joined">加入公會 2025.12.11</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/nivia.webp" alt="涅維亞" loading="lazy" />
+            <img src="images/members/nivia-shiho.webp" alt="涅維亞（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>希望大家能<wbr>快快樂樂、健健康康，公會<wbr>長長久久!!</span></div>
+          <div class="info">
+            <h3>涅維亞</h3>
+            <p class="joined">加入公會 2025.12.11</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/longxu.webp" alt="龍鬚糖" loading="lazy" />
+          <div class="say say-talk"><span>DC 語音房是<wbr>我的<wbr>精神居所。</span></div>
+          <div class="info">
+            <h3>龍鬚糖</h3>
+            <p class="joined">加入公會 2025.12.14</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/emil.webp" alt="埃米爾" loading="lazy" />
+            <img src="images/members/emil-shiho.webp" alt="埃米爾（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>今晚的舞，只跳給你看。</span></div>
+          <div class="info">
+            <h3>埃米爾</h3>
+            <p class="joined">加入公會 2025.12.14</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/duck.webp" alt="可遇不可達鴨" loading="lazy" />
+          <div class="say say-talk"><span>嗨！今天有緣，讓你遇到鴨。</span></div>
+          <div class="info">
+            <h3>可遇不可達鴨</h3>
+            <p class="joined">加入公會 2025.12.27</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/taitailang.webp" alt="太太郎" loading="lazy" />
+            <img src="images/members/taitailang-shiho.webp" alt="太太郎（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-shout"><span>傳黃金港<wbr>很方便！</span></div>
+          <div class="info">
+            <h3>太太郎</h3>
+            <p class="joined">加入公會 2026.02.20</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/rugada.webp" alt="魯加大棒棒" loading="lazy" />
+          <div class="say say-think"><span>別怕，只是<wbr>燈光沒打好。</span></div>
+          <div class="info">
+            <h3>魯加大棒棒</h3>
+            <p class="joined">加入公會 2026.02.23</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/ernula.webp" alt="摩摩喳喳" loading="lazy" />
+            <img src="images/members/ernula-shiho.webp" alt="摩摩喳喳（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>希望未來<wbr>可以成為<wbr>最大拉肥公會。</span></div>
+          <div class="info">
+            <h3>摩摩喳喳</h3>
+            <p class="joined">加入公會 2026.03.17</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/nichiyo.webp" alt="日曜" loading="lazy" />
+            <img src="images/members/nichiyo-shiho.webp" alt="日曜（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>希望大家都<wbr>平平安安、快快樂樂。</span></div>
+          <div class="info">
+            <h3>日曜</h3>
+            <p class="joined">加入公會 2026.03.19</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/starburst.webp" alt="星爆擊" loading="lazy" />
+          <div class="say say-shout"><span>招募我也<wbr>來幫忙！</span></div>
+          <div class="info">
+            <h3>星爆擊</h3>
+            <p class="joined">加入公會 2026.04.03</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/harud.webp" alt="哈魯德" loading="lazy" />
+          <div class="say say-talk"><span>坐吧，今晚我陪你聊。</span></div>
+          <div class="info">
+            <h3>哈魯德</h3>
+            <p class="joined">加入公會 2026.07.01</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/xiaolu.webp" alt="小露貓" loading="lazy" />
+          <div class="say say-shout"><span>乖一點，不然<wbr>會被扁喔！</span></div>
+          <div class="info">
+            <h3>小露貓</h3>
+            <p class="joined">加入公會 2026.07.05</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/chameleon.webp" alt="變色龍" loading="lazy" />
+            <img src="images/members/chameleon-shiho.webp" alt="變色龍（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>友人帳，友人棒，一起當怪人<wbr>不流浪。</span></div>
+          <div class="info">
+            <h3>變色龍</h3>
+            <p class="joined">加入公會 2026.07.12</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/xiaogui.webp" alt="小鬼鬼ouo" loading="lazy" />
+          <div class="say say-shout"><span>全員財富自由！</span></div>
+          <div class="info">
+            <h3>小鬼鬼ouo</h3>
+            <p class="joined">加入公會 2026.07.22</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/shenyan.webp" alt="申言" loading="lazy" />
+          <div class="say say-talk"><span>希望未來 10.0 <wbr>還繼續存在。</span></div>
+          <div class="info">
+            <h3>申言</h3>
+            <p class="joined">加入公會 2026.07.22</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/bubu.webp" alt="Bubu·n" loading="lazy" />
+          <div class="say say-talk"><span>希望大家能<wbr>一直留在這裡<wbr>玩遊戲。</span></div>
+          <div class="info">
+            <h3>Bubu·n</h3>
+            <p class="joined">加入公會 2026.10.20</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="pics">
+            <img src="images/members/dujier.webp" alt="肚吉貳貳" loading="lazy" />
+            <img src="images/members/dujier-shiho.webp" alt="肚吉貳貳（十穗攝影）" loading="lazy" />
+          </div>
+          <div class="say say-talk"><span>依然對 FF14 <wbr>抱有熱情～<wbr>歡樂<wbr>笑聲不停。</span></div>
+          <div class="info">
+            <h3>肚吉貳貳</h3>
+            <p class="joined">加入公會 2026.10.25</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <img src="images/members/shuoxue.webp" alt="朔雪緋璃" loading="lazy" />
+          <div class="say say-talk"><span>公會的大家<wbr>也很願意<wbr>帶我這個豆芽<wbr>一起玩。</span></div>
+          <div class="info">
+            <h3>朔雪緋璃</h3>
+            <p class="joined">加入公會 2026.11.07</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-think"><span>仍記得這裡。</span></div>
+          <div class="info">
+            <h3>格子</h3>
+            <p class="joined">加入公會 2025.11.27</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-talk"><span>各自努力，平安順遂。</span></div>
+          <div class="info">
+            <h3>朝霧煦</h3>
+            <p class="joined">加入公會 2025.11.30</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-talk"><span>願大家<wbr>一路順風。</span></div>
+          <div class="info">
+            <h3>吼希</h3>
+            <p class="joined">加入公會 2025.12.05</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-talk"><span>讀條中，<wbr>請再等我一下。</span></div>
+          <div class="info">
+            <h3>Rhoe</h3>
+            <p class="joined">加入公會 2025.12.13</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-talk"><span>在這裡<wbr>很輕鬆自在。</span></div>
+          <div class="info">
+            <h3>Nana·b</h3>
+            <p class="joined">加入公會 2026.10.20</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-shout"><span>一起玩，好開心！</span></div>
+          <div class="info">
+            <h3>卡比</h3>
+            <p class="joined">加入公會 2026.10.20</p>
+          </div>
+        </article>
+
+        <article class="member">
+          <div class="noimg"><span aria-hidden="true">印</span>留影待補</div>
+          <div class="say say-think"><span>想慢慢<wbr>認識大家。</span></div>
+          <div class="info">
+            <h3>茉怜</h3>
+            <p class="joined">加入公會 2026.11.22</p>
+          </div>
+        </article>
+
+      </div>
+
       <p class="body reveal" style="text-align:center;margin:44px auto 0">
         也可以直接
         <a href="https://discord.com/invite/ff14yujincho" class="sfx" target="_blank" rel="noopener" style="color:var(--gold)">加入 Discord 候客室</a>
@@ -255,6 +560,7 @@
   </button>
 
   <script src="main.js"></script>
+  <script src="members.js"></script>
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
 </body>

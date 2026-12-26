@@ -14,7 +14,7 @@ import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLoo
 import { previewPage } from "./members-page.js";
 import { MAX_PHOTOS, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
-import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, placeSticker, readStickers, spanOf, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
+import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, placeSticker, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LINE = 30, INTRO = 120, TIME = 40, GOAL = 40, REASON = 60;
@@ -173,7 +173,7 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, icon: moves.skillIcon, change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
   paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
 }
-/* 個人頁的四個欄位：自我介紹、常玩職業、上線時間、遊戲取向。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */
+/* 個人頁的四個欄位：自我介紹在名字右邊，常玩職業、上線時間、遊戲取向在下面。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */
 const LIKES = window.yjcRoster?.likes || [];
 function playOf(name, d) {
   const m = roster().find((x) => x.name === name)?.sheet || {};
@@ -182,9 +182,15 @@ function playOf(name, d) {
 function paintPlay(el, { intro, jobs, time, likes, goal }) {
   const stars = [...likes].map((n, i) => +n ? h("span", { className: "mf-like" }, LIKES[i], h("b", { role: "img", ariaLabel: `${n} 顆星` }, "★".repeat(+n), h("i", {}, "★".repeat(5 - n)))) : null).filter(Boolean);
   const row = (title, ...v) => { const has = v.some((x) => x && (x.nodeType || String(x).length)); return [h("dt", {}, title), h("dd", { className: has ? "" : "mf-none" }, ...(has ? v.filter(Boolean) : ["還沒有填寫"]))]; };
-  const dl = h("dl", { className: "mf" }, row("自我介紹", intro), row("常玩職業", jobs.length > 0 && h("div", { className: "mf-jobs" }, jobs.map((id) => h("span", {}, jobIcon(id), jobName(id))))), row("上線時間", time), row("遊戲取向", stars.length > 0 && h("div", { className: "mf-likes" }, stars), goal && h("div", {}, `其他目標：${goal}`)));
+  const dl = h("dl", { className: "mf" }, row("常玩職業", jobs.length > 0 && h("div", { className: "mf-jobs" }, jobs.map((id) => h("span", {}, jobIcon(id), jobName(id))))), row("上線時間", time), row("遊戲取向", stars.length > 0 && h("div", { className: "mf-likes" }, stars), goal && h("div", {}, `其他目標：${goal}`)));
   const old = el.querySelector(".info > .mf");
   old ? old.replaceWith(dl) : el.querySelector(".info").append(dl);
+  let top = el.querySelector(".info > .id-row");
+  if (!top) {
+    top = h("div", { className: "id-row" }, h("div", { className: "id-name" }, el.querySelector(".info > h3"), el.querySelector(".info > .joined") || "", el.querySelector(".info > .role") || ""));
+    el.querySelector(".info").prepend(top);
+  }
+  top.querySelector(".mf")?.remove(); top.append(h("dl", { className: "mf mf-about" }, row("自我介紹", intro)));
 }
 /* 沒有 jobs 欄＝還沒選過，用公會資料的職業；空的清單＝本人選擇不顯示 */
 const jobsOf = (name, d) => d?.jobs ? cleanJobs(d.jobs) : firstJobs(name);
@@ -296,11 +302,11 @@ function photoField(name, cur, db, mine) {
   let now = null, act = null, corner = 0, sync = () => {};
 
   /* 中心點（像素）和存檔用的 0～99 互換 */
-  const center = (s) => { const { w, h: t } = area(), b = spanOf(s) * STICKER; return { x: b / 2 + (w - b) * s.x / 99, y: b / 2 + (t - b) * s.y / 99 }; };
+  const center = (s) => { const { w, h: t } = area(); return { x: w * s.x / 99, y: t * s.y / 99 }; };
   function set(s, c, turn = s.turn, size = s.size) {
     s.turn = ((Math.round(turn) % 360) + 360) % 360; s.size = limit(size, MIN_SIZE, MAX_SIZE);
-    const { w, h: t } = area(), b = spanOf(s) * STICKER;
-    s.x = limit((c.x - b / 2) / (w - b) * 99); s.y = limit((c.y - b / 2) / (t - b) * 99);
+    const { w, h: t } = area();
+    s.x = limit(c.x / w * 99); s.y = limit(c.y / t * 99);      // 中心點留在照片裡：可以超出邊框，不會整張離開
     placeSticker(s.el, s); if (s === now) { hold(); sync(); }
   }
   /* 控制點放在貼紙四個角裡離照片中央最近的一個，才不會被切掉 */
@@ -365,13 +371,13 @@ function photoField(name, cur, db, mine) {
   }
   function panel() {
     const arrow = (text, name, key) => { const b = btn(text, () => nudge(now, key), "me-arrow"); b.setAttribute("aria-label", name); return b; };
-    const plus = btn("＋ 加貼紙", () => pickSticker("", (id) => { const [x, y] = freeSpot(all), s = { x, y, turn: 0, size: 100, more: "", id }; all.push(s); add(s); s.el.focus(); }));
+    const plus = btn("＋ 加貼紙", () => pickSticker("", (id) => { const [x, y] = freeSpot(all), s = { x, y, turn: 0, size: 100, id }; all.push(s); add(s); s.el.focus(); }));
     plus.disabled = all.length >= MAX_STICKERS;
     tools.replaceChildren(plus, ...(now ? [btn("換一張", () => swap(now)), btn("拿掉", () => drop(now)), h("span", { className: "me-arrows" }, arrow("←", "往左", "ArrowLeft"), arrow("↑", "往上", "ArrowUp"), arrow("↓", "往下", "ArrowDown"), arrow("→", "往右", "ArrowRight"))] : []));
     const rows = now ? [slider("角度", -180, 180, () => now.turn > 180 ? now.turn - 360 : now.turn, (v) => set(now, center(now), v), "°"), slider("大小", MIN_SIZE, MAX_SIZE, () => now.size, (v) => set(now, center(now), now.turn, v), "%")] : [];
     sliders.replaceChildren(...rows.map((r) => r.el), ...(now ? [btn("還原角度和大小", () => set(now, center(now), 0, 100))] : []));
     sync = () => rows.forEach((r) => r.up()); sync();
-    note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${!all.length ? "" : now ? "拖曳貼紙換位置；拉圓形控制點，或用兩指，可以旋轉和縮放。" : "點一下貼紙就能移動、旋轉和縮放。"}`;
+    note.textContent = `已貼 ${all.length}／${MAX_STICKERS}。${!all.length ? "" : now ? "拖曳貼紙換位置，可以超出照片邊框；拉圓形控制點，或用兩指，可以旋轉和縮放。" : "點一下貼紙就能移動、旋轉和縮放。"}`;
   }
 
   /* 換照片：目前這張的貼紙先收好，再擺上另一張的 */
@@ -439,7 +445,7 @@ function photoField(name, cur, db, mine) {
       if (keep.none && !keep.main) keep.main = keep.none; delete keep.none;
       return { ...writePins(keep), hide: [...hide].filter((k) => keys.has(k)), cover: keys.has(cover) ? cover : "" };
     },
-    el: h("div", { className: "me-f" }, h("span", {}, "照片和貼紙", count), strip, file, about, msg, board, note, tools, sliders,
+    el: h("div", { className: "me-f" }, h("span", {}, "照片和貼紙", count), strip, file, about, msg, h("div", { className: "me-room" }, board), note, tools, sliders,
       h("small", {}, `封面會排在第一張，也是列表上的照片。每張照片可以貼不同的貼紙。每人最多 ${MAX_PHOTOS} 張，審核中的也算；不顯示的不算。自己上傳的照片要等管理者審核通過，大家才看得到。上傳前請先裁掉遊戲介面、別人的名字和聊天內容。`))
   };
 }

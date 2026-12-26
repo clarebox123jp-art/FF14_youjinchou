@@ -4,7 +4,7 @@
      審核中和退回的照片，資料庫規則只讓本人和管理者讀取；網頁打開那位會員時才下載圖片
    ‧ 封面（列表的照片）就是第一張；會員可以自己選，沒選或封面不見了，就用原本的第一張
    ‧ 每人最多 MAX_PHOTOS 張：顯示中的照片加上審核中的照片 */
-import { paintStickers } from "./members-stickers.js";
+import { paintStickers, riseOf } from "./members-stickers.js";
 
 export const MAX_PHOTOS = 5;
 const W = 800, H = 1000, LIMIT = 380000;       // 上傳的尺寸和檔案上限（資料庫規則是 400000）
@@ -91,7 +91,7 @@ export function writePins(sets) {
 const pins = new WeakMap(), sized = new ResizeObserver((list) => {      // 貼紙跟著照片放大縮小：照片寬 220px 時是 2 倍
   for (const { target } of list) target.style.setProperty("--stk", (target.offsetWidth / 110).toFixed(3));
 });
-export function setPins(card, sets) { pins.set(card, sets); paintShown(card); }
+export function setPins(card, sets) { pins.set(card, sets); card.style.setProperty("--rise", Math.max(0, ...Object.values(sets).map(riseOf)).toFixed(3)); paintShown(card); }
 export function paintShown(card) {
   const im = shownOf(card), sets = pins.get(card) || {}, key = keyOf(im);
   fill(im);

@@ -22,6 +22,11 @@
 /* 網站管理模式：平常收起來的文字也要能點來改 */
 .yjc-editing .grid-roster > .member :is(.joined, .info > p) { display: block; }
 :is(#officerGrid, .grid-roster) > .member > .stk-layer { inset: 0 0 auto; aspect-ratio: 4 / 5; }
+/* 貼紙可以超出照片邊框：小卡不裁切，改由照片和背景自己收圓角；有貼紙的小卡疊在隔壁上面，名字和一句話疊在貼紙上面 */
+:is(#officerGrid, .grid-roster) > .member { overflow: visible; }
+:is(#officerGrid, .grid-roster) > .member > :is(img, .pics, .noimg) { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+:is(#officerGrid, .grid-roster) > .member:has(> .stk-layer) { position: relative; z-index: 1; }
+:is(#officerGrid, .grid-roster) > .member > .info { position: relative; z-index: 2; }
 .member img[hidden], .member .pics[hidden], .member .noimg[hidden], .pics-dots[hidden] { display: none !important; }
 .mp-seat { min-width: 0; }
 
@@ -51,11 +56,13 @@
 /* ---------- 個人頁的內容（.mp-view 也用在編輯視窗的預覽） ---------- */
 .mp-view { flex: 1; min-height: 0; overflow: hidden auto; container-type: inline-size; overscroll-behavior: contain; }
 .mp-view > .member {
-  --pw: min(32cqw, 400px, max(210px, (100dvh - 285px) * 0.8));      /* 照片寬度：連同泡泡放得進一個畫面 */
+  --under: 0px; --pw: min(32cqw, 400px, max(210px, (100dvh - 285px - var(--under)) * 0.8));      /* 照片寬度：連同泡泡和小人放得進一個畫面 */
   position: relative; display: grid; grid-template: auto 1fr / calc(var(--pw) + 70px) minmax(0, 1fr) auto; column-gap: 24px; align-items: start;
-  min-height: 100%; box-sizing: border-box; padding: 22px 88px 20px 84px; border: 0; border-radius: 0; transform: none; transition: none;
+  min-height: 100%; box-sizing: border-box; padding: max(22px, var(--pw) * var(--rise, 0) + 6px) 88px 20px 84px;      /* --rise：貼紙高出照片的部分，見 members-photos.js */
+  border: 0; border-radius: 0; transform: none; transition: none;
 }
-.me-card .mp-view > .member { --pw: 230px; padding: 24px 30px; }
+.mp-view > .member:has(> .walk-lane) { --under: 90px; }
+.me-card .mp-view > .member { --pw: 230px; padding: max(24px, var(--pw) * var(--rise, 0) + 6px) 30px 24px; }
 .mp-view > .member:not(.look) { background: linear-gradient(to top, transparent, var(--bg-2) 230px), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23b08d3f' stroke-opacity='.26'%3E%3Cg id='a'%3E%3Ccircle cx='36' cy='36' r='34'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='16'/%3E%3Ccircle cx='36' cy='36' r='7'/%3E%3C/g%3E%3C/svg%3E") center bottom / 72px 36px, var(--bg-2); }
 .from-left > .member > :not(.look-back, .look-frame) { animation: mp-left 0.3s ease-out; }
 .from-right > .member > :not(.look-back, .look-frame) { animation: mp-right 0.3s ease-out; }
@@ -82,27 +89,32 @@
 .mp-view > .member > .say-cloud.me-long { padding: 1.9em 2.2em 1.7em; }
 .mp-view > .member > .say-heart.me-long { padding: 2em 2.4em 4.2em; }
 
-/* 右邊：名字、加入日期、職業、小人、介紹 */
-.mp-view > .member > .info { grid-area: 1 / 2; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 0 0 14px; }
-.mp-view .walk-row { display: flex; align-items: flex-end; gap: 22px; width: 100%; }
-.mp-view .walk-id { flex: none; max-width: 62%; }
-.mp-view .walk-lane { flex: 1; min-width: 0; --u: 2.5; }
+/* 小人：站在泡泡下面。--u 是一個像素點放大幾倍，由 members-page.js 的 fitWalk 照空白的高度算 */
+.mp-view > .member > .walk-lane { position: absolute; grid-area: auto / 1 / auto / 2; inset: var(--foot, auto) 0 20px; width: calc(var(--pw) + 34px); margin: 0 auto; }
+.mp-view > .member:has(> .walk-lane) > .say { margin-bottom: var(--stand, 150px); }
+
+/* 右邊：名字、加入日期、自我介紹、職業和其他欄位 */
+.mp-view > .member > .info { grid-area: 1 / 2; position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 0 0 14px; }
+.mp-view .id-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 30px; width: 100%; }
+.mp-view .id-name { flex: none; max-width: 100%; }
 .mp-view .member h3 {
   margin: 0; font-size: min(2.6rem, 58px, 7.4cqw); font-weight: 700; line-height: 1.15; letter-spacing: 0.04em; overflow-wrap: anywhere;
   color: var(--ink);
 }
 /* 職稱是朱印，加入日期是一行小字 */
 .mp-view .member .joined { display: inline-block; margin: 6px 0 0; font-size: min(0.98rem, 22px); font-weight: 700; line-height: 1.5; color: var(--ink); border-bottom: 1px solid #b08d3f; }
-.mp-view .member .info > .role { order: 1; position: static; margin: 0; padding: 3px 12px; border-radius: 3px; background: #a8362e; color: #fffaf0; font: 700 min(0.95rem, 22px)/1.5 var(--font-display); letter-spacing: 0.08em; text-transform: none; box-shadow: inset 0 0 0 1px #a8362e, inset 0 0 0 2px rgba(255, 250, 240, 0.55); }
+.mp-view .member .role { display: table; position: static; margin: 8px 0 0; padding: 3px 12px; border-radius: 3px; background: #a8362e; color: #fffaf0; font: 700 min(0.95rem, 22px)/1.5 var(--font-display); letter-spacing: 0.08em; text-transform: none; box-shadow: inset 0 0 0 1px #a8362e, inset 0 0 0 2px rgba(255, 250, 240, 0.55); }
 .mp-view .member .info > .joined { order: 1; margin: 0; }
 .mp-view .member .info > h3 { width: 100%; }
-.mp-view .member .info > p:not(.role, .joined) { display: none; }      /* 自我介紹顯示在下面的欄位 */
-/* 帳簿式的四個欄位 */
+.mp-view .member .info > p:not(.role, .joined) { display: none; }      /* 自我介紹顯示在名字右邊的欄位 */
+/* 帳簿式的欄位 */
 .mf { order: 2; width: 100%; display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 4px 0 0; border-top: 1px solid #b08d3f; color: var(--ink); font-size: max(15px, min(1.05rem, 25px) * var(--fit, 1)); line-height: 1.5; }
 .mf dt, .mf dd { margin: 0; padding: 0.34em 0; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
 .mf dt { padding-right: 1em; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; }
 .mf dt::before { content: ""; display: inline-block; width: 0.42em; height: 0.42em; margin-right: 0.5em; vertical-align: 0.18em; rotate: 45deg; background: #c0433a; box-shadow: 0 0 0 1px #fffaf0; }
 .mf dd { overflow-wrap: anywhere; }
+.mf-about { order: 0; flex: 1 1 min(100%, 20em); width: auto; min-width: 0; margin: 6px 0 0; border: 0; }
+.mf-about :is(dt, dd) { padding-top: 0; border: 0; }
 .mf-jobs { display: flex; flex-wrap: wrap; gap: 4px 16px; --job: max(24px, 1.35em); }
 .mf-jobs span { display: inline-flex; align-items: center; gap: 6px; }
 .mf-none { opacity: 0.72; }
@@ -118,6 +130,11 @@
 .mp-view > .member:not(:has(> .skills))::after {
   content: "還沒有寫下自創技能"; grid-area: 2 / 2 / 3 / 4; padding: 14px 18px; border: 1px dashed #b08d3f; border-radius: 4px; background: rgba(255, 250, 240, 0.9); color: #5f5446; font: 400 min(1rem, 24px)/1.5 var(--font-body);
 }
+/* 標題置中，兩邊金線；寬的時候和「修練場職業」同一排 */
+.mp-view > .member > .skills::before {
+  content: "自創幻想技能"; grid-column: 1 / -1; grid-row: 1; padding: 0 0 2px; text-align: center; color: var(--ink); font: 700 max(18px, min(1.35rem, 32px) * var(--fit, 1))/1.4 var(--font-display); letter-spacing: 0.14em;
+}
+.mp-view > .member > .skills > .skill-job { grid-row: 1; padding-right: calc(50% + 6em); color: var(--ink); }
 .skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; text-align: left; }
 .skill { --tone: #2f4b6e; position: relative; min-width: 0; min-height: 74px; padding: 9px 14px 10px 54px; border: 1px solid color-mix(in srgb, var(--tone) 45%, #c9b184); border-radius: 4px; background: #fffaf0; color: #2c2620; overflow-wrap: anywhere; box-shadow: 0 2px 6px rgba(44, 38, 32, 0.1); }
 .skill-passive { --tone: #4b6345; }
@@ -158,18 +175,18 @@
 .stats-note { min-height: 2.8em; margin-top: 5px; text-align: center; }
 .stats-more:empty { display: none; }
 
+@container (max-width: 1480px) { .mp-view > .member > .skills > .skill-job { grid-row: 2; padding-right: 0; } }
 /* 中等寬度：六維圖排在介紹下面 */
 @container (max-width: 1320px) {
+  .mf-about:not(.me-card *) { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
   .mp-view > .member:not(.me-card *) { grid-template: auto auto 1fr / calc(var(--pw) + 70px) minmax(0, 1fr); }
   .mp-view > .member:not(.me-card *)::before, .mp-view > .member:not(.me-card *) > :is(img, .pics, .noimg, .stk-layer, .say) { grid-area: 1 / 1 / 4 / 2; }
   .mp-view > .member > .stats { grid-area: 2 / 2; width: auto; max-width: 420px; }
   .mp-view > .member:not(.me-card *) > .skills, .mp-view > .member:not(.me-card *, :has(> .skills))::after { grid-area: 3 / 2; }
-  .mp-view .walk-row:not(.me-card *) { flex-wrap: wrap; }
-  .mp-view .walk-id:not(.me-card *) { max-width: 100%; }
-  .mp-view .walk-lane:not(.me-card *) { flex: 1 1 130px; }
 }
 
 @container (max-width: 1000px) {
+  .mp-view > .member:not(.me-card *) > .skills { grid-template-columns: minmax(0, 1fr); }
   .mf { grid-template-columns: minmax(0, 1fr); }
   .mf dt { padding-bottom: 0; border: 0; }
   .mf dd { padding-top: 0; }
@@ -177,7 +194,7 @@
 
 /* 窄畫面：上下排，箭頭收到最上面一排 */
 @container (max-width: 760px) {
-  .mp-view > .member:not(.me-card *) { --pw: min(62cqw, 290px); grid-template: auto auto auto auto / minmax(0, 1fr); padding: 24px 16px 28px; row-gap: 16px; }
+  .mp-view > .member:not(.me-card *) { --pw: min(62cqw, 290px); grid-template: auto auto auto auto / minmax(0, 1fr); padding: max(24px, var(--pw) * var(--rise, 0) + 6px) 16px 28px; row-gap: 16px; }
   .mp-view > .member:not(.me-card *)::before, .mp-view > .member:not(.me-card *) > :is(img, .pics, .noimg, .stk-layer, .say) { grid-area: 1 / 1; }
   .mp-view > .member:not(.me-card *) > .info { grid-area: 2 / 1; padding: 0; }
   .mp-view > .member > .stats { grid-area: 3 / 1; justify-self: stretch; max-width: none; margin: 0; }
@@ -194,6 +211,8 @@
   .mp-next { right: calc(50% - 68px); }
   .mp-count { font-size: 15px; }
 }
+/* 管理模式的 ✎✕：放在右下角，不蓋住等級和六維圖 */
+.mp-view > .member > .admin-actions { top: auto; bottom: 6px; }
 .me-skillcard .skills { grid-template-columns: minmax(0, 1fr); }
 
 @keyframes mp-in { from { opacity: 0; scale: 0.97; } }

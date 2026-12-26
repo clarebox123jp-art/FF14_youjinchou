@@ -1,7 +1,6 @@
 /* 會員像素走路小人（members.html 專用，由 members-walk.js 放進會員卡） */
-/* 只在個人頁出現：名字右邊的空白處來回走（位置在 members-page.css） */
+/* 只在個人頁出現（位置和大小在 members-page.css） */
 .walk-lane {
-  --u: 2.5; /* 一個像素點放大幾倍，全員相同，身高比例才會對 */
   --cell: calc(64px * var(--u));
   position: relative; flex: none; width: 100%;
   height: calc(var(--rows) * 1px * var(--u) + 6px); overflow: hidden; pointer-events: none;
@@ -34,7 +33,6 @@
 @keyframes walk-turn { 0% { transform: scaleX(-1); } 50% { transform: none; } }
 @keyframes walk-step { to { background-position-x: 133.3333%; } }
 
-@media (max-width: 480px) { .walk-lane { --u: 2; } }
 @media (prefers-reduced-motion: reduce) {
   .walk-path { animation: none; left: calc(50% - var(--cell) / 2); width: auto; }
   .walk-turn { animation: none; }

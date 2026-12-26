@@ -16,12 +16,23 @@ const button = (text, className, label, onclick) => { const b = make("button", c
 
 /* 左右並排時，內容比畫面高就把介紹和技能的字縮小一點，盡量不用捲動；縮到 72% 還放不下就維持原本大小 */
 function fitText(room) {
+  fitWalk(room);
   const set = (n) => room.style.setProperty("--fit", n);
   set(1);
   if (room.clientWidth <= 760) return;
   const over = () => room.scrollHeight > room.clientHeight + 1;
   for (let n = 1; n > 0.72 && over(); ) set((n -= 0.04).toFixed(2));
   if (over()) set(1);
+}
+
+/* 小人站在照片和對話泡泡下面，空白越高放得越大；倍率大家相同（只有特別高的會小一點），身高比例才會對 */
+function fitWalk(room) {
+  const c = room.querySelector(":scope > .member"), say = c?.querySelector(":scope > .say"), lane = c?.querySelector(":scope > .walk-lane");
+  if (!say || !lane) return;
+  const top = say.offsetTop + say.offsetHeight, floor = room.clientWidth > 760 ? room.clientHeight - 20 : 0;
+  const rows = +lane.style.getPropertyValue("--rows") + 5, u = Math.min(4.5, Math.max(2.5, Math.floor((floor - top) / Math.max(rows, 53) * 4) / 4)), tall = Math.round(rows * u);
+  c.style.setProperty("--u", u); c.style.setProperty("--stand", tall + "px");
+  c.style.setProperty("--foot", Math.max(top + tall, floor) - lane.offsetHeight + "px");
 }
 
 /* ---------- 個人頁 ---------- */

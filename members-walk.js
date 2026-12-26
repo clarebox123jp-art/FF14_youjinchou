@@ -1,4 +1,4 @@
-/* 會員像素走路小人：在會員 ID 右邊的空白處來回散步
+/* 會員像素走路小人：在個人頁左下方、照片和對話泡泡下面（位置在 members-page.css）
    ‧ 加一位：把走路圖放進 images/walk/<檔名>.webp（256×64，4 格，面向左），再在 HEROES 加一行
    ‧ rows 是小人的高度（像素格）、side 是圖格左右的留白，兩個都由製圖工具算好
    幹部卡會由 firebase-app.js 重新產生，所以用 MutationObserver 補放 */
@@ -53,8 +53,7 @@
   });
   function place(root) {
     root.querySelectorAll(".member").forEach((card) => {
-      const name = card.querySelector(".info h3");
-      const hero = HEROES[name?.textContent.trim()];
+      const hero = HEROES[card.querySelector(".info h3")?.textContent.trim()];
       if (!hero || card.querySelector(".walk-lane")) return;
       const [file, rows, side] = hero;
       const lane = document.createElement("div");
@@ -63,15 +62,7 @@
       lane.style.cssText = `--rows:${rows};--side:${side};--trip:8s;--delay:${(-Math.random() * 8).toFixed(1)}s`;
       lane.innerHTML = '<div class="walk-path"><div class="walk-turn"><div class="walk-hero"></div></div></div>';
       lane.querySelector(".walk-hero").style.backgroundImage = `url("images/walk/${file}.webp")`;
-      const row = document.createElement("div");
-      const id = document.createElement("div");
-      row.className = "walk-row";
-      id.className = "walk-id";
-      const joined = card.querySelector(".info .joined");
-      name.before(row);
-      id.append(name);
-      if (joined) id.append(joined);
-      row.append(id, lane);
+      card.append(lane);
       seen.observe(lane);
       sized.observe(lane);
     });

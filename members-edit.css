@@ -76,20 +76,19 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 /* 像素貼紙 */
 .stk { display: block; width: calc(28px * var(--stk, 2)); height: calc(28px * var(--stk, 2)); background: url("images/stickers.webp") 0 0 no-repeat; image-rendering: pixelated; }
 .stk-layer { position: absolute; z-index: 1; inset: 0; pointer-events: none; }   /* 範圍和照片相同，見 members-page.css；--stk 由 members-page.js 照照片大小算 */
-/* --x、--y 是 0～1，在扣掉邊距、泡泡和貼紙外圍（--span，含旋轉）的範圍裡移動；--size 是大小，--turn 是角度 */
+/* --x、--y 是 0～1，貼紙中心點在照片上的位置，所以貼紙可以超出照片邊框；--size 是大小，--turn 是角度 */
 .stk-layer .stk, .me-drag {
-  --box: calc(28px * var(--stk, 2)); --in: calc(var(--box) * (var(--span) - var(--size)) / 2);
-  position: absolute; width: calc(var(--box) * var(--size)); height: calc(var(--box) * var(--size)); transform: rotate(var(--turn));
+  --side: calc(28px * var(--stk, 2) * var(--size));
+  position: absolute; left: calc(100% * var(--x) - var(--side) / 2); top: calc(100% * var(--y) - var(--side) / 2); width: var(--side); height: var(--side); transform: rotate(var(--turn));
 }
-.stk-layer .stk { left: calc(6px + (100% - 12px - var(--box) * var(--span)) * var(--x) + var(--in)); top: calc(6px + (100% - 46px - var(--box) * var(--span)) * var(--y) + var(--in)); }
-.me-board { position: relative; width: min(220px, 100%); aspect-ratio: 4 / 5; margin: 4px auto 8px; border-radius: 10px; overflow: hidden; background: #d9cdb8; }
+.me-board { position: relative; width: min(220px, 100%); aspect-ratio: 4 / 5; margin: 0 auto; background: #d9cdb8; box-shadow: 0 0 0 5px #fffaf0, 0 0 0 6px #b08d3f; }
+.me-room { overflow: clip; padding: 46px 0 56px; }      /* 照片四周的空位：貼紙可以拖出邊框 */
 .me-board img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .me-board img { user-select: none; -webkit-user-drag: none; }
-.me-stage { position: absolute; inset: 6px 6px 40px; }
+.me-stage { position: absolute; inset: 0; }
 .me-stage.live { touch-action: none; }
 .me-drag {
-  left: calc((100% - var(--box) * var(--span)) * var(--x) + var(--in)); top: calc((100% - var(--box) * var(--span)) * var(--y) + var(--in)); padding: 0;
-  background: none; border: 0; border-radius: 8px; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
+  padding: 0; background: none; border: 0; border-radius: 8px; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
 }
 .me-drag .stk { width: 100%; height: 100%; pointer-events: none; }
 .me-grip {
@@ -100,7 +99,7 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-grip::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
 .me-drag:active { cursor: grabbing; }
 .me-drag.on { outline: 2px dashed #fffdf8; box-shadow: 0 0 0 4px rgba(44, 38, 32, 0.55); z-index: 1; }
-.me-keepout { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; display: grid; place-items: center; font-size: 13px; color: #2c2620; background: rgba(255, 253, 248, 0.85); border-top: 2px dashed rgba(44, 38, 32, 0.5); }
+.me-keepout { position: absolute; left: -10px; right: -10px; top: calc(100% - 7px); height: 34px; pointer-events: none; display: grid; place-items: center; font-size: 13px; color: #2c2620; background: rgba(255, 253, 248, 0.9); border: 2px dashed rgba(44, 38, 32, 0.5); border-radius: 17px; }
 .me-tools { justify-content: center; }
 .me-tools .me-b { padding-inline: 0.8em; }
 .me-sliders { display: grid; gap: 4px; justify-items: center; }

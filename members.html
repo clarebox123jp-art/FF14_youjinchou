@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="members.css" />
+  <link rel="stylesheet" href="members-roster.css" />
 </head>
 <body class="has-bg">
 
@@ -457,6 +458,14 @@
 
       </div>
 
+      <!-- ★ 友人名冊：依加入日期排列，可搜尋與篩選；名單與資料在 members-roster.js -->
+      <div class="members-head">
+        <p class="eyebrow">Roster</p>
+        <h2>友人名冊</h2>
+        <p class="body" style="margin:14px auto 0">依加入公會的先後排列，點名字看職業、喜好與上線時間。</p>
+      </div>
+      <div class="roster" id="roster"></div>
+
       <p class="body reveal" style="text-align:center;margin:44px auto 0">
         也可以直接
         <a href="https://discord.com/invite/ff14yujincho" class="sfx" target="_blank" rel="noopener" style="color:var(--gold)">加入 Discord 候客室</a>
@@ -561,6 +570,7 @@
 
   <script src="main.js"></script>
   <script src="members.js"></script>
+  <script src="members-roster.js"></script>
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
 </body>

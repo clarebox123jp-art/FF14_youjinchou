@@ -20,7 +20,7 @@ export async function loadIntros() {
       const r = await fetch(DB + page); if (!r.ok) break;
       const d = await r.json();
       const val = (v) => (v?.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, val(x)])) : v?.arrayValue ? (v.arrayValue.values || []).map(val) : v?.stringValue ?? null);
-      for (const x of d.documents || []) out.set(decodeURIComponent(x.name.split("/").pop()), { jobs: val(x.fields?.jobs) || [], skills: val(x.fields?.skills) || {}, cover: val(x.fields?.cover) || "", hide: val(x.fields?.hide) || [] });
+      for (const x of d.documents || []) out.set(decodeURIComponent(x.name.split("/").pop()), { jobs: val(x.fields?.jobs) || [], skills: val(x.fields?.skills) || {}, cover: val(x.fields?.cover) || "", hide: val(x.fields?.hide) || [], line: val(x.fields?.line) || "", likes: val(x.fields?.likes) || "" });
       if (!d.nextPageToken) break;
       page = "&pageToken=" + encodeURIComponent(d.nextPageToken);
     }

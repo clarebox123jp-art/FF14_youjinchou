@@ -4,6 +4,7 @@ import { STAGES } from "./data/foes.js";
 import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE, MIN_LV } from "./party.js";
 import { preload } from "./view.js";
 import { createPlay } from "./play.js";
+import { createTalk } from "./talk.js";
 import { prepare } from "./cutin.js";
 import { loadGame } from "./load.js";
 import { wear } from "./arms.js";
@@ -64,7 +65,8 @@ $("pickMe").onclick = () => { mode = "me"; paintMen(); }; $("pickAlly").onclick 
 $("stages").onclick = (e) => { const s = e.target.closest("button")?.dataset.s; if (s) { stage = s; keep(); paintStages(); $("stages").querySelector(`[data-s=${s}]`).focus({ preventScroll: true }); } };
 
 /* ---------- 對戰 ---------- */
-const P = createPlay({ live: () => !$("stage").hidden && $("over").hidden, escape: () => ($("stage").hidden ? false : pause(!P.paused)), tick: paintTop }), { view, meter, hint } = P;
+const P = createPlay({ live: () => !$("stage").hidden && $("over").hidden, escape: () => ($("stage").hidden ? false : pause(!P.paused)), tick: () => { paintTop(); talk.tick(); } }), { view, meter, hint } = P;
+const talk = createTalk({ stage: $("stage"), view, live: () => !$("stage").hidden && $("over").hidden, release: P.release });
 let b = null, party = [];
 /* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
 const cover = (on) => { document.body.classList.toggle("bt-on", on); $("stage").hidden = !on; for (const x of document.body.children) if (x !== $("stage") && x.tagName !== "SCRIPT") x.inert = on; };
@@ -86,10 +88,11 @@ function begin() {
   cover(true); P.home();
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0 });
   b = P.fight({ map: S.map, party, foeLv: lv, on(t, d) {
+    talk.on(t, d);
     if (t === "kill") tally[d.u.man ? "falls" : "kills"]++; if (t === "guard" && d.perfect && d.u.man) tally.guards++; if (t === "dodge" && d.u.man) tally.dodges++; if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`);
     if (t === "over") { music(d.r === "win" ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); }
   } });
-  b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); S.dragon ? music(`bgm_${stage.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
+  talk.bind(b, intros); b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); S.dragon ? music(`bgm_${stage.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
 }
 /* 上方的 BOSS 血條和波數；其他的在 play.js */
 function paintTop() {
@@ -116,7 +119,7 @@ function over({ r, time }) {
     el("div", "res-rec", cell("⏱", "用時", clock(time)), cell("👾", "打倒敵人", tally.kills), cell("🛡️", "完美防禦", tally.guards), cell("💨", "完美閃避", tally.dodges), cell("💫", "倒下次數", tally.falls)), meter.table());
 }
 function pause(v) { if (!b || b.over || !$("over").hidden && !P.paused) return; P.pause(v); if (v) { table(); show("暫停", "", "繼續"); } else $("over").hidden = true; }
-function leave() { P.stop(); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
+function leave() { P.stop(); talk.clear(); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
 $("go").onclick = start; $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (P.paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;
 
 addEventListener("blur", () => { if (!$("stage").hidden) pause(true); });

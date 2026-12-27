@@ -1,0 +1,14 @@
+/* 戰鬥中的聊天（talk.js）；字級跟著 .bt-stage。電腦：左下角一直看得到；觸控：按「聊天」才打開，放在上面，鍵盤才不會蓋住 */
+.tk { position: absolute; z-index: 1; left: max(10px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(25em, 32vw); display: grid; gap: 6px; }
+.tk-log { max-height: 9.2em; overflow: hidden; display: grid; align-content: end; gap: 3px; pointer-events: none; } .tk.on .tk-log { overflow-y: auto; pointer-events: auto; max-height: 14em; }
+.tk-log p { margin: 0; padding: .15em .6em; width: fit-content; max-width: 100%; box-sizing: border-box; border-radius: 6px; background: rgba(16,14,12,.72); overflow-wrap: anywhere; user-select: text; } .tk.on .tk-log p { background: rgba(16,14,12,.92); }
+.tk-log b { color: #a8d8ff; margin-right: .5em; } .tk-log .me b { color: #ffe27a; }
+.tk-log i { font-style: normal; font-size: .82em; margin-right: .5em; padding: 0 .4em; border-radius: 4px; background: #c9f2c4; color: #143d1b; }
+.tk-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.tk input { min-width: 0; height: 40px; box-sizing: border-box; padding: 0 .7em; border: 1px solid rgba(251,243,224,.6); border-radius: 6px; background: rgba(16,14,12,.8); color: #fbf3e0; font: inherit; font-size: max(16px, 1em); letter-spacing: 0; user-select: text; -webkit-user-select: text; touch-action: manipulation; } .tk input::placeholder { color: #d8cbb0; opacity: 1; } .tk input:focus { background: #fffaf0; color: #2c2620; } .tk input:focus::placeholder { color: #6a5c4a; }
+.tk button, .tk-open { min-height: 36px; padding: .2em .8em; border: 1px solid rgba(251,243,224,.5); border-radius: 6px; background: rgba(16,14,12,.76); color: #fbf3e0; font: inherit; letter-spacing: 0; white-space: nowrap; cursor: pointer; } .tk button:hover { background: #4a4030; }
+.tk-set { display: flex; flex-wrap: wrap; gap: 6px; } .tk .tk-sw[aria-pressed=true] { background: #c9f2c4; color: #143d1b; border-color: #2e7d3a; font-weight: 700; }
+.bt-stage:not(.touch) .tk-open { display: none; }
+.touch .tk { display: none; } .touch .tk.on { display: grid; z-index: 2; left: 50%; bottom: auto; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(30em, 94vw); padding: 8px; box-sizing: border-box; border-radius: 10px; background: rgba(16,14,12,.94); font-size: 15px; }
+.touch .tk.on .tk-log { max-height: 7.5em; } .touch .tk button { min-height: 44px; } .touch .tk input { height: 44px; }
+@media (max-width: 900px) { .bt-stage:not(.touch) .tk-log { max-height: 4.6em; } }

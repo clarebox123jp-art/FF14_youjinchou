@@ -65,3 +65,8 @@
 - fx20.js 換算座標（迷宮尺寸是這裡兩倍）並決定何時畫：預警、浮字、打擊、範圍、狀態、九尾貓和巨木靈招式（view.js 的 bossFx）、開場白（data/lines.js）。跑不到 30 格時會自動降畫質。
 - 爆發一次一個：config.js 的 burstHold、burstGap；engine.js 的 b.burstT、b.queued。玩家排隊優先，BOSS 等英雄放完。測試 tools/burst.mjs。
 - BOSS 大招特寫在 cutin.js 的 cutBoss，FACE 是臉在動作表上的位置。
+
+## 聊天與自動發話（talk.js）
+- 打字聊天、會員自動發話、電腦隊友說話。台詞和情境清單在 data/talk.js，加新會員時要補一行；用法和連線介面（send、hear、mine）寫在 talk.js 檔頭。
+- 台詞只取自網站公開的介紹、對白、喜好和職能。自動發話是綠色泡泡加「自動」標籤，玩家打的字是白色泡泡，兩者不能混在一起。
+- 連線時 T.mine 要改成「自己，房主再加電腦補位的人」，不能替真人說話。

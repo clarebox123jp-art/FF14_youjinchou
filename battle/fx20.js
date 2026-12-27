@@ -83,18 +83,25 @@ export function createFx20(c, { still }) {
   }
 
   /* ---------- 說話泡泡（迷宮的開場白） ---------- */
-  function speak(u, s, sec = 3) { says = says.filter((x) => x.u !== u); says.push({ u, s, t: 0, sec }); }
+  /* look：auto 會員自動發話（淡綠）、typed 玩家打的字（白）；不寫是敵人（粉紅） */
+  const BUB = { auto: ["#c9f2c4", "#2e7d3a", "#143d1b"], typed: ["#ffffff", "#8a6a2a", "#2c2620"], foe: ["#fff0f4", "#b8496a", "#4a1c2c"] };
+  function speak(u, s, sec = 3, look = "foe") { says = says.filter((x) => x.u !== u); says.push({ u, s, t: 0, sec, look }); }
   const opening = (L) => { const u = L[Math.floor(Math.random() * L.length)], l = u.foe.dragon ? [u.foe.dragon.say] : LINES[u.code] || LINES[u.boss ? "boss" : "any"]; speak(u, l[Math.floor(Math.random() * l.length)], u.boss ? 3.6 : 3); };
   function talk(dt, cam) {
-    says = says.filter((s) => (s.t += dt) < s.sec && s.u.alive && !s.u.hidden); if (!says.length) return;
+    says = says.filter((s) => (s.t += dt) < s.sec && (s.u.alive || s.u.man) && !s.u.hidden); if (!says.length) return;
     c.save(); c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.font = '700 11px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+    const put = [];                                                              // 已經畫的泡泡，後面的往上疊，不要互相蓋住
     for (const s of says) {
       const a = Math.min(1, s.t / .12, (s.sec - s.t) / .25), wide = Math.min(190, cam.w * .6), rows = [""]; for (const ch of s.s) { if (c.measureText(rows.at(-1) + ch).width > wide && !"，。！？…～」".includes(ch)) rows.push(""); rows[rows.length - 1] += ch; }
-      const w = Math.max(...rows.map((r) => c.measureText(r).width)) + 18, h = rows.length * 15 + 9, top = s.u.y - (s.u.z || 0) - s.u.h * (s.u.boss ? s.u.foe.head || 1 : 1) - 18, y = Math.max(cam.y + h / 2 + 78 / cam.z, top - h / 2 - 7), near = y - h / 2 < cam.y + 160 / cam.z && cam.w * cam.z > 700, left = near ? 255 / cam.z : 0, right = near ? cam.w * .6 : cam.w, // 靠近上緣時避開左右上角的面板
+      const w = Math.max(...rows.map((r) => c.measureText(r).width)) + 18, h = rows.length * 15 + 9, top = s.u.y - (s.u.z || 0) - s.u.h * (s.u.boss ? s.u.foe.head || 1 : 1) - 18, y0 = Math.max(cam.y + h / 2 + 78 / cam.z, top - h / 2 - 7), near = y0 - h / 2 < cam.y + 160 / cam.z && cam.w * cam.z > 700, left = near ? 255 / cam.z : 0, right = near ? cam.w * .6 : cam.w, // 靠近上緣時避開左右上角的面板
         x = Math.max(cam.x + left + w / 2 + 6, Math.min(cam.x + right - w / 2 - 6, s.u.x)), k = still ? 1 : .8 + .2 * Math.min(1, s.t / .12), tip = Math.max(x - w / 2 + 12, Math.min(x + w / 2 - 12, s.u.x));
+      const hits = (yy) => put.find((p) => Math.abs(x - p.x) < (w + p.w) / 2 + 3 && Math.abs(yy - p.y) < (h + p.h) / 2 + 3);
+      let y = y0, p, n = 0; while ((p = hits(y)) && n++ < 6) y = p.y - (h + p.h) / 2 - 4;
+      if (y - h / 2 < cam.y + 4) { y = y0; n = 0; while ((p = hits(y)) && n++ < 6) y = p.y + (h + p.h) / 2 + 10; }      // 上面放不下就改往下排
+      put.push({ x, y, w, h }); const [fill, edge, ink] = BUB[s.look];
       c.save(); c.globalAlpha = Math.max(0, a); c.translate(x, y); c.scale(k, k);
-      c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 8); c.moveTo(tip - x - 5, h / 2 - .5); c.lineTo(tip - x, h / 2 + 7); c.lineTo(tip - x + 5, h / 2 - .5); c.fillStyle = "#fff0f4"; c.strokeStyle = "#b8496a"; c.lineWidth = 2.4; c.stroke(); c.fill();
-      c.fillStyle = "#4a1c2c"; rows.forEach((r, i) => c.fillText(r, 0, (i - (rows.length - 1) / 2) * 15 + .5)); c.restore();
+      c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 8); c.moveTo(tip - x - 5, h / 2 - .5); c.lineTo(tip - x, h / 2 + 7); c.lineTo(tip - x + 5, h / 2 - .5); c.fillStyle = fill; c.strokeStyle = edge; c.lineWidth = 2.4; c.stroke(); c.fill();
+      c.fillStyle = ink; rows.forEach((r, i) => c.fillText(r, 0, (i - (rows.length - 1) / 2) * 15 + .5)); c.restore();
     }
     c.restore();
   }

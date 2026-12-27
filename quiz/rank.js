@@ -5,6 +5,7 @@ import { openStore } from "../calendar/store.js";
 import { checkName, waitText } from "../calendar/member.js";
 import { growthDb, openEvents } from "../growth/data.js";
 import { badge, resultBox } from "../growth/ui.js";
+import { MEN } from "../battle/data/men.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null && k !== false)); return e; };
@@ -59,6 +60,9 @@ export function ranking(rows) {
 }
 const why = (e) => /permission/i.test(e?.code || "") ? "沒有存成功：你的登記可能已被移除，請重新登記後再試。" : "連不上排行榜，請檢查網路後再試一次。";
 
+/* 前三名旁邊放會員自己的像素小人，做勝利動作（圖借修練場的；沒有小人的會員就不放） */
+const cheer = (r) => { const m = r.rank <= 3 && MEN.find((x) => x[0] === r.name); if (!m) return null; const e = h("span", { className: "rk-man", ariaHidden: "true" }); e.style.backgroundImage = `url("../battle/men/${m[1]}_win.webp")`; return e; };
+
 /* ---- 排行榜頁 ---- */
 export function board(root, sets, current) {
   let set = current || sets[0].id, turn = 0;
@@ -75,7 +79,7 @@ export function board(root, sets, current) {
       body.replaceChildren(h("table", {},
         h("thead", {}, h("tr", {}, ...["名次", "會員", "分數", "答對", "日期"].map((t) => h("th", { scope: "col" }, t)))),
         h("tbody", {}, ...list.map((r) => h("tr", { className: (r.rank <= 3 ? "top t" + r.rank : "") + (user && r.name === user.name ? " me" : "") },
-          h("td", {}, h("i", {}, String(r.rank))), h("td", {}, r.name, user && (user.admin || r.uid === user.uid) && remove(db, r)),
+          h("td", {}, h("i", {}, String(r.rank))), h("td", {}, cheer(r), r.name, user && (user.admin || r.uid === user.uid) && remove(db, r)),
           h("td", {}, fmt(r.score)), h("td", {}, `${r.ok}／${r.n}`), h("td", {}, day(r.at)))))));
     } catch (e) { if (my === turn) body.replaceChildren(h("p", { className: "rk-note" }, "讀不到排行榜，請檢查網路。"), btn("再試一次", draw)); }
   }

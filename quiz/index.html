@@ -66,6 +66,7 @@ main{flex:1;min-height:0;position:relative;padding:0 clamp(10px,2vw,24px) clamp(
 #rank :is(th,td):nth-child(3){text-align:right}#rank td:nth-child(3){font-weight:700}
 #rank td i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-style:normal;font-weight:700}
 .t1 i{background:#e3b341;color:#35200c}.t2 i{background:#b9c0c9;color:#20262e}.t3 i{background:#c98a5a;color:#2a1508}#rank .me td{background:#f3e3b8}
+.rk-man{display:inline-block;vertical-align:middle;width:68px;height:74px;margin:-10px 6px -4px -8px;background-size:384px 288px;background-position:-14px -114px;image-rendering:pixelated;animation:rkMan 1s steps(4) infinite}@keyframes rkMan{to{background-position-x:-398px}}@media(prefers-reduced-motion:reduce){.rk-man{animation:none}}@media(max-width:560px){.rk-man{display:block}}
 .rk-del{font:inherit;font-size:15px;min-height:32px;margin-left:8px;padding:0 8px;border:1px solid #b9a583;border-radius:7px;background:none;color:#8c2b24;cursor:pointer}
 #mine{text-align:center;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;padding-top:14px;border-top:1px solid #dccfb6}#mine p{flex:1 0 100%}.rk-msg{font-weight:700;color:#24603f}.rk-msg:empty{display:none}
 .rk-form{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:center;align-items:flex-end}.rk-form label{display:grid;gap:2px;text-align:left;flex:0 1 210px}.rk-form input{font:inherit;width:100%;min-height:44px;padding:4px 10px;border:1px solid #a08a62;border-radius:8px;background:#fff;color:var(--ink)}

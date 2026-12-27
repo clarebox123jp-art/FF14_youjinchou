@@ -26,9 +26,19 @@ async function paint(u, intro) {
 }
 /* 開場前呼叫：party＝build() 的結果，intros＝loadIntros() 的結果 */
 export function prepare(party, intros) { for (const u of party) { const f = faceOf(u.name, intros.get(u.name)), key = f ? f[1] : u.code; if (ready.get(u.name)?.key !== key) { const r = { key }; ready.set(u.name, r); paint(u, intros.get(u.name)).then((cv) => { r.cv = cv; }, () => {}); } } }
+/* BOSS 放大招：同一個位置，紅底，用動作表第一格的臉（迷宮的 bCut）。[格寬數, 格高數, 第幾列, 臉中心 x, y, 臉寬] 都是一格的比例 */
+const FACE = { cat: [4, 4, 0, .2, .54, .32], tree: [4, 4, 0, .55, .46, .3], dragon: [6, 16, 2, .3, .36, .32] };
+export function cutBoss(host, im, code, title) {
+  host.querySelectorAll(".bt-cut").forEach((x) => x.remove()); if (!im.complete || !im.naturalWidth) return false;
+  const [w, h, row, x, y, f] = FACE[code] || FACE.dragon, cw = im.naturalWidth / w, ch = im.naturalHeight / h, s = 235 / (f * cw), cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.width = cv.height = S;
+  g.imageSmoothingEnabled = false; g.drawImage(im, 0, row * ch, cw, ch, X + 10 - x * cw * s, Y - y * ch * s, cw * s, ch * s); show(host, cv, "BOSS ULTIMATE BURST", title, "bt-cut boss"); return true;
+}
 export function cutIn(host, name, title) {
   const cv = ready.get(name)?.cv; host.querySelectorAll(".bt-cut").forEach((x) => x.remove()); if (!cv) return false;
-  const mk = (tag, cls, ...k) => { const e = document.createElement(tag); e.className = cls; e.append(...k); return e; };
-  const box = mk("div", "bt-cut", mk("div", "ct", cv), mk("div", "cc", mk("small", "", `${name}　極限爆發`), mk("b", "", title))); box.setAttribute("aria-hidden", "true");
-  host.append(box); setTimeout(() => box.remove(), 2000); return true;
+  show(host, cv, `${name}　極限爆發`, title, "bt-cut"); return true;
+}
+function show(host, cv, small, title, cls) {
+  const mk = (tag, c, ...k) => { const e = document.createElement(tag); e.className = c; e.append(...k); return e; };
+  const box = mk("div", cls, mk("div", "ct", cv), mk("div", "cc", mk("small", "", small), mk("b", "", title))); box.setAttribute("aria-hidden", "true");
+  host.append(box); setTimeout(() => box.remove(), 2000);
 }

@@ -57,3 +57,9 @@
 - 每隻九種共同招式加一個招牌技；七個部位各有耐久，破壞後封住對應的招式並讓牠倒地；血剩 75% 叫手下，能量滿或血剩一半放招牌技。
 - 關卡代號就是 dk_<龍>，關卡、地圖由 data/foes.js 自動加入。
 - 強度測試：RAW=1 node tools/party.mjs dk_fire 3 5（沒點數的 LV.5）。一個人挑戰時 HP 八成、攻擊七成二。
+
+## 新版特效（fx20.js、fx20/）
+- fx20/ 是小英雄迷宮 fx1220_*.js、fx1223_herofx.js、el9.js 的原樣複製（只拿掉 area.js 預先下載三張圖那一行），用 `<script>` 先載入，index.html 和 dojo.html 都要有。
+- fx20.js 換算座標（迷宮尺寸是這裡兩倍）並決定何時畫：預警、浮字、打擊、範圍、狀態、九尾貓和巨木靈招式（view.js 的 bossFx）、開場白（data/lines.js）。跑不到 30 格時會自動降畫質。
+- 爆發一次一個：config.js 的 burstHold、burstGap；engine.js 的 b.burstT、b.queued。玩家排隊優先，BOSS 等英雄放完。測試 tools/burst.mjs。
+- BOSS 大招特寫在 cutin.js 的 cutBoss，FACE 是臉在動作表上的位置。

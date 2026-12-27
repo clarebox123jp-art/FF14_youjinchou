@@ -89,7 +89,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
   function ai(u, dt, t, d) {
     const S = setup(u), K = u.foe.dragon, go = (m, ...o) => { u.last = MOVES[m]; u.rest = (o[1] ? 1.4 : C.rest) * (u.hp < u.mh * .5 ? .85 : 1); MOVES[m](u, ...o); return true; };
     if (u.rest > 0) return false;
-    if (S.en >= 10 || !S.half && u.hp <= u.mh * .5) { S.en = 0; S.half = true; u.st = {}; on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
+    if ((S.en >= 10 || !S.half && u.hp <= u.mh * .5) && b.time >= b.burstT && !b.queued) { b.burstT = b.time + CFG.burstGap; S.en = 0; S.half = true; u.st = {}; on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
     const L = [], ok = (m) => !S.parts.some((p) => p.br && p.seal === m) && (S.cd[m] || 0) <= b.time, mute = u.st.magic, add = (m, w, yes = true) => { if (yes && ok(m)) L.push([m, w]); };
     add("claw", 5, d < 110); add("tail", 3, d < 110); add("breath", 3, d < 210 && !mute); add("roar", 1, !mute); add("homing", 2, !mute); add("grab", 2, d < 170); add("flight", 1.6, u.hp < u.mh * .92); add("ripple", 2, d < 230); add("dash", 2, d > 90);
     if (!L.length) return false;

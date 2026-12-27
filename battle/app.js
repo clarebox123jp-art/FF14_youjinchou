@@ -86,7 +86,6 @@ function begin() {
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0 });
   b = P.fight({ map: S.map, party, foeLv: lv, on(t, d) {
     if (t === "kill") tally[d.u.man ? "falls" : "kills"]++; if (t === "guard" && d.perfect && d.u.man) tally.guards++; if (t === "dodge" && d.u.man) tally.dodges++; if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`);
-    if (t === "spawn" && d.u.foe?.dragon) hint(`${d.u.name}：「${d.u.foe.dragon.say}」`, 3200);
     if (t === "over") { music(d.r === "win" ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); }
   } });
   b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); S.dragon ? music(`bgm_${stage.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");

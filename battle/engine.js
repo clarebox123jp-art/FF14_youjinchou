@@ -24,7 +24,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, standUp = true }) {
   const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
-  const b = { map, W, H, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, dealt: 0, healed: 0 };
+  const b = { map, W, H, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, queued: false, dealt: 0, healed: 0 };
   const chance = (p) => rng() < p;
   /* 每位會員的統計（u.log）。dmg 傷害（dot 是其中的持續傷害）；heal 直接治療、hot 持續治療、over 溢出、shield 護盾、rev 復活補的血；
      taken 承傷（soak 是其中護盾擋掉的、cover 是代替隊友承受的）；ctl 控場秒數（by 是每種狀態各幾秒） */
@@ -452,8 +452,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!A || !u.alive || stopped(u) || (u.act && u.act.k !== "atk") || u.z > 0) return false;
     if (A.p) { on("hint", { u, text: "這招是被動，會自動生效" }); return false; }
     if (u.st.magic) { on("hint", { u, text: "被封印，暫時不能放招式" }); return false; }
-    if (slot === "burst") { if (u.en < CFG.energyMax) { on("hint", { u, text: "能量還沒滿" }); return false; } }
-    else {
+    if (slot === "burst") { if (u.en < CFG.energyMax) { on("hint", { u, text: "能量還沒滿" }); return false; }
+      if (b.time < b.burstT || u !== b.me && b.queued) { if (u === b.me && !b.queued) { b.queued = true; on("hint", { u, text: "爆發排隊中" }); } return false; }
+    } else {
       if (u.cd[slot] > 0) { on("hint", { u, text: "冷卻中" }); return false; }
       if (u.mp < A.mp) { on("hint", { u, text: A.mp > u.mm ? `MP 上限不夠（要 ${A.mp}）` : "MP 不足" }); return false; }
     }
@@ -462,6 +463,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     u.guard = false; u.chg = null;
     const T = A.chant || 0, cast = (A.cast ?? (A.magic ? (slot === "burst" ? CFG.castBurst : CFG.castMagic) : .18)) * u.d.cast * (u.st.haste ? .8 : 1);
     u.act = { k: A.magic || T ? "cast" : "ready", slot, t: 0, dur: Math.max(.1, cast), target: t, T, n: A.n, el: A.el || u.el, hold: T > 0 && (!(u.ai || b.auto) || calm(u, T)), need: T ? CFG.chantTime[T] * Math.max(CFG.chantLeast * (u.sig === "mgirl" ? 1.5 : 1), u.d.cast * (u.st.haste ? .7 : 1)) : 0 };
+    if (slot === "burst") b.burstT = b.time + CFG.burstGap;
     on("cast", { u, slot, art: A, dur: u.act.dur, magic: A.magic, T });
     return true;
   }
@@ -597,7 +599,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     rain(u, m, t) { const L = foesOf(u); for (let i = 0; i < m.n; i++) { const c = i < L.length ? L[i] : t, s = i < L.length ? 0 : 90; tele(u, { shape: "c", x: clamp(c.x + (rng() - .5) * 2 * s, 30, W - 30), y: clamp(c.y + (rng() - .5) * 2 * s, 40, H - 20), r: m.r, wind: m.wind + i * .12, el: m.el, go: (k) => land(u, m, k) }); } },
     leap(u, m, t) { const p = spot(t.x, t.y); u.leap = { x0: u.x, y0: u.y, x: p.x, y: p.y, t: 0, dur: m.wind }; tele(u, { shape: "c", x: p.x, y: p.y, r: m.r, wind: m.wind, go: (k) => land(u, m, k) }); },
     cloud(u, m, t) { const x = t.x, y = t.y; tele(u, { shape: "c", x, y, r: m.r, wind: m.wind, go: () => { b.zones.push({ x, y, r: m.r, t: m.time, dur: m.time, tick: 0, src: u, side: other(u), m }); on("zone", { x, y, r: m.r }); } }); },
-    heal(u, m) { tele(u, { shape: "none", wind: m.wind, go: () => { const L = live(u.side); on("buff", { L, k: "heal", all: 0, u }); L.forEach((x) => heal(x, x.mh * m.v)); } }); },
+    heal(u, m) { tele(u, { shape: "none", wind: m.wind, go: () => { const L = live(u.side); on("buff", { L, k: "heal", all: 0, u }); L.forEach((x) => heal(x, x.mh * (x.boss && x !== u ? Math.min(.02, m.v) : m.v))); } }); }, // 手下補 BOSS 只補 2%（迷宮的規則）
     nap(u, m) { on("nap", { u }); tele(u, { shape: "none", wind: m.wind, nap: 1, go: () => heal(u, u.mh * m.v) }); },
     burrow(u, m, t) { u.hidden = true; on("burrow", { u }); after(.55, () => { if (!u.alive || b.over) return; const p = spot(t.x, t.y); u.x = p.x; u.y = p.y; tele(u, { shape: "c", r: m.r, wind: m.wind, go: (k) => { u.hidden = false; land(u, m, k); } }); }); },
     roots(u, m, t) { const a0 = Math.atan2(t.y - u.y, t.x - u.x), L = foesOf(u); for (let i = 0; i < m.n; i++) { const a = i === 0 ? a0 : L[i] ? Math.atan2(L[i].y - u.y, L[i].x - u.x) : a0 + (i % 2 ? .5 : -.5); tele(u, { shape: "r", a, len: m.len, wid: m.wid, wind: m.wind + i * .15, jump: m.jump, roots: 1, go: (k) => land(u, m, k) }); } },
@@ -635,7 +637,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!u.foe.fix) u.dir = Math.sign(t.x - u.x) || u.dir;
     u.face = 2;
     const go = (m) => { u.last = m; u.rest = (m.cd || 2) * (.85 + rng() * .4) * (u.boss && u.hp < u.mh * .5 ? .8 : 1); const wind = m.wind || (m.k === "smash" ? TM.smashWind : TM.raidWind), dur = wind + (m.k === "rain" ? (m.n - 1) * .12 : 0) + (m.k === "roots" ? (m.n - 1) * .15 : 0) + (m.k === "burrow" ? .55 : 0) + .3; u.act = { k: m.k, t: 0, wind: wind + (m.k === "burrow" ? .55 : 0), dur }; MOVES[m.k](u, m, t); };
-    if (u.ults.length && u.hp <= u.mh * u.ults[0]) { u.ults.shift(); u.st = {}; return go(u.foe.ult); }
+    if (u.ults.length && u.hp <= u.mh * u.ults[0] && b.time >= b.burstT && !b.queued) { b.burstT = b.time + CFG.burstGap; u.ults.shift(); u.st = {}; return go(u.foe.ult); }
     if (u.foe.team && u.big <= 0 && team() && (u.boss || u.afx) && !u.st.magic) { u.big = u.boss ? TM.every : TM.eliteEvery; return go(u.foe.team[u.bigN++ % u.foe.team.length]); }
     if (u.foe.dragon) { if (dragons.ai(u, dt, t, d)) return; } else if (u.rest <= 0) {
       let L = u.foe.moves.filter((m) => d <= REACH[m.k](m, u) && !(m.k === "heal" && !live(u.side).some((x) => x.hp < x.mh * .7)) && !(m.k === "nap" && u.hp > u.mh * .8) && !(u.st.magic && m.k !== "bite") && !(m.k === "summon" && live("e").filter((x) => x.code === m.who).length >= m.max));
@@ -679,6 +681,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
   function step(dt) {
     b.time += dt;
+    if (b.queued && b.time >= b.burstT) { if (!b.me.alive || b.me.en < CFG.energyMax) b.queued = false; else if (!busy(b.me)) { b.queued = false; art(b.me, "burst"); } } // 玩家排隊的爆發先放
     const due = b.sched.filter((s) => s.t <= b.time); if (due.length) { b.sched = b.sched.filter((s) => s.t > b.time); due.forEach((s) => { if (!b.over) s.f(); }); }
     if (b.over) return;
     for (const u of [...b.units]) {

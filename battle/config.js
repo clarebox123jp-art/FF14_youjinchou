@@ -46,7 +46,9 @@ export const CFG = {
   tiredMove: 0.6,                                    // 沒力時的移動倍率
   rollCd: 0.9, rollTime: 0.38, rollDist: 118, rollSafe: 0.32,
   jumpV: 330, gravity: 900,
-  standUp: 8, standHp: 0.4,                          // 練習關倒下幾秒後站起來、剩多少 HP
+  /* 急救倒下的隊友（小英雄迷宮的緊急救援 RS）：讀條幾秒、救起來剩幾成 HP、虛弱幾秒、虛弱時傷害治療速度少幾成（受傷多幾成）、
+     多近才能救、走動多少就中斷、電腦隊友身邊多遠沒有敵人才會去救（決定要去時、已經在路上時；場地比迷宮小，所以比迷宮的 100 近）。技能復活不會虛弱 */
+  rescue: { t: 5, hp: 0.1, weak: 30, cut: 0.3, r: 62, move: 10, safe: [40, 15] },
   mend: 5,                                           // 練功場的木樁剩 1 HP 後，無敵修復幾秒才補滿
   tough: 0.22, downTime: 3, downMul: 1.5,            // BOSS：累積受到幾成 HP 傷害會倒地、倒地秒數、倒地時傷害倍率
 
@@ -74,7 +76,7 @@ export const CFG = {
 
   /* ---- 組隊時怪物變強，讓坦克和治療有事做；一個人練習時全部不生效 ---- */
   team: {
-    atk: 0.25, hp: 0.9, stand: 14,                   // 每多一位隊友，敵人攻擊力、HP 增加幾成；倒下幾秒後站起來
+    atk: 0.25, hp: 0.9,                              // 每多一位隊友，敵人攻擊力、HP 增加幾成
     pick: 0.8, melee: 60,                            // 選目標：有坦克就八成直接打坦克（迷宮是六成），不然打最近的（近戰當作近 60）
     tankIn: 0.5, tankHp: 1.3,                        // 坦克職業受到的傷害、最大 HP 的倍率
     cover: 0.3, coverAt: 0.5, coverMin: 0.35,        // 隊友 HP 低於五成，坦克代擋三成；坦克自己低於 35% 就不擋（迷宮）
@@ -91,13 +93,15 @@ export const CFG = {
   /* ---- 八隻龍王（dragon.js）；cd 和次序照迷宮，沒註明的是秒數 ---- */
   dragon: {
     cd: { roar: 17, breath: 7, claw: 2.6, tail: 5, homing: 11, grab: 18, flight: 34, ripple: 10, dash: 10 }, rest: 1.2, // 每招多久能再用、兩招之間停多久
-    soloHp: 0.8, soloAtk: 0.72,                      // 一個人挑戰時的 HP、攻擊力倍率
+    /* 龍王是副本裡最強的敵人（使用者 2026-12-27）：HP、攻擊力都要高於九尾空貓怪和絞殺巨木靈；一個人挑戰、組隊各一組倍率 */
+    soloHp: 1.03, soloAtk: 1.05, teamHp: 1.2, teamAtk: 1.4,
+    more: { dk_dark: 1.18, dk_star: 1.15, dk_thunder: 1.08, dk_light: 1.06 }, // 招式比較好躲的幾隻再加強
     part: 0.12, energy: 0.16,                        // 部位的血量是龍王的幾成；能量每秒漲多少（滿 10 放招牌技，被打也會漲）
     away: 5, hold: 8, hold1: 4, free: [8, 12, 16, 20], // 飛天消失、抓住多久（一個人時）、掙脫要打幾下（一到四人）
     shield: 0.12, cast: 2.3, hole: 7, lost: 10, lost1: 4, // 結界是最大 HP 的幾成、日輪神罰倍率、漩渦多久、被吸走多久（一個人時）
     /* 玩家操作龍王，1 對 4（倒下的人不會自己站起來，要靠隊友復活）。hp、atk、mv、cd 是龍王的 HP、攻擊力、移動速度、冷卻倍率，rest 兩招之間停多久；
        tankIn 坦克受到的傷害、cover 坦克代擋幾成、bare 沒帶坦克的隊伍受到的傷害、taunt 嘲諷龍王的時間倍率；late 第幾秒起雙方傷害慢慢提高 */
-    play: { hp: 1.1, atk: 1.3, mv: 1.7, rest: 0.25, cd: 0.8, tankIn: 0.75, cover: 0.15, bare: 0.6, taunt: 0.5, late: 120 },
+    play: { hp: 1.2, atk: 1.4, mv: 1.7, rest: 0.25, cd: 0.8, tankIn: 0.75, cover: 0.15, bare: 0.6, taunt: 0.5, late: 120 },
   },
 
   /* ---- 會員自創招式：沒寫清楚時用的預設值與上限 ---- */

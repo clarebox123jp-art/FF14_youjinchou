@@ -24,7 +24,7 @@ export const rounds = (ty, s) => s / secs(ty, 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, standUp = true, role = "man", humans = null }) {
+export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, role = "man", humans = null }) {
   const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
   const b = { map, W, H, role, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 };
   /* 誰在操作：u.ai 是電腦；人操作的單位看自己的 u.input，沒有的話（自己這台電腦）看 b.input。role "dragon"：自己操作龍王，party 都是電腦 */
@@ -108,8 +108,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function addFoe(name, x, y, small) {
     const code = name.replace(/\*/g, ""), afx = name !== code && b.party.length >= (name.endsWith("**") ? 3 : 2) ? Object.keys(AFFIX)[Math.floor(rng() * 5)] : "";
     const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), more = f.dummy ? 1 : 1 + (b.party.length - 1) * TM.hp;
-    const one = f.dragon && role === "dragon" ? { soloHp: VS.hp, soloAtk: VS.atk } : f.dragon && !team() ? CFG.dragon : { soloHp: 1, soloAtk: 1 };
-    const hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
+    const one = f.dragon && role === "dragon" ? { soloHp: VS.hp, soloAtk: VS.atk } : f.dragon ? (team() ? { soloHp: CFG.dragon.teamHp, soloAtk: CFG.dragon.teamAtk } : CFG.dragon) : { soloHp: 1, soloAtk: 1 };
+    const xt = f.dragon && role !== "dragon" && CFG.dragon.more[code] || 1, hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * xt * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * xt * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
     const u = add({ side: "e", foe: f, code, afx, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
       d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : CFG.foeEvade(foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
     if (afx === "shield") u.sh = Math.round(u.mh * TM.shield);
@@ -181,7 +181,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function heal(u, v, { over, quiet, by, hot } = {}) {
     if (!u.alive || u.mend > 0) return;
     for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamHealAmp") v *= t[1];
-    v = Math.round(v);
+    v = Math.round(v * (1 - frail(by)));
     const real = Math.min(v, u.mh - u.hp);
     u.hp += real; if (u.post && u.side === "p") b.healed += real;
     if (real > 0 || !quiet) say(u, "+" + real, "#8dff8d");
@@ -189,7 +189,32 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (by?.side === u.side) { note(by, hot ? "hot" : "heal", real); note(by, "over", v - real - got); }
   }
   function shield(u, v, by) { v = Math.round(v); if (v <= 0 || !u.alive || u.mend > 0) return 0; const was = Math.max(u.sh, 0); u.sh = Math.min(u.mh * 1.5, Math.max(u.sh, 0) + v); say(u, "護盾 " + v, "#9fd8ff"); on("shield", { u }); const got = Math.max(0, u.sh - was); note(by, "shield", got); return got; }
-  function revive(u, v, by) { if (u.alive) return; Object.assign(u, { alive: true, hp: Math.max(1, Math.round(u.mh * v)), st: {}, act: null, iv: 1.5, up: 0 }); note(by, "rev", u.hp); say(u, "站起來了！", "#fff3a8", 1); on("revive", { u }); }
+  function revive(u, v, by) { if (u.alive) return; Object.assign(u, { alive: true, hp: Math.max(1, Math.round(u.mh * v)), st: {}, act: null, iv: 1.5 }); note(by, "rev", u.hp); say(u, "站起來了！", "#fff3a8", 1); on("revive", { u }); }
+
+  /* ---------- 急救倒下的隊友 ----------
+     b.resc＝{ by 救的人, who 倒下的人, t 讀了幾秒, x, y, hp }，全隊一次只能一個人救；b.go＝電腦隊友正要走過去救。
+     移動、出手、被打到、被控制就中斷，要從頭再來。救起來的人虛弱（st.frail），技能復活（revive）不會 */
+  const RS = CFG.rescue, downed = (u) => b.units.filter((x) => x.man && !x.alive && x.side === u.side && !x.hidden && dist(x, u) < RS.r).sort((p, q) => dist(p, u) - dist(q, u))[0];
+  const frail = (u) => (u?.st?.frail ? RS.cut : 0);
+  function rescue(u) {
+    if (!u.man || !u.alive || b.over) return false; if (b.resc) { if (b.resc.by !== u) on("hint", { u, text: "一次只能一個人急救" }); return true; }
+    const who = downed(u); if (!who || busy(u) || stopped(u) || u.z > 0) return false;
+    u.chg = null; b.resc = { by: u, who, t: 0, x: u.x, y: u.y, hp: u.hp }; b.go = null; u.dir = Math.sign(who.x - u.x) || u.dir; u.face = 2; on("rescue", { u, who, k: "start" }); return true;
+  }
+  function rescueTick(dt) {
+    const r = b.resc; if (r) {
+      const u = r.by, stop = (why) => { b.resc = null; b.goT = b.time + 1; say(u, "急救中斷：" + why, "#ffb0b0"); on("rescue", { u, who: r.who, k: "stop", why }); };
+      if (r.who.alive) { b.resc = null; return; }
+      if (!u.alive || u.hidden) return stop("倒下了"); if (Math.hypot(u.x - r.x, u.y - r.y) > RS.move) return stop("移動了"); if (u.hp < r.hp - .5) return stop("被打到了");
+      r.hp = u.hp; if (stopped(u)) return stop("被控制了"); if (u.act || u.chg || u.guard || u.z > 0) return stop("出手了");
+      if ((r.t += dt) < RS.t) return; const w = r.who; b.resc = null; revive(w, RS.hp, u); w.st.frail = { t: RS.weak }; say(w, "虛弱 " + RS.weak + " 秒", "#bfe6ff"); on("rescue", { u, who: w, k: "done" }); return;
+    }
+    /* 電腦隊友：身邊沒有敵人、離得最近的那個走過去救 */
+    const safe = (u, r) => u.alive && u.ai && !u.hidden && !u.held && !stopped(u) && !foesOf(u).some((e) => dist(e, u) - e.rad < r), g = b.go;
+    if (g) { if (g.who.alive || !safe(g.by, RS.safe[1]) || b.time > g.end) { b.go = null; b.goT = b.time + 2; } return; }
+    if (b.goT > b.time || b.drill || b.over) return; b.goT = b.time + .5;
+    const who = b.units.find((u) => u.man && !u.alive && !u.hidden); if (!who) return; const by = b.units.filter((u) => u.man && u.side === who.side && safe(u, RS.safe[0])).sort((p, q) => dist(p, who) - dist(q, who))[0]; if (by) b.go = { by, who, end: b.time + 8 };
+  }
 
   /* 以牙還牙（revenge）：花 MP，把受到的傷害或不利狀態原樣還回去；同一下的傷害和狀態只花一次 */
   let paying = false;
@@ -217,6 +242,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       const ev = Math.max(u.st.evade ? u.st.evade.v ?? .3 : 0, ...u.tal.filter((t) => t[0] === "evade").map((t) => t[1]), ...alliesOf(u).flatMap((x) => x.tal).filter((t) => t[0] === "teamEvade").map((t) => t[1]), 0) + (u.paper || 0) * .05;
       if (!o.sure && ev && chance(ev)) { say(u, "閃避！", "#9fe8ff"); return 0; }
       if (src.st.atkup) a *= 1 + (src.st.atkup.v ?? .3);
+      a *= (1 - frail(src)) * (1 + frail(u));
       if (src.st.weak) a *= 1 - (src.st.weak.v ?? .3);
       for (const t of src.tal) if (t[0] === "out" && (!t[2] || (t[2] === "burn" && u.st.burn) || (t[2] === "low" && src.hp < src.mh * .5) || (t[2] === "boss" && u.boss))) a *= t[1];
       for (const x of alliesOf(src)) for (const t of x.tal) if (t[0] === "ampAll") a *= t[1];
@@ -346,7 +372,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     u.hp = 0; u.alive = false; u.act = null; u.deadT = b.time; u.st = {}; u.sh = 0; u.guard = false; u.hidden = false;
     sig.killed(u);
     b.tele = b.tele.filter((t) => t.src !== u || t.free);
-    if (u.man) u.up = standUp && !VS ? b.time + (team() ? TM.stand : CFG.standUp) : 0;
     if (src?.man) src.en = Math.min(CFG.energyMax, src.en + 1);
     for (const t of u.tal) if (t[0] === "legacy") after(.1, () => {
       on("area", { x: u.x, y: u.y, r: 200, el: u.el, side: u.side }); near(u.x, u.y, 200, live(other(u))).forEach((x) => hit(u, x, u.mh * t[1], { fixed: 1 }));
@@ -503,7 +528,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function jump(u) { if (sig.blink(u)) return true; if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.vz = CFG.jumpV / float(u); u.z = .1; on("jump", { u }); sig.cook(u, "jump"); return true; }
 
   function man(u, dt) {
-    if (!u.alive) { if (u.up && b.time >= u.up && live("p").length) revive(u, CFG.standHp); return; }
+    if (!u.alive) return;
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * (u.st.haste ? 1.25 : 1) * (u.st.quick ? 3 : 1);
     u.mp = Math.min(u.mm, u.mp + Math.max(CFG.mpRegenMin, u.mm * CFG.mpRegen) * dt);
     u.en = Math.min(CFG.energyMax, u.en + CFG.energySec * dt);
@@ -530,7 +555,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     const len = Math.hypot(x, y); u.moving = false;
     if (len > .15 && !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill") && !u.dash) {
-      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
+      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
       move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt);
       u.moving = m > 100 && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
       if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
@@ -563,6 +588,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         return [dx, dy];
       }
     }
+    if (b.resc?.by === u) return [0, 0];                 // 急救中：站著不動，只有快被範圍打到才放棄
+    if (b.go?.by === u && !busy(u)) { if (dist(u, b.go.who) < RS.r * .7) { rescue(u); return [0, 0]; } return towards(u, b.go.who); }
     const ult = b.tele.find((k) => k.safe && !k.raid && k.side === u.side);
     if (ult) { const g = ult.safe.reduce((m, s) => (dist(s, u) < dist(m, u) ? s : m)); if (dist(g, u) > g.r * .5) return towards(u, g); return [0, 0]; }
     if (u.think <= 0 && !busy(u)) {
@@ -711,7 +738,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     // 敵人互相讓開
     const E = live("e"); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const p = E[i], q = E[j], d = dist(p, q) || 1, m = p.rad + q.rad + 6; if (d < m && !p.leap && !q.leap) { const k = (m - d) * .1, x = (p.x - q.x) / d * k, y = (p.y - q.y) / d * k; if (!p.foe.fix) move(p, x, y); if (!q.foe.fix) move(q, -x, -y); } }
     // 隊友不要疊在一起
-    const A = live("p"); for (const p of A) for (const q of A) { const d = dist(p, q); if (p !== q && p.ai && d < 24) move(p, ((p.x - q.x) / (d || 1) || .5) * 40 * dt, ((p.y - q.y) / (d || 1) || .3) * 40 * dt); }
+    const A = live("p"); for (const p of A) for (const q of A) { const d = dist(p, q); if (p !== q && p.ai && d < 24 && b.resc?.by !== p) move(p, ((p.x - q.x) / (d || 1) || .5) * 40 * dt, ((p.y - q.y) / (d || 1) || .3) * 40 * dt); }
     for (const k of [...b.tele]) { if (!b.tele.includes(k)) continue; if (k.src.st.freeze || k.src.st.stun) continue; k.t -= dt; if (k.follow?.alive) { k.x = k.follow.x; k.y = k.follow.y; } if (k.t <= 0) { b.tele = b.tele.filter((x) => x !== k); k.go(k); } }
     for (const p of b.proj) {
       p.life -= dt; if (p.t?.alive) p.a = Math.atan2(p.t.y - p.y, p.t.x - p.x);
@@ -725,7 +752,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) p.life = 0;
     }
     b.proj = b.proj.filter((p) => p.life > 0);
-    sig.tick(dt); pets.tick(dt); dragons.tick(dt);
+    sig.tick(dt); pets.tick(dt); dragons.tick(dt); rescueTick(dt);
     for (const z of b.zones) { z.t -= dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 1; live(z.side).filter((u) => u.z < 10 && Math.hypot(u.x - z.x, u.y - z.y) < z.r).forEach((u) => { hit(z.src, u, z.src.d.magic * z.m.mul, { type: "m", sure: 1, kb: 0 }); putSt(u, z.m.st, z.src); }); } }
     b.zones = b.zones.filter((z) => z.t > 0);
     if (!live("p").length && !b.units.some((u) => u.man && u.alive)) end("lose");
@@ -748,12 +775,12 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 按一下：b.press.xxx() 是自己，b.act(單位, 按鍵) 是任何一個人操作的單位 */
   const PRESS = {
     atk: (u) => { if (dragons.struggle(u)) return true; if (sig.fourth(u)) return true; const ok = attack(u); if (ok) sig.cook(u, "atk"); return ok; }, jump, roll: (u) => roll(u, input(u).x, input(u).y),
-    active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"),
+    active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"), rescue,
   };
   const act = (u, k) => (u.foe?.dragon ? dragons.press(u, k) : PRESS[k]?.(u));
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const seat = (k) => (k === "d" ? b.units.find((u) => u.foe?.dragon) : b.units[k]);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
-  Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
+  Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

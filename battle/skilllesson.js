@@ -101,7 +101,7 @@ function steps(b) {
   function put(L) { clean(); foes = L; L.forEach((c, i) => { const n = L.length, e = b.addFoe(c, b.W / 2 + (i - (n - 1) / 2) * 150, 300); if (u.x === undefined) return; if (Math.hypot(e.x - u.x, e.y - u.y) < 60) u.y = Math.min(b.H - 120, u.y + 90); }); }
   const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = CFG.sta; u.tired = false; u.once = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
   const hurt = () => { if (mate.alive) mate.hp = Math.round(mate.mh * .3); u.hp = Math.min(u.hp, Math.round(u.mh * .7)); };
-  const down = () => Object.assign(mate, { alive: false, hp: 0, act: null, up: 0, st: {}, sh: 0 });
+  const down = () => Object.assign(mate, { alive: false, deadT: b.time, hp: 0, act: null, up: 0, st: {}, sh: 0 });
   /* 每一步共用：進來時換敵人、補滿 MP 和耐力、清冷卻；沒過關前一直維持 */
   const make = ({ foe = ["dummy"], go, tick, off, on, ...s }) => ({
     ...s, off, go() { if (foe.join() !== foes.join() || foe[0] !== "dummy") put(foe); ready(); redo = b.time + 5; go?.(); },
@@ -120,6 +120,7 @@ function steps(b) {
     make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻的時候打不到你，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
     make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
   ];
+  const aid = make({ t: "急救隊友", n: "急救", key: "rescue", x: "隊友倒下時，走到他旁邊按急救，站著不動 5 秒就能救起來。移動、出手、被打到都會中斷。這樣救起來只有 10% HP，還會虛弱 30 秒，傷害、治療、速度都少 30%，受到的傷害多 30%。用復活的招式就不會虛弱。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });
   const talent = make({ t: `被動　${S.passive.n}`, n: "被動", x: `${S.passive.text || "沒有額外效果"}。被動不用按，一直有效。` });
 
   /* 主動招式和爆發 */
@@ -147,7 +148,7 @@ function steps(b) {
     }
   }
   const after = G?.late;
-  return [...base, talent, ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []),
+  return [...base, talent, ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []), aid,
     make({ t: "全部學會了", n: "自由練習", foe: ["dummy", "goblin"], x: "可以在這裡自由練習，練好再按「結束教學」。上面的清單每一格都能點，想複習哪一步就點哪一步。以後換了招式，教學內容也會跟著換。", last: 1 })];
 }
 

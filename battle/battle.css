@@ -155,3 +155,6 @@
 .pad-say { margin: 0 0 8px; min-height: 1.6em; color: #1f6b34; font-weight: 700; }
 .pad-keys { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, 17rem)), 1fr)); gap: 6px 14px; } .pad-keys li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #d9c79f; padding: 4px 0; }
 .pad-keys button { flex: none; font: inherit; font-weight: 700; color: #a02c22; min-width: 5em; min-height: 38px; padding: .1em .8em; border: 1px solid #c98a7e; border-bottom-width: 3px; border-radius: 6px; background: #fff; cursor: pointer; } .pad-keys .wait { background: #ffe27a; color: #2c2620; } .pad-set table { width: 100%; border-collapse: collapse; } .pad-set .cal-b { min-height: 42px; padding: .2em 1.2em; font: 700 1rem var(--font-display); border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; }
+
+/* 急救：旁邊有倒下的隊友才出現 */
+.bt-keys .k-r { position: absolute; right: 0; bottom: calc(100% + 8px); width: calc(var(--k) * 2 + 8px); height: calc(var(--k) * .62); grid-area: auto; border-color: #7fe27a; background: rgba(24,70,32,.92); } .bt-keys .k-r[hidden] { display: none; } .bt-stage:not(.touch) .bt-keys .k-r { padding-top: 3px; } .bt-keys .k-r b { -webkit-line-clamp: 1; font-size: 1.15em; }

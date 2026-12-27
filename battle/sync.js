@@ -7,7 +7,7 @@ import { createBattle } from "./engine.js";
 import { DRAGON_KEYS } from "./data/dragons.js";
 
 export const PER = 3, SEATS = ["d", 0, 1, 2, 3];
-const DT = 1 / 60, CHECK = 120, KEYS = [...new Set(["atk", "jump", "roll", "active1", "active2", "burst", ...DRAGON_KEYS.map((x) => x.k)])], ART = ["active1", "active2", "burst"];
+const DT = 1 / 60, CHECK = 120, KEYS = [...new Set(["atk", "jump", "roll", "active1", "active2", "burst", ...DRAGON_KEYS.map((x) => x.k), "rescue"])], ART = ["active1", "active2", "burst"];
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const int = (v, a, z) => Math.max(a, Math.min(z, Math.round(+v) || 0));
 

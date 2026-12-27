@@ -63,7 +63,7 @@
 ### 玩家操作龍王（1 對 4）
 - `createBattle({ role: "dragon", party: 四個人 })`：b.me 是龍王，party 全由電腦操作。`dragon.js` 的 `press`（按鍵出招）、`drive`（移動）、`aimAt`（滑鼠瞄準）和電腦龍王共用同一套招式。
 - 每個單位各自決定誰操作：`u.ai` 是電腦；人操作的看 `u.input`（沒有就看 `b.input`），按鍵用 `b.act(u, 按鍵)`。連線對戰也用這個。
-- 按鍵和說明在 `data/dragons.js` 的 `DRAGON_KEYS`、`SIG_HOW`，數值在 `config.js` 的 `dragon.play`。這個玩法倒下的人不會自己站起來，超過 `late` 秒後雙方傷害慢慢提高。
+- 按鍵和說明在 `data/dragons.js` 的 `DRAGON_KEYS`、`SIG_HOW`，數值在 `config.js` 的 `dragon.play`。倒下的人不會自己站起來，要靠隊友急救或復活招式，超過 `late` 秒後雙方傷害慢慢提高。
 - 教學面板 `lesson.js`（小天使、任務清單）龍王練習和技能教學共用；按鍵的叫法一律從 `keyname.js` 拿。
 - 練習關是 `dragonlesson.js`（`b.drill`：still 對手不動、不會倒下、冷卻變短）。
 - 勝率模擬 `RAW=1 node tools/vs.mjs 場數 等級`，整套流程測試 `tools/dragonplay.cjs dk_fire`。
@@ -92,6 +92,12 @@
 - 招式的種類和「什麼時候用」在 TYPES；38 個職業的專屬玩法在 SIGS。加職業時要在 SIGS 補一筆，沒補只會顯示說明。
 - 教學中：HP 不會歸零、MP 和耐力自動補、冷卻最多 1.5 秒、敵人不會倒。需要受傷或倒下的隊友時會自動準備。
 - 測試：專案檔 `site/battle/tools/teach.cjs`（機器人把每個職業走一遍，第二個參數是混搭幾格）、`teachpage.cjs`（版面）。
+
+## 急救倒下的隊友
+- 規則在 `engine.js` 的 `rescue`、`rescueTick`，數值在 `config.js` 的 `rescue`：倒下的人旁邊 `r` 內按急救，站著不動 `t` 秒救起來，剩 `hp`，虛弱 `weak` 秒（傷害、治療、速度少 `cut`，受到的傷害多 `cut`）。移動、出手、被打到、被控制都會中斷。一隊一次只能救一個。用招式復活沒有虛弱。
+- 倒下的人不會自己站起來。電腦隊友在附近沒有敵人時會去救（`safe`）。當龍王和連線對戰的勇者方也一樣。
+- 操作：鍵盤 F、手機按鈕、手把預設 Xbox 的 B（PS 的 ○）。按鍵名 `rescue` 在 `sync.js` 的 `KEYS` 最後面，不要改順序。
+- 八隻龍王的強度在 `config.js` 的 `dragon`（`soloHp`、`soloAtk`、`teamHp`、`teamAtk`），當龍王和連線對戰用 `dragon.play`，兩邊分開調。
 
 ## 搖桿（遊戲手把）
 - `pad.js` 讀手把、組合鍵、自訂按鍵；`padmenu.js` 用手把操作選單和按鈕上的提示；`padset.js` 設定視窗。做法照小英雄幻境迷宮的 GPD。預設按鍵在 `pad.js` 的 ACTS（勇者、龍王各一組）。

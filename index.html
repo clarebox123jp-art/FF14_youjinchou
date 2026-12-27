@@ -47,12 +47,7 @@
     .anniv-link { display: inline-block; margin-top: 18px; color: var(--aether); }
     @media (max-width: 560px) { .anniv { margin-bottom: 48px; } .anniv-play { width: 64px; height: 64px; } }
 
-    /* ★ 走進友人帳：五張卡片，電腦版上排三張、下排兩張置中（手機版維持一排一張） */
-    @media (min-width: 821px) {
-      .portals { grid-template-columns: repeat(6, 1fr); }
-      .portal { grid-column: span 2; }
-      .portal:nth-child(4) { grid-column: 2 / span 2; }
-    }
+    /* ★ 走進友人帳的五張書籤：樣式在 bookmarks.css */
 
     /* ★ 標題的金色動態火焰（程式在 title-flame.js）。.flame-layer 比標題圖大一圈，留空間給飛出的火光 */
     .flame-title { position: relative; display: block; width: min(90%, 600px); margin: 0 auto; }
@@ -67,6 +62,7 @@
     .hero .eyebrow { position: relative; z-index: 1; }   /* 火光從小標題後面飛過，不擋字 */
     @media (max-width: 640px) { .flame-title { width: 94%; } }
   </style>
+<link rel="stylesheet" href="bookmarks.css?v=1" />
 </head>
 <body class="home">
 

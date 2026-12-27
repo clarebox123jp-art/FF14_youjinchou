@@ -1,0 +1,92 @@
+/* ============================================================
+   ★ 書籤造型（2026-12-27）：首頁「走進友人帳」五張水彩書籤＋右上角六枚索引書籤，全站共用
+   ‧ 圖在 images/bookmarks/：about／members／gallery／events／shop.webp 是首頁五張；
+     tabs.webp 是索引（上排一般、下排目前這頁）；tassels.webp 是流蘇
+   ‧ 順序：友帳扉頁、公會緣起、友人圖鑑、光影相簿、祭典活動、茶屋小舖，靠連結的檔名對應，HTML 不用加東西
+   ‧ 換圖後把下面網址的 ?v= 加 1
+   ============================================================ */
+
+/* ── 右上角索引書籤（電腦版；820px 以下維持漢堡選單）── */
+@media (min-width: 821px) {
+  .nav .nav-links { --w: clamp(102px, 8.2vw, 142px); gap: clamp(3px, .4vw, 8px); }
+  .nav .nav-links a, .nav .nav-links a.active {
+    --i: 0;
+    position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+    width: var(--w); height: calc(var(--w) * 156 / 408); min-height: 0;
+    padding: 0 calc(var(--w) * .13) 0 calc(var(--w) * .25);
+    font-size: calc(var(--w) * .135); line-height: 1; letter-spacing: 0; white-space: nowrap;
+    color: #2c2620; border: 0; border-radius: 0; box-shadow: none;
+    background: url("images/bookmarks/tabs.webp?v=1") calc(var(--i) * 20%) 0 / 600% 200% no-repeat;
+    filter: drop-shadow(0 2px 3px rgba(44, 38, 32, .26));
+    transition: transform .22s ease, filter .22s ease;
+  }
+  .nav .nav-links a[href$="about.html"] { --i: 1; }
+  .nav .nav-links a[href$="members.html"] { --i: 2; }
+  .nav .nav-links a[href$="gallery.html"] { --i: 3; }
+  .nav .nav-links a[href$="events.html"] { --i: 4; padding-right: calc(var(--w) * .18); }
+  .nav .nav-links a[href$="shop.html"] { --i: 5; }
+  .nav .nav-links a.active { color: #fff8ea; background-position-y: 100%; text-shadow: 0 1px 2px rgba(70, 16, 8, .7); }
+  .nav .nav-links a:hover, .nav .nav-links a:focus-visible {
+    z-index: 1; transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 7px 8px rgba(44, 38, 32, .34));
+  }
+  /* 目前這頁：書籤孔垂下一條小流蘇 */
+  .nav .nav-links a.active::after {
+    content: ""; position: absolute; left: 89.7%; top: 50%; width: calc(var(--w) * .16); aspect-ratio: 80 / 220;
+    margin-left: calc(var(--w) * -.08); pointer-events: none;
+    background: url("images/bookmarks/tassels.webp?v=1") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
+    transform-origin: 50% 0; animation: bm-sway 5s ease-in-out infinite;
+  }
+  .nav .nav-links a[href$="events.html"].active::after { left: 84.8%; }
+}
+
+/* ── 首頁五張書籤 ── */
+.portals {
+  --bw: clamp(214px, 17.2vw, 252px);
+  display: flex; justify-content: center; gap: clamp(8px, 1.2vw, 24px);
+  width: min(1400px, 96vw); margin: 34px 0 0 50%; padding-bottom: calc(var(--bw) * .3);
+}
+.portals.reveal { transform: translate(-50%, 24px); }
+.portals.reveal.in { transform: translate(-50%, 0); }
+.portal, .portal:hover {
+  --i: 0; --hole: 95%;
+  position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+  width: var(--bw); height: calc(var(--bw) * 2.5);
+  padding: calc(var(--bw) * 1.3) calc(var(--bw) * .115) 0;
+  font-size: calc(var(--bw) / 16); text-align: center;
+  border: 0; border-radius: 0; box-shadow: none; background: center / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 9px rgba(44, 38, 32, .28));
+  transition: transform .32s cubic-bezier(.2, .8, .3, 1), filter .32s ease;
+}
+.portal[href="about.html"] { --i: 1; background-image: url("images/bookmarks/about.webp?v=1"); }
+.portal[href="members.html"] { --i: 2; background-image: url("images/bookmarks/members.webp?v=1"); }
+.portal[href="gallery.html"] { --i: 3; background-image: url("images/bookmarks/gallery.webp?v=1"); }
+.portal[href="events.html"] { --i: 4; --hole: 89.7%; background-image: url("images/bookmarks/events.webp?v=1"); }
+.portal[href="shop.html"] { --i: 5; background-image: url("images/bookmarks/shop.webp?v=1"); }
+.portal .eyebrow { margin: 0 0 .3em; font-size: .76em; letter-spacing: .16em; white-space: nowrap; }
+.portal h3 { margin: 0 0 .35em; font-size: 1.42em; line-height: 1.3; white-space: nowrap; }
+.portal p:not(.eyebrow) { margin: 0; font-size: 1em; line-height: 1.52; color: #51473a; text-align: left; }
+.portal .go { margin-top: .4em; font-size: 1em; color: #855f14; }
+/* 流蘇：掛在書籤孔上，滑過去會晃 */
+.portal::after {
+  content: ""; position: absolute; left: 50%; top: var(--hole); width: calc(var(--bw) * .19); aspect-ratio: 80 / 220;
+  margin-left: calc(var(--bw) * -.095); pointer-events: none;
+  background: url("images/bookmarks/tassels.webp?v=1") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
+  transform-origin: 50% 0; transition: transform .5s ease;
+}
+.portal:hover, .portal:focus-visible {
+  z-index: 2; transform: translateY(-14px) scale(1.06); filter: drop-shadow(0 22px 20px rgba(44, 38, 32, .36));
+}
+.portal:hover::after, .portal:focus-visible::after { animation: bm-sway 1.5s ease-in-out infinite; }
+.portal:focus-visible { outline: 3px solid #c0433a; outline-offset: 4px; }
+@keyframes bm-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+
+/* 視窗較窄：上三下二；手機：左右滑動 */
+@media (max-width: 1159px) { .portals { flex-wrap: wrap; row-gap: 90px; max-width: 820px; } }
+@media (max-width: 820px) {
+  .portals { --bw: 240px; flex-wrap: nowrap; justify-content: flex-start; width: 100vw; gap: 16px; padding: 26px 24px 80px; overflow-x: auto; scroll-snap-type: x proximity; }
+  .portal { scroll-snap-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal, .portal:hover, .nav .nav-links a { transition: none; }
+  .portal::after, .portal:hover::after, .nav .nav-links a.active::after { animation: none; }
+}

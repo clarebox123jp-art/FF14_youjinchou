@@ -9,19 +9,20 @@ const V = "https://www.gstatic.com/firebasejs/10.12.2/", URL_DB = "https://ff14-
 export const TS = { ".sv": "timestamp" };
 export const denied = (e) => /permission/i.test((e?.code || "") + (e?.message || ""));
 
-async function fireNet() {
+/* base：房間資料放在哪個路徑；battle/online.js 用 "battle"，入場的鑰匙和登記一律用 draw/ 的 */
+async function fireNet(base) {
   const m = await openMember(), D = await import(V + "firebase-database.js");
   const db = D.getDatabase(m.auth.app, URL_DB); if (window.CAL_EMU) D.connectDatabaseEmulator(db, "127.0.0.1", 9000);
-  const r = (p) => D.ref(db, "draw/" + p), full = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => ["draw/" + k, v]));
+  const g = (p) => D.ref(db, "draw/" + p), r = (p) => D.ref(db, base + "/" + p), full = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [base + "/" + k, v]));
   let skew = 0; D.onValue(D.ref(db, ".info/serverTimeOffset"), (s) => { skew = s.val() || 0; });
   const enter = async (u) => {
     const ref = m.ref("drawConfig", "gate"); let s = await m.F.getDoc(ref);
     if (u.admin) {     // 管理者開頁時補上鑰匙
       if (!s.exists()) { await m.F.setDoc(ref, { key: crypto.randomUUID() }); s = await m.F.getDoc(ref); }
-      await D.set(r("gate/key"), s.data().key);
+      await D.set(g("gate/key"), s.data().key);
     }
     if (!s.exists()) throw Object.assign(new Error("gate"), { gate: true });     // 管理者還沒開通過
-    await D.set(r("seats/" + u.uid), { k: s.data().key, name: u.name });
+    await D.set(g("seats/" + u.uid), { k: s.data().key, name: u.name });
   };
   const api = {
     demo: false, get wait() { return m.api.wait; }, join: m.api.join, holders: m.api.holders, gmLogin: m.api.gmLogin,
@@ -43,16 +44,18 @@ async function fireNet() {
   return api;
 }
 
-function demoNet() {
-  const K = "yjcDrawDemo", read = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
+/* 試玩版：每個分頁各有一份資料，改動用 BroadcastChannel 傳給其他分頁（直接一起改 localStorage 會互相蓋掉）；localStorage 只留底 */
+async function demoNet(base) {
+  const K = base === "draw" ? "yjcDrawDemo" : "yjcDemo_" + base, load = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } }, wire = new BroadcastChannel(K); let T = load(), timer = 0; const read = () => T, keep = () => { timer = 0; try { localStorage.setItem(K, JSON.stringify(T)); } catch { /* 存不下就只留在分頁裡 */ } };
   const at = (t, p) => p.split("/").reduce((o, k) => o?.[k] ?? null, t), subs = new Set(); let user = JSON.parse(sessionStorage.getItem("yjcDrawMe") || "null"), cu = () => {}, seq = 0;
   const fix = (v) => v && typeof v === "object" ? (v[".sv"] ? Date.now() : Array.isArray(v) ? v.map(fix) : Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => [k, fix(x)]))) : v;
   const put = (t, p, v) => { const ks = p.split("/"), last = ks.pop(); let o = t; for (const k of ks) o = o[k] && typeof o[k] === "object" ? o[k] : (o[k] = {}); if (v === null || v === undefined) delete o[last]; else o[last] = fix(v); };
   const tell = () => { const t = read(); [...subs].forEach((f) => f(t)); };
-  const save = (o) => { const t = read(); for (const [p, v] of Object.entries(o)) put(t, p, v); localStorage.setItem(K, JSON.stringify(t)); queueMicrotask(tell); return Promise.resolve(); };
-  addEventListener("storage", (e) => e.key === K && tell());
+  const write = (o) => { for (const [p, v] of Object.entries(o)) put(T, p, v); timer ||= setTimeout(keep, 300); queueMicrotask(tell); }, save = (o) => { o = Object.fromEntries(Object.entries(o).map(([p, v]) => [p, v === undefined ? null : fix(v)])); wire.postMessage({ o }); write(o); return Promise.resolve(); };
+  await new Promise((ok) => { setTimeout(ok, 200); wire.onmessage = ({ data: d }) => { if (d.ask) wire.postMessage({ all: T }); else if (d.all) { T = d.all; ok(); } else if (d.o) write(d.o); }; wire.postMessage({ ask: 1 }); });
+  { const h = wire.onmessage; wire.onmessage = (e) => { if (!e.data.all) h(e); }; }
   const id = () => Date.now().toString(36).padStart(9, "0") + (seq++).toString(36).padStart(3, "0") + Math.random().toString(36).slice(2, 5);
-  const byes = {}; addEventListener("pagehide", () => Object.keys(byes).length && save(byes));
+  const byes = {}; addEventListener("pagehide", () => { if (Object.keys(byes).length) save(byes); keep(); });
   return {
     ...demoMember, demo: true, onUser(cb) { cu = cb; queueMicrotask(() => cb(user)); },
     async join(_, name) { user = { uid: "me" + id().slice(-6), name, admin: false }; sessionStorage.setItem("yjcDrawMe", JSON.stringify(user)); cu(user); }, async gmLogin() { },
@@ -65,4 +68,4 @@ function demoNet() {
     async solve(rid, n, uid, k) { if (!at(read(), `rooms/${rid}/secret/${n}/a/${k}`)) return false; await save({ [`rooms/${rid}/turns/${n}/ok/${uid}`]: TS }); return true; }
   };
 }
-export const openNet = async () => DEMO ? demoNet() : fireNet();
+export const openNet = async (base = "draw") => DEMO ? demoNet(base) : fireNet(base);

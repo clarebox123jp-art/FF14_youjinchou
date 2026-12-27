@@ -47,8 +47,10 @@
       <div class="bt-roles" id="roles" role="radiogroup" aria-labelledby="h0">
         <button type="button" role="radio" data-r="man" aria-checked="true"><i class="r-man" aria-hidden="true"></i><b>當勇者</b><span>操作自己的小人，可以帶 3 位隊友，打小怪和 BOSS。</span></button>
         <button type="button" role="radio" data-r="dragon" aria-checked="false"><i class="r-dk" aria-hidden="true"></i><b>當龍王</b><span>親自操作一隻龍王，1 對 4。對手是 4 位友人，由電腦操作。</span></button>
+        <button type="button" role="radio" data-r="net" aria-checked="false"><i class="r-net" aria-hidden="true"></i><b>連線對戰</b><span>大家各自用自己的電腦。1 人當龍王，4 人組隊，空位由電腦補。</span></button>
       </div>
     </section>
+    <section class="bt-box on-box" id="boxNet" aria-label="連線對戰" hidden></section>
     <section class="bt-box" id="boxMen" aria-labelledby="h1"><h2 id="h1">誰要上場</h2>
       <p class="bt-tip" id="pickTip"></p>
       <div class="bt-men" id="men"></div>
@@ -85,6 +87,7 @@
         <tr><th scope="row">組隊的怪物</th><td>兩人以上時怪物會變強，一個人練習時不會。有些小怪變成菁英，腳下會發光，還有狂暴、護盾、迅捷、再生或分裂的能力。「重擊」會跟著一個人走，坦克挨得住，其他人要舉盾或翻滾。「全隊衝擊」躲不掉，要舉盾、靠到舉盾的坦克身邊，再把血補回來。</td></tr>
         <tr><th scope="row">坦克和治療</th><td>坦克 HP 多三成、受到的傷害減半，敵人大多會先打坦克；隊友快倒下時，坦克隊友會代擋一部分傷害。治療的隊友會在有人低於七成五時補血。沒有帶坦克和治療也能打，但要靠自己閃避和防禦。</td></tr>
         <tr><th scope="row">當龍王</th><td>1 對 4，把四個人都打倒就贏，HP 歸零就輸。對手倒下後不會自己站起來，但可以被隊友復活。打壞的部位會封住一招；HP 剩 75% 會來手下，剩一半時能量全滿；超過 2 分鐘後雙方傷害越來越高。第一次玩先按「龍王練習」。</td></tr>
+        <tr><th scope="row">連線對戰</th><td>開房間或從邀請連結進房，選位子坐下，房主按開始。空的位子和離線的人由電腦操作，斷線後重新整理就能接回來。沒有坐下的人可以觀戰。連線時不能暫停。</td></tr>
         <tr><th scope="row">手機</th><td>左半邊按住拖曳就能走，右下角是攻擊和招式，一樣可以按住。橫著拿畫面比較大。</td></tr>
       </tbody></table>
     </section>

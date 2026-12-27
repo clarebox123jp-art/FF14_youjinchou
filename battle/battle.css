@@ -127,3 +127,13 @@
 .bt-ls button { font: inherit; color: inherit; border: 1px solid rgba(251,243,224,.55); border-radius: 7px; background: #3a322a; padding: .3em .9em; min-height: 34px; } .bt-ls button:hover { background: #54483a; } .bt-ls button:disabled { opacity: .45; cursor: default; } .bt-ls .main { background: #a8431c; border-color: #ffc98a; } .bt-ls .main:hover { background: #c05524; }
 .touch .bt-ls { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 9.5em); font-size: 1em; }
 @media (max-width: 700px) { .dragon .bt-keys { --k: min(17.5vw, 70px); gap: 5px; } .bt-ls { width: calc(100vw - 20px); } .dragon.touch .bt-ls { top: calc(max(8px, env(safe-area-inset-top)) + 17em); } .bt-go { flex-wrap: wrap; } }
+
+/* 連線對戰的房間 */
+.r-net { background-image: url(dk8/icon_star.webp) !important; }
+.on-seats { list-style: none; margin: .8em 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(140px, 8.4rem)), 1fr)); gap: 10px; }
+.on-seats li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border: 2px solid rgba(44,38,32,.18); border-radius: 8px; background: #fffaf0; text-align: center; min-width: 0; } .on-seats .dk { background: #fff1e2; border-color: #c9742a; } .on-seats .me { border-color: var(--shu); box-shadow: inset 0 0 0 1px var(--shu); }
+.on-seats small { font-weight: 700; color: #7a4a10; } .on-seats select { width: 100%; min-width: 0; padding: .35em; font: inherit; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); } .on-seats span { color: #6a5a40; overflow-wrap: anywhere; } .on-seats .on { color: #1f6b34; font-weight: 700; } .on-seats .cal-b { margin-top: auto; padding: .3em 1em; }
+.on-dk { width: 72px; height: 72px; background: center / contain no-repeat; image-rendering: pixelated; }
+.on-rooms { display: grid; gap: 8px; margin: .6em 0; } .on-room { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em 1em; width: 100%; text-align: left; } .on-room em { margin-left: auto; font-style: normal; color: #1f6b34; font-weight: 700; }
+.on-join { display: grid; gap: .6em; max-width: 26rem; } .on-join label { display: grid; gap: .2em; } .on-join input { padding: .45em .6em; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); } .on-join .cal-b { justify-self: start; }
+.on-note { color: #a5281f; min-height: 1.5em; margin: .5em 0 0; overflow-wrap: anywhere; } .on-wait { align-self: center; margin: 0 .5em 0 0; }

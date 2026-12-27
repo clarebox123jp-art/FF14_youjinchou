@@ -67,6 +67,14 @@
 - 練習關是 `dragonlesson.js`（`b.drill`：still 對手不動、不會倒下、冷卻變短）。
 - 勝率模擬 `RAW=1 node tools/vs.mjs 場數 等級`，整套流程測試 `tools/dragonplay.cjs dk_fire`。
 
+### 連線對戰（online.js、sync.js、dmath.js）
+- 登記、連線沿用 `../draw/net.js`（`openNet("battle")`）和 `../calendar/member.js`；資料在即時資料庫的 battle/…，結構寫在 online.js 檔頭。網址加 `?demo` 是試玩版，開兩個分頁可以對玩。
+- 做法是「大家算同一場」：只傳按鍵，不傳位置和血量。房主每 0.05 秒把所有人的按鍵包成一格寫進資料庫，每台電腦照同一個亂數種子和同樣的格子自己算。
+- 因此 engine.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
+- 重新整理或中途進來：從第一格快轉重算。房主離線 4 秒後由最早進來的人接手包格子。各台每隔一段時間比對一次戰況，不一樣就自動重算。
+- 離線、按「離開這一場」的人由電腦代打，回來後接回。
+- 資料庫規則由專案檔 site/battle/rules/gen.mjs 產生（含你畫我猜的部分，要一起發布）。測試在同資料夾：battle.test.mjs（規則）、net.cjs（模擬器上三台對戰）；tools/online.cjs 是試玩版流程。
+
 ## 新版特效（fx20.js、fx20/）
 - fx20/ 是小英雄迷宮 fx1220_*.js、fx1223_herofx.js、el9.js 的原樣複製（只拿掉 area.js 預先下載三張圖那一行），用 `<script>` 先載入，index.html 和 dojo.html 都要有。
 - fx20.js 換算座標（迷宮尺寸是這裡兩倍）並決定何時畫：預警、浮字、打擊、範圍、狀態、九尾貓和巨木靈招式（view.js 的 bossFx）、開場白（data/lines.js）。跑不到 30 格時會自動降畫質。

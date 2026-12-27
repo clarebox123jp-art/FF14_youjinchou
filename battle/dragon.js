@@ -4,6 +4,7 @@
    狀態放在龍的 u.dk：en 能量 0～10、cd 每招什麼時候能再用、parts 七個部位、half 用過半血招牌技
    u.act 是 { k:"dk", anim, t, dur, … }：anim 對應動作表的列（ROWS），f 指定第幾格，fx [開始, 結束] 是光影的時間 */
 import { CFG } from "./config.js";
+import { DMath as Math } from "./dmath.js";
 import { PARTS, BODY } from "./data/dragons.js";
 
 export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, inside, putSt, addFoe, spot, stopAct, move, team, few, fits, stopped, busy, input, W, H }) {

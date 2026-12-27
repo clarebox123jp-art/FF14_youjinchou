@@ -1,5 +1,7 @@
 /* 場上的召喚獸（規則；畫面在 petdraw.js）。b.pets：{ k 種類, u 召喚的人, x, y, end 什麼時候消失, all 總共幾秒, go 正在做的動作 }
    召喚獸站在召喚者旁邊跟著走；傷害、補血、代擋都由 engine.js 計算，這裡讓牠衝過去、飛過去，不會被打 */
+import { DMath as Math } from "./dmath.js";
+
 const SPOT = { suzaku: [-46, -26], seiryu: [46, -26], genbu: [-46, 20], byakko: [46, 20] }, DUR = .5;
 export function createPets(b, { on, open }) {
   b.pets = []; const at = (u, k) => b.pets.find((p) => p.u === u && p.k === k);

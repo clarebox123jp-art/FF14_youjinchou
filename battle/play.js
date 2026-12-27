@@ -4,6 +4,7 @@
      const P = createPlay({ live, escape, keep, tick });
        live()：現在能不能操作；escape()：按 Esc；keep(e)：這個按鍵留給網頁（例如正在打字）；tick(b)：每格更新頁面自己的數字
      P.fight(設定)：開打，設定同 createBattle，on 會先交給畫面；P.go(b)：木樁或敵人放好後開始跑
+     P.fight({ net })：連線對戰，net 由 online.js 給：make(on) 建立對戰、send(操作)、press(按鍵)、advance(秒) 照收到的格子往前走
      P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
@@ -34,16 +35,17 @@ export function createPlay({ live, escape, keep = () => false, tick: extra = () 
   const dragonKeys = (u) => keys.replaceChildren(...DRAGON_KEYS.map(({ k, n, key, row }) => { const sig = k === "sig", r = ROWS[row || ({ stomp: "ripple" })[u.foe.dragon.sig] || u.foe.dragon.sig], i = el("i", "dk-i"), x = el("button", sig ? "k-b" : "k-d", i, el("b", "", sig ? u.foe.dragon.title : n), el("small"), el("kbd", "", key), el("i")); i.style.cssText = `background-image:url(battle/${foeFile(u.code)});background-position:${3 / 5 * 100}% ${r / 15 * 100}%`; x.type = "button"; x.dataset.k = k; return x; }));
   manKeys();
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
-  let b = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0;
+  let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0;
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
   const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; };
   const sound = () => { $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
 
   /* ---------- 對戰迴圈 ---------- */
-  function fight({ on = () => {}, ...o }) {
-    stop(); release(); want = null; paused = false;
-    return (b = createBattle({ ...o, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); on(t, d); } }));
+  function fight({ on = () => {}, net: line = null, ...o }) {
+    stop(); release(); want = null; paused = false; net = line;
+    const tell = (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); on(t, d); };
+    return (b = net ? net.make(tell) : createBattle({ ...o, on: tell }));
   }
   function go() {
     view.resize(); view.bind(b); meter.bind(b); paintHud(); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
@@ -51,16 +53,17 @@ export function createPlay({ live, escape, keep = () => false, tick: extra = () 
   }
   const stop = () => cancelAnimationFrame(raf);
   function loop(now) {
-    raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused) return;
+    raf = requestAnimationFrame(loop); const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; if (paused) return;
     const step = dt * view.pace(dt), K = input.keys, x = K.has("r") - K.has("l") + input.joy.x, y = K.has("d") - K.has("u") + input.joy.y;
     Object.assign(b.input, { aim: dragon && mouse ? view.world(mouse.x, mouse.y) : null, x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
+    if (net) { net.send(b.input); net.advance(real); view.draw(dt); tick(); return; }     // 連線：時間由房主的格子決定，不停格也不放慢
     // 按早一點也算數：動作忙的時候先記住 0.25 秒
     if (want && (b.press[want.k]() || (want.t -= dt) <= 0)) want = null;
     if (!view.pause(dt)) for (let left = step; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
     view.draw(step); tick();
   }
   function press(k) {
-    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press) || b.press[k]()) return;
+    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press)) return; if (net) return void net.press(k); if (b.press[k]()) return;
     if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
   }
 

@@ -2,6 +2,7 @@
    u.sig 是這位會員的職業。畫面要用的東西都放在 b：flames 火地板、trees 小樹、herbs 草藥、items 藥瓶、papers 草稿、cakes 蛋糕、strat 陣法、dooms 宣告、night、rain。
    大多數隊友（電腦操作）也會發動；要自己抓時機的（第 4 斬、閃！、瞬移）只有自己操作時才有。 */
 import { CFG } from "./config.js";
+import { DMath as Math } from "./dmath.js";
 
 export function createSig(b, api) {
   const { rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, stopAct, inside, aim, near, pets } = api, C = CFG.sig, { W, H } = b;
@@ -13,7 +14,7 @@ export function createSig(b, api) {
   /* 控場秒數：原作寫「BOSS 減半」，引擎對 BOSS 的倍率是 bossControl，這裡換算回一半 */
   const hold = (e, ty, s, src) => addSt(e, ty, rounds(ty, s * (e.boss ? .5 / CFG.bossControl : 1)), { src });
   const point = (u) => { const t = nearest(u, 420); return t ? Math.atan2(t.y - u.y, t.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; };
-  const place = () => { const ok = api.reachable(b.me); for (let i = 0; i < 90; i++) { const x = 40 + rng() * (W - 80), y = H * .3 + rng() * (H * .7 - 40); if (ok(x, y) && [...b.herbs, ...b.items, ...b.papers].every((o) => i > 60 || Math.hypot(o.x - x, o.y - y) > 60) && open(x - 12, y) && open(x + 12, y) && open(x, y - 10)) return { x, y }; } return spot(W / 2, H * .6); };
+  const place = () => { const ok = api.reachable(b.units[0]); for (let i = 0; i < 90; i++) { const x = 40 + rng() * (W - 80), y = H * .3 + rng() * (H * .7 - 40); if (ok(x, y) && [...b.herbs, ...b.items, ...b.papers].every((o) => i > 60 || Math.hypot(o.x - x, o.y - y) > 60) && open(x - 12, y) && open(x + 12, y) && open(x, y - 10)) return { x, y }; } return spot(W / 2, H * .6); };
 
   /* ---------- 一場戰鬥的開始和結束 ---------- */
   let going = false, last = 0;
@@ -168,7 +169,7 @@ export function createSig(b, api) {
   /* 神射手：往別的敵人方向走再射，就換目標 */
   function lockOn(u, r) {
     const l = u.lock; if (u.sig !== "archer" || !l) return null; if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
-    if (self(u) && Math.hypot(b.input.x, b.input.y) > .3) { const a = Math.atan2(b.input.y, b.input.x), off = (e) => Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - a), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - a))), t = foesOf(u).filter((e) => dist(e, u) - e.rad < r && off(e) < .7).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (t && off(l) > .7) return (u.lock = t); }
+    if (self(u) && Math.hypot(api.input(u).x, api.input(u).y) > .3) { const a = Math.atan2(api.input(u).y, api.input(u).x), off = (e) => Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - a), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - a))), t = foesOf(u).filter((e) => dist(e, u) - e.rad < r && off(e) < .7).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (t && off(l) > .7) return (u.lock = t); }
     return l.hidden ? null : l;
   }
 
@@ -197,7 +198,7 @@ export function createSig(b, api) {
   }, H1 = CFG.herb, picker = (u) => u.tal.find((t) => t[0] === "herbs"), pickers = () => live("p").filter((u) => u.man && picker(u));
   function sprout(src) { const K = Object.keys(HERB).filter((k) => k !== "bomb" || b.herbs.filter((h) => h.k === "bomb").length < H1.bombMax), k = K[Math.floor(rng() * K.length)]; b.herbs.push({ ...place(), k, src, t0: b.time, end: k === "bomb" ? b.time + H1.fuse : Infinity }); }
   /* 長滿到 n 株 */
-  function grow(n) { const src = pickers()[0] || b.me; while (b.herbs.length < n) sprout(src); }
+  function grow(n) { const src = pickers()[0] || b.units[0]; while (b.herbs.length < n) sprout(src); }
   function herbs() {
     for (const u of pickers()) { const [, every, most] = picker(u); if (!(u.herbT > b.time)) { u.herbT = b.time + every; if (b.herbs.length < most) sprout(u); } }
     if (!b.herbs.length) return;

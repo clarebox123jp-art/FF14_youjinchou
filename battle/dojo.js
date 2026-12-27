@@ -5,6 +5,7 @@ import { createBattle } from "./engine.js";
 import { POSTS, FOES } from "./data/foes.js";
 import { loadIntros, build, MEN, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
+import { prepare } from "./cutin.js";
 import { loadGame } from "./load.js";
 import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
@@ -39,7 +40,7 @@ async function begin() {
   const late = (p, ms, other) => Promise.race([p, new Promise((r) => setTimeout(r, ms, other))]);
   const info = Promise.all([late(loadIntros(), 4000, new Map()), late(memberStats(), 4000, null), late(loadPicks(), 4000)]); let unit;
   const ok = await loadGame({ title: ["幻想友人帳", "練功場・木樁練習"], code: MEN.find((m) => m[0] === name)[1], host: stage, back: "返回", stage: async (p) => {
-    const [intros, stats] = await info; unit = build(name, intros.get(name), stats?.get(name) || BASE, pickOf(name));
+    const [intros, stats] = await info; unit = build(name, intros.get(name), stats?.get(name) || BASE, pickOf(name)); prepare([unit], intros);
     await preload([unit], [], "dojo", p, POSTS.map(([c]) => `dojo/${c}.webp`));
   } });
   if (!ok) return $("exit").click();

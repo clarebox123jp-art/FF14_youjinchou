@@ -1,0 +1,34 @@
+/* 極限爆發的左上角眼部特寫（照小英雄迷宮 game.html 的 cutIn／cutFaceCv）
+   照片用會員圖鑑的第一張（會員自己選的封面優先），眼睛位置在 data/eyes.js；開場前先畫好，爆發時直接貼上 */
+import { EYES } from "./data/eyes.js";
+
+const D = 105, X = 147, Y = 145, S = 440;       // 畫布 440 見方，兩眼中心和兩眼距離固定，每個人的特寫大小一致
+const ready = new Map(), pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = no; i.src = src; });
+
+/* 會員的第一張照片；那張沒有標眼睛（看不到眼睛、或會員剛上傳）就用下一張 */
+export function faceOf(name, intro) {
+  const all = EYES[name] || [], hide = intro?.hide || [], open = all.filter((p) => !hide.includes(p[0])), list = open.length ? open : all;
+  return [...list.filter((p) => p[0] === intro?.cover), ...list].find((p) => p.length > 2) || null;
+}
+async function paint(u, intro) {
+  const cv = document.createElement("canvas"), g = cv.getContext("2d"), f = faceOf(u.name, intro); cv.width = cv.height = S;
+  if (f) {
+    const [, src, ex, ey, dr] = f, im = await pic("images/" + src), W = im.naturalWidth, H = im.naturalHeight, s = D / (dr * H), k = Math.max(S / W, S / H) * 1.1;
+    if ("filter" in g) { g.filter = "blur(18px)"; g.drawImage(im, (S - W * k) / 2, (S - H * k) / 2, W * k, H * k); g.filter = "none"; }   // 照片邊緣以外：同一張照片放大模糊墊底
+    g.drawImage(im, X - ex * W * s, Y - ey * H * s, W * s, H * s);
+  } else {                                      // 沒有照片：用自己的小人正面放大
+    const im = await pic(`battle/men/${u.code}_walk.webp`), q = im.naturalWidth / 4, r = im.naturalHeight / 3, box = document.createElement("canvas"); box.width = q; box.height = r;
+    const b = box.getContext("2d", { willReadFrequently: true }); b.drawImage(im, q, 0, q, r, 0, 0, q, r);
+    const a = b.getImageData(0, 0, q, r).data; let top = r, l = q, R = 0; for (let y = 0; y < r; y++) for (let x = 0; x < q; x++) if (a[(y * q + x) * 4 + 3] > 40) { top = Math.min(top, y); l = Math.min(l, x); R = Math.max(R, x); }
+    const s = 270 / Math.max(1, R - l); g.imageSmoothingEnabled = false; g.drawImage(box, X - (l + R) / 2 * s, 16 - top * s, q * s, r * s);
+  }
+  return cv;
+}
+/* 開場前呼叫：party＝build() 的結果，intros＝loadIntros() 的結果 */
+export function prepare(party, intros) { for (const u of party) { const f = faceOf(u.name, intros.get(u.name)), key = f ? f[1] : u.code; if (ready.get(u.name)?.key !== key) { const r = { key }; ready.set(u.name, r); paint(u, intros.get(u.name)).then((cv) => { r.cv = cv; }, () => {}); } } }
+export function cutIn(host, name, title) {
+  const cv = ready.get(name)?.cv; host.querySelectorAll(".bt-cut").forEach((x) => x.remove()); if (!cv) return false;
+  const mk = (tag, cls, ...k) => { const e = document.createElement(tag); e.className = cls; e.append(...k); return e; };
+  const box = mk("div", "bt-cut", mk("div", "ct", cv), mk("div", "cc", mk("small", "", `${name}　極限爆發`), mk("b", "", title))); box.setAttribute("aria-hidden", "true");
+  host.append(box); setTimeout(() => box.remove(), 2000); return true;
+}

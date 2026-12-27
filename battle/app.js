@@ -3,6 +3,7 @@ import { createBattle, ELN } from "./engine.js";
 import { STAGES } from "./data/foes.js";
 import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
+import { prepare } from "./cutin.js";
 import { loadGame } from "./load.js";
 import { bindMouse } from "./mouse.js";
 import { createMeter } from "./meter.js";
@@ -77,7 +78,7 @@ async function start() {
   if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   unlock(); const go = $("go"); go.disabled = true;
   // 等級讀太久（2.5 秒）就用上次讀到的
-  const ok = await loadGame({ title: ["幻想友人帳", "修練場・動作練習"], code: MEN.find((m) => m[0] === me)[1], wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
+  const ok = await loadGame({ title: ["幻想友人帳", "修練場・動作練習"], code: MEN.find((m) => m[0] === me)[1], wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); prepare(party, intros); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
   go.disabled = false; if (ok) begin(); else go.focus({ preventScroll: true });
 }
 /* 木樁關可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */

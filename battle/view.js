@@ -1,4 +1,5 @@
 /* 畫面：把 engine.js 的狀態畫到 canvas，並把事件變成特效、數字和聲音。座標都是世界座標（地圖 624×528）。 */
+import { cutIn } from "./cutin.js";
 import { MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
 import { play, step as footstep } from "./sound.js";
@@ -85,7 +86,7 @@ export function createView(cv) {
     heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); play("explode", u.ai ? .4 : .7); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
-    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; banner = u.side === "p" ? { text: art.n, who: u.name, t: 0 } : banner; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
+    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
     art: ({ u, slot, art, full }) => { if (hasFx(art.fx)) playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me); if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
     summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "iron", u.ai ? .4 : perfect ? 1 : .6, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),

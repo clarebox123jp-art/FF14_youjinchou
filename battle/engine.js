@@ -11,6 +11,7 @@ import { BEAST, PETS } from "./data/pets.js";
 import { createDragons } from "./dragon.js";
 import { createAir } from "./air.js";
 import { DRAGON_KEYS } from "./data/dragons.js";
+import { ST } from "./read.js";
 
 export const ELN = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", light: "光", dark: "暗", grass: "草", earth: "土" };
 export const GOOD = ["atkup", "haste", "dr", "evade", "regen", "invinc", "deathless", "thorn", "pure", "critup", "blood", "suzaku", "seiryu", "fortune", "quick", "ambush", "hide", "float", "tireless", "boost", "staup", "idle"];
@@ -171,7 +172,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (ty === "slow" && u.st.wet && !u.st.freeze) { delete u.st.wet; say(u, "濕身凍結！", "#bfeaff", 1); sig.react(); on("elem", { el: "ice", u }); return addSt(u, "freeze", 1, { src, old: 1 }); }
     } else if (u.st.nobuff) { say(u, "有利失效", "#c9a0ff"); return false; }
     const old = u.st[ty]; if (ty === "bleed" && old) return true;   // 出血中再中一次不會重算次數
-    u.st[ty] = { t: Math.max(old?.t || 0, t), v: v ?? old?.v, m, src, ...(cap ? { cap } : {}), n: ty === "burn" ? Math.min(3, (old?.n || 0) + 1) : 1 };
+    u.st[ty] = { t: Math.max(old?.t || 0, t), v: v ?? old?.v, m, src, len: Math.max(old?.len || 0, t), ...(cap ? { cap } : {}), n: ty === "burn" ? Math.min(3, (old?.n || 0) + 1) : 1 };
     if (HARD.includes(ty)) stopAct(u, true);
     on("status", { u, ty, fresh: !old });
     if (BAD.includes(ty) && src && src.side !== u.side) revenge(u, src, () => addSt(src, ty, r, { v, src: u, m, old: was, sec }));
@@ -179,6 +180,29 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     return true;
   }
   const strip = (u, n) => { let c = 0; for (const k of GOOD) if (c < n && u.st[k]) { delete u.st[k]; c++; } if (c) say(u, "拆掉有利", "#9cf"); };
+  /* 順手（神偷）：把敵人的一個有利狀態搶過來，時間從頭算；身上只留一個偷來的，再偷到就換掉舊的。
+     菁英的能力一直都在，算 2 回合：狂暴（發作後）、迅捷、再生、護盾；分裂和龍王的結界是招式，不能偷。 */
+  const NAB = { rage: ["atkup", () => TM.rage], swift: ["haste"], regen: ["regen", () => .025], shield: ["sh"] };
+  function dropLoot(u) {
+    const L = u.loot; u.loot = null; if (!L) return;
+    if (L.k === "sh") { u.sh = Math.max(0, u.sh - L.v); return; }
+    if (u.st[L.k] !== L.s) return;                                                // 已經過期，或自己又放了一次
+    if (L.own && L.own.end > b.time) u.st[L.k] = { ...L.own.s, t: L.own.end - b.time }; else delete u.st[L.k];
+  }
+  function loot(src, u) {
+    if (src.side === u.side || !u.alive || src.st.nobuff) return;
+    const k = GOOD.find((x) => u.st[x]), A = !k && !u.nabbed && (u.afx !== "rage" || u.raged) && (u.afx !== "shield" || u.sh > 0) && NAB[u.afx]; if (!k && !A) return;
+    const s = k ? u.st[k] : null, ty = k || A[0], sec = s ? s.len || s.t : secs(ty, 2); dropLoot(src);
+    if (ty === "sh") { const v = Math.min(u.sh, src.mh * TM.shield); u.sh = 0; src.loot = { k: ty, v: shield(src, v, src) }; }
+    else {
+      const o = src.st[ty], own = o && { s: o, end: b.time + o.t };
+      if (!addSt(src, ty, 0, { sec, v: s ? s.v : A[1]?.(), m: s?.m, src, cap: s?.cap })) return;
+      src.loot = { k: ty, s: src.st[ty], own };
+    }
+    if (k) delete u.st[k]; else { u.nabbed = 1; if (u.afx === "rage") u.raged = 0; if (u.afx === "swift") u.mv /= TM.swift; }
+    say(src, `奪取「${ty === "sh" ? "護盾" : ST[ty] || ty}」！`, "#e0c0ff", 1); say(u, "被偷走了", "#b8a0d0"); on("orb", { a: u, b: src, col: "#e0c0ff" });
+  }
+  const pickpocket = (src, u) => { for (const t of src.tal) if (t[0] === "loot" && chance(t[1])) loot(src, u); };
   const cleanse = (u, n) => { let c = 0; for (const k of BAD) if (c < n && u.st[k]) { delete u.st[k]; c++; } if (c) on("fx", { k: "T30", x: u.x, y: u.y - u.h / 2, w: 110 }); return c; };
   function putSt(u, st, src, m) { if (st && u.alive) for (const [ty, r, p, v, abs] of Array.isArray(st[0]) ? st : [st]) if (p == null || chance(p)) addSt(u, ty, r, { v, src, m, abs }); }
   const stopped = (u) => u.down > 0 || HARD.some((k) => u.st[k]);
@@ -314,7 +338,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       }
     }
     a = Math.max(1, Math.round(o.exact ? amt : a));   // exact：固定傷害，不受任何加減成
-    if (u.sh > 0 && !o.ig && !o.dot) { const s = Math.min(u.sh, a); u.sh -= s; record(src, u, s, { soak: 1 }); const left = a - s; say(u, "盾 -" + s, "#9fd8ff"); if (u.sh <= 0) on("shieldBreak", { u }); if (left <= 0) return s; a = left; }
+    if (u.sh > 0 && !o.ig && !o.dot) { const s = Math.min(u.sh, a); u.sh -= s; record(src, u, s, { soak: 1 }); const left = a - s; say(u, "盾 -" + s, "#9fd8ff"); if (u.sh <= 0) on("shieldBreak", { u }); if (left <= 0) { if (src?.alive && !o.skill && !o.fixed) pickpocket(src, u); return s; } a = left; }
     if (a >= u.hp && !u.post) {
       if (b.drill && (u.man || u === b.me)) { a = Math.max(0, Math.ceil(u.hp) - 1); if (!u.fix) { u.fix = 1; after(1.2, () => { u.fix = 0; if (u.alive) heal(u, u.mh, { quiet: 1 }); }); } }   // 練習關不會倒下
       else if (u.st.deathless) a = Math.max(0, Math.ceil(u.hp) - 1);
@@ -370,6 +394,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         if (t[0] === "hitHeal" && chance(t[1])) alliesOf(src).forEach((x) => heal(x, x.mh * t[2], { by: src }));
       }
       if (!o.skill) {
+        pickpocket(src, u);
         const z = src.st.seiryu; if (z?.src) pets.act(z.src, "seiryu", u, "hit"), after(.2, () => hit(z.src, u, z.src.d.magic * z.v, { type: "m", fixed: 1 }));
         for (const x of alliesOf(src)) for (const t of x.tal) if (t[0] === "pursue" && x !== src && chance(t[1])) after(.12, () => { if (u.alive) { say(x, "追擊", "#e0f0ff"); hit(x, u, x.d.melee * t[2], { type: "p", fixed: 1 }); } });
       }
@@ -738,8 +763,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const lag = sig.slow(u);
     if (u.act) { u.act.t += dt; if (u.act.t >= u.act.dur) { u.act = null; u.leap = null; } return; }
     if (u.hurt > .1 && !u.boss) return;
-    if (u.afx === "regen") u.hp = Math.min(u.mh, u.hp + u.mh * TM.regen * dt);
-    if (u.afx === "rage" && !u.raged && u.hp < u.mh * .3) { u.raged = 1; say(u, "狂暴！攻擊 +50%", "#ff5a4a", 1); }
+    if (u.afx === "regen" && !u.nabbed) u.hp = Math.min(u.mh, u.hp + u.mh * TM.regen * dt);
+    if (u.afx === "rage" && !u.raged && !u.nabbed && u.hp < u.mh * .3) { u.raged = 1; say(u, "狂暴！攻擊 +50%", "#ff5a4a", 1); }
     u.big -= dt;
     u.rest -= dt * (u.st.haste ? 1.3 : 1) * lag;
     if (u.foe.dragon && human(u)) return dragons.drive(u, dt);

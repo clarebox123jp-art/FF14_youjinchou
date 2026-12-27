@@ -204,7 +204,7 @@ export function createView(cv) {
     else if (u.moving) f = Math.floor(u.walk / 14) % 4; else f = Math.floor(T * 2.4) % 2;
     const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - .8) / .6); if (!gone) return;
     const s = u.h * 1.12 / 112, w = 128 * s, sx = u.dir * (u.foe.left ? -1 : 1), y = u.y - (u.z || 0) - (u.fly && u.alive ? 14 + Math.sin(T * 5 + u.x) * 3 : 0), breath = u.foe.fix || !u.moving ? 1 + Math.sin(T * 3) * .012 : 1;
-    if (u.afx && u.alive) { const col = AURA[u.afx]; c.save(); c.globalCompositeOperation = "lighter"; const r = u.rad * 2.6 + (still ? 0 : Math.sin(T * 4) * 3), g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, `rgba(${col},.55)`); g.addColorStop(1, `rgba(${col},0)`); c.translate(u.x, u.y - 2); c.scale(1, .5); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore(); }
+    if (u.afx && u.alive && !u.nabbed) { const col = AURA[u.afx]; c.save(); c.globalCompositeOperation = "lighter"; const r = u.rad * 2.6 + (still ? 0 : Math.sin(T * 4) * 3), g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, `rgba(${col},.55)`); g.addColorStop(1, `rgba(${col},0)`); c.translate(u.x, u.y - 2); c.scale(1, .5); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore(); }
     c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = false; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
   }
   /* 練功場的木樁：dojo/<代號>.webp，左格完好、右格壞掉，腳底在最下面一列 */

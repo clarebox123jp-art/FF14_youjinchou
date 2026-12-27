@@ -34,6 +34,15 @@ export const CFG = {
   mpRegen: 0.045, mpRegenMin: 0.45,                  // 每秒回復的 MP（最大 MP 的比例；至少這麼多）
   energyMax: 10, energyHit: 0.35, energyHurt: 0.3, energySec: 0.2, // 極限爆發的能量
   guardCut: 0.7, perfect: 0.2, guardMove: 0.4,       // 防禦減傷、完美防禦的秒數、防禦時的移動倍率
+  counterMul: 0.5,                                   // 完美防禦後反擊：擋下傷害的幾成（最多是自己一下攻擊力）
+  dodgeTime: 0.2,                                    // 翻滾後幾秒內閃過攻擊算完美閃避
+  /* 屬性相剋：左邊剋右邊。會員打敵人時，剋制和被剋的倍率 */
+  beats: { water: "fire", fire: "grass", grass: "earth", earth: "wind", wind: "water", light: "dark", dark: "light", thunder: "water", ice: "wind" },
+  elUp: 1.3, elDown: 0.75,
+  /* 耐力（只有自己操作的人會消耗，隊友不會）：跑步和防禦是每秒，其他是每次。用完要回到 staBack 才能再跑跳翻滾 */
+  sta: 100, staBack: 20, staWait: 1.5, staRun: 4, staGuard: 5, staBlock: 10, staRoll: 18, staJump: 10, staHeavy: 20,
+  staGain: (s) => 12 * (1 + 0.005 * s.spd),          // 每秒回復
+  tiredMove: 0.6,                                    // 沒力時的移動倍率
   rollCd: 0.9, rollTime: 0.38, rollDist: 118, rollSafe: 0.32,
   jumpV: 330, gravity: 900,
   standUp: 8, standHp: 0.4,                          // 練習關倒下幾秒後站起來、剩多少 HP

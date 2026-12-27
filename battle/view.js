@@ -1,7 +1,8 @@
 /* 畫面：把 engine.js 的狀態畫到 canvas，並把事件變成特效、數字和聲音。座標都是世界座標（地圖 624×528）。 */
 import { MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
-import { play } from "./sound.js";
+import { play, step as footstep } from "./sound.js";
+import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
 import { createFx, filesOf, hasFx, warm } from "./fxplay.js";
 
@@ -33,7 +34,7 @@ export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all }); } });
   const playOwn = (key, u, el, mul = 1, quiet) => own.play(key, { u, el, mul, quiet, foes: () => b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
-  let b, stop = 0, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
+  let b, stop = 0, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
   const fx = (k, x, y, w, o = {}) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: -(o.wait || 0), dur: Math.min(o.dur || 9, (META[k]?.[2] || 1000) / 1000 * .8), under: o.under, flip: o.flip }); };
@@ -46,20 +47,24 @@ export function createView(cv) {
     c.restore();
   };
   const ring = (x, y, r, col, o = {}) => rings.push({ x, y, r, col, t: 0, dur: .35, ...o });
+  /* 聲音跟著人物在畫面的左右 */
+  const say = (id, vol, u, gap) => play(id, vol, gap, Math.max(-.6, Math.min(.6, ((u.x - cam.x) / (cam.w || 1) * 2 - 1) * .6)));
   const mid = (u) => u.y - u.h * .5 - (u.z || 0);
 
   const EV = {
-    text: ({ x, y, text, color, big }) => { if (texts.length > 40) texts.shift(); let up = 0; for (const t of texts) if (t.t < .3 && Math.abs(t.x - x) < 40 && Math.abs(t.y - up - y) < 12) up += 13; texts.push({ x: x + (Math.random() - .5) * 8, y: y - up, text, color, big, t: 0 }); },
-    hit: ({ u, src, a, crit, back: bk, o, dir }) => {
+    text: ({ x, y, text, color, big }) => { if (texts.length > 40) texts.shift(); let up = 0; for (const t of texts) if (t.t < .3 && Math.abs(t.x - x) < 46 && Math.abs(t.y - (y - up)) < (big || t.big ? 17 : 12)) up = y - t.y + (big || t.big ? 18 : 13); texts.push({ x: x + (Math.random() - .5) * 8, y: y - up, text, color, big, t: 0 }); },
+    hit: ({ u, src, a, crit, back: bk, adv, o, dir }) => {
       const s = u.side === "p", y = mid(u);
-      EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (crit ? "爆擊 " : bk ? "背後 " : "") + a, color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : "#ffffff", big: crit || o.skill ? 1 : 0 });
+      EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (crit ? "爆擊 " : bk ? "背後 " : "") + a, color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : adv > 0 ? COL[o.el] : adv < 0 ? "#b8c0cc" : "#ffffff", big: crit || o.skill ? 1 : 0 });
       if (o.dot) return;
       if (!FE.hit(o.el, u.x, y, { big: crit || o.skill, dir, foot: u.h * .5 })) { ring(u.x, y, crit ? 26 : 18, "#fff3c0", { spark: 1, dur: .2 }); }
-      play(o.el === "fire" ? "fire" : o.type === "m" ? "magic" : o.skill || crit ? "blade" : "blunt", s ? .8 : 1);
+      if (s) say("hurt", u === b.me ? 1 : .4, u); else { const v = src?.ai ? .4 : 1; say(o.skill || !src?.snd ? (o.el === "fire" ? "fire" : o.type === "m" ? "magic" : "mz_hblade") : src.snd[1], v, u); if (crit) say("crit", v, u, .15); }
       if (s && src && !src.man || o.skill && crit) shake = Math.max(shake, Math.min(7, 2 + a / u.mh * 14));
     },
-    swing: ({ u, i, heavy }) => { play("swing"); if (heavy) { ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); } const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); if (heavy) rings.push({ ...rings[rings.length - 1], a: a + Math.PI }); },
-    shoot: ({ u, foe }) => play(foe ? "mz_throw" : u.kind === "ranged" ? "mz_bow3" : "mz_bolt3", .8),
+    swing: ({ u, i, heavy }) => { const v = u.ai ? .4 : 1; if (heavy || i === 2) say("mz_swingH", v, u); if (!(heavy || i === 2) || u.snd?.[0] === "blade") say(u.snd?.[0] || "swing", v, u); if (heavy) { ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); } const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); if (heavy) rings.push({ ...rings[rings.length - 1], a: a + Math.PI }); },
+    shoot: ({ u, foe }) => say(foe ? "mz_throw" : u.snd?.[0] || "mz_bolt3", foe ? .8 : u.ai ? .4 : 1, u),
+    counter: ({ t }) => { rings.push({ arc: 1, x: t.x, y: mid(t), a: -.55, r: 30, col: "#b2f6ff", t: 0, w: 1.4, dur: .22, s: 1 }); say("mz_hblade", .7, t); },
+    dodge: ({ u }) => { ring(u.x, u.y - 8, 56, "#83eaff", { dur: .3 }); say("evade", 1, u); if (u === b.me) slow = [.235, .42]; }, tired: ({ u }) => { if (u === b.me) say("evade", .5, u); },
     pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
     strike: ({ t, el, small, fx: mine }) => { if (hasFx(mine)) return; fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 104 : 150, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
     area: ({ x, y, r, el, slot, fx: mine }) => { ring(x, y, r, COL[el], { dur: .55, ground: 1 }); if (hasFx(mine)) { shake = Math.max(shake, slot === "burst" ? 7 : 3); return; } fx(slot === "burst" ? "B_" + (el || "star") : WIDE[el] || WIDE[""], x, y - 40, r * (slot === "burst" ? 2.5 : 2.3), { dur: 1.1 }); play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
@@ -76,11 +81,11 @@ export function createView(cv) {
     cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; banner = u.side === "p" ? { text: art.n, who: u.name, t: 0 } : banner; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
     art: ({ u, slot, art, full }) => { if (hasFx(art.fx)) playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me); if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
     summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
-    roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { play("iron", perfect ? 1 : .6); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
+    roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "iron", u.ai ? .4 : perfect ? 1 : .6, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
-    land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else play(u.boss ? "Bpunch" : "swing", .7); if (u.boss) shake = Math.max(shake, 4); },
+    land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
     ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
-    down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
+    down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
     spawn: ({ u }) => ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }),
   };
 
@@ -144,12 +149,25 @@ export function createView(cv) {
     if (u.alive && chant.busy(u)) return tags(u, u.x, u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
     const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
-    if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
+    if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
+    if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
+    if (u === b.me && u.sta < CFG.sta) { const Y = u.y - (u.z || 0) + 7; c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, Y - 1, w + 2, 5); r(u.sta / CFG.sta, u.tired ? "#ff7a5a" : "#c8ec62", Y, 3); }
     if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
     if (u.man) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
     tags(u, u.x, y - (u.man ? 14 : 3));
   }
   function tags(u, x, y) { const L = Object.keys(u.st).filter((k) => TAG[k]).slice(0, 6); L.forEach((k, i) => { const X = x + (i - (L.length - 1) / 2) * 12; c.fillStyle = TAG[k][1]; c.beginPath(); c.roundRect(X - 5.5, y - 11, 11, 11, 2.5); c.fill(); c.fillStyle = "#24160c"; c.font = '700 9px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(TAG[k][0], X, y - 2.4); }); }
+
+  /* 自己的腳步聲跟著走路動畫，一輪四格踩兩步；聲音照腳下的地面 */
+  const GROUND = { p: "dirt", "+": "stone" }; // s05 的路是石板
+  function steps() {
+    const u = b.me, ground = () => { const k = MAPS[b.map]?.[Math.floor(u.y / TILE)]?.[Math.floor(u.x / TILE)]; return k === "p" && b.map === "s05" ? "stone" : GROUND[k] || "grass"; };
+    if (high > 0 && u.z <= 0 && u.alive) footstep(ground(), .24); high = u.z;
+    const g = u.alive && u.moving && u.z <= 0 && !u.act ? Math.floor(u.walk / (u.moving === "run" ? 34 : 26)) : -1; if (g !== gait && g >= 0 && gait >= 0) footstep(ground(), u.moving === "run" ? .16 : .11); gait = g;
+    const full = u.alive && u.en >= CFG.energyMax; if (full && !ready && b.time > 1) play("full"); ready = full;
+  }
+  /* 血條分兩層：上層立刻變短，下層停一下再慢慢追上 */
+  function trail(u, dt) { const p = Math.max(0, u.hp / u.mh); if (u.hpT === undefined || p >= u.hpT) { u.hpT = p; u.hpW = .15; } else if ((u.hpW -= dt) <= 0) u.hpT = Math.max(p, u.hpT - Math.max(.12, (u.hpT - p) * 3) * dt); if (p !== u.hpP) { if (p < u.hpP) u.hpW = .15; u.hpP = p; } }
 
   /* ---------- 一格畫面 ---------- */
   function camera(dt) {
@@ -161,7 +179,7 @@ export function createView(cv) {
     const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; cam.x += (X - cam.x) * k; cam.y += (Y - cam.y) * k;
   }
   function draw(dt) {
-    T += dt; camera(dt); chant.step(dt, b.units, b.me);
+    T += dt; camera(dt); if (!b.over) steps(); b.units.forEach((u) => trail(u, dt)); chant.step(dt, b.units, b.me);
     const m = img(`map/sc_${b.map}.webp`), W = cv.width, H = cv.height;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#0e1410"; c.fillRect(0, 0, W, H);
     if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
@@ -194,5 +212,5 @@ export function createView(cv) {
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; stop = 0; own.clear(); chant.clear(); FE.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, get cam() { return cam; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
 }

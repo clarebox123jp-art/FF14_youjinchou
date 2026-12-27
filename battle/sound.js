@@ -1,6 +1,9 @@
 /* 戰鬥音效：短音用檔案，其他用 lxsfx2.js 即時合成 */
-const FILES = { swing: "mz_swing", blade: "mz_blade", blunt: "mz_hblunt", fire: "mz_hfire", magic: "mz_hmagic", light: "mz_light", dark: "mz_dark", wind: "mz_wind", roll: "mz_roll", Bfire: "b_fire", Bdark: "b_dark", Bholy: "b_holy", Bbolt: "b_bolt", Bslash: "b_slash", Bwind: "b_wind", Bpunch: "b_punch", Bsanct: "b_sanct", Bhell: "b_hell", iron: "b_iron", dodge: "b_dodge", explode: "c_explode", ready: "c_ready", gong: "c_gong.m4a", charge: "c_charge", up: "c_up" };
-const VOL = { swing: .35, roll: .4, dodge: .4 };
+const FILES = { swing: "mz_swing", blade: "mz_blade", blunt: "mz_hblunt", fire: "mz_hfire", magic: "mz_hmagic", light: "mz_light", dark: "mz_dark", wind: "mz_wind", roll: "mz_roll", Bfire: "b_fire", Bdark: "b_dark", Bholy: "b_holy", Bbolt: "b_bolt", Bslash: "b_slash", Bwind: "b_wind", Bpunch: "b_punch", Bsanct: "b_sanct", Bhell: "b_hell", iron: "b_iron", dodge: "b_dodge", explode: "c_explode", ready: "c_ready", gong: "c_gong.m4a", charge: "c_charge", up: "c_up",
+  bolt: "mz_fire", gun: "gun", crit: "x/crit", kill: "x/ko", hurt: "x/punch", parry: "x/reflect", evade: "evade", enter: "enter", full: "full" };
+/* 音量照小英雄迷宮調好的比例：揮空小聲、打中大聲 */
+const VOL = { swing: .22, blade: .24, blunt: 1.2, fire: 1, magic: .75, bolt: .46, light: .34, dark: .6, wind: .2, gun: .3, crit: .35, kill: .45, hurt: .45, parry: .65, evade: .5, enter: .45, full: .35, roll: .4, dodge: .4,
+  mz_hblade: .9, mz_harrow: .75, mz_bow3: 1, mz_bolt3: .62, mz_throw: .3, mz_water: .45, mz_note: .38, mz_swingH: .22, mz_eswing: .22 };
 let ac, out, on = localStorage.getItem("battleSound") !== "off";
 const buf = {}, last = {};
 export const soundOn = () => on;
@@ -9,6 +12,9 @@ export function unlock() {
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = on ? .7 : 0; out.connect(ac.destination); for (const k in FILES) fetch(`battle/snd/${FILES[k]}${FILES[k].includes(".") ? "" : ".mp3"}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((b) => (buf[k] = b)).catch(() => {}); }
   if (ac.state === "suspended") ac.resume();
 }
+/* 左右聲道：固定五條，-0.6～0.6 */
+const lanes = {};
+function lane(p) { const k = Math.round(p / .3); if (!k || !ac.createStereoPanner) return out; return (lanes[k] ||= (() => { const n = ac.createStereoPanner(); n.pan.value = k * .3; n.connect(out); return n; })()); }
 /* 招式專屬音效（snd/x/），第一次用到才下載；fade 是幾毫秒後淡出 */
 const clips = {};
 export function loadClip(f) { return (clips[f] ||= ac ? fetch(`battle/snd/x/${f}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null) : null); }
@@ -18,12 +24,38 @@ export async function clip(f, vol = 1, fade = 0) {
   const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = vol * .75; s.connect(g).connect(out); s.start();
   if (fade) { g.gain.setValueAtTime(vol * .75, t + fade / 1000); g.gain.linearRampToValueAtTime(0, t + fade / 1000 + .35); s.stop(t + fade / 1000 + .4); }
 }
-export function play(id, vol = 1, gap = .06) {
+/* pan：-0.6 左～0.6 右 */
+export function play(id, vol = 1, gap = .06, pan = 0) {
   if (!ac || !on || ac.currentTime - (last[id] ?? -9) < gap) return;
   last[id] = ac.currentTime;
-  if (id.startsWith("mz_")) { try { window.LXSFX2?.fire(ac, out, id, { vol }); } catch { /* 合成失敗就安靜 */ } return; }
+  if (id.startsWith("mz_")) { try { window.LXSFX2?.fire(ac, lane(pan), id, { vol: vol * (VOL[id] ?? 1) }); } catch { /* 合成失敗就安靜 */ } return; }
   const b = buf[id]; if (!b) return;
-  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol * (VOL[id] ?? .55); s.connect(g).connect(out); s.start();
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol * (VOL[id] ?? .55); s.connect(g).connect(lane(pan)); s.start();
+}
+
+/* ---------- 腳步聲（小英雄迷宮原作的合成方式）：草地沙沙、泥土沙礫、石板喀喀 ---------- */
+const steps = {}; let foot = 0;
+function stepBuffers(kind) {
+  const sr = ac.sampleRate, L = [], noise = (n) => Float32Array.from({ length: n }, () => Math.random() * 2 - 1);
+  const filter = (d, type, f, Q) => { // 雙二階濾波
+    const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * Q), cs = Math.cos(w), a0 = 1 + al, a1 = -2 * cs, a2 = 1 - al, [b0, b1, b2] = type === "lp" ? [(1 - cs) / 2, 1 - cs, (1 - cs) / 2] : type === "hp" ? [(1 + cs) / 2, -(1 + cs), (1 + cs) / 2] : [al, 0, -al];
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < d.length; i++) { const x = d[i], y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = y; } return d;
+  };
+  const env = (t, at, dc) => (t < at ? t / at : Math.exp(-(t - at) / dc)), hum = (f, t, dc) => Math.sin(2 * Math.PI * f * t) * Math.exp(-t / dc);
+  for (let v = 0; v < 4; v++) {
+    const n = Math.floor(sr * { grass: .17, dirt: .13, stone: .09 }[kind]), b = ac.createBuffer(1, n, sr), o = b.getChannelData(0), r = .9 + Math.random() * .2;
+    if (kind === "grass") { const x = filter(filter(noise(n), "bp", 2300 * r, .7), "hp", 900, .7), y = filter(noise(n), "bp", 4200 * r, 1.2); for (let i = 0; i < n; i++) { const t = i / sr; o[i] = x[i] * env(t, .006, .045) + (t > .02 ? y[i] * .35 * env(t, .03, .05) : 0) + hum(85, t, .025) * .35; } }
+    else if (kind === "dirt") { const x = filter(noise(n), "bp", 1300 * r, .9); for (let i = 0; i < n; i++) { const t = i / sr, grit = Math.random() < .04 ? (Math.random() * 2 - 1) * 1.6 : 0; o[i] = (x[i] + grit * .6) * env(t, .004, .035) + hum(95, t, .03) * .55; } filter(o, "lp", 5200, .7); }
+    else { const x = filter(noise(n), "hp", 2800, .8); for (let i = 0; i < n; i++) { const t = i / sr; o[i] = x[i] * env(t, .001, .012) + hum(230 * r, t, .02) * .45; } }
+    const m = o.reduce((a, x) => Math.max(a, Math.abs(x)), 0) || 1, f = Math.min(n, Math.floor(sr * .008)); for (let i = 0; i < n; i++) o[i] /= m; for (let i = 0; i < f; i++) o[n - 1 - i] *= i / f;
+    L.push(b);
+  }
+  return L;
+}
+export function step(kind, vol) {
+  if (!ac || !on) return;
+  const L = (steps[kind] ||= stepBuffers(kind)), s = ac.createBufferSource(), g = ac.createGain(); foot ^= 1;
+  s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = (foot ? 1.05 : .95) * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g).connect(out); s.start();
 }
 
 /* ---------- 詠唱的聲音（小英雄迷宮原作的合成方式）---------- */

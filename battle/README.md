@@ -22,6 +22,7 @@
 | `fxplay.js`、`data/fx.js` | 每一招專屬特效的播放和對照表（301 招技能、174 招極限爆發） |
 | `fsfx.js` | 全螢幕爆發的繪製器和配方，取自小英雄 |
 | `fx/`、`snd/x/` | 特效圖（4 格一列的連續圖）和音效，用到才下載 |
+| `data/sounds.js` | 每個職業普通攻擊的出手聲和打中聲 |
 | `growth.js` | 接成長系統的等級和六維 |
 
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
@@ -29,3 +30,5 @@
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
+- 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。
+- 音樂：小怪戰 `mz_b1`～`mz_b5` 輪流、BOSS `mz_boss`／`mz_boss2`、血剩 35% `mz_rage`、勝敗 `mz_win`／`mz_lose`，曲目對照在 `app.js` 的 `TUNES`、`BOSS`。

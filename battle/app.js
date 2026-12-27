@@ -1,5 +1,5 @@
 /* 修練場：選人、選關、操作、對戰迴圈 */
-import { createBattle } from "./engine.js";
+import { createBattle, ELN } from "./engine.js";
 import { STAGES } from "./data/foes.js";
 import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
@@ -57,7 +57,11 @@ let b = null, party = [], raf = 0, last = 0, paused = false, hintT = 0, want = n
 const hint = (t) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), 1100); };
 /* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
 const cover = (on) => { document.body.classList.toggle("bt-on", on); $("stage").hidden = !on; for (const x of document.body.children) if (x !== $("stage") && x.tagName !== "SCRIPT") x.inert = on; };
-const music = (src) => { if (typeof bgm === "undefined" || bgm.src.endsWith(src)) return; const p = !bgm.paused; bgm.src = "battle/snd/" + src; if (p) bgm.play().catch(() => {}); };
+/* once：只播一次（勝利、戰敗）。使用者關掉音樂時只換曲、不播 */
+const music = (src, once) => { if (typeof bgm === "undefined") return; bgm.loop = !once; if (bgm.src.endsWith("/" + src) && !bgm.ended) return; const p = !bgm.paused || bgm.ended && musicOn; bgm.src = "battle/snd/" + src; if (p) bgm.play().catch(() => {}); };
+/* 小怪戰五首輪流；兩隻 BOSS 各一首，血剩 35% 換激戰曲 */
+const TUNES = ["mz_b1", "mz_b2", "mz_b3", "mz_b4", "mz_b5"], BOSS = { cat: "mz_boss", tree: "mz_boss2" }; let tune = -1;
+const theme = (S) => { const c = S.waves[0].find((x) => BOSS[x]); if (c) return BOSS[c]; tune = (tune < 0 ? Math.floor(Math.random() * TUNES.length) : tune + 1) % TUNES.length; return TUNES[tune]; };
 
 async function start() {
   if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -78,36 +82,38 @@ function begin() {
   const S = STAGES[stage], lv = Math.max(1, Math.min(99, parseInt($("foeLv").value, 10) || 1)); $("foeLv").value = lv;
   cancelAnimationFrame(raf); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; want = null; paused = false; $("over").hidden = true;
   cover(true); view.resize();
-  b = createBattle({ map: S.map, party, foeLv: lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); if (t === "over") setTimeout(() => over(d), 1300); if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`); } });
-  view.bind(b); b.start(S.waves); paintHud(); paintSee(); music(S.waves[0].some((c) => c === "cat" || c === "tree") ? "mz_boss.m4a" : "mz_b1.m4a"); last = performance.now(); raf = requestAnimationFrame(loop);
+  b = createBattle({ map: S.map, party, foeLv: lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); if (t === "over") { music(d.r === "win" ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); } if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`); } });
+  view.bind(b); b.start(S.waves); paintHud(); paintSee(); music(theme(S) + ".m4a"); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
   if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
 }
 function loop(now) {
   raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused || !b) return;
-  const K = input.keys, x = (K.has("r") ? 1 : 0) - (K.has("l") ? 1 : 0) + input.joy.x, y = (K.has("d") ? 1 : 0) - (K.has("u") ? 1 : 0) + input.joy.y;
+  const step = dt * view.pace(dt), K = input.keys, x = (K.has("r") ? 1 : 0) - (K.has("l") ? 1 : 0) + input.joy.x, y = (K.has("d") ? 1 : 0) - (K.has("u") ? 1 : 0) + input.joy.y;
   Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
   // 按早一點也算數：動作忙的時候先記住 0.25 秒
   if (want) { if (b.press[want.k]() || (want.t -= dt) <= 0) want = null; }
-  if (!view.pause(dt)) for (let left = dt; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
-  view.draw(dt); tick();
+  if (!view.pause(dt)) for (let left = step; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
+  view.draw(step); tick();
 }
 const ART = ["active1", "active2", "burst"];
 const press = (k) => { if (ART.includes(k)) input.hold = k; if (!b || paused || b.over) return; if (k in b.press && !b.press[k]()) { if (k === "atk" || k === "jump" || k === "roll") want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 }; } };
 
 const bar = (cls) => { const i = el("i", cls, el("i")); return i; };
 function paintHud() {
-  hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.firstChild, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+  hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en"), ...(i ? [] : [bar("sta")])); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, sta: box.querySelector(".sta > i"), last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+  if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr"));
   $("team").replaceChildren(...hud.p.map((x) => x.box));
   for (const k of ["active1", "active2", "burst"]) { const x = $("keys").querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i") }; }
   $("snd").textContent = soundOn() ? "音效：開" : "音效：關";
 }
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, shiver = (x) => calm || x.animate([0, 3, -3, 2, 0].map((v) => ({ transform: `translateX(${v}px)` })), 220);
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 function tick() {
-  for (const h of hud.p) { const u = h.u; h.hp.style.transform = `scaleX(${u.hp / u.mh})`; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${u.en / CFG.energyMax})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
+  for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; if (h.sta) { h.sta.style.transform = `scaleX(${u.sta / CFG.sta})`; h.sta.classList.toggle("tired", u.tired); } h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${u.en / CFG.energyMax})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
   const m = b.me;
   for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), lack = !A.p && m.mp < A.mp; hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", lack); }
   const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - m.en / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.floor(m.en * 10)}%`); hud.burst.x.classList.toggle("full", full);
-  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　LV.${b.foeLv}`); $("boss").querySelector("i > i").style.transform = `scaleX(${boss.hp / boss.mh})`; }
+  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = $("boss").querySelectorAll("i > i"), p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over) music("mz_rage.m4a"); }
   put($("info"), stage === "dummy" ? dps() : `${b.waves.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
 }
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -116,7 +122,7 @@ function dps() { const L = (b.log ||= []), me2 = b.dealt; if (!L.length || b.tim
 
 function show(title, text, first) { $("overT").textContent = title; $("overP").textContent = text; $("ov1").textContent = first; $("ov2").hidden = first !== "繼續"; $("over").hidden = false; $("ov1").focus(); }
 function table() { const rows = b.units.filter((u) => u.man).map((u) => { const r = el("tr", "", el("th", "", u.name), el("td", "", `傷害 ${u.dealt || 0}`)); r.firstChild.scope = "row"; return r; }); $("overS").replaceChildren(el("table", "", el("tbody", "", ...rows))); }
-function over({ r, time }) { if (!b?.over || b.over !== r) return; table(); show(r === "win" ? "練習完成" : "全員倒下了", r === "win" ? `用時 ${clock(time)}。這是練習關，不給經驗值。` : "紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", "再打一次"); if (r === "win") play("light"); }
+function over({ r, time }) { if (!b?.over || b.over !== r) return; table(); show(r === "win" ? "練習完成" : "全員倒下了", r === "win" ? `用時 ${clock(time)}。這是練習關，不給經驗值。` : "紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", "再打一次");  }
 function pause(v) { if (!b || b.over || !$("over").hidden && !paused) return; paused = v; if (v) { table(); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; show("暫停", "", "繼續"); } else { $("over").hidden = true; last = performance.now(); } }
 function leave() { cancelAnimationFrame(raf); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
 $("go").onclick = start; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;

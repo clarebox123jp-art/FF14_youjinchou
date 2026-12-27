@@ -5,6 +5,7 @@
 import { CFG } from "./config.js";
 import { FOES, MAPS, TILE } from "./data/foes.js";
 
+export const ELN = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", light: "光", dark: "暗", grass: "草", earth: "土" };
 export const GOOD = ["atkup", "haste", "dr", "evade", "regen", "invinc", "deathless", "thorn", "pure", "critup", "blood", "suzaku", "seiryu", "fortune", "quick", "ambush"];
 export const BAD = ["stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow", "weak", "vuln", "burn", "poison", "wet", "nobuff", "taunt"];
 const HARD = ["stun", "freeze", "sleep"];                       // 完全不能動
@@ -75,7 +76,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const talents = (A) => { const seen = new Set(); return [A.passive, A.active1, A.active2].flatMap((a, i) => (a && (!i || a.p) ? a.ops : [])).filter((t) => { const k = JSON.stringify(t); return !seen.has(k) && seen.add(k); }); };
   function addMan(p, i, n) {
     const at = spot(W / 2 + (i - (n - 1) / 2) * 52, H * 0.76 + (i % 2) * 20);
-    return add({ side: "p", man: true, id: p.name, name: p.name, code: p.code, kind: p.kind, healer: p.healer, el: p.el || "", d: p.d, mh: p.d.hp, mm: p.d.mp, mp: p.d.mp, en: 0, h: p.h || 52, rad: 11, mv: p.d.move, arts: p.arts, tal: talents(p.arts), x: at.x, y: at.y, ai: i > 0, face: 1, think: rng() * .3 });
+    return add({ side: "p", man: true, id: p.name, name: p.name, code: p.code, kind: p.kind, healer: p.healer, el: p.el || "", d: p.d, mh: p.d.hp, mm: p.d.mp, mp: p.d.mp, en: 0, sta: CFG.sta, staT: 0, tired: false, snd: p.snd, h: p.h || 52, rad: 11, mv: p.d.move, arts: p.arts, tal: talents(p.arts), x: at.x, y: at.y, ai: i > 0, face: 1, think: rng() * .3 });
   }
   function addFoe(code, x, y) {
     const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), more = f.dummy ? 1 : 1 + (b.party.length - 1) * CFG.partyHp;
@@ -135,13 +136,13 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
      o: type p/m、skill、el、ig 無視護盾、fixed 不再加成、dot 持續傷害、sure 必中、crit、kb 擊退、foot 地面攻擊 */
   function hit(src, u, amt, o = {}) {
     if (!u?.alive || u.hidden || b.over) return 0;
-    if (!o.dot && (u.iv > 0 || u.st.invinc)) { if (u.st.invinc) say(u, "無敵", "#ffe27a"); else if (u.man && !u.dodged) { u.dodged = true; say(u, "閃過！", "#9fe8ff"); } return 0; }
+    if (!o.dot && (u.iv > 0 || u.st.invinc)) { if (u.st.invinc) say(u, "無敵", "#ffe27a"); else if (u.man && !u.dodged) { u.dodged = true; const fine = u.act?.k === "roll" && u.act.t < CFG.dodgeTime; say(u, fine ? "完美閃避！" : "閃過！", "#9fe8ff", fine ? 1 : 0); if (fine) on("dodge", { u }); } return 0; }
     if (u.trap && src && src !== u && !o.dot && !o.fixed && !o.sure) { u.trap = 0; say(u, "陷阱擋下", "#c8ffb0"); return 0; }
     if (!o.dot && src?.alive && src !== u && !o.fixed) for (const t of u.tal) {
       if (t[0] === "counter" && !o.sure && chance(t[1])) { say(u, "迴避反擊", "#e0f0ff"); after(.05, () => hit(u, src, u.d.melee * t[2], { type: "p", fixed: 1 })); return 0; }
       if (t[0] === "proxy" && (u.st.suzaku || u.st.seiryu) && chance(t[1])) { say(u, "式神替身", "#ffcf6a"); return 0; }
     }
-    let a = amt, crit = false, back = false;
+    let a = amt, crit = false, back = false, adv = 0;
     if (!o.dot && !o.fixed && src) {
       if (!o.sure && !o.skill && !chance(o.aim ? 1 - u.d.evade : clamp(src.d.hit - u.d.evade - (src.st.blind ? .5 : 0), .1, 1))) { say(u, "MISS", "#c8c8c8"); on("miss", { u }); return 0; }
       const ev = Math.max(u.st.evade ? u.st.evade.v ?? .3 : 0, ...u.tal.filter((t) => t[0] === "evade").map((t) => t[1]), ...alliesOf(u).flatMap((x) => x.tal).filter((t) => t[0] === "teamEvade").map((t) => t[1]), 0);
@@ -163,6 +164,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     if (u.st.vuln) a *= 1 + (u.st.vuln.v ?? .25);
     if (o.el === "thunder" && u.st.wet) { a *= 1.3; say(u, "導電！", "#ffe14a"); }
+    if (u.foe && src?.side === "p" && o.el && !o.dot) { // 屬性相剋
+      adv = CFG.beats[o.el] === u.el ? 1 : CFG.beats[u.el] === o.el ? -1 : 0;
+      if (adv) { a *= adv > 0 ? CFG.elUp : CFG.elDown; if (!(u.advT > b.time)) { u.advT = b.time + 1.2; say(u, adv > 0 ? `${ELN[o.el]}剋${ELN[u.el]}！` : `被${ELN[u.el]}剋`, adv > 0 ? "#ffd54a" : "#aab2c0", adv > 0 ? 1 : 0); } }
+    }
     if (u.down > 0) a *= CFG.downMul;
     if (!o.dot) {
       if (u.st.dr) a *= 1 - (u.st.dr.v ?? .3);
@@ -170,8 +175,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       for (const t of u.tal) { if (t[0] === "in") a *= t[1]; if (t[0] === "blk" && chance(t[1])) { a *= 1 - t[2]; say(u, "格擋", "#9cf"); } }
       for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "share" && x !== u && x.hp > x.mh * .15) { const v = a * t[1]; a -= v; x.hp = Math.max(1, Math.round(x.hp - v)); say(x, "分擔 " + Math.round(v), "#ffe680"); }
       if (u.guard && src) {
-        if (u.guardT < CFG.perfect) { say(u, "完美防禦！", "#ffe27a", 1); on("guard", { u, perfect: 1 }); u.en = Math.min(CFG.energyMax, (u.en || 0) + 1); if (!src.boss && dist(u, src) < 90) addSt(src, "stun", .5, { src: u }); return 0; }
-        a *= 1 - CFG.guardCut; on("guard", { u });
+        if (u.guardT < CFG.perfect) { say(u, "完美防禦！", "#ffe27a", 1); on("guard", { u, perfect: 1 }); u.en = Math.min(CFG.energyMax, (u.en || 0) + 1); if (!src.boss && dist(u, src) < 90) addSt(src, "stun", .5, { src: u });
+          if (!u.parried && src !== u) { u.parried = true; const v = Math.min(power(u), a * CFG.counterMul); after(.05, () => { if (u.alive && src.alive) { on("counter", { u, t: src }); hit(u, src, v, { type: "p", fixed: 1 }); say(src, "反擊", "#9bfbff"); } }); } // 舉一次盾只反擊一次
+          return 0; }
+        a *= 1 - CFG.guardCut; on("guard", { u }); drain(u, CFG.staBlock);
       }
       if (src?.alive && src !== u && !o.fixed) {
         if (u.st.thorn) { const v = a * (u.st.thorn.v ?? .5); after(.05, () => hit(u, src, v, { fixed: 1 })); }
@@ -190,7 +197,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     u.hp -= a;
     if (src?.side === "p") { b.dealt += a; src.dealt = (src.dealt || 0) + a; }
-    on("hit", { u, src, a, crit, back, o, dir: src ? Math.sign(u.x - src.x) || 1 : 1 });
+    on("hit", { u, src, a, crit, back, adv, o, dir: src ? Math.sign(u.x - src.x) || 1 : 1 });
     if (u.st.sleep && !o.dot && chance(.5)) delete u.st.sleep;
     if (src?.man && !o.dot && !o.fixed && o.slot !== "burst") src.en = Math.min(CFG.energyMax, src.en + CFG.energyHit);
     if (u.man) u.en = Math.min(CFG.energyMax, u.en + CFG.energyHurt);
@@ -328,6 +335,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
 
   /* ---------- 會員操作（隊友的 AI 也走這裡） ---------- */
+  /* 耐力：drain 直接扣；spend 不夠就不能做 */
+  const free = (u) => u.ai || b.auto;
+  function drain(u, v, wait = CFG.staWait) { if (free(u)) return; u.sta = Math.max(0, u.sta - v); u.staT = b.time + wait; if (u.sta <= .5 && !u.tired) { u.sta = 0; u.tired = true; u.guard = false; say(u, "沒力了…", "#ff9a7a", 1); on("tired", { u }); } }
+  const able = (u, v) => { if (free(u) || !u.tired && u.sta >= v) return true; on("hint", { u, text: u.tired ? "喘口氣，等耐力回來" : "耐力不夠" }); return false; };
   const busy = (u) => stopped(u) || u.act || u.dash || u.hurt > .1;
   const RANGE = { melee: 34, ranged: 270, magic: 250 };
   function aim(u, r) { const t = nearest(u, r); if (t) { u.dir = Math.sign(t.x - u.x) || u.dir; u.face = Math.abs(t.y - u.y) > Math.abs(t.x - u.x) * 1.4 ? (t.y < u.y ? 1 : 0) : 2; } return t; }
@@ -382,13 +393,14 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     for (const t of u.tal) if (t[0] === "again" && slot !== "active1" && chance(t[1])) after(.5, () => { const e = nearest(u, 330); if (e) { say(u, "追加一擊", "#b08cff"); strike(u, e, 1.5, {}, slot); } });
   }
   function roll(u, x, y) {
-    if (!u.alive || stopped(u) || u.st.root || u.rollT > b.time || u.z > 0 || u.act?.k === "roll") return false;
+    if (!u.alive || stopped(u) || u.st.root || u.rollT > b.time || u.z > 0 || u.act?.k === "roll" || !able(u, CFG.staRoll)) return false;
+    drain(u, CFG.staRoll);
     if (u.act?.k === "cast") { say(u, "取消詠唱", "#cccccc"); on("castEnd", { u }); u.act = null; }
     if (!x && !y) { x = u.face === 2 ? u.dir : 0; y = u.face === 2 ? 0 : u.face ? -1 : 1; }
     const d = Math.hypot(x, y) || 1; u.act = { k: "roll", t: 0, dur: CFG.rollTime, x: x / d, y: y / d }; u.iv = Math.max(u.iv, CFG.rollSafe); u.dodged = false; u.rollT = b.time + CFG.rollCd; u.guard = false; if (x) u.dir = Math.sign(x); u.face = 2;
     on("roll", { u }); return true;
   }
-  function jump(u) { if (!u.alive || busy(u) || u.st.root || u.z > 0) return false; u.vz = CFG.jumpV; u.z = .1; on("jump", { u }); return true; }
+  function jump(u) { if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.vz = CFG.jumpV; u.z = .1; on("jump", { u }); return true; }
 
   function man(u, dt) {
     if (!u.alive) { if (u.up && b.time >= u.up && live("p").length) revive(u, CFG.standHp); return; }
@@ -403,8 +415,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       u.chg ||= { t: 0, need: CFG.heavyTime };
       if (guard || stopped(u) || u.act && u.act.k !== "atk") u.chg = null; // 做別的動作就重新蓄
       else { u.chg.t += dt; if (!u.chg.full && u.chg.t >= u.chg.need) { u.chg.full = 1; on("charged", { u }); } }
-    } else if (u.chg && (!u.chg.full || (u.chg.late = (u.chg.late || 0) + dt) > .5 || attack(u, true))) u.chg = null;
-    u.guard = guard && !u.act && !stopped(u) && u.z <= 0; u.guardT = u.guard ? (u.guardT || 0) + dt : 0;
+    } else if (u.chg && (!u.chg.full || (u.chg.late = (u.chg.late || 0) + dt) > .5 || !able(u, CFG.staHeavy) || attack(u, true) && (drain(u, CFG.staHeavy), true))) u.chg = null;
+    if (u.sta < CFG.sta && b.time >= u.staT) u.sta = Math.min(CFG.sta, u.sta + u.d.staGain * dt);
+    if (u.tired && u.sta >= CFG.staBack) u.tired = false;
+    u.guard = guard && !u.tired && !u.act && !stopped(u) && u.z <= 0; u.guardT = u.guard ? (u.guardT || 0) + dt : 0; if (u.guard) drain(u, CFG.staGuard * dt); else u.parried = false;
     if (u.z > 0 || u.vz > 0) { u.z += u.vz * dt; u.vz -= CFG.gravity * dt; if (u.z <= 0) { u.z = 0; u.vz = 0; } }
     const A = u.act;
     if (A) {
@@ -416,9 +430,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     const len = Math.hypot(x, y); u.moving = false;
     if (len > .15 && !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill") && !u.dash) {
-      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1) * (u.hurt > .1 ? .3 : 1);
+      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1) * (u.hurt > .1 ? .3 : 1);
       move(u, x / len * m * dt, y / len * m * dt);
-      u.moving = m > 100 ? "run" : "walk"; u.walk += m * dt;
+      u.moving = m > 100 && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
       if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
     }
   }

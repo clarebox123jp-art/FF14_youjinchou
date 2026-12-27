@@ -4,6 +4,7 @@ import { derive } from "./stats.js";
 import { JOBS } from "./data/jobs.js";
 import { CLASSES, defaultClass } from "./data/classes.js";
 import { MEN } from "./data/men.js";
+import { soundOf } from "./data/sounds.js";
 import { readArt, describe } from "./read.js";
 import { firstJobs, cleanJobs, fightJobs } from "../members-jobs.js";
 import { readSkills } from "../members-skills.js";
@@ -55,6 +56,6 @@ export function slotArt(slot, pick, own, c, job) {
 export function build(name, intro, stats = BASE, pick = {}) {
   const [, code, h] = MEN.find((m) => m[0] === name) || [name, "", 48], id = mainJob(name, intro?.jobs), chosen = CLASSES.has(pick.cls), c = CLASSES.get(chosen ? pick.cls : firstClass(name, intro?.jobs)), job = chosen ? c : { ...c, ...JOBS[id] }, own = readSkills(intro?.skills);
   const arts = Object.fromEntries(SLOTS.map((s) => [s, slotArt(s, pick, own, c, job)]));
-  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, stats, d: derive(stats), arts };
+  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, snd: soundOf(c.id, chosen ? "" : id, job), stats, d: derive(stats), arts };
 }
 export { CFG, BASE, MEN };

@@ -95,6 +95,7 @@
 - 做法是「大家算同一場」：只傳按鍵，不傳位置和血量。房主每 0.05 秒把所有人的按鍵包成一格寫進資料庫，每台電腦照同一個亂數種子和同樣的格子自己算。
 - 因此 engine.js、air.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
 - 重新整理或中途進來：從第一格快轉重算。房主離線 4 秒後由最早進來的人接手包格子。各台每隔一段時間比對一次戰況，不一樣就自動重算。
+- 房間裡的「邀請朋友」是 online.js 的 inviteText()，貼到 Discord 用；連結的預覽卡是 index.html 的 og 標籤和 preview.jpg。
 - 離線、按「離開這一場」的人由電腦代打，回來後接回。
 - 資料庫規則由專案檔 site/battle/rules/gen.mjs 產生（含你畫我猜的部分，要一起發布）。測試在同資料夾：battle.test.mjs（規則）、net.cjs（模擬器上三台對戰）；tools/online.cjs 是試玩版流程。
 

@@ -34,7 +34,7 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
   function joinForm() {
     const code = el("input"), name = el("input"), form = el("form", "on-join"); code.type = name.type = "text"; code.autocomplete = "off"; name.maxLength = 24; try { name.value = localStorage.getItem("yjcCalName") || ""; } catch { /* 沒有就空白 */ }
     const field = (n, i) => el("label", "", el("span", "", n), i), go = btn("登記", null, "main"); go.type = "submit"; let warned = "";
-    form.append(el("p", "", DEMO ? "試玩版：填一個名字就能玩，只在這個瀏覽器，開兩個分頁可以對玩。" : "輸入公會通行碼和你的角色名稱。在行事曆、投票或你畫我猜登記過的裝置不用再登記。"), ...(DEMO ? [] : [field("公會通行碼", code)]), field("角色名稱", name), go);
+    form.append(...(want() ? [el("p", "on-hi", "朋友邀請你一起打副本！登記好就會直接進到房間。")] : []), el("p", "", DEMO ? "試玩版：填一個名字就能玩，只在這個瀏覽器，開兩個分頁可以對玩。" : "輸入公會通行碼和你的角色名稱。在行事曆、投票或你畫我猜登記過的裝置不用再登記。"), ...(DEMO ? [] : [field("公會通行碼", code)]), field("角色名稱", name), go);
     form.onsubmit = (e) => { e.preventDefault(); const n = name.value.trim(), c = code.value.trim(); run(async () => {
       if (!n || !DEMO && !c) throw { show: "通行碼和角色名稱都要填。" };
       const r = !DEMO && n !== warned && await checkName(n).catch(() => null); if (r) { warned = r.full ? "" : n; throw { show: r.text }; }
@@ -175,14 +175,32 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     const x = el("select"); x.dataset.f = k; x.setAttribute("aria-label", k === "d" ? "選龍王" : "選角色"); const used = new Set(KS.filter((q) => q !== k && q !== "d").map((q) => R.seats[q]?.who));
     x.append(...(k === "d" ? Object.entries(DRAGONS).map(([c, d]) => new Option(d.n, c)) : names.map((m) => { const o = new Option(`${m} LV.${lvOf(m)}`, m); o.disabled = used.has(m); return o; }))); x.value = s.who; x.onchange = () => run(() => seat(k, { u: mine ? user.uid : "", who: x.value })); return x;
   }
+  /* 貼到 Discord 的邀請訊息：玩什麼、還缺誰、怎麼進房；跟著座位和等級更新 */
+  function inviteText() {
+    const n = (L) => L.filter((k) => !R.seats[k]?.u).length, dk = n(["d"]), men = n(KS.slice(1)), lack = [dk && "龍王 1 位", men && `勇者 ${men} 位`].filter(Boolean).join("、");
+    return [`⚔️【幻想副本挑戰】${R.players[R.host]?.name || user.name} 開房揪人，一起來打龍王！`,
+      "友人帳的網頁小遊戲，不用安裝：1 個人當龍王，4 個人組隊討伐，大家各自操作像素小人放招式，看是勇者討伐成功，還是龍王守住寶座。",
+      `・這場的龍王：${DRAGONS[R.seats.d?.who]?.n || "還沒選"} LV.${R.set.lv}`,
+      R.state.ph !== "wait" ? "・已經開打了，可以先進來觀戰，下一場再上場" : lack ? `・還缺：${lack}（沒坐滿的由電腦補，只想觀戰也歡迎）` : "・位子坐滿了，歡迎進來觀戰",
+      "・怎麼玩：用電腦打開連結，第一次來要輸入公會通行碼和角色名稱，再按「坐這裡」選位子，等房主開始",
+      `👉 進房連結：${url(R.id)}`].join("\n");
+  }
+  function invite() {
+    const t = el("textarea"), r = R; t.readOnly = true; t.rows = 9; t.value = inviteText(); t.dataset.f = "inv"; t.setAttribute("aria-label", "邀請訊息"); t.onfocus = () => t.select();
+    const copy = (k, n, text, cls) => { const x = btn(r.copied === k ? "已複製，去 DC 貼上" : n, async () => {
+      let ok = true; try { await navigator.clipboard.writeText(text()); } catch { ok = false; }
+      if (R !== r) return; if (!ok) { note = "瀏覽器不讓網頁複製，請選取上面的邀請訊息，按 Ctrl+C。"; paint(); box.querySelector('[data-f="inv"]')?.focus(); return; }
+      note = ""; r.copied = k; clearTimeout(r.copyT); r.copyT = setTimeout(() => { r.copied = ""; if (R === r) paint(); }, 3000); paint();
+    }, cls); x.dataset.f = "copy" + k; return x; };
+    return el("div", "on-inv", el("b", "", "邀請朋友"), el("p", "", "複製這段訊息貼到 DC，朋友點連結就會進到這個房間。"), t, el("div", "cal-bs", copy("msg", "複製邀請訊息", inviteText, "main"), copy("url", "只複製連結", () => String(url(R.id)))));
+  }
   function room() {
     const wait = R.state.ph === "wait", host = isHost(), my = mySeat(), free = order(R.players).filter((p) => p.on && !KS.some((k) => R.seats[k]?.u === p.uid));
     const cards = KS.map((k) => { const s = R.seats[k] || { u: "", who: "" }, p = R.players[s.u], mine = s.u === user.uid, can = wait && (mine || !s.u && host); return el("li", (k === "d" ? "dk " : "") + (mine ? "me" : ""), el("small", "", k === "d" ? "龍王" : `勇者 ${+k[1] + 1}`), s.who && (k === "d" ? dragon(s.who) : face(s.who)), can ? choose(k, s, mine) : el("b", "", k === "d" ? DRAGONS[s.who]?.n || "" : s.who), el("span", p?.on ? "on" : "", s.u ? (p?.on ? p.name : `${p?.name || "玩家"}（離線，電腦代打）`) : "電腦"), wait && !s.u && btn("坐這裡", () => sit(k)), wait && mine && btn("站起來", () => run(() => net.set(`rooms/${R.id}/seats/${k}/u`, "")))); });
     const lv = el("input"); lv.type = "number"; lv.min = 5; lv.max = 99; lv.value = R.set.lv; lv.disabled = !host || !wait; lv.dataset.f = "lv"; lv.onchange = () => run(() => net.set(`rooms/${R.id}/set/lv`, Math.max(5, Math.min(99, parseInt(lv.value, 10) || 5))));
-    const link = btn("複製邀請連結", async () => { const t = `來玩幻想副本挑戰「${R.set.title}」：${url(R.id)}`; try { await navigator.clipboard.writeText(t); note = "邀請連結已複製，可以貼到 Discord。"; } catch { note = t; } paint(); });
     return [el("p", "", el("b", "", R.set.title), `　房主：${R.players[R.host]?.name || ""}`), el("ul", "on-seats", ...cards), free.length > 0 && el("p", "on-free", `還沒坐下（可以觀戰）：${free.map((p) => p.name).join("、")}`),
       el("label", "bt-lv", el("span", "", "龍王等級"), lv, el("span", "", host ? "" : "由房主決定")),
-      el("div", "cal-bs", host && btn(wait ? "開始對戰" : "對戰中…", () => run(begin), "main"), !host && el("p", "on-wait", wait ? (my ? "坐好了，等房主開始。" : "選一個位子坐下，或等著觀戰。") : "對戰中…"), link, btn("離開房間", () => run(leave)))].filter(Boolean);
+      el("div", "cal-bs", host && btn(wait ? "開始對戰" : "對戰中…", () => run(begin), "main"), !host && el("p", "on-wait", wait ? (my ? "坐好了，等房主開始。" : "選一個位子坐下，或等著觀戰。") : "對戰中…"), btn("離開房間", () => run(leave))), invite()].filter(Boolean);
   }
   return { open, get room() { return !!R; }, get playing() { return !!R?.match; }, /* 對戰中按離開：退出這一場，回到房間；位子由電腦代打 */ quit() { const r = R; if (!r) return; r.match?.stop(); r.match = null; if (r.state.ph !== "wait") net.set(`rooms/${r.id}/ok/${user.uid}`, 0).catch(() => {}); paint(); }, back() { R && r2(); } };
   function r2() { const v = R.state; if (v.ph !== "wait" && !R.match) match(v.n); }

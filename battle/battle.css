@@ -150,6 +150,7 @@
 .on-dk { width: 72px; height: 72px; background: center / contain no-repeat; image-rendering: pixelated; }
 .on-rooms { display: grid; gap: 8px; margin: .6em 0; } .on-room { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em 1em; width: 100%; text-align: left; } .on-room em { margin-left: auto; font-style: normal; color: #1f6b34; font-weight: 700; }
 .on-join { display: grid; gap: .6em; max-width: 26rem; } .on-join label { display: grid; gap: .2em; } .on-join input { padding: .45em .6em; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); } .on-join .cal-b { justify-self: start; }
+.on-inv { margin-top: 1em; padding: 12px 14px; border: 1px solid rgba(44,38,32,.25); border-radius: 8px; background: #fffaf0; } .on-inv p { margin: .2em 0 .5em; } .on-inv textarea { display: block; box-sizing: border-box; width: 100%; padding: .6em .7em; font: inherit; line-height: 1.6; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); resize: vertical; field-sizing: content; } .on-inv .cal-bs { margin-top: .6em; } .on-hi { font-weight: 700; color: #7a4a10; }
 .on-note { color: #a5281f; min-height: 1.5em; margin: .5em 0 0; overflow-wrap: anywhere; } .on-wait { align-self: center; margin: 0 .5em 0 0; }
 
 /* 搖桿：選到的按鈕、按鈕角落的手把提示、設定視窗（pad.js、padmenu.js、padset.js） */

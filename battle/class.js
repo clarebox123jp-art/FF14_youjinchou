@@ -71,6 +71,8 @@ export function skillIcon(a) {
 }
 function css() { if (document.getElementById("clsCss")) return; const l = el("link"); l.id = "clsCss"; l.rel = "stylesheet"; l.href = new URL("class.css", import.meta.url); document.head.append(l); }
 
+/* 不屬於 51 個職業的招式先不開放選（使用者 2026-12-27）；已經套用的人照常能用。要開放時改成 true，並把 index.html 註解掉的「浮空招式」說明放回來 */
+const AIR_OPEN = false;
 const AIRS = { id: "air", name: "浮空招式", ids: [...FLYERS.keys()] };
 const AIR_TIP = { 飛行: "想要飛，請套用「被動」那一招：跳起來在空中再按一次空白鍵就會飛。", 二段跳: "想要二段跳，請套用「被動」那一招：跳起來在空中再按一次空白鍵。", 機關彈簧: "想要放彈簧，請套用「被動」那一招：重擊時放在前面，踩上去就彈飛。" };
 export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
@@ -80,13 +82,13 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
   const d = el("dialog", "cls"), chips = el("div", "cls-chips"), list = el("div", "cls-list"), info = el("section", "cls-info"), say = el("p", "cls-say"), sel = el("select"), tabs = el("div", "cls-tabs"), body = el("div", "cls-pane");
   d.setAttribute("aria-labelledby", "clsT"); say.setAttribute("role", "status"); for (const [x, t] of [[chips, "類型"], [tabs, "顯示內容"]]) { x.setAttribute("role", "group"); x.setAttribute("aria-label", t); }
   const h = el("h2", "", `${name}的職業與招式`); h.id = "clsT"; const x = btn("cls-x", "關閉");
-  sel.append(new Option("全部職業", ""), ...GROUPS.map((g) => { const o = el("optgroup"); o.label = g.title; o.append(...g.ids.map((id) => new Option(CLASSES.get(id).n, id))); return o; }), (() => { const o = el("optgroup"); o.label = "浮空招式"; o.append(...[...FLYERS.values()].map((c) => new Option(c.n, c.id))); return o; })());
+  sel.append(new Option("全部職業", ""), ...GROUPS.map((g) => { const o = el("optgroup"); o.label = g.title; o.append(...g.ids.map((id) => new Option(CLASSES.get(id).n, id))); return o; }), ...(AIR_OPEN ? [(() => { const o = el("optgroup"); o.label = "浮空招式"; o.append(...[...FLYERS.values()].map((c) => new Option(c.n, c.id))); return o; })()] : []));
   info.append(tabs, body); d.append(el("header", "", h, x), el("div", "cls-find", chips, el("label", "", "職業 ", sel)), el("div", "cls-body", info, list), say);
 
   const where = () => (mine(M, name) ? "" : "這裡選的只存在這台裝置。用本人的遊戲 ID 登記過的裝置，才會存到會員資料。");
   const pressed = (b, on) => { b.setAttribute("aria-pressed", on); return b; };
   function paintChips() {
-    chips.replaceChildren(...[{ id: "all", name: "全部", ids: [...CLASSES.keys()] }, ...FILTERS, AIRS].map((f) => { const b = pressed(btn("", f.name, el("small", "", String(f.ids.length))), f.id === tag); b.onclick = () => { tag = f.id; sel.value = ""; paintChips(); paintList(); chips.querySelector("[aria-pressed=true]").focus(); }; return b; }));
+    chips.replaceChildren(...[{ id: "all", name: "全部", ids: [...CLASSES.keys()] }, ...FILTERS, ...(AIR_OPEN ? [AIRS] : [])].map((f) => { const b = pressed(btn("", f.name, el("small", "", String(f.ids.length))), f.id === tag); b.onclick = () => { tag = f.id; sel.value = ""; paintChips(); paintList(); chips.querySelector("[aria-pressed=true]").focus(); }; return b; }));
   }
   function paintList() {
     const ids = sel.value ? [sel.value] : tag === "all" ? GROUPS.flatMap((g) => g.ids) : [...FILTERS, AIRS].find((f) => f.id === tag).ids, now = classOf(name, jobs).id;

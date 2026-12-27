@@ -24,7 +24,9 @@ export function createFx20(c, { still }) {
     /* 直線和扇形的底色在深色地板上太淡，墊一層會填滿的底色 */
     const p = o.t / k.dur, under = (path) => { c.fillStyle = k.jump ? "rgba(255,170,40,.15)" : "rgba(255,50,50,.17)"; for (const v of [1, p]) { c.beginPath(); path(v); c.fill(); } };
     if (k.shape === "r") return half(() => { c.save(); c.translate(o.x, o.y); c.rotate(k.a); under((v) => c.rect(0, -k.wid, k.len * 2 * v, k.wid * 2)); c.restore(); return W.Warning1220.draw(c, { ...o, sh: "r", a: k.a, len: k.len * 2, w: k.wid * 2 }, opt); });
-    return half(() => { c.translate(o.x, o.y); c.scale(1, GP); if (k.shape === "f") under((v) => { c.moveTo(0, 0); c.arc(0, 0, k.r * 2 * v, k.a - k.sp, k.a + k.sp); c.closePath(); }); return W.Warning1220.draw(c, { ...o, sh: k.shape, x: 0, y: 0, r: k.r * 2, a: k.a, sp: k.sp, lock: !!k.follow }, opt); });
+    /* 地面上下壓扁 GP 倍，扇形的角度要先換算，畫出來的兩條邊才會和打得到的範圍一樣 */
+    const flat = (a) => { const d = Math.atan2(Math.sin(a) / GP, Math.cos(a)) - a; return a + d - Math.round(d / 2 / Math.PI) * 2 * Math.PI; }, e = k.shape === "f" ? [flat(k.a - k.sp), flat(k.a + k.sp)] : [k.a, k.a], mid = (e[0] + e[1]) / 2, sp = (e[1] - e[0]) / 2;
+    return half(() => { c.translate(o.x, o.y); c.scale(1, GP); if (k.shape === "f") under((v) => { c.moveTo(0, 0); c.arc(0, 0, k.r * 2 * v, ...e); c.closePath(); }); return W.Warning1220.draw(c, { ...o, sh: k.shape, x: 0, y: 0, r: k.r * 2, a: mid, sp, lock: !!k.follow }, opt); });
   }
 
   /* ---------- 戰鬥浮字：0 技能名、1 增益、2 屬性傷害、3 爆擊；整張字卡畫一次就存起來 ---------- */

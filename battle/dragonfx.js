@@ -1,5 +1,5 @@
 /* 龍王招式的光影（小英雄迷宮 muzha-test/dragon8.js 的 dragonFX，只負責畫）。座標以龍的腳底為 0,0、朝左；p 是進度 0～1，t 是秒 */
-export function dragonFX(g,{x=0,y=0,scale=1,face=1,p,t,action:a,color:c,tx=-220,ty=-30,low=false,layer=1,count=7}){
+export function dragonFX(g,{x=0,y=0,scale=1,face=1,p,t,action:a,color:c,tx=-220,ty=-30,low=false,layer=1,count=7,fan=false}){
 g.save();g.translate(x,y);g.scale(scale*face,scale)
 const T=2*Math.PI,C=Math.cos,S=Math.sin,m=Math.min,u=S(Math.PI*p),q=low?2:1
 function fill(style){g.fillStyle=style;g.fill()}
@@ -15,15 +15,28 @@ if(['flight','stomp','dash','death'].includes(a)){
 for(let i=0;i<(a==='stomp'?4:1);i++){let v=(p-i*.16)*1.8;if(v<=0||v>=1)continue;g.save();g.globalAlpha*=1-v;let r=340*v;orb(0,0,r,c,r*.32,.28);for(let j=0;j<7;j++)arc(0,0,r,r*.32,j*.9+t,.99,8,c);g.restore()}}
 if(a==='shield'||a==='cast')orb(0,-24,150,c,47,.6)
 g.restore();return}
-if(a==='breath'){
+/* fan：照 tx,ty 的方向畫（以腳底為中心的扇形或直線），距離就是範圍的長度 */
+const way=Math.atan2(ty,tx),far=Math.hypot(tx,ty)
+if(a==='breath'&&fan){
+const side=i=>{const h=S(i*12.9898+1)*43758.5453;return(h-Math.floor(h))*2-1},N=low?26:52,X0=-60,Y0=-103,cx=C(way),cy=S(way),at=(v,side)=>{const n=1-v,k=2*v*n*far*.45+v*v*far,w=side*v*v*far*.42;return[n*n*X0+k*cx-w*cy,n*n*Y0+k*cy+w*cx]}
+g.globalCompositeOperation='source-over'
+for(let i=0;i<N;i++){let v=(t*1.7+i*.618)%1,[X,Y]=at(v,side(i)+S(i*3+t*9)*.15),r=(13+30*v)*(i%3?1:.72);blob(X,Y,r*1.5,r,c,.42*(1-v*.72))}
+g.globalCompositeOperation='lighter'
+for(let i=0;i<(low?8:16);i++){let v=(t*2.1+i*.618)%1,[X,Y]=at(v,side(i+90)*.35),r=(9+9*v);blob(X,Y,r*1.7,r*.8,c,.5*(1-v),true)}
+for(let i=0;i<(low?6:14);i++){let v=(t*1.4+i*.382)%1,[X,Y]=at(v,side(i+200)),z=2.5+4*S(v*Math.PI);blob(X,Y,z*2,z*2,c,S(v*Math.PI),true)}}
+else if(a==='claw'&&fan){
+const G=1.15,flat=v=>{const d=Math.atan2(S(v)*G,C(v))-v;return v+d-Math.round(d/T)*T},A=flat(way-1),B=flat(way+1),e=A+(B-A)*m(1,.15+p*1.5),b=Math.max(A,e-1.5)
+for(let j=0;j<3;j++){let r=far*(.98-j*.13);arc(0,-10,r,r/G,b,e-b,11);arc(0,-10,r-2,r/G-2,b,e-b,3,'white');orb(C(e)*r,-10+S(e)*r/G,17)}}
+else if(a==='breath'){
 
 g.globalCompositeOperation='source-over';const N=low?26:52;
 for(let i=0;i<N;i++){let v=(t*1.7+i*.618)%1,X=-60+(tx+60)*v,Y=-103+(ty+103)*v+S(i*73+t*8)*v*34,r=(13+30*v)*(i%3?1:.72);blob(X,Y,r*1.5,r,c,.42*(1-v*.72))}
 g.globalCompositeOperation='lighter';
 for(let i=0;i<(low?8:16);i++){let v=(t*2.1+i*.618)%1,X=-60+(tx+60)*v,Y=-103+(ty+103)*v+S(i*41+t*9)*v*10,r=(9+9*v);blob(X,Y,r*1.7,r*.8,c,.5*(1-v),true)}
 for(let i=0;i<(low?6:14);i++){let v=(t*1.4+i*.382)%1,X=-60+(tx+60)*v+C(i*7)*26*v,Y=-103+(ty+103)*v+S(i*57+t*6)*v*46,z=2.5+4*S(v*Math.PI);blob(X,Y,z*2,z*2,c,S(v*Math.PI),true)}}
-if(a==='claw'||a==='tail'){for(let j=0;j<3;j++){let r=(a==='claw'?113:194)+j*11,l=1+p*3+j*.06;arc(-22,-63,r,r*(a==='claw'?.68:.28),l-1.7,1.85,10);arc(-22,-63,r-2,r*(a==='claw'?.68:.28)-2,l-1.6,1.7,3,'white');orb(-22+C(l)*r,-63+S(l)*r*(a==='claw'?.68:.28),17)}}
+if((a==='claw'&&!fan)||a==='tail'){for(let j=0;j<3;j++){let r=(a==='claw'?113:194)+j*11,l=1+p*3+j*.06;arc(-22,-63,r,r*(a==='claw'?.68:.28),l-1.7,1.85,10);arc(-22,-63,r-2,r*(a==='claw'?.68:.28)-2,l-1.6,1.7,3,'white');orb(-22+C(l)*r,-63+S(l)*r*(a==='claw'?.68:.28),17)}}
 if(a==='roar')for(let i=0;i<4;i++){let r=35+((p+i*.25)%1)*210;g.save();g.globalAlpha*=1-r/245;arc(-43,-132,r,r*.72,1.95,2.35,7);g.restore()}
+if(a==='dash'&&fan){g.translate(0,-55);g.rotate(way-Math.PI);g.translate(0,55)}
 if(a==='dash'){for(let n=0;n<48;n++){let v=(n*.618+t*2)%1;orb(37+v*168,-20-100*(n%7)/7-v*26,14*(1-v),'#ff5919',8*(1-v))}}if(a==='dash')for(let i=0;i<29;i+=q){let Y=-15-i*5;ray(5,Y,80+165*((t*3+i*.73)%1),Y+S(i)*10,3+i%5)}
 if(a==='homing')for(let j=0;j<count;j++){let v=p*2-j/count;if(v<0||v>1)continue;let pt=f=>[-50+(tx+50)*f,-110+(ty+110)*f+S(f*Math.PI)*(j%2?1:-1)*(46+7*j)];for(let i=0;i<11;i+=q){let h=m(1,Math.max(0,v-i*.018));orb(...pt(h),18-i*1.55,c,16-i*1.4,1-i*.089)}}
 if(a==='cast'){g.globalAlpha*=.56;let r=78*u;orb(0,-164,r);for(let i=0;i<16;i++)ray(0,-164,C(i*T/16+t)*r*2,-164+S(i*T/16+t)*r*2,8);if(p>.55){let v=(p-.55)/.45;for(let j=-4;j<=4;j++){let X=j*78;blob(X,-150,46*v,260,c,.5);blob(X,-150,13*v,250,'#fff3c0',.55,true);blob(X,88,34*v,11,c,.7,true)}blob(0,-80,480,320,c,.1)}}

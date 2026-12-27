@@ -25,6 +25,11 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
   /* 這一招還在做的時候才執行；中途倒地、被打斷就不做了 */
   const during = (u, k, f) => (x) => { if (u.alive && u.act === k) f(x); };
   const toward = (u, t) => { if (Math.abs(t.x - u.x) > 8) u.dir = Math.sign(t.x - u.x); return Math.atan2(t.y - u.y, t.x - u.x); };
+  /* 扇形和直線招式朝哪裡：玩家用滑鼠時就是滑鼠的方向，不會被旁邊的人吸過去；鎖定、手把、鍵盤和電腦照舊朝對象。
+     蓄力時跟著滑鼠轉，命中前 C.lock 秒定住，對手才來得及躲。turn 是方向變了要重算的東西 */
+  const mouse = (u) => { const p = !u.ai && input(u).aim, tau = u.st.taunt?.src; return p?.free && !(tau?.alive && !tau.hidden) ? p : null; };
+  const heading = (u, t) => { const p = mouse(u) || t; return dist(u, p) < 6 ? (u.dir > 0 ? 0 : Math.PI) : toward(u, p); };
+  const steer = (u, A, k, turn = () => {}) => { A.step = () => { if (mouse(u) && k.t > C.lock) { k.a = A.way = heading(u); turn(k); } }; };
   const dizzy = (x, t = .5) => { if (x.alive && !x.st.pure && !x.st.invinc) { x.st.stun = { t, m: 1, n: 1 }; stopAct(x, true); say(x, "失衡！", "#ffb347"); } };
   const strike = (u, mul, o = {}) => (k) => { on("land", { k, m: { ...o, el: u.el }, u }); for (const x of men()) if (inside(k, x) && !(k.jump && hopZ(x) > 12)) { const a = hit(u, x, pow(u, mul), { type: o.phys ? "p" : "m", el: u.el, aim: 1, sure: k.shape === "all", kb: o.kb ?? 80 }); if (a && x.alive) { putSt(x, o.st, u); if (o.dizzy) dizzy(x); } } };
   const deb = (u, p = .6) => [u.foe.dragon.deb, 1, p];
@@ -32,15 +37,16 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
   /* ---------- 招式 ---------- */
   const MOVES = {
     roar(u) { const A = act(u, "roar", 1.5, { wind: .6 }); tele(u, { shape: "none", wind: .6, go: during(u, A, () => { on("dragon", { u, k: "roar" }); men().forEach((x) => { if (chance(.5) && !(x.guard || x.iv > 0)) { say(x, "嚇得腿軟！", "#ffd54a"); if (!x.st.pure && !x.st.invinc) { x.st.stun = { t: .4, m: 1, n: 1 }; stopAct(x, true); } } }); }) }); },
-    breath(u, t) { const a = toward(u, t), A = act(u, "breath", 2, { wind: .9, fx: [.85, 2], aim: { x: u.x + Math.cos(a) * 200, y: u.y + Math.sin(a) * 200 } }); tele(u, { shape: "f", a, r: 230, sp: .55, wind: .9, go: during(u, A, (k) => { on("dragon", { u, k: "breath" }); strike(u, 1.2, { st: deb(u), kb: 40, hush: 1 })(k); }) }); },
-    claw(u, t) { const a = toward(u, t), A = act(u, "claw", 1.15, { wind: .6, fx: [.5, 1.15] }); tele(u, { shape: "f", a, r: 125, sp: 1, wind: .6, go: during(u, A, strike(u, 1.25, { phys: 1 })) }); },
+    breath(u, t) { const a = heading(u, t), A = act(u, "breath", 2, { wind: .9, fx: [.85, 2], way: a, far: 230 }), k = tele(u, { shape: "f", a, r: 230, sp: .55, wind: .9, go: during(u, A, (k) => { on("dragon", { u, k: "breath" }); strike(u, 1.2, { st: deb(u), kb: 40, hush: 1 })(k); }) }); steer(u, A, k); },
+    claw(u, t) { const a = heading(u, t), A = act(u, "claw", 1.15, { wind: .6, fx: [.5, 1.15], way: a, far: 125 }), k = tele(u, { shape: "f", a, r: 125, sp: 1, wind: .6, go: during(u, A, strike(u, 1.25, { phys: 1 })) }); steer(u, A, k); },
     tail(u) { const A = act(u, "tail", 1.35, { wind: .75, fx: [.7, 1.35] }); tele(u, { shape: "c", r: 128, wind: .75, go: during(u, A, strike(u, 1.15, { phys: 1, kb: 260 })) }); },
     homing(u, t, sig) { const n = sig ? 10 : 5 + Math.floor(rng() * 4), A = act(u, "homing", sig ? 3 : 2.3, { wind: .6, sig, n, k2: 0, f: null }); A.step = () => { while (A.k2 < n && A.t >= .6 + A.k2 * .16) { A.k2++; const T = !u.ai && t.alive && !t.hidden ? t : any(), s = scale(u); if (T) { b.orbs.push({ u, t: T, x: u.x + 50 * s * u.dir, y: u.y - 110 * s, vx: (rng() - .5) * 160, vy: -120 - rng() * 80, life: 5, sig, col: u.foe.dragon.col }); on("dragon", { u, k: "orb" }); } } }; },
     ripple(u, t, sig) { const n = sig ? 5 : 3, gap = sig ? .5 : .6, A = act(u, "ripple", .6 + n * gap + .5, { wind: .6, sig, k2: 0 }); tele(u, { shape: "c", r: 62, wind: .6, jump: 1, go: () => {} }); A.step = () => { while (A.k2 < n && A.t >= .6 + A.k2 * gap) { A.k2++; b.rings.push({ u, x: u.x, y: u.y, r: 0, sp: sig ? 230 : 190, max: 330, mul: sig ? .75 : .6, col: u.foe.dragon.col, had: new Set() }); on("dragon", { u, k: "ripple" }); } }; },
     dash(u, t, sig, left = 2) {
-      const a = toward(u, t), wind = sig ? .7 : .95; let len = 0; while (len < 360 && fits(u, u.x + Math.cos(a) * (len + 10), u.y + Math.sin(a) * (len + 10))) len += 10; len = Math.max(60, len);
-      const A = act(u, "dash", wind + .8, { wind, sig, fx: [wind, wind + .4] });
-      tele(u, { shape: "r", a, len, wid: 74, wind, go: during(u, A, (k) => { u.dash = { x: Math.cos(a) * len / .32, y: Math.sin(a) * len / .32, t: .32 }; on("dragon", { u, k: "dash" }); strike(u, 1.35, { phys: 1, dizzy: 1, st: sig ? ["burn", 1, .6] : null, kb: 200 })(k); }) });
+      const a = heading(u, t), wind = sig ? .7 : .95, room = (a) => { let len = 0; while (len < 360 && fits(u, u.x + Math.cos(a) * (len + 10), u.y + Math.sin(a) * (len + 10))) len += 10; return Math.max(60, len); };
+      const A = act(u, "dash", wind + .8, { wind, sig, fx: [wind, wind + .4], way: a, far: 200 });
+      const line = tele(u, { shape: "r", a, len: room(a), wid: 74, wind, go: during(u, A, (k) => { u.dash = { x: Math.cos(k.a) * k.len / .32, y: Math.sin(k.a) * k.len / .32, t: .32 }; on("dragon", { u, k: "dash" }); strike(u, 1.35, { phys: 1, dizzy: 1, st: sig ? ["burn", 1, .6] : null, kb: 200 })(k); }) });
+      steer(u, A, line, (k) => { k.len = room(k.a); });
       if (sig && left) A.end = () => { const T = pick(u); if (T) MOVES.dash(u, T, 1, left - 1); };
     },
     flight(u, t, sig) {

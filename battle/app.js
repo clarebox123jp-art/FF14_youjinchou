@@ -88,7 +88,7 @@ function paintDragon() {
   const box = $("dkCard"); box.hidden = !isD(); if (box.hidden) return; const D = DRAGONS[dkey], C = CFG.dragon;
   box.replaceChildren(el("h3", "bt-dkh", `${D.n}　${ELN[D.el] ? ELN[D.el] + "屬性" : "無屬性"}`), el("ul", "dk-moves", ...DRAGON_KEYS.map(({ k, n, key, how }) => { const p = PARTS.find((x) => x[4] === k), sig = k === "sig"; return el("li", sig ? "sig" : "", move(dkey, k), el("div", "", el("b", "", sig ? `招牌技　${D.dragon.title}` : n), el("kbd", "", using() === "pad" ? keyOf(k) : key), el("small", "", sig ? "能量滿了才能放" : `冷卻 ${+(C.cd[k] * C.play.cd).toFixed(1)} 秒${p ? `，${p[1]}壞了就不能用` : ""}`), el("p", "", sayKeys(sig ? SIG_HOW[dkey] : how, 1)))); })));
 }
-$("dkKeys").replaceChildren(...[["W A S D／方向鍵", "移動", "出招時不能移動。"], ["滑鼠", "瞄準", "移到誰附近就瞄準誰，地上會有黃圈；沒有人就瞄準那個位置。"], ...DRAGON_KEYS.map((x) => [x.k === "claw" ? "滑鼠左鍵 或 J" : x.k === "breath" ? "滑鼠右鍵 或 K" : x.key, x.n, x.how])].map(([k, n, t]) => { const h = el("th", "", el("kbd", "", k)); h.scope = "row"; return el("tr", "", h, el("td", "", el("b", "", n)), el("td", "", t)); }));
+$("dkKeys").replaceChildren(...[["W A S D／方向鍵", "移動", "出招時不能移動。"], ["滑鼠", "瞄準", "爪擊、龍息、衝撞朝滑鼠的方向打，蓄力時會跟著滑鼠轉，快打中前定住。其他招式移到誰附近就瞄準誰，地上會有黃圈；沒有人就瞄準那個位置。"], ...DRAGON_KEYS.map((x) => [x.k === "claw" ? "滑鼠左鍵 或 J" : x.k === "breath" ? "滑鼠右鍵 或 K" : x.key, x.n, x.how])].map(([k, n, t]) => { const h = el("th", "", el("kbd", "", k)); h.scope = "row"; return el("tr", "", h, el("td", "", el("b", "", n)), el("td", "", t)); }));
 
 /* ---------- 對戰 ---------- */
 const P = createPlay({ live: () => !$("stage").hidden && $("over").hidden, escape: () => ($("stage").hidden ? false : pause(line ? $("over").hidden : !P.paused)), tick: () => { paintTop(); talk.tick(); } }), { view, meter, hint } = P;

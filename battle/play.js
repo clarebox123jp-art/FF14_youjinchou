@@ -100,7 +100,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   function aiming() {
     const l = held(); b.aimed = dragon ? null : l; if (point && dragon) return { x: Math.max(0, Math.min(b.W, b.me.x + point.x * 220)), y: Math.max(0, Math.min(b.H, b.me.y + point.y * 220)) };
     if (!dragon && !l && using && mouse && how() !== "pad") { const w = view.world(mouse.x, mouse.y), f = over(w); if (f && f.side !== b.me.side) b.aimed = f; const p = f || w; return { x: Math.round(Math.max(0, Math.min(b.W, p.x)) / 8) * 8, y: Math.round(Math.max(0, Math.min(b.H, p.y)) / 8) * 8, free: true }; }
-    return l ? { x: Math.round(l.x / 8) * 8, y: Math.round(l.y / 8) * 8 } : dragon && mouse && how() !== "pad" ? view.world(mouse.x, mouse.y) : null;
+    return l ? { x: Math.round(l.x / 8) * 8, y: Math.round(l.y / 8) * 8 } : dragon && mouse && how() !== "pad" ? { ...view.world(mouse.x, mouse.y), free: true } : null;
   }
   /* 按下、放開一個動作；鍵盤、按鈕、手把都走這裡 */
   function down(k) { if (!live()) return; unlock(); if (k === "guard") { input.guard = 1; return; } if (k === "atk") input.atk = 1; if (dragon && HOLD[k]) input[HOLD[k]] = 1; press(k); }

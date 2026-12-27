@@ -43,7 +43,7 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick, dust })
     if (A.fx) { p = (A.t - A.fx[0]) / (A.fx[1] - A.fx[0]); if (p <= 0 || p >= 1) return; }
     else if (a === "flight") { if (A.ph === "up") p = A.t / .85 * .5; else if (A.ph === "land") p = .5 + (A.t - A.t0) / .55 * .5; else return; }
     else if (a === "grab" || a === "homing" || a === "portal" || a === "ripple") return;
-    if (A.aim) o = { tx: (A.aim.x - u.x) / (s * -u.dir), ty: (A.aim.y - u.y) / s };
+    if (A.far) o = { tx: Math.cos(A.way) * A.far / (s * -u.dir), ty: Math.sin(A.way) * A.far / s, fan: true };   // 光影和打得到的範圍同一個方向
     if (p > 0 && p < 1) dragonFX(c, { x: u.x, y: u.y, scale: s, face: -u.dir, p, t: T, action: a, color: d.col, layer, ...o });
   };
   function draw(u, T, b) { if (u.act?.anim === "breath") { const f = BREATH[key(u.code)]?.[0]; if (f?.includes(".")) loadClip(f); } // 蓄力時先下載

@@ -61,15 +61,20 @@ export const SR = {
     s2: { n: "青龍召喚", c: 7, ops: [["a", .7, { s: 1, el: "wind", st: ["vuln", 2, null, .25] }], ["B", "seiryu", { r: 4, v: .5 }]] },
     bu: { n: "四聖降臨", ops: [["B", "suzaku", { r: 6, v: .5 }], ["B", "seiryu", { r: 6, v: .5 }], ["B", "dr", { r: 6, v: .3 }], ["B", "atkup", { r: 6, v: .3 }], ["a", 1.6, { s: 1, n: 4, split: 1, rad: 240, st: [["burn", 1], ["slow", 1], ["vuln", 2, null, .25]] }]] },
     tal: { d: "替身", ops: [["proxy", .4]] } },
+  /* 會長 2026-12-27 重寫的官網版，和主遊戲、迷宮原作不同。草藥的規則在 sig.js，數值在 config.js 的 herb */
+  alchboy: { n: "煉丹小藥童", el: "grass",
+    s1: { n: "療癒薰香", c: 5, ops: [["B", "regen", { r: 4, v: 1, int: 1 }]] },
+    s2: { n: "猛毒迷煙", c: 5, ops: [["D", ["poison", 10], { all: 1, far: 1 }]] },
+    bu: { n: "神農百寶囊", ops: [["Y", 6], ["S", .5, { of: "m", t: "selflow" }]] },
+    tal: { d: "藥童巧手", ops: [["herbs", 10, 3]] } },
   wood: { n: "木靈使", el: "grass",
     s1: { n: "神之賜福", c: 5, ops: [["U", .2, { t: "low" }], ["H", 1, { of: "m", t: "low" }]] },
     s2: { n: "獻祭的餘暉", c: 0, p: 1, ops: [["legacy", .5]] },
     bu: { n: "神樹恩澤", ops: [["B", "deathless", { r: 2 }], ["B", "regen", { r: 2, v: .05 }]] },
     tal: { d: "淨化", ops: [["ward", .6, .5]] } },
 };
-/* 另外 3 位的招式在 arts.js 裡只有說明，這裡補上被動內容 */
+/* 另外幾位的招式在 arts.js 裡只有說明，這裡補上被動內容 */
 export const PASSIVE = {
-  mortal: { s1: [["thorn", .3, ["slow", 1]]] },
-  detect: { s1: [["teamThorn", .3, ["nobuff", 1]]] },
-  alchboy: { s1: [["teamRegen", .03]], s2: [["poisonOut", .25]] },
+  mortal: { s1: [["revenge", 2, 3]] },
+  detect: { s1: [["noRepeat"]] },
 };

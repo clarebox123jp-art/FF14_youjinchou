@@ -156,7 +156,7 @@ function fallback(full, slot, D, job, sm) {
 }
 
 /* ---------- 白話 ---------- */
-const P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", all: "全隊", rand: "隨機 1 位隊友" };
+const P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", selflow: "自己和血最少的隊友", all: "全隊", rand: "隨機 1 位隊友" };
 const BUFF = { blood: (v) => `，造成傷害的 ${P(v)} 變成自己的 HP，HP 越少傷害越高`, suzaku: (v) => `，受傷時恢復 HP（治療威力 ${P(v)}）`, seiryu: (v) => `，普通攻擊追加魔法威力 ${P(v)} 的傷害`, fortune: () => "，每次受傷能量多 1 點", quick: () => "，冷卻快 3 倍" };
 const stText = (st, join = "、") => (Array.isArray(st[0]) ? st : [st]).map(([k, r, p, v]) => `${p != null && p < 1 ? P(p) + " 機率" : ""}${ST[k] || k}${v != null ? " " + P(v) : ""} ${S(k, r)}`).join(join);
 function one([k, v, o = {}]) {
@@ -166,11 +166,13 @@ function one([k, v, o = {}]) {
   if (k === "x") return `${o.hop ? "在敵人之間彈跳" : "隨機打附近敵人"}${n} ${P(v)} ${kind}傷害${x}`;
   if (k === "H") return `${w}恢復 ${o.of === "m" ? P(v) + " HP" : "HP（治療威力 " + P(v) + "）"}${o.rev ? "，倒下的也能站起來" : ""}${o.over ? "，多出來的變護盾" : ""}`;
   if (k === "M") return `${w}恢復 ${o.of === "m" ? P(v) : v} MP`;
+  if (k === "Y") return `場上立刻長滿 ${v} 株隨機草藥`;
+  if (k === "B" && o.int) return `${w}持續恢復 HP，每 ${secs("atkup", 1)} 秒恢復魔法攻擊力的 ${P(o.v)}，共 ${S("regen", o.r)}`;
   if (k === "B") return `${w}${ST[v]}${BUFF[v] ? BUFF[v](o.v) : v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}，${S(v, o.r || 2)}`;
   if (k === "S") return `${w}得到護盾（${o.of === "m" ? "最大 HP 的 " + P(v) : "威力 " + P(v)}）`;
   if (k === "C") return `${w}解除不利狀態`;
   if (k === "R") return `救起倒下的隊友（${P(v)} HP）`;
-  if (k === "D") return `${o.all ? "範圍內敵人" : o.rand ? `隨機 ${o.rand} 名敵人` : "1 名敵人"}${stText(v)}`;
+  if (k === "D") return `${o.far ? "敵方全體" : o.all ? "範圍內敵人" : o.rand ? `隨機 ${o.rand} 名敵人` : "1 名敵人"}${stText(v)}`;
   if (k === "E") return "拆掉敵人的有利狀態";
   if (k === "K") return `自己先扣${o.of ? "最大" : "目前"} HP 的 ${P(v)}${o.of ? "（不夠就不能用）" : ""}`;
   if (k === "N") return `${o.p ? P(o.p) + " 機率讓" : ""}${w}能量 +${v}`;
@@ -191,6 +193,8 @@ const TAL = {
   double: ([, p]) => `普通攻擊 ${P(p)} 機率多打一下`, ampAll: ([, m]) => `全隊造成傷害 +${P(m - 1)}`, out: ([, m, c]) => `造成傷害 +${P(m - 1)}${c === "low" ? "（自己 HP 低於一半時）" : c === "burn" ? "（對燃燒中的敵人）" : c === "boss" ? "（對 BOSS）" : ""}`, teamCleanse: () => "每 10 秒幫全隊解除 1 個不利狀態", selfCleanse: () => "每 10 秒解除自己 1 個不利狀態",
   splash: ([, v]) => `打中時旁邊的敵人也受到 ${P(v)} 傷害`, stack: ([, v, m]) => `每 10 秒造成傷害 +${P(v)}（最多 ${P(m)}）`, castHeal: ([, p]) => `隊友放招時 ${P(p)} 機率幫血最少的人補血`, again: ([, p]) => `放招後 ${P(p)} 機率追加一擊`, quickcd: ([, p, s, c]) => `招式或連擊最後一下打中後 ${P(p)} 機率讓冷卻少 ${s} 秒（每 ${c} 秒最多一次）`, lowHeal: ([, p, v, c]) => `普通攻擊 ${P(p)} 機率讓血最少的隊友恢復 ${P(v)} HP（每 ${c} 秒最多一次）`, share: ([, v]) => `替隊友分擔 ${P(v)} 傷害`, hitStrip: ([, p]) => `普通攻擊 ${P(p)} 機率拆掉敵人 1 個有利狀態`, nova: ([, p, v]) => `普通攻擊 ${P(p)} 機率對附近敵人全部造成 ${P(v)} 傷害`,
   trap: ([, p, c]) => `普通攻擊 ${P(p)} 機率佈下陷阱，擋掉敵人下一次攻擊（大招除外，每 ${c} 秒最多一次）`, drain: ([, v]) => `普通攻擊吸回傷害的 ${P(v)}`, counter: ([, p, v]) => `被打時 ${P(p)} 機率閃開，並用 ${P(v)} 傷害反擊`, pursue: ([, p, v]) => `隊友普通攻擊時 ${P(p)} 機率一起追擊，造成 ${P(v)} 傷害`, proxy: ([, p]) => `有朱雀或青龍時，${P(p)} 機率由式神代替承受攻擊`, legacy: ([, v]) => `自己倒下時，對附近敵人造成自己最大 HP ${P(v)} 的傷害，並分給血最少的隊友（倒下的也能站起來）`, ward: ([, p, v]) => `隊友中了不利狀態時 ${P(p)} 機率立刻解除並恢復 HP（治療威力 ${P(v)}）`,
+  revenge: ([, mp, c]) => `受傷或中了不利狀態時，花 ${mp} MP，讓對方承受同樣的傷害或狀態（每 ${c} 秒最多一次）`, noRepeat: () => "自己站著時，敵人不能連續用同一招，沒有別招可用就會停一輪",
+  herbs: ([, t, n]) => `開場和每 ${t} 秒，場上隨機長出一株草藥（最多 ${n} 株），走過去採就發動：療傷草、魔力草、破防草、清風草；爆破草不用採，5 秒後自己爆炸`,
   tick: ([, o]) => `每 10 秒自動${o.map(one).join("、")}`,
 };
 export const describe = (a, slot) => (slot === "passive" || a.p ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");

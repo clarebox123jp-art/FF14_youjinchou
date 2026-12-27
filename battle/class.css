@@ -24,3 +24,6 @@
 
 /* 技能圖示 */
 .cls-info li > div { position: relative; padding-left: 3.9em; min-height: 3.3em; } .cls-info li > div > .sk-i { --sk: 3.2em; position: absolute; left: 0; top: 2px; }
+
+/* 專屬玩法 */
+.cls-sig { grid-column: 1 / -1; margin: 10px 0 0; padding: 10px 14px; border: 1px solid #c9a45c; border-radius: 8px; background: #fbf0d2; color: var(--ink); text-align: left; } .cls-sig > b { font: 700 1.1rem/1.4 var(--font-display); color: #7a4a10; } .cls-sig p { margin: 2px 0 0; line-height: 1.6; } .cls-sig p > i { font-style: normal; font-size: .85em; padding: .05em .5em; border-radius: 4px; background: #7a4a10; color: #fff8ec; }

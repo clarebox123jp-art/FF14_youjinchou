@@ -17,6 +17,7 @@
 | `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
 | `mouse.js` | 滑鼠左鍵攻擊、右鍵防禦，修練場和練功場共用 |
+| `sig.js`、`data/sig.js`、`sigdraw.js` | 每個職業的專屬玩法和小藥童的草藥：規則、說明文字、畫面。數值在 `config.js` 的 `sig`、`herb`。`engine.js` 在各個時機呼叫 `sig.…`，職業代號是單位的 `u.sig`（上場資料的 `cls`） |
 | `meter.js`、`meter.css` | 右上角的統計面板：傷害、治療、承傷、控場。數字來自 `engine.js` 記在每位會員身上的 `u.log` |
 | `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
 | `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |

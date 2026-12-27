@@ -9,7 +9,7 @@ import { loadGame } from "./load.js";
 import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { memberStats } from "./growth.js";
-import { loadPicks, pickOf, skillIcon } from "./class.js";
+import { loadPicks, pickOf, skillIcon, sigBox } from "./class.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -46,7 +46,7 @@ async function begin() {
   b = createBattle({ map: "dojo", party: [unit], foeLv: unit.stats.lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); } });
   Object.assign(b.me, { x: b.W / 2, y: 405 });
   POSTS.forEach(([c, x, y]) => b.addPost(c, x, y, hp));
-  view.bind(b); $("noHeal").hidden = heals(unit); paintHud(); view.resize(); $("load").hidden = true; play("enter");
+  view.bind(b); $("noHeal").hidden = heals(unit); $("sig").replaceChildren(sigBox(unit.cls)); paintHud(); view.resize(); $("load").hidden = true; play("enter");
   if (!localStorage.getItem("dojoSeen")) { localStorage.setItem("dojoSeen", "1"); help(true); }
   if (asked.has("test")) window.__battle = Object.assign(b, { view });
   last = performance.now(); requestAnimationFrame(loop);

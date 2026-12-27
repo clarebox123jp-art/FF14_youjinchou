@@ -49,6 +49,20 @@ export const CFG = {
   mend: 5,                                           // 練功場的木樁剩 1 HP 後，無敵修復幾秒才補滿
   tough: 0.22, downTime: 3, downMul: 1.5,            // BOSS：累積受到幾成 HP 傷害會倒地、倒地秒數、倒地時傷害倍率
 
+  /* ---- 專屬玩法（sig.js、data/sig.js）；沒註明的是秒數，機率寫 0～1。有「迷宮」的照小英雄迷宮原作 ---- */
+  sig: {
+    rest: 8,                                         // 打木樁：停手幾秒算打完一場
+    skyFirst: 8, skyEvery: 30, skyLast: 12, nightUp: 0.3, // 入夜、下雨：開戰後第幾秒開始、多久一次、每次多久；夜裡傷害和速度加成（迷宮）
+    fourthCd: 3, ambush: 2, proxy: 0.6, float: 1.7, blink: 5, lock: 430,  // 第 4 斬、暗殺倍率、式神代擋、飄浮時間倍率、瞬移、鎖定最遠距離
+    lift: 5, toss: 880, bell: 160, tree: 10,         // 舉起、丟出的速度、金鐘震波半徑、小樹（迷宮）
+    holy: 0.4, lull: 0.75, lullTime: 10, charm: 20, sing: 0.4, singTime: 3, freeze: 0.4, shot: 10, // 重擊效果和鳴槍（迷宮）
+    cake: 5, cakeP: 0.4, flame: 3, flameMul: 0.3, paper: 0.4, zone: 30, zoneR: 200, charmR: 210,   // 蛋糕、火地板、草稿、陣法、詠唱緩速範圍
+    weak: 0.2, weakTime: 10, item: 12, craft: 0.3, cookFree: 0.5, cook: 8, dish: 0.15, seen: 2,    // 弱點、藥瓶、鐵匠、主廚、敵人被看穿時停幾秒
+  },
+
+  /* ---- 煉丹小藥童的草藥（會長訂的數值；near 爆炸半徑、go 隊友會走多遠去採是另外訂的）---- */
+  herb: { heal: 0.5, mana: 0.5, weak: 0.2, weakTime: 10, wind: 0.2, bomb: 0.2, bombBoss: 0.05, bombMax: 3, fuse: 5, near: 110, go: 360 },
+
   /* ---- 敵人隨等級變強 ---- */
   foeHp:  (lv) => 1.15 + 0.084 * (lv - 1),
   foeAtk: (lv) => 1.35 + 0.042 * (lv - 1),

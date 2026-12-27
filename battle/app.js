@@ -10,7 +10,7 @@ import { SKILL, BURST } from "./data/fx.js";
 import { unlock, setSound, soundOn, play, starChime } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
-import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon } from "./class.js";
+import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon, sigBox } from "./class.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
@@ -37,8 +37,8 @@ function paintCard() {
   const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
   change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: paintCard }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
-  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業只影響普通攻擊的方式。")), change);
-  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), cls);
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), change);
+  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
 function paintStages() {
@@ -125,7 +125,7 @@ const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStar
 function dps() { const L = (b.log ||= []), me2 = b.dealt; if (!L.length || b.time - L.at(-1)[0] > .5) L.push([b.time, me2]); while (L.length > 2 && b.time - L[0][0] > 10) L.shift(); const s = b.time - L[0][0]; return `累計傷害 ${me2}　每秒 ${s > 1 ? Math.round((me2 - L[0][1]) / s) : 0}`; }
 
 function show(title, text, first) { $("over").className = "bt-over"; $("overK").replaceChildren(); $("overT").textContent = title; $("overP").textContent = text; $("ov1").textContent = first; $("ov2").hidden = first !== "繼續"; $("over").hidden = false; $("ov1").focus(); }
-const table = () => $("overS").replaceChildren(meter.table());
+const table = () => $("overS").replaceChildren(sigBox(b.me.sig), meter.table());
 /* 結算（小英雄迷宮的樣子）：大字、1～3 顆星、上場的人、紀錄、統計表 */
 const tally = {};
 const cell = (icon, n, v) => { const i = el("span", "", icon); i.setAttribute("aria-hidden", "true"); return el("div", "", i, el("small", "", n), el("b", "", String(v))); };

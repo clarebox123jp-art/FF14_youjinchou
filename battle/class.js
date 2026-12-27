@@ -4,11 +4,13 @@
    ‧ classOf(名字, jobs)              實際使用的職業（沒選就照最常玩的職業），內容見 data/classes.js
    ‧ movesOf(名字, intro)             實際上場的四招 [{ slot, kind, n, text, by, p, from, orig }]。by：own 自己寫、move 套用現成招式、class 職業預設；own 時 text 是會員自己寫的原文
    ‧ skillIcon(招式)                技能圖示的元素，大小用 --sk 調
+   ‧ sigOf(職業代號)、sigBox(職業代號) 專屬玩法的說明、畫好的元素
    ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
    ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
 import { CLASSES, FILTERS, GROUPS } from "./data/classes.js";
 import { classArt, firstClass, build, SLOTS } from "./party.js";
+import { SIG } from "./data/sig.js";
 import { readSkills } from "../members-skills.js";
 
 export const NAME = 12;     // 招式名稱字數上限；改了，資料庫規則 memberClass 要一起改
@@ -30,6 +32,9 @@ export async function loadPicks() {
 }
 export const pickOf = (name) => { const d = local[name] || cloud.get(name) || {}; return Object.fromEntries(FIELDS.filter((k) => d[k]).map((k) => [k, d[k]])); };
 export const classOf = (name, jobs) => CLASSES.get(pickOf(name).cls) || CLASSES.get(firstClass(name, jobs));
+/* 這個職業的專屬玩法：{ how, ctl }，沒有就是 null。跟著職業走，換招式不影響 */
+export const sigOf = (id) => SIG[id] || null;
+export function sigBox(id) { const s = sigOf(id); css(); return s ? el("div", "cls-sig", el("b", "", "🌟 專屬玩法"), el("p", "", s.how), el("p", "", el("i", "", "操作"), ` ${s.ctl}`)) : ""; }
 export const fromText = (a) => `效果來自${a.from}${a.n === a.orig ? "" : `「${a.orig}」`}`;
 const KIND = { passive: "被動", active1: "主動一", active2: "主動二", burst: "極限爆發" };
 export function movesOf(name, intro) {
@@ -94,7 +99,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     go.disabled = see === now; all.disabled = allSet; all.hidden = !hasOwn && !SLOTS.some((s) => P[s]);
     go.onclick = () => { const p = { ...P, cls: see }; for (const s of SLOTS) if (p[s]?.startsWith(now + ".")) delete p[s]; set(p, `已轉職成${c.n}。`); };
     all.onclick = () => set({ cls: see, ...Object.fromEntries(SLOTS.map((s) => [s, `${see}.${s}|`])) }, `四招都換成${c.n}的了。`);
-    body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))),
+    body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))), sigBox(see),
       ...(hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
         const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => set({ ...P, [t]: `${see}.${s}|` }, `${KIND[t]}換成「${a.n}」了，名稱可以自己取。`, t); return b; });
@@ -112,7 +117,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
       return row(m.slot, m.kind, skillIcon(m), form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), el("div", "cls-uses", undo));
     });
     const back = btn("cal-b", "全部改回預設"); back.hidden = !Object.keys(P).length; back.onclick = () => set({}, "已改回預設。");
-    body.replaceChildren(el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), el("ul", "", ...items), el("div", "cls-act", back));
+    body.replaceChildren(el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), sigBox(c.id), el("ul", "", ...items), el("div", "cls-act", back));
   }
   async function set(pick, text, focus) {
     if (busy) return; busy = true;

@@ -39,6 +39,20 @@
   .nav .nav-links a[href$="events.html"].active::after { left: 84.8%; }
 }
 
+/* ── 左上角站名「FF14繁中版鳳凰伺服器公會·幻想友人帳」：1200px 以上排一行，較窄分兩行，標籤列最擠時分三行 ── */
+.nav .brand { font-size: min(1em, 1.75vw); line-height: 1.25; white-space: nowrap; }
+.nav .brand svg { flex: none; }
+.nav .brand small { font-size: 1em; }
+@media (max-width: 1199px) {
+  .nav .brand { font-size: min(1em, 20px); }
+  .nav .brand small { display: block; font-size: 12px; letter-spacing: .02em; }
+}
+@media (min-width: 821px) and (max-width: 940px) {
+  .nav .brand { font-size: 15px; gap: 6px; }
+  .nav .brand small { font-size: 11px; letter-spacing: 0; }
+  .nav .brand small span { display: block; }
+}
+
 /* ── 首頁五張書籤 ── */
 .portals {
   --bw: clamp(214px, 17.2vw, 252px);

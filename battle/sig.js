@@ -32,7 +32,7 @@ export function createSig(b, api) {
     if (!going) return; going = false;
     for (const u of men("beauty")) { const l = alliesOf(u).sort((x, y) => x.hp / x.mh - y.hp / y.mh)[0]; if (!l) continue; heal(l, l.mh * .5, { quiet: 1, by: u }); if (l.man) gain(l, 3); over(l, "💄 補妝完成！", "#ffb0e0"); mark(l.x, l.y, 50, "#ffb0e0", "light"); }
   }
-  /* 打木樁沒有開始和結束：動手就算開打，停手一陣子算打完 */
+  /* b.sky：技能教學時一直是入夜、下雨。打木樁沒有開始和結束：動手就算開打，停手一陣子算打完 */
   function fight() { if (!going) begin(); last = b.time; }
 
   /* ---------- 重擊：回傳 true 表示不打出原本的重擊 ---------- */
@@ -225,7 +225,7 @@ export function createSig(b, api) {
     }
     if (p.arc && p.t) { const q = 1 - Math.min(1, Math.hypot(p.t.x - p.x, p.t.y - p.y) / p.d); p.z = p.z0 + Math.sin(q * Math.PI) * Math.min(80, p.d * .3); }
   }
-  const cycle = () => b.time >= C.skyFirst && (b.time - C.skyFirst) % C.skyEvery < C.skyLast;
+  const cycle = () => b.sky || b.time >= C.skyFirst && (b.time - C.skyFirst) % C.skyEvery < C.skyLast;
   const speed = (u) => (u.sig === "vamp" && b.night ? 1 + C.nightUp : 1);
   /* 隊友會順路去撿的東西 */
   const want = (u) => [...(u.sig === "alchem" ? b.items : []), ...b.papers].filter((p) => dist(p, u) < 150).sort((p, q) => dist(p, u) - dist(q, u))[0];

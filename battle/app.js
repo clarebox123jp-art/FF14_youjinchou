@@ -13,6 +13,7 @@ import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
 import { createOnline } from "./online.js";
 import { createLesson } from "./dragonlesson.js";
+import { createTeach, artList, KIND, TEACH_FOES } from "./skilllesson.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
 import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon, sigBox } from "./class.js";
 
@@ -35,9 +36,6 @@ function paintMen() {
     const q = el("button", "q", "?"); q.type = "button"; q.dataset.q = n; q.setAttribute("aria-label", `看${n}的四招`); q.title = "看四招"; return el("div", "bt-man", b, q);
   }));
 }
-const KIND = { melee: "近戰物理", ranged: "遠程物理", magic: "魔法" }, SN = { passive: "被動", active1: "主動", active2: "主動", burst: "極限爆發" };
-/* 上場的四招；自己的資料卡和「?」視窗共用 */
-const artList = (u) => el("ul", "bt-arts", ...SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; }));
 function showArts(n) {
   const u = unit(n), c = classOf(n, intros.get(n)?.jobs), d = el("dialog", "bt-dlg"), x = el("button", "bt-x", "關閉"), h = el("h2", "", n); h.id = "artsT"; x.type = "button"; x.onclick = () => d.close(); d.setAttribute("aria-labelledby", "artsT");
   d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`)), x), sigBox(c.id), artList(u));
@@ -73,8 +71,8 @@ $("stages").onclick = (e) => { const s = e.target.closest("button")?.dataset.s; 
 /* 玩法：當勇者、當龍王（自己操作龍王，1 對 4） */
 function paintRole() {
   for (const x of $("roles").children) x.setAttribute("aria-checked", x.dataset.r === role); const d = isD(), n = role === "net"; for (const [k, off] of [["boxNet", !n], ["boxMen", n], ["boxStage", n], ["go", n]]) $(k).hidden = off;
-  if (n) { $("seg").hidden = $("drill").hidden = true; online.open(); return; }
-  $("seg").hidden = d; $("drill").hidden = !d; $("go").textContent = d ? "開始對戰" : "開始練習"; $("h1").textContent = d ? "四位對手" : "誰要上場"; $("h2").textContent = d ? "選一隻龍王" : "挑戰什麼"; $("lvT").textContent = d ? "龍王等級" : "敵人等級"; $("myLv").hidden = d;
+  if (n) { $("seg").hidden = $("drill").hidden = $("teach").hidden = true; online.open(); return; }
+  $("seg").hidden = $("teach").hidden = d; $("drill").hidden = !d; $("go").textContent = d ? "開始對戰" : "開始練習"; $("h1").textContent = d ? "四位對手" : "誰要上場"; $("h2").textContent = d ? "選一隻龍王" : "挑戰什麼"; $("lvT").textContent = d ? "龍王等級" : "敵人等級"; $("myLv").hidden = d;
   const [p, q] = d ? ["boxStage", "boxMen"] : ["boxMen", "boxStage"]; $(p).after($(q)); paintMen(); paintCard(); paintStages(); paintDragon();
 }
 const rivalLv = () => { if (rivals.length) $("foeLv").value = Math.round(rivals.reduce((s, n) => s + statOf(n).lv, 0) / rivals.length); };
@@ -91,7 +89,8 @@ $("dkKeys").replaceChildren(...[["W A S D／方向鍵", "移動", "出招時不�
 const P = createPlay({ live: () => !$("stage").hidden && $("over").hidden, escape: () => ($("stage").hidden ? false : pause(line ? $("over").hidden : !P.paused)), tick: () => { paintTop(); talk.tick(); } }), { view, meter, hint } = P;
 const talk = createTalk({ stage: $("stage"), view, live: () => !$("stage").hidden && $("over").hidden, release: P.release });
 let b = null, party = [], drill = false, line = null;
-const lesson = createLesson($("stage"), { onFight: () => { drill = false; begin(); } });
+const lessons = { dragon: createLesson($("stage"), { onFight: () => { drill = false; begin(); } }), skill: createTeach($("stage"), { onEnd: () => leave() }) }, SCHOOL = { waves: [TEACH_FOES], map: "dojo" };
+let lesson = lessons.dragon, teach = false;
 /* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
 const cover = (on) => { document.body.classList.toggle("bt-on", on); $("stage").hidden = !on; for (const x of document.body.children) if (x !== $("stage") && x.tagName !== "SCRIPT") x.inert = on; };
 /* once：只播一次（勝利、戰敗）。使用者關掉音樂時只換曲、不播 */
@@ -101,18 +100,18 @@ const TUNES = ["mz_b1", "mz_b2", "mz_b3", "mz_b4", "mz_b5"], BOSS = { cat: "mz_b
 const theme = (S) => { const c = S.waves[0].find((x) => BOSS[x]); if (c) return BOSS[c]; tune = (tune < 0 ? Math.floor(Math.random() * TUNES.length) : tune + 1) % TUNES.length; return TUNES[tune]; };
 
 async function start(practice) {
-  drill = practice === true;
+  teach = practice === "teach"; drill = teach || practice === true; lesson = teach ? lessons.skill : lessons.dragon;
   if (!me && !isD()) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   unlock(); const go = $("go"); go.disabled = true;
   // 等級讀太久（2.5 秒）就用上次讀到的
-  let team = [me, ...allies];
+  let team = teach ? [me, lesson.buddy(me)] : [me, ...allies];
   if (isD()) { const rest = MEN.map((m) => m[0]).filter((n) => !rivals.includes(n)); team = [...rivals]; while (team.length < 4) team.push(...rest.splice(Math.floor(Math.random() * rest.length), 1)); }
-  const lead = team[0], S = STAGES[isD() ? dkey : stage];
+  const lead = team[0], S = teach ? SCHOOL : STAGES[isD() ? dkey : stage];
   const ok = await loadGame({ title: ["幻想友人帳", "幻想副本挑戰"], code: MEN.find((m) => m[0] === lead)[1], cls: classOf(lead, intros.get(lead)?.jobs)?.id, wait: readStats(), stage: (p) => { party = team.map(unit); prepare(party, intros); return preload(party, S.waves, S.map, p); } });
-  go.disabled = false; if (ok) begin(); else go.focus({ preventScroll: true });
+  go.disabled = false; if (ok) begin(); else (teach ? $("teach") : go).focus({ preventScroll: true });
 }
 function begin(game) {
-  line = game?.line || null; const D = line ? false : isD(), S = STAGES[line ? game.dk : D ? dkey : stage], lv = line ? game.lv : Math.max(MIN_LV, Math.min(99, parseInt($("foeLv").value, 10) || MIN_LV)); if (!line) $("foeLv").value = lv; $("over").hidden = true; $("pause").textContent = line ? "選單" : "暫停"; $("fxSee").hidden = D || !!line || stage !== "dummy"; lesson.stop();
+  line = game?.line || null; if (line) { drill = teach = false; } const D = line ? false : isD(), S = teach ? SCHOOL : STAGES[line ? game.dk : D ? dkey : stage], lv = line ? game.lv : Math.max(MIN_LV, Math.min(99, parseInt($("foeLv").value, 10) || MIN_LV)); if (!line) $("foeLv").value = lv; $("over").hidden = true; $("pause").textContent = line ? "選單" : "暫停"; $("fxSee").hidden = teach || D || !!line || stage !== "dummy"; for (const x of Object.values(lessons)) x.stop();
   cover(true); P.home();
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0, parts: 0, grabs: 0 });
   b = P.fight({ net: line, role, map: S.map, party, foeLv: lv, on(t, d) {
@@ -121,12 +120,12 @@ function begin(game) {
     if (t === "dragon") { if (d.k === "part") tally.parts++; if (d.k === "grab") tally.grabs++; } if (drill) lesson.on(t, d);
     if (t === "over") { music(d.r === (b.me.man || b.watch ? "win" : "lose") ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); }
   } });
-  talk.bind(b, intros); line ? line.start() : b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); if (drill) lesson.start(b); S.dragon ? music(`bgm_${S.map.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
+  talk.bind(b, intros); if (line) line.start(); else if (!teach) b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); if (drill) lesson.start(b); S.dragon ? music(`bgm_${S.map.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
 }
 /* 上方的 BOSS 血條和波數；其他的在 play.js */
 function paintTop() {
   const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}${boss === b.me ? "（你）" : ""}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = $("boss").querySelectorAll("i > i"), p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over && !boss.foe.dragon) music("mz_rage.m4a"); }
-  lesson.tick(); put($("info"), !b.watch && !line && !isD() && stage === "dummy" ? dps() : `${b.waves.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
+  lesson.tick(); put($("info"), !b.watch && !line && !isD() && !teach && stage === "dummy" ? dps() : `${b.waves?.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
 }
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -150,8 +149,13 @@ function over({ r, time }) {
 function pause(v) {
   if (line && b && !b.over) { if (v) { P.release(); table(); show("選單", "連線對戰不會暫停。", "繼續"); $("ov2").hidden = true; $("ov3").hidden = false; $("ov3").textContent = "離開這一場"; } else $("over").hidden = true; return; }
   if (!b || b.over || !$("over").hidden && !P.paused) return; P.pause(v); if (v) { table(); show("暫停", "", "繼續"); } else $("over").hidden = true; }
-function leave() { if (line) { line = null; online.quit(); } $("ov3").textContent = "回選單"; $("ov3").hidden = false; lesson.stop(); P.stop(); talk.clear(); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
-$("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
+function leave() { if (line) { line = null; online.quit(); } $("ov3").textContent = "回選單"; $("ov3").hidden = false; for (const x of Object.values(lessons)) x.stop(); P.stop(); talk.clear(); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $(teach ? "teach" : "go").focus({ preventScroll: true }); }
+/* 技能教學：先列出現在裝的四招給玩家確認，也可以先換招式 */
+function askTeach() {
+  if (!me) return start();
+  lessons.skill.ask({ unit: unit(me), onStart: () => start("teach"), onLater: () => $("teach").focus({ preventScroll: true }), onChange: () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", askTeach) });
+}
+$("teach").onclick = askTeach; $("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
 
 addEventListener("blur", () => { if (!$("stage").hidden && !line) pause(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && !$("stage").hidden && !line) pause(true); });

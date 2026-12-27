@@ -20,7 +20,7 @@
     <button type="button" id="exit">← 返回</button>
     <h1>練功場</h1>
     <form id="hpForm"><label>木樁 HP <input type="number" id="hp" min="10" max="999" step="1" value="100" inputmode="numeric" required /></label><button type="submit">套用</button></form>
-    <span class="dj-r"><button type="button" id="how" aria-expanded="false" aria-controls="help">操作說明</button><button type="button" id="bgm" hidden></button><button type="button" id="snd"></button></span>
+    <span class="dj-r"><button type="button" id="teach">技能教學</button><button type="button" id="how" aria-expanded="false" aria-controls="help">操作說明</button><button type="button" id="bgm" hidden></button><button type="button" id="snd"></button></span>
   </header>
   <main class="bt-stage" id="stage" aria-label="練功場">
     <canvas id="cv" aria-hidden="true"></canvas>
@@ -37,7 +37,7 @@
       <p>右邊三個木樁測傷害，左邊三個會一直扣 HP，用來測治療。治療會自動補 HP 比例最低的。</p>
       <div id="sig"></div>
       <ul id="tips"></ul>
-      <p id="noHeal" hidden>這位目前的招式沒有治療。想測治療，可以在個人頁按「換職業和招式」。</p>
+      <p id="noHeal" hidden>這位目前的招式沒有治療。想測治療，可以按上面的「技能教學」，再按「換職業和招式」。</p>
       <button type="button" id="helpX">知道了</button>
     </div>
     <p class="dj-load" id="load">準備中…</p>

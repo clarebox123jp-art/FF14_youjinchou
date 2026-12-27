@@ -64,6 +64,7 @@
 - `createBattle({ role: "dragon", party: 四個人 })`：b.me 是龍王，party 全由電腦操作。`dragon.js` 的 `press`（按鍵出招）、`drive`（移動）、`aimAt`（滑鼠瞄準）和電腦龍王共用同一套招式。
 - 每個單位各自決定誰操作：`u.ai` 是電腦；人操作的看 `u.input`（沒有就看 `b.input`），按鍵用 `b.act(u, 按鍵)`。連線對戰也用這個。
 - 按鍵和說明在 `data/dragons.js` 的 `DRAGON_KEYS`、`SIG_HOW`，數值在 `config.js` 的 `dragon.play`。這個玩法倒下的人不會自己站起來，超過 `late` 秒後雙方傷害慢慢提高。
+- 教學面板 `lesson.js`（小天使、任務清單）龍王練習和技能教學共用；按鍵的叫法一律從 `keyname.js` 拿。
 - 練習關是 `dragonlesson.js`（`b.drill`：still 對手不動、不會倒下、冷卻變短）。
 - 勝率模擬 `RAW=1 node tools/vs.mjs 場數 等級`，整套流程測試 `tools/dragonplay.cjs dk_fire`。
 
@@ -85,3 +86,9 @@
 - 打字聊天、會員自動發話、電腦隊友說話。台詞和情境清單在 data/talk.js，加新會員時要補一行；用法和連線介面（send、hear、mine）寫在 talk.js 檔頭。
 - 台詞只取自網站公開的介紹、對白、喜好和職能。自動發話是綠色泡泡加「自動」標籤，玩家打的字是白色泡泡，兩者不能混在一起。
 - 連線時 T.mine 要改成「自己，房主再加電腦補位的人」，不能替真人說話。
+
+## 技能教學（練功場、幻想副本挑戰）
+- `skilllesson.js`。開始前先列出玩家現在裝的四招，可以先換，確認後才開始。做法照小英雄幻境迷宮的「試玩訓練」，但步驟是照四招的動作清單（ops）產生，不是一個職業一份。
+- 招式的種類和「什麼時候用」在 TYPES；38 個職業的專屬玩法在 SIGS。加職業時要在 SIGS 補一筆，沒補只會顯示說明。
+- 教學中：HP 不會歸零、MP 和耐力自動補、冷卻最多 1.5 秒、敵人不會倒。需要受傷或倒下的隊友時會自動準備。
+- 測試：專案檔 `site/battle/tools/teach.cjs`（機器人把每個職業走一遍，第二個參數是混搭幾格）、`teachpage.cjs`（版面）。

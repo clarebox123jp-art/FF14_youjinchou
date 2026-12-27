@@ -1,0 +1,165 @@
+/* 技能教學：照玩家「現在真的裝上的四招」一步一步教怎麼按、什麼時候用；練功場和幻想副本挑戰共用，面板在 lesson.js。
+   做法照小英雄幻境迷宮的「試玩訓練」（muzha-test/courses.js）：普攻、重擊、天賦、專屬玩法、兩個主動、爆發，真的做到才過關。
+   ‧ 迷宮是每位英雄寫死一份課程；這裡的招式可以混搭，所以步驟由招式的動作清單（ops）產生，種類見 TYPES
+   ‧ 專屬玩法跟著職業走，38 種各一段，見 SIGS；需要某種招式才會發動、但沒裝上時，只說明不要求操作
+     const T = createTeach(舞台元素, { onEnd })
+       T.ask({ unit, onStart, onChange, onLater })  先列出四招讓玩家確認；onChange 是「換職業和招式」
+       T.buddy(unit)                                      陪練隊友的名字（上場順序：玩家、隊友）
+       T.start(b)、T.on(t, d)、T.tick()、T.stop()、T.live 同 lesson.js；地圖固定用 dojo，敵人由這裡放，要先下載 TEACH_FOES */
+import { CFG, SLOTS, MEN, chantText } from "./party.js";
+import { fromText, skillIcon, sigBox, sigOf, classIcon } from "./class.js";
+import { CLASSES } from "./data/classes.js";
+import { createLesson } from "./lesson.js";
+import { keyOf } from "./keyname.js";
+
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+export const KIND = { melee: "近戰物理", ranged: "遠程物理", magic: "魔法" }, SN = { passive: "被動", active1: "主動", active2: "主動", burst: "極限爆發" };
+export const TEACH_FOES = ["dummy", "goblin", "slime", "fairy"];
+
+/* ---------- 招式的種類 ---------- */
+/* 動作清單攤平：抽籤（Z）、定時攻擊（P）裡面的也算 */
+const flat = (ops) => ops.flatMap((x) => (x[0] === "Z" ? x[1].flatMap((z) => flat(z.slice(1))) : x[0] === "P" ? [x, ...flat(x[1])] : [x]));
+const any = (a, f) => flat(a.ops).some(([k, v, o]) => f(k, v, o || {})), has = (a, ks, f = () => true) => any(a, (k, v, o) => ks.includes(k) && f(v, o));
+const stOf = (v, o) => [Array.isArray(v) ? v : null, o.st].filter(Boolean).flatMap((s) => (Array.isArray(s[0]) ? s.map((x) => x[0]) : [s[0]]));
+const HOLD = ["stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow"], HURT = ["burn", "poison"], SOFT = ["weak", "vuln", "nobuff"], GUARD = ["dr", "invinc", "evade", "deathless", "thorn", "pure"];
+const gives = (a, L) => any(a, (k, v, o) => k !== "B" && stOf(v, o).some((s) => L.includes(s)));
+/* [種類, 判斷, 什麼時候用] 依重要順序 */
+export const TYPES = [
+  ["復活", (a) => has(a, "R") || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
+  ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人，不用瞄準。"],
+  ["護盾", (a) => has(a, "S"), "敵人放大招前先開，護盾會先替血條擋傷害。"],
+  ["召喚", (a) => has(a, "V") || has(a, "P", (v, o) => o.pet) || has(a, "B", (v) => v === "suzaku" || v === "seiryu"), "開打先叫出來，牠在場的時間越長越划算。"],
+  ["嘲諷", (a) => has(a, "T"), "敵人追著隊友打時用，把牠們引到自己身上，再舉盾防禦。"],
+  ["控場", (a) => gives(a, HOLD), "敵人準備出招時用，讓牠停下來。BOSS 被控場的時間比較短。"],
+  ["範圍傷害", (a) => has(a, "aG") || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
+  ["傷害", (a) => has(a, "hxP"), "會自動打最近的敵人，先走到想打的那一隻旁邊。"],
+  ["死亡宣告", (a) => has(a, "W"), "倒數結束才生效，對 HP 最多的敵人最划算。"],
+  ["持續傷害", (a) => gives(a, HURT), "會慢慢扣血，早點放就多扣一點。"],
+  ["弱化敵人", (a) => gives(a, SOFT) || has(a, "E"), "先放這招，再接傷害高的招式。"],
+  ["防護", (a) => has(a, "B", (v) => GUARD.includes(v)), "快要被打到，或 BOSS 放大招前用。"],
+  ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "U"), "開打時先放，再接傷害高的招式。"],
+  ["解除異常", (a) => has(a, "C"), "自己或隊友中毒、被控場時用，會一起解掉。"],
+  ["回復資源", (a) => has(a, "MNQ"), "MP 或能量快用完、或全隊的招式都在冷卻時用。"],
+  ["種草藥", (a) => has(a, "Y"), "草藥要走過去採，先看清楚位置再放。"],
+];
+export const typesOf = (a) => (a.p ? [["被動", null, "不用按，一直有效。"]] : TYPES.filter(([, f]) => f(a)));
+
+/* 上場的四招。tags：連種類一起列 */
+export const artList = (u, tags) => el("ul", "bt-arts", ...SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); if (tags && k !== "passive") t.append(el("small", "bt-ty", typesOf(a).slice(0, 3).map((x) => x[0]).join("、"))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; }));
+
+/* ---------- 專屬玩法 ---------- */
+/* text 出現這段浮字就過關（或自己寫 on）；foe 放哪些敵人；go 開始時、tick 每格；need 次數；tries 機率型的，重擊幾次還沒中也過關；
+   if 要裝上這種招式才會發動，沒裝就只說明，lack 是缺的招式；late 排在四招後面教；stay 做到後等玩家看完；x 補充怎麼做 */
+const skill = (f) => (u) => SLOTS.slice(1).some((s) => !u.arts[s].p && f(u.arts[s])), heavyHit = (b) => (t, d) => t === "hit" && d.src === b.me && d.o.heavy;
+const SIGS = {
+  sword: { key: "atk", text: /第 4 斬/, x: "連按三下普通攻擊，看到「再按！」馬上補第四下。" },
+  samurai: { key: "guard roll", foe: ["goblin"], text: /^⚔️ 完美閃避/, x: "站在哥布林旁邊按住防禦，看到「⚡ 閃！」馬上翻滾。" },
+  monk: { late: 1, foe: ["goblin", "goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "thorn")), lack: "金鐘罩", tick: (b) => { if (b.me.st.thorn) b.me.cd.active1 = b.me.cd.active2 = 1.5; }, text: /金鐘震波/, x: "放金鐘罩，站在哥布林中間讓牠們打，響滿 5 聲就會震開。" },
+  strong: { key: "heavy", foe: ["goblin", "goblin"], text: /撞牆|摔落/, x: "走到哥布林旁邊放重擊把牠舉起來，再重擊一次丟出去。" },
+  paladin: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "走到史萊姆旁邊，按住防禦，再往牠的方向走。" },
+  guard: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "先用普通攻擊刺牠看看擊退，再按住防禦往牠的方向走。" },
+  vamp: { key: "atk", go: (b) => { b.sky = 1; }, off: (b) => { b.sky = 0; }, need: 3, on: (b) => (t, d) => t === "hit" && d.src === b.me && b.night, x: "現在讓你一直是夜裡，打 3 下看看傷害。" },
+  tmage: { key: "atk", foe: ["dummy", "dummy"], go: (b) => { b.sky = 1; }, off: (b) => { b.sky = 0; }, text: /雨水導電/, x: "現在讓你一直是雨天，打其中一個木樁，旁邊的也會被電到。" },
+  thief: { key: "heavy", text: /偷到/, x: "走到木樁旁邊放一次重擊。" },
+  assn: { late: 1, if: skill((a) => has(a, "B", (v) => v === "ambush")), lack: "隱身療傷", text: /暗殺！/, x: "先放隱身療傷，再打木樁。" },
+  smith: { late: 1, if: skill((a) => has(a, "B", (v) => v === "atkup" || v === "dr")), lack: "加攻擊或減傷", art: (a) => has(a, "B", (v) => v === "atkup" || v === "dr"), x: "放一次強化的招式。30% 是機率，沒中也算過關。" },
+  chef: { late: 1, if: skill((a) => has(a, "H")), lack: "補血", text: /極品料理/, x: "放補血的招式，再照頭上的圖示按三下。" },
+  mortal: { x: "放招之前看一下 MP：用別人的招式時，按鈕上的數字已經少 1 了。" },
+  alchboy: { key: "move", if: (u) => u.arts.passive.ops.some((t) => t[0] === "herbs"), lack: "會長草藥的被動", go: (b) => { b.herbs = []; b.run(b.me, [["Y", 3]], { quiet: 1 }); }, tick: (b) => { if (!b.herbs.some((h) => h.k !== "bomb")) b.run(b.me, [["Y", 3]], { quiet: 1 }); }, text: /採到/, x: "幫你長出三株了，走過去碰到就採。" },
+  archer: { key: "atk", go: (b) => { b.me.lock = null; }, text: /^鎖定$/, x: "對木樁射一箭，準星會出現在牠頭上。" },
+  mech: { key: "guard", foe: ["fairy"], text: /反彈！/, x: "跟小妖精保持距離，按住防禦等牠射過來。" },
+  bard: { key: "heavy", again: 1, text: /搖籃曲/, x: "站在木樁附近放一次重擊。" },
+  dancer: { key: "heavy", again: 1, foe: ["goblin", "goblin"], text: /被魅惑了/, x: "靠近哥布林放重擊，牠會轉過去打自己人。" },
+  sheriff: { stay: 1, begin: 1, text: /警示鳴槍|沒嚇到/, x: "剛剛幫你重新開場，看木樁頭上的字。" },
+  priest: { key: "atk", if: (u) => u.arts.passive.ops.some((t) => t[0] === "lowHeal"), lack: "聖癒", hurt: 1, on: () => (t, d) => t === "orb" && d.col === "#fff6b0", x: "一直普攻，隊友受傷了，光球會飛去幫他補血。" },
+  lmage: { key: "heavy", tries: 3, hurt: 1, text: /聖光/, x: "放重擊試試，40% 是機率，最多試 3 次。" },
+  alchem: { key: "move", go: (b) => { b.items = [{ x: b.me.x + 110, y: b.me.y, t0: b.time }, { x: b.me.x - 110, y: b.me.y, t0: b.time }]; }, text: /吃掉藥瓶/, x: "你旁邊放了兩瓶，走過去就會吃掉。" },
+  wood: { x: "這個要倒下才會發生，練習時不會倒，記得就好。" },
+  astro: { key: "heavy", tick: (b) => { b.me.en = Math.min(b.me.en, 5); }, text: /能量 \+1/, x: "放一次重擊，看誰的能量增加。" },
+  pastry: { key: "heavy", foe: ["goblin", "goblin"], text: /蛋糕出爐/, x: "朝哥布林放重擊，看牠們會不會跑去吃蛋糕。" },
+  beauty: { stay: 1, hurt: 1, go: (b) => { b.fresh(); b.finish(); }, text: /補妝完成/, x: "剛剛幫你結束了一場戰鬥，看受傷的隊友補了多少血。" },
+  idol: { key: "heavy", foe: ["goblin", "goblin"], text: /大家一起唱/, x: "哥布林準備打人時放重擊，牠們可能會停下來跟著唱。" },
+  strat: { stay: 1, begin: 1, text: /軍師佈陣/, x: "剛剛幫你重新開場，藍色圈圈就是陣法。" },
+  fmage: { key: "heavy", on: (b) => (t) => t === "tick" && b.flames.length > 0, x: "對木樁放一次重擊，看地上燒起來。" },
+  image: { key: "heavy", tries: 3, text: /冰凍！/, x: "用重擊打木樁，40% 是機率，最多試 3 次。" },
+  dmage: { late: 1, if: skill((a) => has(a, "W")), lack: "死亡宣告", art: (a) => has(a, "W"), x: "對木樁放一次死亡宣告，看頭上的倒數。" },
+  onmyo: { late: 1, foe: ["goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "suzaku" || v === "seiryu")), lack: "朱雀或青龍", text: /式神代擋/, x: "先召喚，再站著讓哥布林打打看。" },
+  timemage: { key: "jump jump", text: /秒後回來/, x: "先跳起來，在空中馬上再按一次跳。" },
+  scholar: { foe: ["dummy"], stay: 1, react: 1, text: /傷害 \+/, x: "幫你在木樁身上放了水和火，看反應發生後你頭上的字。" },
+  mgirl: { late: 1, if: skill((a) => a.chant), lack: "可以詠唱", foe: ["goblin"], on: () => (t) => t === "chantDone", x: "按住招式鍵唸完，被哥布林打到也不會斷。" },
+  manga: { key: "move", go: (b) => { b.papers = [{ x: b.me.x + 110, y: b.me.y }, { x: b.me.x - 110, y: b.me.y }]; }, text: /撿回草稿/, x: "你旁邊有兩張草稿，走過去撿。" },
+  detect: { stay: 1, begin: 1, text: /看出弱點/, x: "剛剛幫你重新開場，頭上有 🔍 的就是弱點。" },
+  astron: { key: "jump move", air: 1, x: "跳起來，在空中往旁邊飄。" },
+};
+
+/* ---------- 步驟 ---------- */
+function steps(b) {
+  const u = b.me, mate = b.units[1], C = CLASSES.get(u.sig), S = b.party[0].arts;
+  let far = 0, x0 = u.x, y0 = u.y, foes = [], redo = 0;
+  const clean = () => { b.units = b.units.filter((x) => x.man); b.tele = []; b.proj = b.proj.filter((p) => p.src.man); };
+  /* 放敵人：木樁站前面，會動的從兩邊過來 */
+  function put(L) { clean(); foes = L; L.forEach((c, i) => { const n = L.length, e = b.addFoe(c, b.W / 2 + (i - (n - 1) / 2) * 150, 300); if (u.x === undefined) return; if (Math.hypot(e.x - u.x, e.y - u.y) < 60) u.y = Math.min(b.H - 120, u.y + 90); }); }
+  const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = CFG.sta; u.tired = false; u.once = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
+  const hurt = () => { if (mate.alive) mate.hp = Math.round(mate.mh * .3); u.hp = Math.min(u.hp, Math.round(u.mh * .7)); };
+  const down = () => Object.assign(mate, { alive: false, hp: 0, act: null, up: 0, st: {}, sh: 0 });
+  /* 每一步共用：進來時換敵人、補滿 MP 和耐力、清冷卻；沒過關前一直維持 */
+  const make = ({ foe = ["dummy"], go, tick, off, on, ...s }) => ({
+    ...s, off, go() { if (foe.join() !== foes.join() || foe[0] !== "dummy") put(foe); ready(); redo = b.time + 5; go?.(); },
+    on: on && ((t, d) => {
+      if (t === "tick") { /* 敵人不會倒，都來找玩家，隊友不搶 */ if (!b.units.some((x) => x.side === "e" && x.alive)) put(foe); for (const e of b.units) if (e.side === "e") { e.hp = e.mh; e.keep = u; e.keepT = b.time + 9; } u.mp = Math.max(u.mp, u.mm * .8); if (u.sta < 30) u.sta = CFG.sta; for (const k in u.cd) u.cd[k] = Math.min(u.cd[k], 1.5); tick?.(b); if (b.time > redo) { redo = b.time + 5; s.again?.(); } }
+      return on(t, d);
+    }),
+  });
+  const mine = (t, d, k) => t === k && d.u === u, close = u.kind === "melee" ? "走近木樁" : "站在遠一點的地方也打得到。走到木樁前面";
+  const base = [
+    make({ t: "移動", key: "move", x: "先走走看。跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
+    make({ t: "普通攻擊", n: "普攻", key: "atk", x: `${close}，打中 3 下。連續打時，第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
+    make({ t: "重擊", key: "heavy", x: `蓄滿時身上會發光，這時放開。${u.kind === "melee" ? "近戰的重擊會把身邊一圈的敵人都震開。" : "遠程和魔法的重擊會直線貫穿一整排敵人。"}蓄力時還可以走路。`, need: 1, on: heavyHit(b) }),
+    make({ t: "防禦", key: "guard", foe: ["goblin"], x: "地上的紅色範圍填滿時就會被打。站在裡面按住防禦，擋下 1 次。剛要被打到時才按下去是「完美防禦」，不會受傷，還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
+    make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻的時候打不到你，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
+    make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
+  ];
+  const talent = make({ t: `被動　${S.passive.n}`, n: "被動", x: `${S.passive.text || "沒有額外效果"}。被動不用按，一直有效。` });
+
+  /* 主動招式和爆發 */
+  const art = (slot, name) => {
+    const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return make({ t: title, n: name, x: `${a.text}。這招是被動，不用按，一直有效。` });
+    const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
+    const cost = slot === "burst" ? "能量滿了才能放，打人和被打都會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
+    const foe = P.includes("嘲諷") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
+    return make({ t: title, n: name, key: slot, foe, x: `${a.text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
+  };
+  const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, x: `魔法招式可以按住唸完。「${S[long].n}」${chantText(S[long], u.d)}，範圍也會變大。頭上的符文全部亮起來才放開。快被打到時先放開，就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
+
+  /* 專屬玩法 */
+  const G = SIGS[u.sig], I = sigOf(u.sig); let sig = null;
+  if (I) {
+    const g = G || {}, title = { t: `${C.n}的專屬玩法`, n: "專屬" }, lack = g.if && !g.if({ arts: S });
+    if (lack) sig = make({ ...title, x: `${I.how}你現在沒有裝上「${g.lack}」的招式，所以不會發動。想用的話，可以換招式再來練。` });
+    else if (!g.text && !g.on && !g.art && !g.air) sig = make({ ...title, x: `${I.how}${g.x || `操作：${I.ctl}。`}` });
+    else {
+      let tries = 0, air = 0; const own = g.on?.(b);
+      sig = make({ ...title, key: g.key, foe: g.foe, stay: g.stay, need: g.need || 1, x: `${I.how}${g.x}`, off: () => g.off?.(b),
+        go() { tries = air = 0; if (g.hurt) hurt(); g.go?.(b); if (g.begin) b.fresh(); }, again() { if (g.hurt) hurt(); },
+        tick() { g.tick?.(b); if (g.late && !u.act) u.en = CFG.energyMax; if (g.again && !u.act) u.once = {}; if (g.react) { const e = b.units.find((x) => x.side === "e"); if (e && !e.st.wet) b.addSt(e, "wet", 2, {}); else if (e && b.time > (e.mixT || 0)) { if (e.mixT) b.addSt(e, "burn", 1, {}); e.mixT = b.time + 1.5; } } },
+        on: (t, d) => (g.text && t === "text" && g.text.test(d.text)) || own?.(t, d) || g.art && t === "art" && d.u === u && g.art(d.art) || g.tries && t === "heavy" && d.u === u && ++tries >= g.tries || g.air && t === "tick" && u.z > 0 && u.moving && (air += 1) > 20 });
+    }
+  }
+  const after = G?.late;
+  return [...base, talent, ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []),
+    make({ t: "全部學會了", n: "自由練習", foe: ["dummy", "goblin"], x: "可以在這裡自由練習，練好再按「結束教學」。上面的清單每一格都能點，想複習哪一步就點哪一步。以後換了招式，教學內容也會跟著換。", last: 1 })];
+}
+
+/* ---------- 開始前確認、面板 ---------- */
+export function createTeach(host, { onEnd }) {
+  const L = createLesson(host, { label: "技能教學", steps, done: onEnd, doneText: "結束教學" }), start = L.start;
+  L.start = (b) => { b.drill = { still: true }; Object.assign(b.me, { x: b.W / 2, y: 430 }); if (b.units[1]) Object.assign(b.units[1], { x: b.W / 2 + 130, y: 470 }); start(b); };
+  L.buddy = (name) => MEN.map((m) => m[0]).find((n) => n !== name);
+  /* 先讓玩家看清楚現在裝的是哪四招，再決定要不要開始 */
+  L.ask = ({ unit: u, onStart, onChange, onLater = () => {} }) => {
+    const d = el("dialog", "bt-dlg"), c = CLASSES.get(u.cls), h = el("h2", "", `${u.name}現在的招式`), b = (n, f, cls) => { const x = el("button", "cal-b " + (cls || ""), n); x.type = "button"; x.onclick = () => { d.close(); f(); }; return x; }; h.id = "teachT"; d.setAttribute("aria-labelledby", "teachT");
+    const go = b("開始教學", onStart, "main"); d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`))), el("p", "bt-ask", "教學會照這四招一步一步帶你操作。想用別的招式，先換好再開始。"), el("div", "bt-bs", go, b("換職業和招式", onChange), b("先不要", onLater)), artList(u, 1), sigBox(c.id));
+    d.addEventListener("cancel", () => setTimeout(onLater)); d.addEventListener("close", () => d.remove()); document.body.append(d); d.showModal(); go.focus({ preventScroll: true });
+  };
+  return L;
+}

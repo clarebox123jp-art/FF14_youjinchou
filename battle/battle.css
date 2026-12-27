@@ -119,14 +119,24 @@
 .dragon .bt-keys button > :is(b, small) { text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000; line-height: 1.1; z-index: 2; } .dragon .bt-keys kbd { z-index: 3; } .dragon .bt-keys button > i:last-child { z-index: 1; }
 .dragon [data-k=tail] { order: 1; } .dragon [data-k=ripple] { order: 2; } .dragon [data-k=roar] { order: 3; } .dragon [data-k=homing] { order: 4; } .dragon [data-k=grab] { order: 5; } .dragon [data-k=dash] { order: 6; } .dragon [data-k=flight] { order: 7; } .dragon [data-k=breath] { order: 8; } .dragon [data-k=claw] { order: 9; } .dragon [data-k=sig] { order: 10; }
 .bt-keys .seal { border-color: #a03a2c; } .bt-keys .seal small { color: #ffb0a0; }
-/* 龍王練習的說明；練習時收起聊天，位置讓給說明 */
+/* 一步一步的教學面板（lesson.js）：左上任務清單、左下小天使說明；教學時收起聊天，位置讓給說明 */
 .bt-stage.drill :is(.tk, .tk-open) { display: none; }
-.bt-ls { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(27em, 44vw); box-sizing: border-box; padding: 10px 14px 12px; border-radius: 10px; border: 1px solid #d8b56a; background: rgba(20,17,14,.9); font-size: 1.12em; display: grid; gap: 6px; }
-.bt-ls header { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; } .bt-ls header b { font: 700 1.25em/1.3 var(--font-display); color: #ffe9b0; } .bt-ls header small { color: #cdbd9c; } .bt-ls kbd { font: inherit; font-weight: 700; color: #1c1814; background: #ffe27a; border-radius: 5px; padding: 0 .6em; }
-.bt-ls p { margin: 0; line-height: 1.6; } .bt-ls footer { display: flex; align-items: center; gap: 8px; } .ls-n { margin-right: auto; color: #ffd98a; font-weight: 700; } .ls-n.ok { color: #9af09a; }
-.bt-ls button { font: inherit; color: inherit; border: 1px solid rgba(251,243,224,.55); border-radius: 7px; background: #3a322a; padding: .3em .9em; min-height: 34px; } .bt-ls button:hover { background: #54483a; } .bt-ls button:disabled { opacity: .45; cursor: default; } .bt-ls .main { background: #a8431c; border-color: #ffc98a; } .bt-ls .main:hover { background: #c05524; }
-.touch .bt-ls { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 9.5em); font-size: 1em; }
+.bt-ls { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(30em, 40vw); max-height: calc(100% - 150px); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.bt-ls > * { pointer-events: auto; }
+.ls-l { list-style: none; margin: 0; padding: 6px; display: flex; flex-wrap: wrap; gap: 4px; border-radius: 10px; background: rgba(20,17,14,.72); overflow: auto; min-height: 2.6em; }
+.ls-l button { font: inherit; font-size: .92em; color: #e8dcc2; border: 1px solid transparent; border-radius: 6px; background: none; padding: .15em .55em; min-height: 28px; white-space: nowrap; } .ls-l button::before { content: "○ "; } .ls-l .ok button { color: #9af09a; } .ls-l .ok button::before { content: "✓ "; } .ls-l [aria-current] { background: #a8431c; border-color: #ffc98a; color: #fff; } .ls-l li:not(.ok) [aria-current]::before { content: "▶ "; } .ls-l button:hover { border-color: #ffe27a; }
+.ls-m { display: flex; align-items: flex-end; gap: 6px; flex: none; }
+.ls-a { flex: none; width: 84px; height: 106px; background: url(angel.webp) 0 0 / 400% 100% no-repeat; animation: ls-fly .8s steps(4, jump-none) infinite; } @keyframes ls-fly { to { background-position: 100% 0; } } @media (prefers-reduced-motion: reduce) { .ls-a { animation: none; } }
+.ls-s { flex: 1; min-width: 0; padding: 10px 14px 12px; border-radius: 10px; border: 1px solid #d8b56a; background: rgba(20,17,14,.92); font-size: 1.12em; max-height: 14em; overflow: auto; }
+.ls-s header { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; margin-bottom: 4px; } .ls-s header b { font: 700 1.25em/1.3 var(--font-display); color: #ffe9b0; } .ls-s header small { color: #cdbd9c; } .bt-ls kbd { font: inherit; font-weight: 700; color: #1c1814; background: #ffe27a; border-radius: 5px; padding: 0 .6em; }
+.bt-ls p { margin: 0; line-height: 1.6; } .bt-ls footer { display: flex; align-items: center; gap: 8px; flex: none; } .ls-n { margin-right: auto; padding: 0 .6em; border-radius: 6px; background: rgba(20,17,14,.8); color: #ffd98a; font-weight: 700; } .ls-n:empty { visibility: hidden; } .ls-n.ok { color: #9af09a; }
+.bt-ls footer button { font: inherit; color: #fbf3e0; border: 1px solid rgba(251,243,224,.55); border-radius: 7px; background: #3a322a; padding: .3em .9em; min-height: 34px; } .bt-ls footer button:hover { background: #54483a; } .bt-ls footer button:disabled { opacity: .45; cursor: default; } .bt-ls footer .main { background: #a8431c; border-color: #ffc98a; } .bt-ls footer .main:hover { background: #c05524; }
+.touch .bt-ls { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 9.5em); font-size: .95em; } .touch .ls-l { flex-wrap: nowrap; } .touch .ls-a { display: none; } .touch .ls-s { max-height: 9em; }
+@media (max-width: 700px), (max-height: 460px) { .bt-stage.drill .mt { display: none; } }
+@media (max-width: 1000px) { .ls-a { width: 56px; height: 71px; } }
 @media (max-width: 700px) { .dragon .bt-keys { --k: min(17.5vw, 70px); gap: 5px; } .bt-ls { width: calc(100vw - 20px); } .dragon.touch .bt-ls { top: calc(max(8px, env(safe-area-inset-top)) + 17em); } .bt-go { flex-wrap: wrap; } }
+/* 技能教學開始前的確認 */
+.bt-ask { margin: 0 0 10px; line-height: 1.6; } .bt-bs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } .bt-bs button { min-height: 44px; padding: .3em 1.3em; font: 700 1.05rem var(--font-display); border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; } .bt-bs button:hover { background: #f1e2c0; } .bt-bs .main { background: #a8362e; border-color: #a8362e; color: #fff8ec; } .bt-bs .main:hover { background: #8c2a23; } .bt-arts .bt-ty { color: #24466e; font-weight: 700; }
 
 /* 連線對戰的房間 */
 .r-net { background-image: url(dk8/icon_star.webp) !important; }

@@ -539,7 +539,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const brace = (u) => { const k = b.tele.find((k) => k.side === u.side && (k.raid || k.follow && inside(k, u)) && k.t < .7); if (!k) return false; if (u.brace?.k !== k) u.brace = { k, ok: u.tank || chance(TM.guard) }; return u.brace.ok; };
   /* 隊友的判斷：先躲預告、再補血、再放招、最後普攻 */
   function think(u, dt) {
-    if (b.drill?.still) return [0, 0];   // 龍王練習關：對手站著不動
+    if (b.drill?.still) return [0, 0];   // 龍王練習、技能教學：對手或隊友站著不動
     const lead = b.units.find((x) => x.man && !x.ai), t = nearest(u);
     u.think -= dt;
     if ((!u.act || u.act.k === "atk") && brace(u)) return [0, 0, true];
@@ -752,6 +752,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const seat = (k) => (k === "d" ? b.units.find((u) => u.foe?.dragon) : b.units[k]);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
-  Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
+  Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

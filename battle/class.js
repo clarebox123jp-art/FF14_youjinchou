@@ -10,6 +10,7 @@
    選單最後一類「浮空招式」（data/classes.js 的 FLYERS）是會飛、二段跳、機關彈簧的 13 位英雄：只能一招一招套用，不能轉職。
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
 import { sayKeys } from "./keyname.js";
+import { bondNames, bondOf, dropMove, halves, putMove, sigLost } from "./data/bonds.js";
 import { CLASSES, FILTERS, FLYERS, GROUPS, moveSource } from "./data/classes.js";
 import { classArt, firstClass, build, SLOTS } from "./party.js";
 import { SIG } from "./data/sig.js";
@@ -98,6 +99,14 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     tabs.replaceChildren(...[["class", "職業招式"], ["mine", "目前的四招"]].map(([k, t]) => { const b = pressed(btn("", t), k === tab); b.onclick = () => { tab = k; paintInfo(); tabs.querySelector("[aria-pressed=true]").focus(); }; return b; }));
     tab === "class" ? paintClass() : paintMine();
   }
+  /* 同一組的招式：標出來，並說明為什麼 */
+  const bondTag = (id, s) => { const g = bondOf(id, s); return g ? [el("p", "cls-bond", el("b", "", "🔗 一組："), bondNames(id).join("、"), el("span", "", g.why + "。"))] : []; };
+  /* 套用一招：同組的一起套用，拆散的舊組整組換掉；名稱不同的招式都列出來 */
+  const put = (t, id, s) => {
+    const P = pickOf(name), own = readSkills(intro?.skills), next = putMove(P, own, classOf(name, jobs).id, t, id, s), n = SLOTS.filter((k) => (next[k] || "") !== (P[k] || ""));
+    const said = n.map((k) => { const [i, x] = (next[k] || "").split("|")[0].split("."); return `${KIND[k]}${i ? `「${moveSource(i).arts[x].n}」` : "改回原本的"}`; }), over = n.filter((k) => own[k] && next[k] && !P[k]);
+    set(next, n.length > 1 ? `有關聯的招式一起換了：${said.join("、")}。${over.length ? "自己寫的內容會留著，隨時可以改回來。" : ""}` : `${n[0] && n[0] !== t ? said[0].replace("「", "補上「") : `${KIND[t]}換成「${moveSource(id).arts[s].n}」`}了，名稱可以自己取。`, n[0] || t);
+  };
   function paintClass() {
     const c = moveSource(see), P = pickOf(name), now = classOf(name, jobs).id, moves = SLOTS.map((s) => [s, classArt(c, s)]), allSet = SLOTS.every((s) => P[s]?.split("|")[0] === `${see}.${s}`);
     const go = btn("cal-b main", see === now ? "目前的職業" : `轉職成${c.n}`), all = btn("cal-b", allSet ? "四招都套用了" : "四招都換成這個職業的");
@@ -107,8 +116,8 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))), sigBox(see),
       ...(c.air ? [el("p", "cls-tip", `浮空招式只能套用，不會改變職業。${AIR_TIP[c.tags[0]]}`)] : hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
-        const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => set({ ...P, [t]: `${see}.${s}|` }, `${KIND[t]}換成「${a.n}」了，名稱可以自己取。`, t); return b; });
-        return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), el("div", "cls-uses", ...use));
+        const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => put(t, see, s); if (bondOf(see, s) && !on) b.prepend("整組"); return b; });
+        return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), ...bondTag(see, s), el("div", "cls-uses", ...use));
       })), el("div", "cls-act", go, all));
   }
   function paintMine() {
@@ -118,11 +127,15 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
       const src = (P[m.slot] || `${c.id}.${m.slot}|`).split("|")[0], box = el("input"), save = btn("cls-use", "儲存名稱"), form = el("form", "cls-name", box, save);
       box.value = m.n; box.maxLength = NAME; box.setAttribute("aria-label", `${m.kind}的名稱`); box.id = "clsN-" + m.slot; save.type = "submit"; save.hidden = true; box.oninput = () => { save.hidden = box.value.trim() === m.n; };
       form.onsubmit = (e) => { e.preventDefault(); const v = [...box.value.replace(/[|\n]/g, "").trim()].slice(0, NAME).join(""); set({ ...P, [m.slot]: `${src}|${v === (m.orig || m.n) && m.by === "move" ? "" : v}` }, v ? `名稱改成「${v}」了。` : "名稱改回原本的了。", m.slot); };
-      const undo = btn("cls-use", own[m.slot] ? `改回自己寫的「${own[m.slot].name}」` : `改回${c.n}的招式`); undo.hidden = m.by !== "move"; undo.onclick = () => { const p = { ...P }; delete p[m.slot]; set(p, `${m.kind}改回來了。`); };
-      return row(m.slot, m.kind, skillIcon(m), form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), el("div", "cls-uses", undo));
+      const undo = btn("cls-use", own[m.slot] ? `改回自己寫的「${own[m.slot].name}」` : `改回${c.n}的招式`); undo.hidden = m.by !== "move"; undo.onclick = () => { const p = dropMove(P, m.slot, c.id), n = SLOTS.filter((k) => P[k] && !p[k]).map((k) => KIND[k]); set(p, `${n.join("、")}改回來了。`); };
+      const [mi, ms] = src.split("."); if (m.by === "move" && bondOf(mi, ms)) undo.append("（整組）");
+      return row(m.slot, m.kind, skillIcon(m), form, el("p", "", m.text), el("p", "cls-from", m.by === "move" ? fromText(m) : `${m.from}的職業招式${m.p ? "，自動生效" : ""}`), ...bondTag(mi, ms), el("div", "cls-uses", undo));
     });
     const back = btn("cal-b", "全部改回預設"); back.hidden = !Object.keys(P).length; back.onclick = () => set({}, "已改回預設。");
-    body.replaceChildren(el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), sigBox(c.id), el("ul", "", ...items), el("div", "cls-act", back));
+    const miss = halves(P, own, c.id).map((g) => { const b = btn("cls-use", "補齊整組"); b.onclick = () => put(g.at, g.id, g.src); return el("div", "cls-half", el("p", "", `⚠ ${moveSource(g.id).n}的招式只裝了一部分，還缺${g.miss.map((s) => `「${moveSource(g.id).arts[s].n}」`).join("、")}。${g.why}。`), b); });
+    const lost = sigLost(c.id, build(name, intro, undefined, P).arts), back1 = btn("cls-use", "換回來"); back1.onclick = () => { let p = { ...P }; for (const s of lost.slots) p[s] = `${c.id}.${s}|`; set(p, "換回來了，專屬玩法可以用了。"); };
+    if (lost) miss.push(el("div", "cls-half", el("p", "", `⚠ ${c.n}的專屬玩法要靠${lost.text}才會發動，目前的四招裡沒有。`), back1));
+    body.replaceChildren(...miss, el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), sigBox(c.id), el("ul", "", ...items), el("div", "cls-act", back));
   }
   async function set(pick, text, focus) {
     if (busy) return; busy = true;

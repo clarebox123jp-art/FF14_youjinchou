@@ -143,6 +143,32 @@ export function giantStep(vol = 1, pan = 0) {
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = giant[Math.floor(Math.random() * 3)]; s.playbackRate.value = (heel ? 1.03 : .95) * (.98 + Math.random() * .04); g.gain.value = .62 * vol; s.connect(g).connect(lane(pan)); s.start();
 }
 
+/* 龍王衝鋒的呼嘯：風聲由遠而近（起跑前 RUSH 秒開始），起跑後 0.1 秒最大聲、掠過去之後音高往下掉；底下墊一層風壓的低頻 */
+export const RUSH = .28;
+let gusts = null;
+function gustBuffers() {
+  const sr = ac.sampleRate, n = Math.floor(sr * 1.15), P = RUSH + .1;
+  return [0, 1].map((v) => {
+    const b = ac.createBuffer(1, n, sr), o = b.getChannelData(0), k = v ? .92 : 1; let l1 = 0, b1 = 0, l2 = 0, b2 = 0, a = 0, a2 = 0, p = 0, m = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, w = Math.random() * 2 - 1, near = t < P ? (t / P) ** 2.4 : Math.exp(-(t - P) / .19);
+      const f = k * (t < P ? 260 + 1500 * (t / P) ** 2 : 330 + 1430 * Math.exp(-(t - P) / .13)), g = 2 * Math.sin(Math.PI * f / sr), g2 = 2 * Math.sin(Math.PI * Math.min(sr / 6.5, f * 2.3) / sr);
+      l1 += g * b1; b1 += g * (w - l1 - .55 * b1); l2 += g2 * b2; b2 += g2 * (w - l2 - .8 * b2);     // 主要的風聲、上面的嘶嘶聲
+      a += (w - a) * .022; a2 += (a - a2) * .03; p += 2 * Math.PI * k * (t < P ? 58 + 34 * t / P : 46 + 46 * Math.exp(-(t - P) / .12)) / sr;
+      const flap = 1 + .28 * Math.sin(2 * Math.PI * 27 * t), low = t < P ? (t / P) ** 3 : Math.exp(-(t - P) / .24);
+      o[i] = Math.tanh((b1 * .62 + b2 * .2) * near * flap * 2.2 + (a2 * 6 + Math.sin(p) * .3) * low) * Math.min(1, (n - i) / (sr * .1)); m = Math.max(m, Math.abs(o[i]));
+    }
+    for (let i = 0; i < n; i++) o[i] /= m; return b;
+  });
+}
+/* pan 起跑位置、dir 往左 -1 或往右 1、late 晚了幾秒才開始放；回傳中途收掉的函式 */
+export function dragonRush(vol = 1, pan = 0, dir = 1, late = 0) {
+  if (!ac || !on) return; gusts ||= gustBuffers();
+  const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, side = (v) => Math.max(-.6, Math.min(.6, v)); s.buffer = gusts[Math.random() < .5 ? 0 : 1]; g.gain.value = .8 * vol; s.connect(g);
+  if (ac.createStereoPanner) { const q = ac.createStereoPanner(), go = t + Math.max(0, RUSH - late); q.pan.setValueAtTime(side(pan), go); q.pan.linearRampToValueAtTime(side(pan + dir * .6), go + .35); g.connect(q).connect(out); } else g.connect(out);
+  s.start(t, Math.max(0, late)); return () => { const e = ac.currentTime; g.gain.setValueAtTime(g.gain.value, e); g.gain.linearRampToValueAtTime(0, e + .08); s.stop(e + .1); };
+}
+
 /* ---------- 詠唱的聲音（小英雄迷宮原作的合成方式）---------- */
 const ready = () => ac && on;
 function tone(f, dur, v, type = "sine", wait = 0) { if (!ready()) return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + .05); }

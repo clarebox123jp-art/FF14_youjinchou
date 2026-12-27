@@ -3,7 +3,7 @@
 import { CFG } from "./config.js";
 import { BODY, ROWS } from "./data/dragons.js";
 import { dragonFX } from "./dragonfx.js";
-import { clip, giantStep, loadClip, play } from "./sound.js";
+import { clip, dragonRush, giantStep, loadClip, play, RUSH } from "./sound.js";
 
 /* 走路：每走 STRIDE 換一格，和動作表上踩地那隻腳往後退的距離一樣，腳才不會滑。第 0 格左腳落地、第 3 格右腳落地（tools/dragonwalk.py） */
 const STRIDE = 16, FEET = [-65, 6];
@@ -15,7 +15,7 @@ export const dragonFiles = (map) => (isDragon(map) ? [`dk8/fg_${key(map)}.webp`]
 /* 和魔物同一類的動作借用龍的列：全隊機制的重擊、龍威 */
 const SAME = { smash: "claw", raid: "roar" };
 /* 出招和打中的聲音 */
-const SND = { roar: ["roar", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], dash: ["Bwind", 1], gone: ["Bwind", 1], fall: ["explode", .9], grab: ["Bdark", 1], wiggle: ["swing", .6], throw: ["Bpunch", 1.2], freed: ["ready", 1], shield: ["iron", 1], cast: ["Bsanct", 1.2], portal: ["Bdark", 1], lost: ["Bhell", .8], back: ["light", .8], part: ["crit", 1.3], adds: ["roar", .6] };
+const SND = { roar: ["roar", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], gone: ["Bwind", 1], fall: ["explode", .9], grab: ["Bdark", 1], wiggle: ["swing", .6], throw: ["Bpunch", 1.2], freed: ["ready", 1], shield: ["iron", 1], cast: ["Bsanct", 1.2], portal: ["Bdark", 1], lost: ["Bhell", .8], back: ["light", .8], part: ["crit", 1.3], adds: ["roar", .6] };
 
 /* 龍息：每隻龍王只放一聲自己屬性的，噴完就淡出（吐息的畫面約 1.1 秒） */
 const BREATH = { fire: ["Bfire", 1.8], water: ["tw53/tw21_s1.mp3", 1], grass: ["Bwind", 1.6], thunder: ["Bbolt", 1.8], earth: ["explode", .5], light: ["Bholy", 1.7], dark: ["darkorb-burst.m4a", .8], star: ["Bsanct", 1.7] };
@@ -90,10 +90,18 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick, dust })
     if (k === "adds") text({ x: u.x, y: u.y - u.h, text: "手下來幫忙了！", color: "#ffb0a0", big: 1 });
   }
   /* 巨人踏地：不管誰操作，龍王每次落腳都有聲音、小震動和塵土 */
-  const gait = new Map();
+  const gait = new Map(), rushes = new Map();
+  /* 衝鋒的呼嘯：起跑前就由遠而近，起跑時掠過；蓄力中被打斷就收掉。三連衝每次各一聲 */
+  function rush(u, b) {
+    const A = u.act, on = A?.k === "dk" && A.anim === "dash", R = rushes.get(u);
+    if (R && R.A !== A) { if (!R.gone) R.stop?.(); rushes.delete(u); }
+    if (!on) return; if (rushes.has(u)) { if (A.t >= A.wind) R.gone = 1; return; }
+    const late = A.t - (A.wind - RUSH); if (late < 0 || late > RUSH + .15) return;
+    rushes.set(u, { A, gone: A.t >= A.wind, stop: dragonRush(u === b.me ? 1 : .9, (u.x / b.W - .5) * 1.2, u.dir, late) });
+  }
   function steps(b) {
     for (const u of b.units) {
-      if (!u.foe?.dragon) continue;
+      if (!u.foe?.dragon) continue; rush(u, b);
       const g = u.alive && !u.hidden && u.moving && !u.act && !(u.down > 0) ? Math.floor(u.walk / STRIDE / 3) : -1, was = gait.get(u) ?? -1; gait.set(u, g);
       if (g < 0 || was < 0 || g === was) continue;
       giantStep(u === b.me ? 1 : .85, Math.max(-.6, Math.min(.6, (u.x / b.W - .5) * 1.2))); kick(3, 0); dust(u.x + FEET[g % 2] * u.h / BODY * -u.dir, u.y);

@@ -18,6 +18,9 @@ const parts = (k) => (!/_all/.test(k) || WHOLE.has(k) ? [SINGLE[k] || k] : CORE.
 let kit = null;
 const loadKit = () => (kit ||= new Promise((ok) => { const s = document.createElement("script"); s.src = "battle/fsfx.js"; s.onload = () => ok(window.LXFS ? new Map(window.LXFS_RECIPES.map((r) => [r.id, r])) : null); s.onerror = () => { kit = null; ok(null); }; document.head.append(s); }));
 
+/* 這一招自己的特效會不會放到受益的隊友身上；不會的（只有打敵人的圖、整個畫面的爆發）由 view.js 在每個受益者身上補通用的 */
+export const reaches = (key) => { const b = BURST[key]; return b ? !!b.b?.some((s) => s[1] === "aa") : segsOf(key).some((c) => /(a1|az|s)$/.test(c)); };
+
 /* 這一招要用到的圖（開場時先在背景下載） */
 export function filesOf(key, el) {
   const b = BURST[key]; if (!b) return segsOf(key).flatMap((c) => parts(tplOf(c, el)[0]));
@@ -52,15 +55,16 @@ export function createFx({ sheet, host }) {
   }
   function stop() { if (full) { full.cv.remove(); full = null; } }
 
-  function skill(key, { u, el, foes, pals }) {
+  function skill(key, { u, el, foes, pals, aid = [], one = aid }) {
     let at = 0;
     segsOf(key).forEach((code, i, all) => {
       const [k, pos] = tplOf(code, el), [wide, ms, ...snd] = TPL[k], s = ms / 1000;
       if (i) at += Math.max(.45, TPL[tplOf(all[i - 1], el)[0]][1] / 1000 * .55);
       later(at, () => {
         sound(snd);
-        if (pos === "s" || pos === "a1") return sheet(k, u.x, u.y - 44, 210, s, 0, u);
-        if (pos === "az") return onEach(k, pals(), s);
+        // aid：這招真正幫到的人（被治療、救起、強化的隊友），one：其中只幫一兩位的那些。單體治療放在他們身上，不是放在施放者身上
+        if (pos === "s" || pos === "a1") return (one.length ? one : aid.length ? aid : [u]).forEach((e, j) => later(j * .09, () => sheet(parts(k)[0], e.x, e.y - (e.z || 0) - 44, 210, s, 0, e)));
+        if (pos === "az") return onEach(k, aid.length ? aid : pals(), s);
         const L = foes().slice(0, pos === "e1" ? 1 : pos === "ez" ? 8 : 4);
         if (pos === "ez" && L.length) return onEach(k, L, s);
         if (!L.length) return sheet(parts(k)[0], u.x + u.dir * 110, u.y - 50, 220, s);
@@ -68,7 +72,7 @@ export function createFx({ sheet, host }) {
       });
     });
   }
-  function burst(key, { u, foes, pals, quiet }) {
+  function burst(key, { u, foes, pals, quiet, aid = [] }) {
     const b = BURST[key]; b.s.forEach((s, i) => later(i * .18, () => sound(s)));
     const whole = (k, s) => sheet(k, 0, 0, 0, s, 1);
     if (b.f) { if (still || quiet && full) return; screen(b.f, () => {}); return; }
@@ -78,7 +82,7 @@ export function createFx({ sheet, host }) {
       const s = ms / 1000, n = who.startsWith("tm") ? +who.slice(2) || 1 : 0, gap = n > 6 ? .15 : .28;
       later(at, () => {
         const L = foes();
-        if (who === "aa") onEach(k, pals(), s);
+        if (who === "aa") onEach(k, aid.length ? aid : pals(), s);
         else if (who === "ta") { if (WHOLE.has(k) || !L.length) sheet(parts(k)[0], L.length ? avg(L, "x") : u.x + u.dir * 150, (L.length ? avg(L, "y") : u.y) - 40, WHOLE.has(k) ? 620 : 150, s); else onEach(k, L.slice(0, 8), s); }
         else if (n) for (let j = 0; j < n && L.length; j++) later(j * gap, () => onFoe(k, L[j % L.length], s));
         else if (who === "t1") L[0] ? onFoe(k, L[0], s) : sheet(k, u.x + u.dir * 140, u.y - 50, 260, s);

@@ -98,15 +98,21 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
     hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
     $("team").replaceChildren(...hud.p.map((x) => x.box));
-    if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild };
-    else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child") }; }
+    if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild, of: -1 };
+    else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; }
     sound(); labels();
+  }
+  /* 冷卻：圓餅順時針轉開，中間是剩下的秒數。t 剩幾秒；一開始有多長記在 h.of（-1：剛換一場，先清掉上一場留下的） */
+  function pie(h, t) {
+    if (!(t > 0)) { if (h.of) { h.of = 0; h.x.classList.remove("cd"); put(h.i, ""); } return; }
+    if (!(h.of > 0) || t > h.t + .05) { h.of = t; h.x.classList.add("cd"); h.i.style.transform = ""; }
+    h.t = t; h.i.style.setProperty("--a", `${(1 - t / h.of) * 360}deg`); put(h.i, String(Math.ceil(t)));
   }
   function tick() {
     meter.tick();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : b.resc?.who === u ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : "倒下，等人急救"); }
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
-    for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0); hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < A.mp); }
+    for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < A.mp); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
     { const x = keys.querySelector(".k-r"), w = m.alive && !b.over && (b.resc?.by === m ? b.resc.who : b.downed(m)); x.hidden = !w; if (w) put(x.querySelector("b"), b.resc?.by === m ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : `急救${w.name}`); }
     extra(b);
@@ -114,7 +120,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
 
   function dragonTick(m) {
     const S = m.dk; if (!S) return; const mode = m.act?.ph === "gone" ? "落下" : m.act?.ph === "hold" ? "摔出去" : "爪擊"; put(hud.claw.x.querySelector("b"), mode);
-    for (const { k } of DRAGON_KEYS) if (k !== "sig") { const cd = Math.max(0, (S.cd[k] || 0) - b.time), br = S.parts.find((p) => p.br && p.seal === k); hud[k].i.style.transform = `scaleY(${br ? 1 : cd ? Math.min(1, cd / (S.len?.[k] || 1)) : 0})`; put(hud[k].s, br ? `${br.n}壞了` : cd > 0 ? (cd < 1 ? "1 秒" : `${Math.ceil(cd)} 秒`) : ""); hud[k].x.classList.toggle("seal", !!br); }
+    for (const { k } of DRAGON_KEYS) if (k !== "sig") { const cd = Math.max(0, (S.cd[k] || 0) - b.time), br = S.parts.find((p) => p.br && p.seal === k); pie(hud[k], br ? 0 : cd); hud[k].i.style.transform = br ? "scaleY(1)" : ""; put(hud[k].s, br ? `${br.n}壞了` : ""); hud[k].x.classList.toggle("seal", !!br); }
     const full = S.en >= 10; hud.sig.i.style.transform = `scaleY(${1 - S.en / 10})`; put(hud.sig.s, full ? "可以放了" : `${Math.floor(S.en * 10)}%`); hud.sig.x.classList.toggle("full", full); if (full && !hud.sig.was) play("full"); hud.sig.was = full;
   }
 

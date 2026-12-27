@@ -421,15 +421,15 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         let was = null; // hop：在敵人之間彈跳，下一下優先跳到別的敵人
         for (let i = 0; i < n; i++) after(.1 + i * .16, () => { const L = near(u.x, u.y, 300 * wide, foesOf(u)); if (!L.length) return; let e = L[Math.floor(rng() * L.length)]; if (o.hop) { e = was ? L.filter((x) => x !== was).sort((x, y) => dist(x, was) - dist(y, was))[0] || was : t?.alive ? t : e; if (was && was !== e) on("chain", { a: was, b: e }); was = e; if (!e.alive) return; } const p = pet || flock; if (p) pets.act(u, p, e, "hit"); on("strike", { u, t: e, el: el2, wide: 0, small: 1 }); strike(u, e, v, o, slot, m); });
       } else if (k === "H") {
-        if (o.rev) dead(u).slice(0, o.t === "low" ? 1 : o.t === "low2" ? 2 : 9).forEach((x) => revive(x, clamp(o.of === "m" ? v : .3, .1, 1), u));
+        if (o.rev) dead(u).slice(0, o.t === "low" ? 1 : o.t === "low2" ? 2 : 9).forEach((x) => { emit("aid", { L: [x], u }); revive(x, clamp(o.of === "m" ? v : .3, .1, 1), u); });
         const L = who(u, o.t); on("buff", { L, k: o.rev ? "revive" : "heal", all: L.length > 1, u });
         L.forEach((x) => heal(x, (o.of === "m" ? x.mh * v : u.d.heal * v * CFG.healMul) * m, { over: o.over, by: u }));
       } else if (k === "M") { const L = who(u, o.t); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { if (x.mm) { const g = Math.min(x.mm - x.mp, o.of === "m" ? x.mm * v : v); x.mp += g; say(x, "MP +" + Math.round(g), "#8fc8ff"); } }); }
       else if (k === "B") { const L = who(u, o.t); on("buff", { L, k: v === "dr" || v === "invinc" ? "shield" : "buff", all: L.length > 1, u, st: v }); L.forEach((x) => { if (addSt(x, v, o.r || 2, { v: o.v, src: u, m }) && o.int) x.st[v].flat = u.d.magic * o.v * m / CFG.round; if (beast(v) && x.st[v]) { x.st[v].pet = 1; if (x !== u) say(x, `${PETS[BEAST[v]].n}護身`, PETS[BEAST[v]].col); } }); if (beast(v)) pets.call(u, BEAST[v], secs(v, o.r)); }
       else if (k === "Y") sig.grow(v);
       else if (k === "S") { const L = who(u, o.t); on("buff", { L, k: "shield", all: L.length > 1, u }); L.forEach((x) => shield(x, (o.of === "m" ? x.mh * v : (o.s ? u.d.heal : u.d.melee) * v * CFG.shieldMul) * m, u)); }
-      else if (k === "C") who(u, o.t).forEach((x) => cleanse(x, v));
-      else if (k === "R") { const L = dead(u); if (L.length) { on("buff", { L, k: "revive", all: L.length > 1, u }); L.forEach((x) => revive(x, v, u)); } else who(u, "low").forEach((x) => addSt(x, "deathless", 1, { src: u })); }
+      else if (k === "C") { const L = who(u, o.t); emit("aid", { L, u }); L.forEach((x) => cleanse(x, v)); }
+      else if (k === "R") { const L = dead(u); if (L.length) { on("buff", { L, k: "revive", all: L.length > 1, u }); L.forEach((x) => revive(x, v, u)); } else { const L = who(u, "low"); on("buff", { L, k: "shield", u }); L.forEach((x) => addSt(x, "deathless", 1, { src: u })); } }
       else if (k === "D") { const L = o.far ? foesOf(u) : o.all ? near((o.self ? u : t || u).x, (o.self ? u : t || u).y, 200 * wide, foesOf(u)) : o.rand ? mix(near(u.x, u.y, 330, foesOf(u))).slice(0, o.rand) : [t]; L.forEach((e) => { on("debuff", { u: e, st: Array.isArray(v[0]) ? v[0][0] : v[0], el: el2 }); putSt(e, v, u, m); }); }
       else if (k === "E") (o.all ? near(u.x, u.y, 330, foesOf(u)) : [t]).forEach((e) => strip(e, v));
       else if (k === "K") u.hp = Math.max(1, Math.round(o.of ? u.hp - u.mh * v : u.hp * (1 - v)));

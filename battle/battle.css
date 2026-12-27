@@ -60,6 +60,10 @@
 .bt-stage:not(.touch) .bt-keys button { padding-top: 1.35em; }
 .bt-keys b { font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .bt-keys small { font-size: .82em; color: #a8d0ff; } .bt-keys kbd { position: absolute; right: 0; top: 0; z-index: 1; min-width: 1.5em; box-sizing: border-box; padding: 0 .35em; border-radius: 0 0 0 7px; background: #fbf3e0; color: #2c2620; font: inherit; font-size: .86em; font-weight: 700; line-height: 1.45; text-align: center; } .touch .bt-keys kbd { display: none; }
 .bt-keys button > i { position: absolute; inset: 0; background: rgba(0,0,0,.66); transform-origin: bottom; transform: scaleY(0); pointer-events: none; } .bt-keys button > b, .bt-keys button > small { position: relative; z-index: 1; }
+/* 冷卻：圓餅遮罩（--a 是已經轉開的角度）和剩餘秒數 */
+.bt-keys .cd > i:last-child { display: grid; place-items: center; z-index: 2; transform: none; background: conic-gradient(transparent var(--a, 0deg), rgba(6,8,12,.76) 0); color: #fff; font: 700 calc(var(--k) * .38)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; padding-bottom: calc(var(--k) * .3); box-sizing: border-box; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000, 0 2px 3px #000; }
+.bt-keys .cd > :is(b, small, kbd) { z-index: 3; }
+.touch .bt-keys .cd > b { visibility: hidden; } .touch .bt-keys .cd > i:last-child { font-size: calc(var(--k) * .46); padding-bottom: calc(var(--k) * .14); } /* 手機按鈕小，冷卻中只留秒數 */
 .bt-keys .down, .bt-keys button:active { border-color: #ffe27a; background: rgba(96,70,30,.9); }
 .k-s { border-color: #7fb4f0 !important; } .k-b { border-color: #ff9b4a !important; } .k-b small { color: #ffcf8a; } .bt-keys .lack { opacity: .72; } .bt-keys .lack small { color: #ffb0a0; }
 .k-b.full { background: #b4501a; border-color: #ffe27a !important; box-shadow: 0 0 18px rgba(255,190,80,.8); }

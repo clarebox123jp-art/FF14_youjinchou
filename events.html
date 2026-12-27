@@ -12,17 +12,66 @@
   <link rel="stylesheet" href="style.css?v=20261227" />
   <style>
     .ev-lock { display: inline-block; padding: 2px 10px; border-radius: 6px; background: var(--shu); color: #faf4e8; font-style: normal; font-size: 0.9rem; vertical-align: 4px; }
-    .ev-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 460px)); justify-content: center; gap: 26px; }
-    .ev-card { display: block; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 26px rgba(44,38,32,0.16); transition: transform 0.25s ease; }
+    /* 活動卡片排成一橫列左右捲（操作寫在 events.js）；--w 是一張卡的寬度，行事曆固定是兩倍 */
+    .ev-row { --w: clamp(290px, min((100dvh - 285px) * .92, 24vw), 560px); --side: clamp(20px, 5vw, 96px); position: relative; }
+    .ev-list { display: flex; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-behavior: auto; padding: 10px var(--side) 22px; scroll-padding: 0 var(--side); scrollbar-width: thin; scrollbar-color: var(--shu) rgba(44,38,32,0.12); }
+    .ev-card { flex: 0 0 var(--w); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 16px rgba(44,38,32,0.16); transition: transform 0.25s ease; }
+    .ev-card:first-child { margin-left: auto; } .ev-card:last-child { margin-right: auto; }   /* 螢幕夠寬、全部放得下時置中 */
     .ev-card:hover, .ev-card:focus-visible { transform: translateY(-5px); }
-    .ev-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    .ev-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    .ev-list.is-drag, .ev-list.is-drag * { cursor: grabbing; user-select: none; }
+    .ev-go { position: absolute; top: calc(50% - 38px); z-index: 2; width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--shu); background: rgba(250,244,232,0.95); color: var(--shu); font: 700 1.9rem/1 var(--font-display); cursor: pointer; box-shadow: 0 6px 16px rgba(44,38,32,0.28); transition: background 0.2s, color 0.2s, opacity 0.2s; }
+    .ev-go:hover, .ev-go:focus-visible { background: var(--shu); color: #fdf6e9; }
+    .ev-go[disabled] { opacity: 0; pointer-events: none; }
+    .ev-prev { left: 14px; } .ev-nextbtn { right: 14px; }
+    .ev-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 26px; margin-top: 10px; }
+    .ev-more { color: var(--shu); font-weight: 500; }
     @media (max-width: 820px) { html, body { overflow-x: clip; } }   /* 手機往下捲時，上方標籤列也固定在最上面 */
-    .ev-card[href="calendar.html"] { order: -1; grid-column: 1 / -1; }   /* 行事曆永遠置頂，寬度是其他卡片的兩倍 */
-    .ev-card[href="calendar.html"] img { display: block; aspect-ratio: 12 / 5; }
-    @media (max-width: 700px) { .ev-card[href="calendar.html"] img { aspect-ratio: 16 / 9; } }
+    @media (min-width: 701px) {   /* 行事曆永遠排第一個，寬度是其他卡片的兩倍；圖片填滿剩下的高度 */
+      .ev-card[href="calendar.html"] { order: -1; flex-basis: calc(var(--w) * 2); }
+      .ev-card[href="calendar.html"] picture { flex: 1 1 0; min-height: 0; position: relative; }
+      .ev-card[href="calendar.html"] img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; object-position: 50% 0; }
+    }
+    @media (max-width: 700px) {   /* 手機：一次一張、露出下一張的邊，用手指左右滑 */
+      .ev-row { --w: 82vw; }
+      .ev-main { padding: 14px 0; }
+      .ev-card[href="calendar.html"] { order: -1; }
+      .ev-list { gap: 14px; scroll-snap-type: x proximity; }
+      .ev-card { scroll-snap-align: center; }
+      .ev-go, .ev-tip { display: none; }
+    }
+    /* 電腦版：標題、卡片、頁尾收進一個畫面，不用往下捲 */
+    @media (min-width: 821px) {
+      body { display: flex; flex-direction: column; min-height: 100dvh; }
+      .ev-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; }
+      .ev-main .ev-title { font-size: clamp(1.7rem, 4.6vh, 3rem); }
+      .ev-main .eyebrow { margin-bottom: 0; }
+      .footer { padding: 8px 0 10px; }
+      .footer .wrap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 18px; }
+      .footer .sigil, .footer h3 { margin: 0; font-size: 0.95rem; }
+      .footer p, .footer .copyright { margin: 0; font-size: 0.74rem; }
+      .back-home-wrap { padding: 0 0 8px; }
+      .back-home { padding: 5px 20px; font-size: 0.86rem; }
+    }
     .ev-txt { display: block; padding: 18px 22px 22px; }
     .ev-txt b { display: block; font: 700 1.5rem var(--font-display); }
     .ev-next { display: block; margin-top: 10px; color: var(--shu); font-weight: 500; }
+    @media (min-width: 821px) and (max-height: 860px) {   /* 筆電等較矮的螢幕：字和留白收小一點，還是一個畫面看完 */
+      .ev-main { padding: 4px 0; }
+      .ev-main .eyebrow { display: none; }
+      .ev-main .ev-title { font-size: 1.4rem; line-height: 1.25; }
+      .ev-list { padding-top: 5px; padding-bottom: 12px; }
+      .ev-card { box-shadow: 0 3px 9px rgba(44,38,32,0.18); }
+      .ev-txt { padding: 10px 16px 12px; font-size: 0.82rem; line-height: 1.5; }
+      .ev-txt b { font-size: 1.15rem; }
+      .ev-lock { font-size: 0.74rem; vertical-align: 2px; }
+      .ev-next { margin-top: 4px; }
+      .ev-foot { margin-top: 2px; font-size: 0.86rem; }
+      .back-home { padding: 2px 16px; font-size: 0.8rem; }
+      .back-home-wrap { padding: 0 0 4px; }
+      .footer { padding: 4px 0 6px; }
+      .footer p, .footer .copyright { font-size: 0.7rem; line-height: 1.5; }
+    }
   </style>
 <link rel="stylesheet" href="bookmarks.css?v=2" />
 </head>
@@ -54,18 +103,15 @@
     </div>
   </nav>
 
-  <section class="section" style="padding-bottom:20px">
+  <section class="section ev-main">
     <div class="wrap" style="text-align:center">
       <p class="eyebrow">Events</p>
-      <h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">活動專區</h1>
+      <h1 class="ev-title">活動專區</h1>
     </div>
-  </section>
-
-  <section class="section" style="padding-top:20px">
-    <div class="wrap">
+    <div class="ev-row">
       <!-- ★ 本頁所有人都能開啟。想新增活動：在下面註記處貼上一整個 <a class="ev-card">，改連結、圖片（16:9）和文字；
-           管理者限定的活動加上 <i class="ev-lock">管理者限定</i>（真正的登入檢查寫在該活動自己的頁面裡） -->
-      <div class="ev-list">
+           貼上後會自動排進橫列，不用改別的地方；管理者限定的活動加上 <i class="ev-lock">管理者限定</i>（真正的登入檢查寫在該活動自己的頁面裡） -->
+      <div class="ev-list" id="evList">
         <a class="ev-card sfx" href="calendar.html">
           <picture><source media="(max-width: 700px)" srcset="calendar/preview.webp?v=20261226" /><img src="calendar/preview-wide.webp?v=20261226" alt="公會活動行事曆" /></picture>
           <span class="ev-txt"><b>公會活動行事曆</b>
@@ -100,8 +146,14 @@
           <span>公會活動的 FF14 問答，不用登入就能玩。答得越快分數越高，來看看你是老鳥還是新芽。</span></span>
         </a>
       </div>
+      <button class="ev-go ev-prev" type="button" aria-label="往左看前面的活動" disabled>‹</button>
+      <button class="ev-go ev-nextbtn" type="button" aria-label="往右看後面的活動" disabled>›</button>
+    </div>
+    <div class="ev-foot">
+      <span class="ev-more" id="evMore" hidden></span>
+      <span class="ev-tip" id="evTip" hidden>滾輪、按住拖曳或鍵盤 ← → 都能左右看</span>
       <!-- ★ 會員成長：等級、加點、會長主辦場 -->
-      <p style="margin-top:22px;text-align:center"><a class="back-home sfx" href="growth/index.html">會員成長：看等級、分配能力點、找會長主辦場</a></p>
+      <a class="back-home sfx" href="growth/index.html">會員成長：看等級、分配能力點、找會長主辦場</a>
     </div>
   </section>
 
@@ -123,6 +175,7 @@
     <span class="note">♪</span><span class="label">音樂：關</span>
   </button>
 
+  <script src="events.js"></script>
   <script src="main.js"></script>
   <script src="scene-bg.js" defer></script>
   <script src="fatcat.js" defer></script>

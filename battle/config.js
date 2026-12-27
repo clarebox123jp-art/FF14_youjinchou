@@ -37,6 +37,10 @@ export const CFG = {
   chantCd: 1.5, chantEnergy: -5,                     // 唸完的技能冷卻變幾倍；唸完的極限爆發放完後能量從多少開始
   breakCast: 0.1,                                    // 一次受到最大 HP 的幾成會被打斷詠唱
   regen: { every: 5, hp: 0.05, mp: 0.1 },           // 會員的自動恢復：每幾秒回最大 HP、最大 MP 的幾成（使用者 2026-12-27）；怪物和龍王沒有
+  /* 回 MP（使用者 2026-12-27：回能量的技能都改成回 MP）。數字是 Claude 訂的，招式本身的倍率寫在 data/sr.js。
+     精神值的幾成：fortune 轉禍為福每次受傷（每 fortuneGap 秒最多一次）、astro 占星師重擊、alchem 每瓶藥、echo 魔皇鬥氣；
+     最大 MP 的幾成：beauty 補妝；自然回 MP 加快幾成、幾秒：thief 偷到回魔香、viking 每打倒一隻小怪 */
+  mpBack: { fortune: 0.1, fortuneGap: 1, astro: 0.2, alchem: 0.4, echo: 0.4, beauty: 0.3, thief: { v: 1, t: 15 }, viking: { v: 0.5, t: 10 } },
   burstZoom: 0.3,                                  // 極限爆發時鏡頭拉近幾成（以施放的人為中心，之後歸位）
   burstHold: 1, burstGap: 2.2,                     // 爆發一次一個：全場停 1 秒，再等 2.2 秒才輪到下一個（小英雄迷宮的規則）
   energyMax: 10, energyHit: 0.05, energyHurt: 0.05, energyGap: 1, energySec: 0.1, // 極限爆發的能量（滿 10 是 100%）：造成傷害、受到傷害各 +0.5%，各自每秒最多一次；每秒自動回 1%（使用者 2026-12-27）
@@ -95,7 +99,7 @@ export const CFG = {
     wind: { cd: 12, t: 6, mv: 1.2, cut: 0.6 },                              // 風術士：順風的移動速度、受到遠程攻擊的倍率
     bunny: { cd: 10, t: 5, boss: 1, r: 210 }, doll: { cd: 12, t: 6, boss: 1, r: 210 }, hack: { cd: 8, t: 8, boss: 1, r: 320 }, // 魔術師、操偶師、駭客
     spin: { cd: 8, wait: 30, n: 3, gap: 0.22, na: 1.2, r: 84 },             // 大刀勇士：開打幾秒後才有
-    anchor: { cd: 8, na: 1.3, r: 252, at: 50, t: 0.8, loot: 1 },            // 海盜船長：拉到前面多遠、暈多久、打倒小怪多幾格能量（迷宮是幻境幣）
+    anchor: { cd: 8, na: 1.3, r: 252, at: 50, t: 0.8 },            // 海盜船長：拉到前面多遠、暈多久、打倒小怪回 MP 加快（mpBack.viking；迷宮是幻境幣）
     bomb: { cd: 6, ahead: 42, t: 3, na: 2.5, r: 126 },                      // 炸彈客
     box: { cd: 8, ahead: 42, na: 1.6, punch: 67, kb: 253, r: 84, stun: 1.5, inv: 1.5 }, // 小丑：彈簧拳、彩帶、氣球
     car: { every: 3, v: 0.03 },                                             // 發明家的小車

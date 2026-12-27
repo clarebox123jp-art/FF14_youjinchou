@@ -10,7 +10,7 @@ export function createSig(b, api) {
   Object.assign(b, { flames: [], trees: [], herbs: [], items: [], papers: [], cakes: [], thrown: [], dooms: [], strat: null, night: false, rain: false });
   const men = (k) => b.units.filter((u) => u.man && u.alive && u.sig === k), self = (u) => !(u.ai || b.auto), foes = () => live("e");
   const mark = (x, y, r, col, snd, more) => on("mark", { x, y, r, col, snd, ...more }), over = (u, text, col, big = 1) => say(u, text, col, big);
-  const gain = (u, v) => { u.en = Math.min(CFG.energyMax, u.en + v); };
+  const { gainMp, share } = api, back = CFG.mpBack, faster = (u, { v, t }, k = 1) => addSt(u, "mpup", 0, { sec: t * k, v, src: u });   // 回 MP、自然回 MP 加快
   const small = (e) => !e.boss && !e.foe?.fix && !e.foe?.dummy && !e.foe?.heavy;
   /* 控場秒數：原作寫「BOSS 減半」，引擎對 BOSS 的倍率是 bossControl，這裡換算回一半 */
   const hold = (e, ty, s, src) => addSt(e, ty, 0, { src, sec: s * (e.boss ? .5 / CFG.bossControl : 1) });
@@ -19,7 +19,7 @@ export function createSig(b, api) {
 
   /* ---------- 一場戰鬥的開始和結束 ---------- */
   let going = false, last = 0;
-  const posts = () => foes().every((e) => e.foe.dummy), more = createMore(b, { ...api, men, foes, mark, over, gain, small, hold, point, fighting: () => going && foes().length > 0 });
+  const posts = () => foes().every((e) => e.foe.dummy), more = createMore(b, { ...api, men, foes, mark, over, faster, small, hold, point, fighting: () => going && foes().length > 0 });
   function begin() {
     going = true; last = b.time; b.reacts = 0; b.papers = []; b.strat = null;
     for (const u of b.units) { u.once = {}; u.paper = 0; u.stolen = false; }
@@ -31,7 +31,7 @@ export function createSig(b, api) {
   }
   function done() {
     if (!going) return; going = false;
-    for (const u of men("beauty")) { const l = alliesOf(u).sort((x, y) => x.hp / x.mh - y.hp / y.mh)[0]; if (!l) continue; heal(l, l.mh * .5, { quiet: 1, by: u }); if (l.man) gain(l, 3); over(l, "💄 補妝完成！", "#ffb0e0"); mark(l.x, l.y, 50, "#ffb0e0", "light"); }
+    for (const u of men("beauty")) { const l = alliesOf(u).sort((x, y) => x.hp / x.mh - y.hp / y.mh)[0]; if (!l) continue; heal(l, l.mh * .5, { quiet: 1, by: u }); if (l.man) gainMp(l, l.mm * back.beauty); over(l, "💄 補妝完成！", "#ffb0e0"); mark(l.x, l.y, 50, "#ffb0e0", "light"); }
   }
   /* b.sky：技能教學時一直是入夜、下雨。打木樁沒有開始和結束：動手就算開打，停手一陣子算打完 */
   function fight() { if (!going) begin(); last = b.time; }
@@ -42,7 +42,7 @@ export function createSig(b, api) {
     const k = u.sig, L = foesOf(u), once = () => { u.once ||= {}; if (u.once[k]) return false; return (u.once[k] = 1); };
     if (k === "strong") return lift(u, amt);
     more.heavy(u);
-    if (k === "astro") { const l = b.units.filter((x) => x.man && x.alive && x.en < CFG.energyMax).sort((x, y) => x.en - y.en)[0]; if (l) { gain(l, 1); over(l, "🔮 能量 +1", "#d8b8ff"); mark(l.x, l.y, 40, "#d8b8ff"); } }
+    if (k === "astro") { const l = b.units.filter((x) => x.man && x.alive && x.mp < x.mm).sort((x, y) => x.mp / x.mm - y.mp / y.mm)[0]; if (l) { over(l, "🔮 MP +" + gainMp(l, share(u, back.astro)), "#d8b8ff"); mark(l.x, l.y, 40, "#d8b8ff"); } }
     if (k === "lmage" && chance(C.holy)) { alliesOf(u).forEach((x) => heal(x, x.mh * .1, { by: u })); over(u, "☀️ 聖光", "#fff3a0"); mark(u.x, u.y, 160, "#fff3a0", "light"); }
     if (k === "bard" && L.length && once()) { over(u, "🎵 搖籃曲", "#c8b8ff"); mark(u.x, u.y, 420, "#c8b8ff", "mz_note", { dur: .9 }); L.forEach((e) => { if (chance(C.lull)) hold(e, "sleep", C.lullTime, u); else say(e, "沒睡著", "#cccccc"); }); }
     if (k === "dancer") { const t = L.filter((e) => !e.boss && !e.foe?.dummy && dist(e, u) < 420).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (t && once()) { if (hold(t, "charm", C.charm, u)) { t.dance = true; over(t, "💗 被魅惑了！", "#ff8ad8"); mark(t.x, t.y, 60, "#ff8ad8", "light"); } } else if (!t && L.length && !u.once?.dancer) say(u, L.some((e) => e.boss) ? "BOSS 不受魅惑" : "木樁不受魅惑", "#ffb0e0"); }
@@ -117,8 +117,8 @@ export function createSig(b, api) {
     if (!o.heavy) return;
     if (src.sig === "image" && chance(C.freeze) && hold(u, "freeze", 3, src)) over(u, "❄️ 冰凍！", "#bfeaff");
     if (src.sig === "thief" && !u.stolen) {
-      u.stolen = true; const k = Math.floor(rng() * 3), big = u.boss ? 2 : 1; over(src, "🦝 偷到" + ["HP 藥水！", "MP 藥水！", `能量 +${2 * big}！`][k], "#e0c0ff"); mark(u.x, u.y, 34, "#b070ff", "ready");
-      if (k === 0) heal(src, src.mh * .15 * big, { by: src }); else if (k === 1) src.mp = Math.min(src.mm, src.mp + src.mm * .3 * big); else gain(src, 2 * big);
+      u.stolen = true; const k = Math.floor(rng() * 3), big = u.boss ? 2 : 1; over(src, "🦝 偷到" + ["HP 藥水！", "MP 藥水！", "回魔香！"][k], "#e0c0ff"); mark(u.x, u.y, 34, "#b070ff", "ready");
+      if (k === 0) heal(src, src.mh * .15 * big, { by: src }); else if (k === 1) src.mp = Math.min(src.mm, src.mp + src.mm * .3 * big); else faster(src, back.thief, big);
     }
   }
   /* 元素反應（學者） */
@@ -253,7 +253,7 @@ export function createSig(b, api) {
     if (b.strat && b.time >= b.strat.end) b.strat = null;
     if (going && !b.waves?.length && b.time - last > C.rest || going && b.waves?.length && posts() && foes().length && b.time - last > C.rest) done();
     if (men("alchem").length && b.time >= itemT) { itemT = b.time + C.item; if (b.items.length < 3) b.items.push({ ...place(), t0: b.time }); }
-    b.items = pick(b.items, men("alchem"), (u) => { gain(u, 1); over(u, "吃掉藥瓶，能量 +1", "#9be07a"); mark(u.x, u.y, 30, "#9be07a", "ready"); });
+    b.items = pick(b.items, men("alchem"), (u) => { over(u, "吃掉藥瓶，MP +" + gainMp(u, share(u, back.alchem)), "#9be07a"); mark(u.x, u.y, 30, "#9be07a", "ready"); });
     if (b.papers.length) b.papers = pick(b.papers, live("p").filter((u) => u.man), (u) => { u.paper = (u.paper || 0) + 1; over(u, `撿回草稿，迴避 +${u.paper * 5}%`, "#ffffff"); mark(u.x, u.y, 30, "#ffffff", "ready"); });
     herbs(); more.tick(dt);
     // 火地板：同一隻每秒燒一次，疊在一起不加倍

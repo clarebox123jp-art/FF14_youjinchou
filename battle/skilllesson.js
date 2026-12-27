@@ -45,7 +45,7 @@ export const TYPES = [
   ["防護", (a) => has(a, "B", (v) => GUARD.includes(v)), "快要被打到，或 BOSS 放大招前用。"],
   ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "UA"), "開打時先放，再接傷害高的招式。"],
   ["解除異常", (a) => has(a, "C"), "自己或隊友中毒、被控場時用，會一起解掉。"],
-  ["回復資源", (a) => has(a, "MNQO"), "MP、耐力或能量快用完、或全隊的招式都在冷卻時用。"],
+  ["回復資源", (a) => has(a, "MQO"), "MP 或耐力快用完、或全隊的招式都在冷卻時用。"],
   ["種草藥", (a) => has(a, "Y"), "草藥要走過去採，先看清楚位置再放。"],
 ];
 export const typesOf = (a) => (a.p ? [["被動", null, "不用按，一直有效。"]] : TYPES.filter(([, f]) => f(a)));
@@ -83,7 +83,7 @@ const SIGS = {
   lmage: { key: "heavy", tries: 3, hurt: 1, text: /聖光/, x: "放重擊試試，40% 是機率，最多試 3 次。" },
   alchem: { key: "move", go: (b) => { b.items = [{ x: b.me.x + 110, y: b.me.y, t0: b.time }, { x: b.me.x - 110, y: b.me.y, t0: b.time }]; }, text: /吃掉藥瓶/, x: "你旁邊放了兩瓶，走過去就會吃掉。" },
   wood: { x: "這個要倒下才會發生，練習時不會倒，記得就好。" },
-  astro: { key: "heavy", tick: (b) => { b.me.en = Math.min(b.me.en, 5); }, text: /能量 \+1/, x: "放一次重擊，看誰的能量增加。" },
+  astro: { key: "heavy", tick: (b) => { b.me.mp = Math.min(b.me.mp, b.me.mm * .8); }, text: /🔮 MP \+/, x: "放一次重擊，看誰的 MP 增加。" },
   pastry: { key: "heavy", foe: ["goblin", "goblin"], text: /蛋糕出爐/, x: "朝哥布林放重擊，看牠們會不會跑去吃蛋糕。" },
   beauty: { stay: 1, hurt: 1, go: (b) => { b.fresh(); b.finish(); }, text: /補妝完成/, x: "剛剛幫你結束了一場戰鬥，看受傷的隊友補了多少血。" },
   idol: { key: "heavy", foe: ["goblin", "goblin"], text: /大家一起唱/, x: "哥布林準備打人時放重擊，牠們可能會停下來跟著唱。" },
@@ -134,6 +134,7 @@ const PROC = [
   [["ward"], "隊友中毒了，等一下看你幫他淨化。", { tick: (b, m) => { if (m.alive && !m.st.poison && !(m.wardT > b.time)) { m.wardT = b.time + 1; b.addSt(m, "poison", 2, {}); } } }],
   [["herbs"], "幫你長出三株了，走過去碰到就採。", { key: "move", tick: (b) => { if (!b.herbs.some((h) => h.k !== "bomb")) b.run(b.me, [["Y", 3]], { quiet: 1 }); }, on: () => (t, d) => t === "text" && /採到/.test(d.text) }],
   [["darts"], "用普通攻擊射出星鏢，打中 3 下。", { key: "atk", need: 3, on: byMe }],
+  [["mpUp"], "現在 MP 沒有滿，等幾秒，看 MP 比平常多回一些。", { tick: (b) => { b.me.mp = Math.min(b.me.mp, b.me.mm * .8); } }],
   timed("tick"), timed("boon"), timed("startShield"), timed("teamHealTick"), timed("teamRegen"), timed("teamCleanse"), timed("selfCleanse"), timed("regen"),
   [["out"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe, tick: (b) => { if (b.me.tal.some((t) => t[0] === "out" && t[2] === "low")) b.me.hp = Math.min(b.me.hp, Math.round(b.me.mh * .4)); } }],
   [["ampAll", "sharp", "stack"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe }],

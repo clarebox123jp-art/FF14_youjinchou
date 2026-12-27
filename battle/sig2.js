@@ -5,7 +5,7 @@ import { CFG } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 
 export function createMore(b, api) {
-  const { rng, chance, say, foesOf, alliesOf, dist, hit, heal, shield, addSt, after, on, power, typeOf, open, spot, stopped, near, men, foes, mark, over, gain, small, hold, point, fighting } = api, C = CFG.sig2, D = C.dart;
+  const { rng, chance, say, foesOf, alliesOf, dist, hit, heal, shield, addSt, after, on, power, typeOf, open, spot, stopped, near, men, foes, mark, over, faster, small, hold, point, fighting } = api, C = CFG.sig2, D = C.dart;
   Object.assign(b, { ghosts: [], bombs: [], boxes: [], cars: [], wards: [], booms: [], tail: null });
   /* 專屬玩法的冷卻，和招式分開算 */
   const ready = (u, k) => !((u.sg ||= {})[k] > b.time), wait = (u, k, sec) => { u.sg[k] = b.time + sec; };
@@ -101,7 +101,7 @@ export function createMore(b, api) {
     say(x, "籤：" + got.join("、"), "#ffd0e0", 1);
   }
   const GOODS = ["atkup", "haste", "dr", "evade", "regen", "invinc"];
-  function pray(u, p) { const x = alliesOf(u).map((t) => [GOODS.filter((k) => t.st[k]).length + (t.sh > 0 ? 1 : 0), t]).sort((s, t) => s[0] - t[0])[0]?.[1]; if (x) { boon(u, x, 1); on("orb", { a: u, b: x, col: "#ffb0c8" }); } if (chance(p)) { gain(u, 1); say(u, "能量 +1", "#ffcf8a"); } }
+  function pray(u) { const x = alliesOf(u).map((t) => [GOODS.filter((k) => t.st[k]).length + (t.sh > 0 ? 1 : 0), t]).sort((s, t) => s[0] - t[0])[0]?.[1]; if (x) { boon(u, x, 1); on("orb", { a: u, b: x, col: "#ffb0c8" }); } }
 
   /* ---------- 傷害、倒下 ---------- */
   function mul(src, u, o) {
@@ -118,7 +118,7 @@ export function createMore(b, api) {
   function killed(u) {
     if (u.side !== "e" || u.boss || u.foe?.dummy) return;
     for (const m of men("necro")) if (b.ghosts.filter((g) => g.u === m).length < C.ghost.max && chance(C.ghost.p)) { b.ghosts.push({ u: m, x: u.x, y: u.y, t0: b.time, next: b.time + C.ghost.every, end: b.time + C.ghost.t }); on("text", { x: u.x, y: u.y - 60, text: "👻 亡魂加入我方！", color: "#a8b8ff", big: 1 }); }
-    for (const m of men("viking")) { gain(m, C.anchor.loot); say(m, `🏴‍☠️ 掠奪，能量 +${C.anchor.loot}`, "#ffe27a"); }
+    for (const m of men("viking")) { faster(m, CFG.mpBack.viking); say(m, "🏴‍☠️ 掠奪，MP 恢復加快", "#ffe27a"); }
   }
 
   /* ---------- 開打、每一格 ---------- */

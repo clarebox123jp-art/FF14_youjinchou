@@ -28,7 +28,7 @@ function good(add, n, o) {
   if (n === "regen") return ally ? add(H, .5 * long * w) : (add(H, .1), add(T, .1));
   if (n === "suzaku") return add(H, 1.6 * long * w), add(S, .1 * long * w);
   if (n === "seiryu") return add(D, long), add(S, .3 * long * w);
-  if (n === "fortune") return add(H, .7 * w), add(S, .3 * w);
+  if (n === "fortune") return add(S, .8 * w);
   if (n === "deathless") return ally ? (add(H, .5 * w), add(S, .4 * w)) : add(T, .5);
   if (n === "thorn") return add(T, ally ? .3 * w : .5), add(ally ? S : D, .2);
   if (n === "evade") return ally ? add(S, .8 * long * w) : add(T, .2);
@@ -47,7 +47,7 @@ function gift(add, [k, v, p, ...x]) {
     counter: () => (add(D, .5), add(T, .3)), revenge: () => (add(D, .5), add(T, .3)), strikeback: () => (add(D, .4), add(T, .4)), thorn: () => (add(T, .4), bad(add, p, .5 * v)), ref: () => add(T, .5),
     blk: () => add(T, v * (typeof p === "number" ? p : .5) * 3), in: () => add(T, (1 - v) * 2.5), share: () => add(T, 1), guts: () => add(T, .3 + .2 * v), evade: () => add(T, v * 2), pure: () => add(T, .2), startShield: () => (add(T, Math.min(.8, v * 2.5)), add(S, Math.min(.3, v))), proxy: () => add(S, .4),
     lowHeal: () => add(H, 1), hitHeal: () => add(H, .5), castHeal: () => add(H, .6), teamHealAmp: () => add(H, .7), regen: () => (add(H, .2), add(T, .3)), herbs: () => (add(H, .7), add(S, .3), add(D, .2)), halo: () => (add(H, .4), add(S, .3)),
-    ward: () => (add(H, .4), add(S, .4)), legacy: () => (add(H, .3), add(S, .5)), teamGuts: () => (add(H, .3), add(S, .5)), boon: () => add(S, .7), teamEvade: () => add(S, .6), teamDr: () => (add(T, .4), add(S, .4)), teamThorn: () => (add(S, .3), bad(add, p, v)),
+    ward: () => (add(H, .4), add(S, .4)), legacy: () => (add(H, .3), add(S, .5)), teamGuts: () => (add(H, .3), add(S, .5)), boon: () => add(S, .7), mpUp: () => add(S, .3), teamEvade: () => add(S, .6), teamDr: () => (add(T, .4), add(S, .4)), teamThorn: () => (add(S, .3), bad(add, p, v)),
     noRepeat: () => (add(D, .3), add(S, .2)), onHit: () => bad(add, p, v * 2), tick: () => v.forEach((o) => act(add, o, 0, 2)),
   }[k]; if (G) G();
 }
@@ -72,9 +72,8 @@ function act(add, [k, v, o = {}], burst, m = 1) {
   else if (k === "S") { const x = Math.min(1.1, o.of === "m" ? v / .5 : v / (o.s ? 1 : 2)); ally ? (o.s ? add(H, .6 * x * m) : (add(T, .8 * x * m), add(S, .5 * x * m))) : add(T, .7 * x * m); }
   else if (k === "B") good((r, x) => add(r, x * m), v, o);
   else if (k === "A") add(S, .4 * v * w * m);
-  else if (k === "M") add(S, .8 * m);
+  else if (k === "M") add(S, (ally ? .8 * w : .2) * m);
   else if (k === "O") add(S, (ally ? .2 : 0) * m);
-  else if (k === "N") add(S, (ally ? .5 : .2) * m);
   else if (k === "Q") add(S, 1 * m);
   else if (k === "J") add(S, 2.2 * m);
   else if (k === "Y") add(H, .6 * m), add(S, .4 * m), add(D, .3 * m);

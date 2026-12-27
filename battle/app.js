@@ -174,10 +174,10 @@ function gutter() { const s = document.documentElement.style, nav = document.que
 gutter(); addEventListener("resize", gutter); document.fonts?.ready.then(gutter); addEventListener("load", () => setTimeout(gutter, 300));
 /* 連線對戰：房間在 online.js，畫面和單機共用 */
 const online = createOnline({ box: $("boxNet"), names: MEN.map((m) => m[0]), unit, lvOf: (n) => statOf(n).lv, talk, hint, swap: () => P.swap(), ready,
-  face: (n) => spr(MEN.find((m) => m[0] === n)[1], classOf(n, intros.get(n)?.jobs).id), dragon: (k) => { const i = el("i", "on-dk"); i.style.backgroundImage = `url(battle/dk8/icon_${k.slice(3)}.webp)`; i.setAttribute("aria-hidden", "true"); return i; },
+  face: (n) => spr(MEN.find((m) => m[0] === n)[1], classOf(n, intros.get(n)?.jobs).id), jobOf: (n) => { const c = classOf(n, intros.get(n)?.jobs); return { n: c.n, icon: () => classIcon(c), roles: roleOf(n, intros.get(n)) }; }, dragon: (k) => { const i = el("i", "on-dk"); i.style.backgroundImage = `url(battle/dk8/icon_${k.slice(3)}.webp)`; i.setAttribute("aria-hidden", "true"); return i; },
   async play(game, net) { unlock(); const dks = [game.dk].flat(), S = STAGES[dks[0]], u = game.party[0]; const ok = await loadGame({ title: ["幻想友人帳", "連線對戰"], code: u.code, cls: u.cls, wait: loadLines(), stage: (p) => { party = game.party; prepare(party, intros); return preload(party, [dks], S.map, p); } }); if (ok) begin({ ...game, line: net }); return ok; }, close: () => { if (!$("stage").hidden) leave(); } });
 paintRole();
-loadIntros().then((m) => { intros = m; paintMen(); paintCard(); }); loadPicks().then(() => { paintMen(); paintCard(); });
+loadIntros().then((m) => { intros = m; paintMen(); paintCard(); online.paint(); }); loadPicks().then(() => { paintMen(); paintCard(); online.paint(); });
 /* 每次開打前重讀：等級、會員最新的對白 */
 function ready() { return Promise.all([readStats(), loadLines()]); }
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }

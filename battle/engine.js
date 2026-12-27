@@ -11,7 +11,7 @@ import { createPets } from "./pets.js";
 import { BEAST, PETS } from "./data/pets.js";
 import { createDragons } from "./dragon.js";
 import { createAir } from "./air.js";
-import { DRAGON_KEYS } from "./data/dragons.js";
+import { DRAGON_KEYS, DRAGONS } from "./data/dragons.js";
 import { ST } from "./read.js";
 
 export const ELN = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", light: "光", dark: "暗", grass: "草", earth: "土" };
@@ -31,7 +31,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, role = "man", humans = null }) {
   const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
-  const b = { map, W, H, role, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 };
+  const b = { map, W, H, role, size: DRAGONS[map] ? CFG.manSizeDk : CFG.manSize, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 };
   /* 誰在操作：u.ai 是電腦；人操作的單位看自己的 u.input，沒有的話（自己這台電腦）看 b.input。role "dragon"：自己操作龍王，party 都是電腦 */
   const human = (u) => !(u.ai || b.auto), IDLE = { x: 0, y: 0 }, input = (u) => u.input || (u === b.me ? b.input : IDLE);
   const chance = (p) => rng() < p, mix = (L) => L.map((x) => [rng(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -115,7 +115,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const talents = (A) => { const seen = new Set(); return [A.passive, A.active1, A.active2].flatMap((a, i) => (a && (!i || a.p) ? a.ops : [])).filter((t) => { const k = JSON.stringify(t); return !seen.has(k) && seen.add(k); }); };
   function addMan(p, i, n) {
     const at = spot(W / 2 + (i - (n - 1) / 2) * 52, H * 0.76 + (i % 2) * 20);
-    return add({ side: "p", man: true, log: newLog(), id: p.name, name: p.name, code: p.code, sig: p.cls, kind: p.kind, healer: p.healer, tank: p.tank, heals: p.heals || p.healer, el: p.el || "", d: p.d, mh: Math.round(p.d.hp * (p.tank && team() ? TM.tankHp : 1)), mm: p.d.mp, mp: p.d.mp, en: 0, sta: p.d.staMax || CFG.sta, sm: p.d.staMax || CFG.sta, staT: 0, tired: false, snd: p.snd, h: (p.h || 52) * CFG.manSize, rad: 11, mv: p.d.move, arts: p.arts, tal: talents(p.arts), x: at.x, y: at.y, ai: i > 0 || role === "dragon", face: 1, think: rng() * .3 });
+    return add({ side: "p", man: true, log: newLog(), id: p.name, name: p.name, code: p.code, sig: p.cls, kind: p.kind, healer: p.healer, tank: p.tank, heals: p.heals || p.healer, el: p.el || "", d: p.d, mh: Math.round(p.d.hp * (p.tank && team() ? TM.tankHp : 1)), mm: p.d.mp, mp: p.d.mp, en: 0, sta: p.d.staMax || CFG.sta, sm: p.d.staMax || CFG.sta, staT: 0, tired: false, snd: p.snd, h: (p.h || 52) * b.size, rad: 11, mv: p.d.move, arts: p.arts, tal: talents(p.arts), x: at.x, y: at.y, ai: i > 0 || role === "dragon", face: 1, think: rng() * .3 });
   }
   /* 當龍王和連線對戰：每隻龍王照「平均要對付幾個人」調整 HP、攻擊力；4 人對 1 龍和原本一樣，超過 4 人的每一位照 CFG.dragon.play.crowd 加重（範圍招式打得到的人有限，不加重會太弱） */
   const foesize = () => { const n = b.party.length / (b.lords || 1); return n > 4 ? 4 + (n - 4) * VS.crowd : Math.max(1, n); };
@@ -636,6 +636,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const float = (u) => (u.sig === "astron" ? CFG.sig.float : 1);   // 太空人：跳原本的高度，時間變長
   function jump(u) { if (u.z > 0) return air.jump(u) || sig.blink(u); if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.low = u.man && u.sig !== "astron"; u.vz = CFG.jumpV / float(u) * (u.low ? CFG.jumpLow : 1); u.z = .1; on("jump", { u }); sig.cook(u, "jump"); return true; }
 
+  /* 現在能走多快（每秒），不能走是 0。stride 也給連線的預先移動用（lead.js），所以只能讀、不能改狀態 */
+  const pace1 = (u) => u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
+  const walks = (u) => !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash;
+  const stride = (u) => (!u.alive || u.hidden || u.held || b.over || b.halt && b.halt.u !== u ? 0 : u.foe?.dragon ? (u.act || stopped(u) || u.st.root ? 0 : dragons.pace(u)) : walks(u) ? pace1(u) : 0);
   function man(u, dt) {
     if (!u.alive) return;
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * (u.st.haste ? 1.25 : 1) * (u.st.quick ? 3 : 1);
@@ -665,8 +669,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = Math.max(u.comboT || 0, b.time + .55); if (A.k === "cast" || A.k === "ready") release(u, A.slot, A.target, A.hold ? A.T : 0, A.at); }
     }
     const len = Math.hypot(x, y); u.moving = false;
-    if (len > .15 && !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash) {
-      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
+    if (len > .15 && walks(u)) {
+      const m = Math.min(1, len) * pace1(u);
       move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt);
       u.moving = m > 100 && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
       if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
@@ -911,6 +915,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"，第二隻是 "e"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const lords = () => b.units.filter((u) => u.foe?.dragon), seat = (k) => (k === "d" ? lords()[0] : k === "e" ? lords()[1] : b.units[k]?.man ? b.units[k] : undefined);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
-  Object.assign(b, { seat, drive, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
+  Object.assign(b, { seat, drive, stride, slide: move, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

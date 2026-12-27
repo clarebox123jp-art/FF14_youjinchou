@@ -133,11 +133,12 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     S.cd[m] = b.time + C.cd[m] * O.cd * (b.drill ? .4 : 1); (S.len ||= {})[m] = S.cd[m] - b.time; u.rest = O.rest; on("move", { u, m }); MOVES[m](u, aimAt(u), 0); return true;
   }
   /* 每格：移動；按住攻擊、防禦鍵會連續爪擊、吐息 */
+  const pace = (u) => u.mv * O.mv * (u.st.haste ? 1 + (u.st.haste.v ?? .25) : 1) * (u.st.slow ? .6 : 1);   // 操作龍王時的移動速度
   function drive(u, dt) {
     const i = input(u); let { x, y } = i; if (u.st.confuse) { x = -x; y = -y; }
     if (u.rest <= 0) { const S = setup(u), can = (m) => (S.cd[m] || 0) <= b.time && !sealed(u, m); if (i.atk && can("claw") && press(u, "claw") || i.guard && can("breath") && !u.st.magic && press(u, "breath")) return; }
     const l = Math.hypot(x, y); if (l < .15 || u.st.root) return;
-    const v = Math.min(1, l) * u.mv * O.mv * (u.st.haste ? 1 + (u.st.haste.v ?? .25) : 1) * (u.st.slow ? .6 : 1); move(u, x / l * v * dt, y / l * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt;
+    const v = Math.min(1, l) * pace(u); move(u, x / l * v * dt, y / l * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt;
   }
 
   /* ---------- 每格 ---------- */
@@ -168,5 +169,5 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     for (const x of b.units) if (x.lost) { if (b.time >= x.lost) back(x); else { x.st.stun = { t: .2, m: 1, n: 1, held: 1 }; x.iv = Math.max(x.iv, .2); } }
   }
   function back(x) { if (!x.lost) return; x.lost = 0; x.hidden = false; delete x.st.stun; x.iv = 1; on("dragon", { u: x, k: "back", t: x }); }
-  return { ai, tick, hurt, hurry, press, drive, aimAt, ready: (u) => u.alive && setup(u).en >= 10, busy: (u) => busy(u) || u.rest > 0, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
+  return { ai, tick, hurt, hurry, press, drive, pace, aimAt, ready: (u) => u.alive && setup(u).en >= 10, busy: (u) => busy(u) || u.rest > 0, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
 }

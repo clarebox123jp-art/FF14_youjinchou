@@ -15,6 +15,7 @@ import { createView } from "./view.js";
 import { foeFile } from "./dragondraw.js";
 import { createGate } from "./ready.js";
 import { createReadyBox } from "./readybox.js";
+import { createSeatBox } from "./seatbox.js";
 import { createMeter } from "./meter.js";
 import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
@@ -48,7 +49,8 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   let gate = null, said = 0; const held0 = () => !!gate && gate.ph !== "go", sure = () => (net ? net.sure() : gate.ok.has("me")), asking = () => gate?.ph === "check" && !b.watch && !said && !sure();
   const confirm = () => { if (!live() || !asking()) return; unlock(); said = performance.now(); net ? net.press("ready") : gate.ok.add("me"); };
   const ready = createReadyBox(stage, confirm), rows = () => (net ? net.rows() : b.units.filter((u) => u.man || u === b.me).sort((p, q) => (q === b.me) - (p === b.me)).map((u) => ({ n: u.name, s: u !== b.me ? "ai" : sure() ? "ok" : "wait" })));
-  function paintReady() { if (net && said && gate?.ph === "check" && !sure() && performance.now() - said > 1000) { said = performance.now(); net.press("ready"); } ready.paint(gate, rows, b.watch ? "watch" : asking() ? "ask" : "done"); }
+  const seats = createSeatBox(stage, (s) => net?.take(s));
+  function paintReady() { const free = net?.free() || null; seats.paint(free); stage.classList.toggle("bt-watch", !!free?.length); if (net && said && gate?.ph === "check" && !sure() && performance.now() - said > 1000) { said = performance.now(); net.press("ready"); } ready.paint(gate, rows, b.watch ? "watch" : asking() ? "ask" : "done"); }
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
   const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; input.pad = { x: 0, y: 0 }; };
@@ -71,7 +73,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     raf = requestAnimationFrame(loop); const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; if (paused) return;
     const step = dt * view.pace(dt), K = input.keys, J = gait(input.joy, pushed(Math.hypot(input.joy.x, input.joy.y))), x = K.has("r") - K.has("l") + J.x + input.pad.x, y = K.has("d") - K.has("u") + J.y + input.pad.y;
     Object.assign(b.input, { aim: aiming(), x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
-    if (net) { net.send(b.input); net.advance(real); view.draw(dt); tick(); return; }     // 連線：時間由房主的格子決定，不停格也不放慢
+    if (net) { net.send(b.input); net.advance(real); const back = net.lead(dt); view.draw(dt); back(); tick(); return; }     // 連線：時間由房主的格子決定，不停格也不放慢；畫圖時自己的角色先走（lead.js）
     if (held0()) { gate.step(Math.min(.25, real)); view.draw(dt); tick(); return; }     // 準備確認和倒數時，雙方都不動
     // 按早一點也算數：動作忙的時候先記住 0.25 秒
     if (want && (b.press[want.k]() || (want.t -= dt) <= 0)) want = null;

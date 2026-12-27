@@ -190,7 +190,7 @@ export function createView(cv) {
     if (u.st.evade) c.globalAlpha *= .75;
     if (u.st.hide) c.globalAlpha *= .3;
     if (u !== b.me && b.me.man && b.me.alive && u.alive && u.y > b.me.y && u.y - b.me.y < u.h * .8 && Math.abs(u.x - b.me.x) < u.h * .4) c.globalAlpha *= .5;   // 隊友擋在自己前面時變淡
-    const m = CFG.manSize; c.drawImage(i, col * 192, row * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore();
+    const m = b.size; c.drawImage(i, col * 192, row * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore();
   }
   function drawFoe(u) {
     if (u.foe.dragon) return dk.draw(u, T, b);
@@ -313,8 +313,8 @@ export function createView(cv) {
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
     const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...dropped(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
-    c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); const k = (u.man ? CFG.manSize * .85 : 1) * (u.foe?.dragon ? 1 : Math.max(.55, 1 - (u.z || 0) / 160)); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15) * k, u.rad * (u.boss ? .5 : .42) * k, 0, 0, 7); c.fill(); }
-    if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * CFG.manSize : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
+    c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); const k = (u.man ? b.size * .85 : 1) * (u.foe?.dragon ? 1 : Math.max(.55, 1 - (u.z || 0) / 160)); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15) * k, u.rad * (u.boss ? .5 : .42) * k, 0, 0, 7); c.fill(); }
+    if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * b.size : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); const now = T; T = airs.clock(b, u, now); airs.back(u, T); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); T = now; if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
     things.forEach((o) => o.draw()); if (b.halt) { airs.veil(b, cam); const u = b.halt.u; airs.back(u, T); if (u.man) drawMan(u); else drawFoe(u); } airs.front(dt, T); dk.front(b); dk.sky(b, T);
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z - rise(p)); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }

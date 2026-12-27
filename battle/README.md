@@ -106,6 +106,9 @@
 - 登記、連線沿用 `../draw/net.js`（`openNet("battle")`）和 `../calendar/member.js`；資料在即時資料庫的 battle/…，結構寫在 online.js 檔頭。網址加 `?demo` 是試玩版，開兩個分頁可以對玩。
 - 做法是「大家算同一場」：只傳按鍵，不傳位置和血量。房主每 0.05 秒把所有人的按鍵包成一格寫進資料庫，每台電腦照同一個亂數種子和同樣的格子自己算。
 - 因此 engine.js、air.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
+- 觀戰的人可以自己選一個電腦位子直接接手（`seatbox.js` 的面板）：想接的座位寫在 `in/<uid>` 的第三段「按鍵~按下的鍵~座位.第幾場」，房主在 compose 裡先到先接，寫成同樣的「座位@uid;座位+」。勾「只觀戰」的人也能接。斷線不到 20 秒的位子先保留。不用改資料庫規則。
+- 自己的角色先走（`lead.js`）：按鍵要繞一圈（我 → 房主 → 每個人）才會變成大家共同的位置，所以自己的畫面先把還沒繞回來的那段路走掉，再慢慢對齊。只在 `view.draw` 前後暫時換掉 `b.me` 的位置，戰鬥裡的數字不能改；打不打得中以共同的位置為準。出招、跳、翻滾沒有先做，仍要等繞一圈。引擎裡算走路速度的是 `b.stride`，改走路規則時改那裡。
+- 存量：`online.js` 的 `arrive` 記每一格會晚到多少，`advance` 剛好留那麼多。延遲用專案檔 tools/lag.cjs 量（兩個分頁加人工延遲），接手用 tools/take.cjs。
 - 重新整理或中途進來：從第一格快轉重算。房主離線 4 秒後由最早進來的人接手包格子。各台每隔一段時間比對一次戰況，不一樣就自動重算。
 - 房間裡的「邀請朋友」是 online.js 的 inviteText()，貼到 Discord 用；連結的預覽卡是 index.html 的 og 標籤和 preview.jpg。
 - 離線、按「離開這一場」的人由電腦代打，回來後接回。
@@ -135,7 +138,7 @@
 - `play.js` 的 `aiming` 把滑鼠指的位置放進 `input.aim`（`free: true`）；指到敵人或隊友的身體就換成他的位置。`engine.js` 的 `pointer`、`aim`、`run` 的 `at`、`P` 照這個位置算方向和範圍中心，特效用同一個點（`view.js` 的 `near`）。
 - 只有用滑鼠時才這樣。按 J、U、I、O、T，用滑鼠按畫面上的按鈕、手機、手把，都維持自動瞄準或鎖定。電腦隊友不受影響。
 - 連線時按住的招式代號加 4 代表用滑鼠瞄準（`sync.js`）。測試 `tools/mouse.mjs`。
-- 小人大小是 `config.js` 的 `manSize`，射程和判定不跟著變。練功場的草木也由 `flora.js` 畫，重做：`python3 flora.py dojo`。
+- 小人大小是 `config.js` 的 `manSize`，打龍王的場地用 `manSizeDk`（一半），這一場用哪個是 `b.size`；射程和判定不跟著變。練功場的草木也由 `flora.js` 畫，重做：`python3 flora.py dojo`。
 - 耐力條最大值是 `staMax`：耐力 5 是 100，每多 1 點加 `staVit`。恢復速度 `staGain` 跟著最大值一起變快，所以補滿的時間都一樣（約 8 秒）；速度屬性會再加快。
 
 ## 技能教學的被動（使用者 2026-12-27）

@@ -603,7 +603,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const self = human(u), I = input(u);
     let [x, y, guard, atk] = self ? [I.x, I.y, I.guard, I.atk] : think(u, dt);
     if (u.st.confuse) { x = -x; y = -y; }
-    // 按住攻擊：先打一下，接著蓄力，蓄滿後放開就是重擊；蓄力時可以走動
+    // 按住攻擊：先打一下，接著蓄力，蓄滿後放開就是重擊；蓄力時可以走動，速度減半
     if (atk) {
       u.chg ||= { t: 0, need: CFG.heavyTime };
       if (guard || stopped(u) || u.act && u.act.k !== "atk") u.chg = null; // 做別的動作就重新蓄
@@ -623,7 +623,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     const len = Math.hypot(x, y); u.moving = false;
     if (len > .15 && !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash) {
-      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
+      const m = Math.min(1, len) * u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
       move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt);
       u.moving = m > 100 && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
       if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }

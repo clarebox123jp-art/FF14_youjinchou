@@ -20,7 +20,7 @@ import { createPetDraw, petFile } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
 import { createAirDraw } from "./airdraw.js";
-import { armFile, dress } from "./arms.js";
+import { armFile, dress, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
 
 const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
@@ -172,6 +172,7 @@ export function createView(cv) {
     if (A?.k === "skill") return ["atk", A.slot === "burst" || u.kind !== "melee" ? 2 : 1, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), u.dir];
     if (u.hurt > .02) return ["hit", 0, u.hurt > .12 ? 0 : 2, u.dir];
     if (u.guard) return ["hit", 0, 1, u.dir];
+    if (u.chg?.t >= CFG.heavyShow) return ["atk", 0, windup(u.sig), u.dir];      // 蓄力：停在舉起武器、拉滿弓的那一格
     if (u.moving) return [u.moving, f, Math.floor(u.walk / (u.moving === "run" ? 17 : 13)) % 4, u.dir];
     return ["walk", f, 1, u.dir];
   }

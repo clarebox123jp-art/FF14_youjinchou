@@ -40,6 +40,7 @@
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行；再用專案檔 `site/pixel-weapons/tools/hands.py` 產生手的位置和拿武器的攻擊圖，不然會空手。
 - 加職業：`arms.js` 的 `ARMS` 加一筆武器。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
+- 蓄力：按住攻擊 `heavyShow` 秒後停在舉武器、拉弓的姿勢（`arms.js` 的 `windup`），移動速度乘 `heavyMove`（減半），隊友也一樣。
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
 - 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。

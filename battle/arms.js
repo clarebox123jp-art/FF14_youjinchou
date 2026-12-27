@@ -199,6 +199,9 @@ export function dressPixels(src, code, act, cls, left, note) {
 /* ---------- 給畫面用 ---------- */
 export const armFile = (code, cls) => HANDS[code] && ARMS[cls]?.fam ? `men/${code}_w_${ARMS[cls].fam}.webp` : null;
 const done = new Map();
+/* 蓄力時停在攻擊圖第一列的哪一格：弓拉滿、槍瞄準是第 2 格；刀劍往後舉、長槍端平、法杖舉向前是第 1 格 */
+export const windup = (cls) => +["bow", "aim"].includes(ARMS[cls]?.fam);
+
 /* im：要套武器的圖（act 是 atk 而且職業有自己的攻擊圖時，傳 armFile 那張）；圖還沒載入或沒有這個職業就回傳 null */
 export function dress(im, code, act, cls, left = false) {
   if (!im?.complete || !im.naturalWidth || !HANDS[code] || !ARMS[cls]) return null;

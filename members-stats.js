@@ -36,7 +36,7 @@ function build() {
     return b;
   });
   map.append(...keys);
-  return make("div", "stats", make("div", "stats-top", make("b", "stats-lv"), make("span", "stats-hp"), make("span", "stats-mp")), map, note, make("div", "stats-more"));
+  return make("div", "stats", make("div", "stats-title", "友人帳幻想能力"), make("div", "stats-top", make("b", "stats-lv"), make("span", "stats-hp"), make("span", "stats-mp")), map, note, make("div", "stats-more"));
 }
 export function paintStats(card, values) {
   const v = { ...BASE, ...values };

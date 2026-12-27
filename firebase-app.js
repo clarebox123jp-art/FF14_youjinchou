@@ -2925,6 +2925,8 @@ loadRooms();
      逐單比對消費日期＋場次，收集被指名的店員 → refreshDutyBadges 標「該時段已被預訂」。
      同一組日期場次結果快取，不重複抓；未設 csvUrl 或抓取失敗則安靜略過（僅少了此標示）。
      注意：回應表沒有取消狀態，被取消的訂單仍會佔位——之後如需精準可改接預約總表狀態欄。 */
+  /* ★ 2026-12-27：預約單尚未開放（shop.html 的 body data-order="closed"）——不能送單，也不下載訂單回應 CSV */
+  const ORDER_CLOSED = document.body.dataset.order === "closed";
   let bookedKey = "", bookedSet = new Set(), bookedBusy = false;
   function normDate(t) {
     const m = String(t || "").match(/(\d{4})[\/\-年](\d{1,2})[\/\-月]?(\d{1,2})/);
@@ -2940,7 +2942,7 @@ loadRooms();
     const key = slot ? slot.d + "|" + slot.s : "";
     if (key === bookedKey) { refreshDutyBadges(); return; }
     bookedKey = key; bookedSet = new Set();
-    if (!slot || !OCFG.csvUrl) { refreshDutyBadges(); return; }
+    if (ORDER_CLOSED || !slot || !OCFG.csvUrl) { refreshDutyBadges(); return; }
     if (bookedBusy) return;
     bookedBusy = true;
     try {
@@ -3335,6 +3337,7 @@ loadRooms();
   /* ---------- 送出（測試＝產生明細文字） ---------- */
   const pick = pickVal;
   document.getElementById("odGenerate").onclick = () => {
+    if (ORDER_CLOSED) { alert("預約單尚未開放。"); return; }
     const c = calc();
     if (document.getElementById("odWeb")?.value) return;   /* 蜜罐被填＝機器人，靜默擋下 */
     /* ★ 2026-07-15：雙保險——按鈕理應上鎖，但若被繞過仍擋下並提醒 */
@@ -3523,10 +3526,11 @@ loadRooms();
   }
 
   function canSubmitNow() {
-    return ocfgLoaded && OCFG.formUrl && OCFG.entryId && (OCFG.open === true || isAdmin);
+    return !ORDER_CLOSED && ocfgLoaded && OCFG.formUrl && OCFG.entryId && (OCFG.open === true || isAdmin);
   }
   function hashText(t) { let h = 0; for (let i = 0; i < t.length; i++) { h = (h * 31 + t.charCodeAt(i)) | 0; } return String(h); }
   async function submitOrder(text) {
+    if (ORDER_CLOSED) return;
     if (document.getElementById("odWeb")?.value) return;                       /* 蜜罐 */
     const now = Date.now();
     const lastTs = Number(localStorage.getItem("yjc_order_ts") || 0);
@@ -3774,7 +3778,7 @@ loadRooms();
     } catch (_) {}
   }
   setInterval(async () => {
-    if (!isAdmin || !OCFG.csvUrl) return;
+    if (ORDER_CLOSED || !isAdmin || !OCFG.csvUrl) return;
     try {
       const res = await fetch(OCFG.csvUrl, { cache: "no-store" });
       const rows = parseCSV(await res.text());

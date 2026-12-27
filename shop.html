@@ -11,8 +11,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=20261227" />
 <link rel="stylesheet" href="bookmarks.css?v=3" />
+  <style>
+    /* 預約單尚未開放（body data-order="closed"）：只藏填單用的欄位，餐單、店員、包廂、帳前約定照常顯示 */
+    body:not([data-order="closed"]) .order-closed-note { display: none; }
+    body[data-order="closed"] :is(.order-test-banner:not(.order-closed-note), #custInfo, .order-step-flag, .menu-order, .staff-pick, .staff-pick-prefs, .room-pickslot, #odServiceStep) { display: none !important; }
+    body[data-order="closed"] #odSubmitStep > :not(.order-notice) { display: none !important; }
+    body[data-order="closed"] #odStart { opacity: .6; cursor: not-allowed; transform: none; }
+  </style>
 </head>
-<body class="has-bg" data-bgm="audio/RP商店BGM.m4a">
+<!-- ★ 2026-12-27：預約單尚未開放。重新開放：刪掉 body 的 data-order="closed"，再把 #odStart 按鈕的 disabled 與文字改回（原文在按鈕旁的註解） -->
+<body class="has-bg" data-bgm="audio/RP商店BGM.m4a" data-order="closed">
 
   <!-- ★ 內頁固定背景圖（祭典）：樣式在 style.css 檔尾 .page-bg；想換圖改下面 url、想關掉整個 <div id="pageBg"> 刪掉 -->
   <div class="page-bg" id="pageBg">
@@ -260,14 +268,18 @@
         <p class="eyebrow">Order · 線上預約點餐</p>
         <h2>線上預約・試營運測試</h2>
       </div>
+      <div class="order-test-banner order-closed-note reveal">
+        <strong>預約單尚未開放</strong>——目前無法線上預約，開放時間會另行公告。
+      </div>
       <div class="order-test-banner reveal">
         ⚠ 本店<strong>尚未正式營業</strong>——此預約選單目前<strong>僅供功能測試</strong>，
         送出不會成立任何訂單、不會有店員與您聯繫；所有價格皆為測試預設值，正式價目以開幕公告為準。
       </div>
       <div class="order-start-wrap reveal">
-        <button type="button" class="order-start-btn" id="odStart">
-          <span class="osb-deco">✦</span> 開 始 預 約 <span class="osb-deco">✦</span>
-          <small>從入席登記開始，一路點到送出</small><!-- ★ 2026-07-14 改字；舊文：從挑選料理開始，一路點到送出 -->
+        <!-- 開放時的按鈕：<button type="button" class="order-start-btn" id="odStart"><span class="osb-deco">✦</span> 開 始 預 約 <span class="osb-deco">✦</span><small>從入席登記開始，一路點到送出</small></button> -->
+        <button type="button" class="order-start-btn" id="odStart" disabled>
+          <span class="osb-deco">✦</span> 尚 未 開 放 <span class="osb-deco">✦</span>
+          <small>預約單準備中，敬請期待</small>
         </button>
       </div>
 
@@ -476,7 +488,7 @@
       <div class="staff-row" id="staffList"></div>
 
       <!-- 貳：店員與服務 -->
-      <div class="order-step reveal">
+      <div class="order-step reveal" id="odServiceStep">
         <h3 class="order-step-title">貳 · 店員與服務設定</h3>
         <p class="body">指名請直接在上方卡片勾選「☑ 指名」（最多 3 位）；
           <strong>不勾選＝隨緣</strong>，由店家安排一位店員（隨緣與指名為不同價目）。接著完成以下服務設定：</p>
@@ -612,7 +624,7 @@
       </div>
 
       <!-- 肆：明細與送出 -->
-      <div class="order-step reveal">
+      <div class="order-step reveal" id="odSubmitStep">
         <h3 class="order-step-title">肆 · 明細與送出</h3>
         <p class="body">您點選的料理（單點低消 5,000 Gil；未標價餐點暫不計入金額）：</p>
         <div id="orderDishList" class="order-dish-list"><p class="order-empty">尚未點選任何餐點。</p></div>

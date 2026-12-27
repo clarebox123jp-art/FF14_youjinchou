@@ -31,7 +31,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, role = "man", humans = null }) {
   const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
-  const b = { map, W, H, role, size: DRAGONS[map] ? CFG.manSizeDk : CFG.manSize, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 };
+  const b = { map, W, H, role, size: DRAGONS[map] ? CFG.manSizeDk : CFG.manSize * CFG.fieldSize, zoom: DRAGONS[map] ? 1 : CFG.fieldSize, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 };
   /* 誰在操作：u.ai 是電腦；人操作的單位看自己的 u.input，沒有的話（自己這台電腦）看 b.input。role "dragon"：自己操作龍王，party 都是電腦 */
   const human = (u) => !(u.ai || b.auto), IDLE = { x: 0, y: 0 }, input = (u) => u.input || (u === b.me ? b.input : IDLE);
   const chance = (p) => rng() < p, mix = (L) => L.map((x) => [rng(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -125,7 +125,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), size = VS ? foesize() : b.party.length, more = f.dummy ? 1 : 1 + (size - 1) * TM.hp;
     const one = f.dragon && role === "dragon" ? { soloHp: VS.hp, soloAtk: VS.atk } : f.dragon ? (team() ? { soloHp: CFG.dragon.teamHp, soloAtk: CFG.dragon.teamAtk } : CFG.dragon) : { soloHp: 1, soloAtk: 1 };
     const xt = f.dragon && role !== "dragon" && CFG.dragon.more[code] || 1, hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * xt * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * xt * CFG.foeAtk(foeLv) * (1 + (size - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
-    const u = add({ side: "e", foe: f, code, afx, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
+    const zoom = DRAGONS[map] && !f.dragon ? CFG.foeSizeDk : b.zoom, u = add({ side: "e", foe: f, code, afx, zoom, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * zoom * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
       d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : CFG.foeEvade(foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
     if (afx === "shield") u.sh = Math.round(u.mh * TM.shield);
     on("spawn", { u });

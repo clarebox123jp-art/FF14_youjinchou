@@ -140,7 +140,7 @@
 - `play.js` 的 `aiming` 把滑鼠指的位置放進 `input.aim`（`free: true`）；指到敵人或隊友的身體就換成他的位置。`engine.js` 的 `pointer`、`aim`、`run` 的 `at`、`P` 照這個位置算方向和範圍中心，特效用同一個點（`view.js` 的 `near`）。
 - 只有用滑鼠時才這樣。按 J、U、I、O、T，用滑鼠按畫面上的按鈕、手機、手把，都維持自動瞄準或鎖定。電腦隊友不受影響。
 - 連線時按住的招式代號加 4 代表用滑鼠瞄準（`sync.js`）。測試 `tools/mouse.mjs`。
-- 小人大小是 `config.js` 的 `manSize`，打龍王的場地用 `manSizeDk`（一半），這一場用哪個是 `b.size`；射程和判定不跟著變。練功場的草木也由 `flora.js` 畫，重做：`python3 flora.py dojo`。
+- 小人大小是 `config.js` 的 `manSize`，打龍王的場地用 `manSizeDk`（一半），其他場地（竹林、森林、練功場）連小怪、BOSS、召喚獸、木樁再乘 `fieldSize`（0.7）；龍王戰的小怪乘 `foeSizeDk`（一半），龍王不縮。這一場用哪個是 `b.size`（會員）、`u.zoom`（敵人）、`b.zoom`（召喚獸）；射程和判定不跟著變。練功場的草木也由 `flora.js` 畫，重做：`python3 flora.py dojo`。
 - 耐力條最大值是 `staMax`：耐力 5 是 100，每多 1 點加 `staVit`。恢復速度 `staGain` 跟著最大值一起變快，所以補滿的時間都一樣（約 8 秒）；速度屬性會再加快。
 
 ## 技能教學的被動（使用者 2026-12-27）

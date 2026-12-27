@@ -11,9 +11,9 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
     return { x: p.x + (X - p.x) * k * d, y: p.y + (Y - p.y) * k * d, k, dir: g.t.x > p.x ? 1 : -1 };
   };
   function one(p, b, T) {
-    const D = PETS[p.k], w = where(p, b), age = b.time - p.born, left = p.end - b.time, pop = Math.min(1, age * 4), h = D.h * pop * (1 + w.k * .16), bob = still ? 0 : Math.sin(T * 3 + p.ph * 2) * 3, foot = w.y - (D.fly ? D.fly + bob : 0);
+    const D = PETS[p.k], w = where(p, b), age = b.time - p.born, left = p.end - b.time, pop = Math.min(1, age * 4), h = D.h * b.zoom * pop * (1 + w.k * .16), bob = still ? 0 : Math.sin(T * 3 + p.ph * 2) * 3, foot = w.y - (D.fly ? D.fly + bob : 0);
     const go = Math.abs(p.vx) > 14 || w.k > .05, dir = w.dir || Math.sign(p.vx) || p.u.dir, row = go || p.u.act ? (dir > 0 ? 3 : 2) : 0, a = left < 2 ? .6 + .4 * Math.sin(T * 12) : 1;
-    c.fillStyle = "rgba(12,16,8,.32)"; c.beginPath(); c.ellipse(w.x, w.y, 14, 5, 0, 0, 7); c.fill();
+    c.fillStyle = "rgba(12,16,8,.32)"; c.beginPath(); c.ellipse(w.x, w.y, 14 * b.zoom, 5 * b.zoom, 0, 0, 7); c.fill();
     const g = c.createRadialGradient(w.x, foot - h * .45, 2, w.x, foot - h * .45, h * .7); g.addColorStop(0, D.col + (w.k ? "88" : "44")); g.addColorStop(1, D.col + "00"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(w.x - h, foot - h * 1.3, h * 2, h * 2); c.restore();
     sprite(p.k, row, Math.floor(T * (go ? 9 : 5)) % 4, w.x, foot, h, a);
     if (p.all > 3) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(w.x - 15, w.y + 5, 30, 4); c.fillStyle = D.col; c.fillRect(w.x - 14, w.y + 6, 28 * Math.max(0, Math.min(1, left / p.all)), 2); }
@@ -22,7 +22,7 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
     things: (b, T) => b.pets.map((p) => ({ y: where(p, b).y, draw: () => one(p, b, T) })),
     /* 召喚獸和目標之間的光、得到加持的人身邊的小式神 */
     sky(b, T, dt) {
-      for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = W; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + X) / 2, Math.min(y, Y) - 30, X, Y); c.stroke(); } c.restore(); }
+      for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34 * b.zoom, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = W; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + X) / 2, Math.min(y, Y) - 30, X, Y); c.stroke(); } c.restore(); }
       for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t > .35) beams.splice(i, 1);
       for (const u of b.units) { if (!u.alive || u.hidden) continue; const L = Object.keys(BEAST).filter((s) => u.st[s]?.pet); L.forEach((s, i) => { const a = i * Math.PI * 2 / L.length + (still ? 0 : T * 1.3), back = Math.sin(a) < 0; sprite(BEAST[s], 0, Math.floor(T * 6 + i) % 4, u.x + Math.cos(a) * 27, u.y - (u.z || 0) - u.h * .55 + Math.sin(a) * 9 + 10, 22, back ? .6 : 1); }); }
     },

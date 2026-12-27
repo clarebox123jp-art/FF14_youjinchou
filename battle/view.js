@@ -169,7 +169,7 @@ export function createView(cv) {
     if (u.j2 && u.lob && !A) return ["roll", 2, Math.min(3, Math.floor(u.lob.t / u.lob.T * 4)), u.dir];   // 二段跳：在空中翻一圈
     const up = u.vz / (u.low ? CFG.jumpLow : 1);
     if (u.z > 0 && !["atk", "cast", "ready", "skill"].includes(A?.k)) return ["jump", f, u.fly2 ? 2 : up > 160 ? 1 : up > -160 ? 2 : 3, u.dir];
-    if (A?.k === "atk") return ["atk", A.i === 3 ? 2 : A.i === 2 ? 1 : 0, Math.min(3, Math.floor(A.t / A.dur * 4)), u.dir];
+    if (A?.k === "atk") return ["atk", A.i === 3 ? 2 : A.i === 2 ? 1 : 0, A.t < A.at ? Math.min(1, Math.floor(A.t / A.at * 2)) : Math.min(3, 2 + Math.floor((A.t - A.at) / (A.dur - A.at) * 2)), u.dir];   // 打中的那一刻剛好是第三格
     if (A?.k === "cast" || A?.k === "ready") return ["chant", f, loop(4, 8), u.dir];
     if (A?.k === "skill") return ["atk", A.slot === "burst" || u.kind !== "melee" ? 2 : 1, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), u.dir];
     if (u.hurt > .02) return ["hit", 0, u.hurt > .12 ? 0 : 2, u.dir];

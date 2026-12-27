@@ -62,7 +62,7 @@ export function createMore(b, api) {
   /* 普通攻擊：有鏢就用掉一枚照打，沒有鏢就撿鏢（回傳 true，這一下不攻擊） */
   function dartAtk(u) {
     if (!box(u)) return false; if (u.darts >= 1) { u.darts--; return false; }
-    refill(u, D.pick); addSt(u, "evade", 0, { sec: D.evT, v: D.ev, src: u }); u.guard = false; u.combo = 0; u.act = { k: "atk", i: 0, t: 0, dur: .6 / u.d.aspd, at: .2, go() {} };
+    refill(u, D.pick); addSt(u, "evade", 0, { sec: D.evT, v: D.ev, src: u }); u.guard = false; u.combo = 0; u.act = { k: "atk", i: 0, t: 0, dur: .6 / u.d.aspd, at: .2, go() {} }; u.atkT = b.time + .6 * CFG.atkGap / u.d.aspd;
     say(u, `★ 撿鏢 +${D.pick}，${Math.round(D.ev * 100)}% 閃避`, "#ffe27a", 1); mark(u.x, u.y, 34, "#ffe27a", "ready"); return true;
   }
   /* 有鏢匣的人鏢不夠就不能放；從別的職業套用來的人沒有鏢匣，不看數量 */

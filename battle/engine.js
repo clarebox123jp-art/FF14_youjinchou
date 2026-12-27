@@ -531,7 +531,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
 
   /* ---------- 時間暫停 ----------
      b.halt＝{ u 施放的人, t 停了幾秒, q 這段時間排的事, dealt BOSS 被打掉多少 }。b.time 不走，只有施放的人和他的飛行物會動 */
-  const CLOCK = ["rollT", "staT", "comboT", "flyCd", "galeCd", "missT", "revT", "s4cd", "s4", "qcT", "lhT", "trapT", "condT"];
+  const CLOCK = ["rollT", "atkT", "staT", "comboT", "flyCd", "galeCd", "missT", "revT", "s4cd", "s4", "qcT", "lhT", "trapT", "condT"];
   function halt(u, sec) { b.halt = { u, t: 0, len: sec, q: [], dealt: 0 }; say(u, "時間暫停！", "#cfe0ff", 1); on("halt", { u, sec }); }
   function haltStep(dt) {
     const h = b.halt, u = h.u; h.t += dt; b.burstT -= dt; for (const k of CLOCK) if (u[k]) u[k] -= dt; if (u.fly2) u.fly2.end -= dt;
@@ -562,12 +562,13 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function aim(u, r) { const p = pointer(u); if (p) { look(u, p); return locked(u, r); } const t = nearest(u, r); if (t) { u.dir = Math.sign(t.x - u.x) || u.dir; u.face = Math.abs(t.y - u.y) > Math.abs(t.x - u.x) * 1.4 ? (t.y < u.y ? 1 : 0) : 2; } return t; }
   const range = (u) => RANGE[u.kind] + sig.reach(u);
   function attack(u, heavy) {
-    if (busy(u) || heavy && u.z > 0 && !u.fly2 || !u.alive) return false;   // 跳起來也能普攻，重擊要在地上或飛著
+    if (busy(u) || !heavy && u.atkT > b.time || heavy && u.z > 0 && !u.fly2 || !u.alive) return false;   // 跳起來也能普攻，重擊要在地上或飛著
     if (sig.throwNow(u) || air.dive(u)) return true;
     reveal(u); if (!heavy && sig.dartAtk(u)) return true;
     const P = pointer(u), pa = P && angle(u, P), locked = sig.lockOn(u, RANGE[u.kind] + 14); if (locked) { u.dir = Math.sign(locked.x - u.x) || u.dir; u.face = Math.abs(locked.y - u.y) > Math.abs(locked.x - u.x) * 1.4 ? (locked.y < u.y ? 1 : 0) : 2; }
-    const t = locked || aim(u, heavy && u.kind === "melee" ? CFG.heavyArea : range(u) + (heavy ? 60 : 14)), i = heavy ? 3 : u.comboT > b.time ? u.combo % 3 : 0, dur = (heavy ? .52 : i === 2 ? .42 : .3) / u.d.aspd * (u.st.haste ? .75 : 1) * (u.st.slow ? 1.3 : 1);
-    u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * .45 };
+    const t = locked || aim(u, heavy && u.kind === "melee" ? CFG.heavyArea : range(u) + (heavy ? 60 : 14)), i = heavy ? 3 : u.comboT > b.time ? u.combo % 3 : 0, dur = (heavy ? .52 : (i === 2 ? .42 : .3) * CFG.atkGap) / u.d.aspd * (u.st.haste ? .75 : 1) * (u.st.slow ? 1.3 : 1);
+    u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * (heavy ? .45 : .35), free: heavy ? 1e9 : dur * CFG.atkFree };
+    if (!heavy) { u.atkT = b.time + dur; u.comboT = u.atkT + .55; }   // 揮完可以先走動、防禦，下一下要等 atkT
     if (heavy) { u.chg = null; on("heavy", { u }); }
     u.act.go = () => {
       const m = heavy ? .9 * CFG.heavyMul : [.5, .5, .9][i], type = u.kind === "magic" ? "m" : "p", amt = power(u) * m * (CFG.basic[u.sig] || 1), el = heavy || i === 2 ? u.el : "";
@@ -640,6 +641,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * (u.st.haste ? 1.25 : 1) * (u.st.quick ? 3 : 1);
     u.restT = (u.restT || 0) + dt; if (u.restT >= CFG.regen.every) { u.restT -= CFG.regen.every; u.mp = Math.min(u.mm, u.mp + u.mm * CFG.regen.mp); if (u.hp < u.mh) heal(u, u.mh * CFG.regen.hp, { quiet: 1 }); }
     u.en = Math.min(CFG.energyMax, u.en + CFG.energySec * dt);
+    if (u.soon && (u.soon < b.time || !(u.atkT > b.time) && attack(u) && (sig.cook(u, "atk"), true))) u.soon = 0;   // 還沒輪到下一下就先按了：記住半秒，輪到就揮
     const self = human(u), I = input(u);
     let [x, y, guard, atk] = self ? [I.x, I.y, I.guard, I.atk] : think(u, dt);
     if (u.st.confuse) { x = -x; y = -y; }
@@ -653,13 +655,14 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.tired && u.sta >= CFG.staBack) u.tired = false;
     u.guard = guard && !u.tired && !u.act && !stopped(u) && u.z <= 0; if (u.guard && !u.guardT) on("guardUp", { u }); u.guardT = u.guard ? (u.guardT || 0) + dt : 0; if (u.guard) drain(u, CFG.staGuard * dt); else u.parried = false;
     if (!air.height(u, dt) && (u.z > 0 || u.vz > 0)) { u.z += u.vz * dt; u.vz -= CFG.gravity / (float(u) * float(u)) * (u.low ? CFG.jumpLow : 1) * dt; if (u.z <= 0) { u.z = 0; u.vz = 0; } }
+    if (u.act?.done && u.act.t >= u.act.free && (guard || Math.hypot(x, y) > .15)) u.act = null;
     const A = u.act;
     if (A) {
       A.t += dt;
       if (A.k === "roll") move(u, A.x * CFG.rollDist / A.dur * dt, A.y * CFG.rollDist / A.dur * dt);
       if (A.k === "atk" && !A.done && A.t >= A.at) { A.done = 1; A.go(); }
       if (A.k === "cast" && A.T && self && I.hold !== A.slot) A.hold = false;
-      if (A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = b.time + .55; if (A.k === "cast" || A.k === "ready") release(u, A.slot, A.target, A.hold ? A.T : 0, A.at); }
+      if (A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = Math.max(u.comboT || 0, b.time + .55); if (A.k === "cast" || A.k === "ready") release(u, A.slot, A.target, A.hold ? A.T : 0, A.at); }
     }
     const len = Math.hypot(x, y); u.moving = false;
     if (len > .15 && !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash) {
@@ -901,7 +904,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   b.me = b.units[0];
   /* 按一下：b.press.xxx() 是自己，b.act(單位, 按鍵) 是任何一個人操作的單位 */
   const PRESS = {
-    atk: (u) => { if (dragons.struggle(u)) return true; if (sig.fourth(u)) return true; const ok = attack(u); if (ok) sig.cook(u, "atk"); return ok; }, jump, roll: (u) => roll(u, input(u).x, input(u).y),
+    atk: (u) => { if (dragons.struggle(u)) return true; if (sig.fourth(u)) return true; if (u.atkT > b.time) { u.soon = b.time + .5; return true; } const ok = attack(u); if (ok) sig.cook(u, "atk"); return ok; }, jump, roll: (u) => roll(u, input(u).x, input(u).y),
     active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"), rescue,
   };
   const act = (u, k) => (u.foe?.dragon ? dragons.press(u, k) : PRESS[k]?.(u));

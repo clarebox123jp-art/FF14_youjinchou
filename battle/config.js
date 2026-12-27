@@ -25,6 +25,7 @@ export const CFG = {
   round: 10, control: 1.5, inv: 3, old: { round: 5, control: 1.4 },
   bossControl: 0.4,                                  // 控場對 BOSS 的倍率
   every: 10,                                         // 「每 10 秒」發動的被動
+  atkGap: 2, atkFree: 0.5,                          // 普通攻擊的間隔倍率（使用者 2026-12-27：基礎攻擊速度減少 50%，所以是 2 倍）、揮到幾成就可以走動或防禦
   castMagic: 0.7, castBurst: 1.1,                    // 魔法招式、魔法極限爆發的詠唱秒數
   /* 重擊和完整詠唱：倍率、秒數照小英雄迷宮原作。詠唱秒數會再乘上智力的詠唱時間倍率（上面的 cast） */
   heavyTime: 2, heavyMul: 2.5,       // 按住幾秒蓄滿、是連擊第三下的幾倍

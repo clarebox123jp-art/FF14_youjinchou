@@ -4,7 +4,8 @@
 import { createBattle } from "./engine.js";
 import { POSTS, FOES } from "./data/foes.js";
 import { loadIntros, build, MEN, CFG, BASE } from "./party.js";
-import { createView, preload, img } from "./view.js";
+import { createView, preload } from "./view.js";
+import { loadGame } from "./load.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { memberStats } from "./growth.js";
 import { loadPicks, pickOf, skillIcon } from "./class.js";
@@ -35,10 +36,12 @@ const heals = (u) => ["active1", "active2", "burst"].some((s) => JSON.stringify(
 
 async function begin() {
   const late = (p, ms, other) => Promise.race([p, new Promise((r) => setTimeout(r, ms, other))]);
-  const [intros, stats] = await Promise.all([late(loadIntros(), 4000, new Map()), late(memberStats(), 4000, null), late(loadPicks(), 4000)]);
-  const unit = build(name, intros.get(name), stats?.get(name) || BASE, pickOf(name));
-  POSTS.forEach(([c]) => img(`dojo/${c}.webp`));
-  await preload([unit], [], "dojo");
+  const info = Promise.all([late(loadIntros(), 4000, new Map()), late(memberStats(), 4000, null), late(loadPicks(), 4000)]); let unit;
+  const ok = await loadGame({ title: ["幻想友人帳", "練功場・木樁練習"], code: MEN.find((m) => m[0] === name)[1], host: stage, back: "返回", stage: async (p) => {
+    const [intros, stats] = await info; unit = build(name, intros.get(name), stats?.get(name) || BASE, pickOf(name));
+    await preload([unit], [], "dojo", p, POSTS.map(([c]) => `dojo/${c}.webp`));
+  } });
+  if (!ok) return $("exit").click();
   b = createBattle({ map: "dojo", party: [unit], foeLv: unit.stats.lv, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); } });
   Object.assign(b.me, { x: b.W / 2, y: 405 });
   POSTS.forEach(([c, x, y]) => b.addPost(c, x, y, hp));

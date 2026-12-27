@@ -16,6 +16,8 @@
 | `data/sr.js` | 其中 13 位的招式（原本寫死在小英雄程式裡，手動改寫） |
 | `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
+| `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
+| `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `chant.js`、`fx/runes.webp` | 詠唱特效和蓄力圈（由小英雄的詠唱系統改寫） |
 | `skills.webp` | 38 個職業的技能圖示，一職一組三格（主動一、主動二、極限爆發），順序照 `data/classes.js`。原圖來自小英雄迷宮；被動在迷宮沒有圖，畫面用 ✨ |

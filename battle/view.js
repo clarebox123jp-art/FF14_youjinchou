@@ -18,16 +18,22 @@ const cache = {};
 export function img(src) { return (cache[src] ||= (() => { const i = new Image(); i.src = "battle/" + src; return i; })()); }
 const ok = (i) => i.complete && i.naturalWidth > 0;
 let META = {};
-export async function preload(party, waves, map) {
+/* onp(完成數, 總數)：給下載畫面用；more：另外要等的圖 */
+export async function preload(party, waves, map, onp, more = []) {
   META = await fetch("battle/fx/meta.json").then((r) => r.json());
-  const need = [img(`map/sc_${map}.webp`)];
+  const need = [img(`map/sc_${map}.webp`), ...more.map(img)];
   for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
   for (const c of new Set(waves.flat())) if (c !== "dummy") need.push(img(`foe/${c}.webp`));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(WIDE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
   setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
-  await Promise.all(need.map((i) => (ok(i) ? 0 : new Promise((r) => { i.addEventListener("load", r); i.addEventListener("error", r); }))));
+  // 載不到的圖重抓一次，還是不行就算失敗
+  let n = 0; const got = () => onp?.(++n, need.length);
+  await Promise.all(need.map((i) => (ok(i) ? got() : new Promise((r, no) => {
+    let again = i.complete; const src = i.src.split("?")[0], retry = () => { i.src = `${src}?r=${Date.now()}`; };
+    i.addEventListener("load", () => { got(); r(); }, { once: true }); i.addEventListener("error", () => { if (again) no(Error(src)); else { again = true; retry(); } }); if (again) retry();
+  }))));
 }
 
 export function createView(cv) {

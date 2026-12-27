@@ -1,0 +1,8 @@
+/* 進關前的下載畫面（load.js） */
+.ld-on { overflow: hidden; } .ld-on .audio-btn { visibility: hidden; }
+.ld { position: fixed; inset: 0; z-index: 1001; overflow: auto; display: grid; place-items: safe center center; padding: 20px; background: #0d2216; color: #fff4cb; font-size: max(18px, 1rem); line-height: 1.6; text-align: center; }
+.ld.in { position: absolute; }
+.ld > div { width: min(84vw, max(520px, 29rem)); } .ld strong { display: block; font-size: 1.35em; } .ld p { margin: .8em 0; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.ld-hero { position: relative; --h: min(240px, 46vh); width: var(--h); height: var(--h); margin: calc(var(--h) * -.3) auto 6px; } .ld-man { position: absolute; inset: 0; background: 0 0 / 400% 300% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); } .ld-sh { position: absolute; left: 28%; right: 28%; bottom: 3%; height: 7%; border-radius: 50%; background: rgba(0,0,0,.35); filter: blur(2px); }
+.ld progress { width: 100%; accent-color: #efbb51; } .ld [hidden] { display: none; }
+.ld-b { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 1em 0; } .ld button { padding: 12px 24px; border: 0; border-radius: 24px; background: #ffd575; color: #38250e; font: inherit; font-weight: bold; letter-spacing: 0; cursor: pointer; } .ld button + button { opacity: .85; } .ld button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

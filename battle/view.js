@@ -115,7 +115,7 @@ export function createView(cv) {
     mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
     /* 專屬玩法：一圈光加一個音效；光球 */
     mark: ({ x, y, r, col, snd, dur = .4 }) => { ring(x, y, r, col, { ground: 1, dur }); if (snd) say(snd, .8, { x }); }, orb: (d) => { sigs.orb(d); if (d.flash) play("ready", .7); },
-    dragon: (d) => dk.on(d),
+    dragon: (d) => dk.on(d), late: () => { banner = { text: "決戰時刻", who: "", t: 0, foe: 1, note: "雙方傷害會越來越高", small: 1 }; play("roar", .6); },
     spawn: ({ u }) => { if (BOSS20[u.code]) F.boss("arrival", u.x, u.y, { ty: u.code, r: 51 }); else if (u.code === "sapling") F.boss("seed", u.x, u.y, { ty: "tree", r: 15 }); else ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }); if (u.boss && !u.post) play("gong", 1, 1); },
   };
 
@@ -242,7 +242,7 @@ export function createView(cv) {
 
   /* ---------- 一格畫面 ---------- */
   function camera(dt) {
-    const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me, boss = b.units.find((u) => u.boss && !u.post && u.alive);
+    const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me, boss = b.me.boss ? b.me : b.units.find((u) => u.boss && !u.post && u.alive);
     // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
     cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.w = vw / cam.z; cam.h = vh / cam.z;
     const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - 24, fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
@@ -264,7 +264,7 @@ export function createView(cv) {
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
     const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
-    if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
+    if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 15 : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
     things.forEach((o) => o.draw()); dk.front(b); dk.sky(b, T);
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
@@ -272,7 +272,7 @@ export function createView(cv) {
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
     chant.top(); own.step(dt); F.paint(false); FE.step(dt); FE.draw(c);
-    pets.sky(b, T, dt); sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); staArc(b.me, dt);
+    pets.sky(b, T, dt); sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); if (b.me.man) staArc(b.me, dt); else dk.aim(b, T);
     for (const t of texts) {
       t.t += dt; const life = t.name ? 1.5 : 1.05, a = t.t > life - .35 ? (life - t.t) / .35 : 1; c.globalAlpha = Math.max(0, a); if (t.name && t.u.alive) { t.x = t.u.x; t.y = t.u.y - t.u.h - (t.u.z || 0) - 36; }
       const y = t.name ? t.y : t.y - 26 * Math.min(1, t.t * 2.2); if (t.t > life || F.text(t, t.x, y, z)) continue;
@@ -299,5 +299,5 @@ export function createView(cv) {
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); F.clear(); hold = 0; wave = 0; said = false; sigs.clear(); pets.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 爆發時全場停一秒；重擊、終極法術打中時停一下 */ pause(dt) { if (hold > 0) { hold -= dt; return true; } if (still || stop <= 0) return false; stop -= dt; return true; }, speak: F.speak, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); F.clear(); hold = 0; wave = 0; said = false; sigs.clear(); pets.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 爆發時全場停一秒；重擊、終極法術打中時停一下 */ pause(dt) { if (hold > 0) { hold -= dt; return true; } if (still || stop <= 0) return false; stop -= dt; return true; }, speak: F.speak, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; }, /* 畫面上的點換成地圖座標 */ world(x, y) { const r = cv.getBoundingClientRect(); return { x: cam.x + (x - r.left) / cam.z, y: cam.y + (y - r.top) / cam.z }; } };
 }

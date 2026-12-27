@@ -41,17 +41,24 @@
   <main class="bt" id="lobby">
     <header><h1>幻想副本挑戰</h1>
     <p>帶著自己的小人和自創技能上場，試招式、打小怪、挑戰 BOSS。這裡是練習，不給經驗值。</p></header>
-    <div class="bt-go"><div class="bt-seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">操作說明</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
+    <div class="bt-go"><div class="bt-seg" id="seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">操作說明</button><button type="button" class="cal-b" id="drill" hidden>龍王練習</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
 
-    <section class="bt-box" aria-labelledby="h1"><h2 id="h1">誰要上場</h2>
+    <section class="bt-box" aria-labelledby="h0"><h2 id="h0">玩法</h2>
+      <div class="bt-roles" id="roles" role="radiogroup" aria-labelledby="h0">
+        <button type="button" role="radio" data-r="man" aria-checked="true"><i class="r-man" aria-hidden="true"></i><b>當勇者</b><span>操作自己的小人，可以帶 3 位隊友，打小怪和 BOSS。</span></button>
+        <button type="button" role="radio" data-r="dragon" aria-checked="false"><i class="r-dk" aria-hidden="true"></i><b>當龍王</b><span>親自操作一隻龍王，1 對 4。對手是 4 位友人，由電腦操作。</span></button>
+      </div>
+    </section>
+    <section class="bt-box" id="boxMen" aria-labelledby="h1"><h2 id="h1">誰要上場</h2>
       <p class="bt-tip" id="pickTip"></p>
       <div class="bt-men" id="men"></div>
       <div class="bt-card" id="card" aria-live="polite"></div>
     </section>
 
-    <section class="bt-box" aria-labelledby="h2"><h2 id="h2">挑戰什麼</h2>
+    <section class="bt-box" id="boxStage" aria-labelledby="h2"><h2 id="h2">挑戰什麼</h2>
       <div class="bt-stages" id="stages" role="radiogroup" aria-label="練習關"></div>
-      <label class="bt-lv">敵人等級 <input type="number" id="foeLv" min="5" max="99" value="5" inputmode="numeric" /> <span id="myLv"></span></label>
+      <div id="dkCard"></div>
+      <label class="bt-lv"><span id="lvT">敵人等級</span> <input type="number" id="foeLv" min="5" max="99" value="5" inputmode="numeric" /> <span id="myLv"></span></label>
     </section>
     <section class="bt-box" id="how" aria-labelledby="h3" tabindex="-1"><h2 id="h3">操作說明</h2>
       <table class="bt-how"><caption>按鍵</caption><thead><tr><th scope="col">快捷鍵</th><th scope="col">動作</th><th scope="col">說明</th></tr></thead><tbody>
@@ -66,6 +73,7 @@
         <tr><th scope="row"><kbd>Enter</kbd></th><td><b>說話</b></td><td>打字後再按一次 Enter 送出，Esc 取消。手機按上面的「聊天」。打字時戰鬥不會停。</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td><b>暫停</b></td><td>暫停時可以看自己的招式和專屬玩法。</td></tr>
       </tbody></table>
+      <table class="bt-how"><caption>當龍王的按鍵</caption><thead><tr><th scope="col">快捷鍵</th><th scope="col">招式</th><th scope="col">說明</th></tr></thead><tbody id="dkKeys"></tbody></table>
       <table class="bt-how two"><caption>規則</caption><thead><tr><th scope="col">項目</th><th scope="col">說明</th></tr></thead><tbody>
         <tr><th scope="row">專屬玩法</th><td>每個幻想職業都有一個特別的玩法。按角色卡上的「?」，或在對戰中按暫停就能看。</td></tr>
         <tr><th scope="row">完整詠唱</th><td>頭上的符文全部亮起就是唸完了。小法術 2 秒、中法術 4 秒、終極法術 6 秒，效果是 1.5、2、3 倍。智力越高唸越快，最多縮短一半。提早放開就是一般施放；翻滾會取消；被重重打到會中斷，有護盾就不怕。唸完的技能冷卻比較久。</td></tr>
@@ -76,6 +84,7 @@
         <tr><th scope="row">地上的顏色</th><td>紅色是敵人要打的地方，填滿就會打中。橘黃色可以跳過去。BOSS 放大招時，快站進綠色的亮圈。</td></tr>
         <tr><th scope="row">組隊的怪物</th><td>兩人以上時怪物會變強，一個人練習時不會。有些小怪變成菁英，腳下會發光，還有狂暴、護盾、迅捷、再生或分裂的能力。「重擊」會跟著一個人走，坦克挨得住，其他人要舉盾或翻滾。「全隊衝擊」躲不掉，要舉盾、靠到舉盾的坦克身邊，再把血補回來。</td></tr>
         <tr><th scope="row">坦克和治療</th><td>坦克 HP 多三成、受到的傷害減半，敵人大多會先打坦克；隊友快倒下時，坦克隊友會代擋一部分傷害。治療的隊友會在有人低於七成五時補血。沒有帶坦克和治療也能打，但要靠自己閃避和防禦。</td></tr>
+        <tr><th scope="row">當龍王</th><td>1 對 4，把四個人都打倒就贏，HP 歸零就輸。對手倒下後不會自己站起來，但可以被隊友復活。打壞的部位會封住一招；HP 剩 75% 會來手下，剩一半時能量全滿；超過 2 分鐘後雙方傷害越來越高。第一次玩先按「龍王練習」。</td></tr>
         <tr><th scope="row">手機</th><td>左半邊按住拖曳就能走，右下角是攻擊和招式，一樣可以按住。橫著拿畫面比較大。</td></tr>
       </tbody></table>
     </section>

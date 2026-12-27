@@ -15,6 +15,30 @@ export const DRAGONS = {
 };
 /* 七個部位：在動作表上的位置（腳底是 0,0，朝左，原圖一格 224）、破壞後封住哪一招 */
 export const PARTS = [["head", "頭", -55, -133, "homing", "追蹤彈"], ["larm", "左腕", -6, -67, "claw", "爪擊"], ["rarm", "右腕", -80, -68, "grab", "抓人"], ["tail", "尾巴", 78, -43, "tail", "甩尾"], ["wing", "翅膀", 51, -136, "flight", "飛天"], ["lleg", "左腳", 27, -18, "ripple", "震波"], ["rleg", "右腳", -39, -15, "dash", "衝刺"]];
+/* 玩家操作龍王的按鍵：k 招式、key 按鍵、row 圖示用動作表哪一列、how 說明。封招的部位見 PARTS */
+export const DRAGON_KEYS = [
+  { k: "claw", n: "爪擊", key: "左鍵", row: "claw", how: "近距離扇形，按住會一直抓。冷卻最短，平常靠它輸出。" },
+  { k: "breath", n: "龍息", key: "右鍵", row: "breath", how: "中距離大扇形，會附加這隻龍王的異常狀態。" },
+  { k: "tail", n: "甩尾", key: "Q", row: "tail", how: "掃自己周圍一圈並擊退，被近戰圍住時用。" },
+  { k: "ripple", n: "震波", key: "E", row: "ripple", how: "三圈往外擴散的震波，對手會跳過去，適合逼人停下詠唱。" },
+  { k: "roar", n: "咆哮", key: "R", row: "roar", how: "沒有傷害，一半機率讓沒舉盾的人腿軟，詠唱也會中斷。" },
+  { k: "homing", n: "追蹤彈", key: "1", row: "homing", how: "五到八顆會追人的彈，全部追滑鼠指的那個人。" },
+  { k: "grab", n: "抓人", key: "2", row: "grab", how: "抓住滑鼠指的人。抓到後按左鍵馬上摔出去；太久沒摔，隊友會打你救人。" },
+  { k: "dash", n: "衝撞", key: "Shift", row: "dash", how: "往滑鼠方向直線衝，撞到會失衡。也可以用來追後排。" },
+  { k: "flight", n: "飛天", key: "空白", row: "flight", how: "飛上天，打不到你。滑鼠指落點，按左鍵砸下來。" },
+  { k: "sig", n: "招牌技", key: "3", how: "能量滿了才能放。打人不會漲能量，時間和挨打會；HP 剩一半時會馬上全滿一次。" },
+];
+/* 八隻龍王的招牌技，玩家操作時怎麼用 */
+export const SIG_HOW = {
+  dk_grass: "張開護盾並慢慢回血，撐過 12 秒。護盾被打破會倒地，血少又沒人能爆發時再開。",
+  dk_light: "詠唱 5 秒，全場一定命中。對手會舉盾和補血，先用咆哮、抓人打亂他們再放。",
+  dk_thunder: "連續三次從天上砸下來，每次都砸在滑鼠指的地方，追同一個人最有效。",
+  dk_dark: "把一個人抓住重重摔出去，還會失明。先對準治療。",
+  dk_fire: "連續三次衝撞，每次都往滑鼠方向衝，會燒傷。一次衝一個人。",
+  dk_water: "十顆水彈追滑鼠指的那個人，被打中會弄濕。",
+  dk_earth: "五圈快速震波，站到人群中間再放。",
+  dk_star: "在滑鼠指的地方打開漩渦，被吸進去的人會暫時消失。放在後排腳下，先拆散隊伍。",
+};
 export const ROWS = { idle: 0, move: 1, roar: 2, breath: 3, claw: 4, tail: 5, flight: 6, dash: 7, cast: 8, homing: 9, shield: 10, ripple: 11, grab: 12, portal: 13, hit: 14, death: 15 };
 export const BODY = 187;                                   // 動作表上龍的身高（原圖像素）
 

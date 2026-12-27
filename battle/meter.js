@@ -21,7 +21,7 @@ export function createMeter(host) {
   const fold = el("button", "mt-fold"), all = el("button", "", "總量"), each = el("button", ""), unit = el("div", "mt-unit", all, each), kinds = el("div", "mt-tabs", ...tabs), ol = el("ol");
   for (const x of [fold, all, each]) x.type = "button"; unit.setAttribute("role", "group"); unit.setAttribute("aria-label", "顯示方式"); kinds.setAttribute("role", "group"); kinds.setAttribute("aria-label", "統計項目");
   const box = el("section", "mt", el("div", "mt-head", kinds, unit, fold), ol); box.setAttribute("aria-label", "戰鬥統計"); host.insertBefore(box, host.querySelector(".bt-over"));   // 結算視窗要蓋在上面
-  const men = () => b.units.filter((u) => u.man), time = () => (b.from === undefined ? 0 : b.time - b.from);
+  const men = () => b.units.filter((u) => u.log), time = () => (b.from === undefined ? 0 : b.time - b.from);
 
   function look() {
     localStorage.setItem("battleMeter", JSON.stringify({ page, per, shut }));
@@ -46,7 +46,7 @@ export function createMeter(host) {
     /* 全部歸零，從下一次出手重新算 */
     zero() { b?.resetLog(); next = 0; tick(); },
     /* 每項第一名的稱號 */
-    merits() { const out = new Map(); if (men().length > 1) for (const [k, n] of [["dmg", "最佳輸出"], ["heal", "最佳治療"], ["taken", "最佳坦克"], ["ctl", "最佳控場"]]) { const u = men().sort((x, y) => PAGES[k].of(y.log) - PAGES[k].of(x.log))[0]; if (PAGES[k].of(u.log) > 0) out.set(u, [out.get(u), n].filter(Boolean).join("、")); } return out; },
+    merits() { const out = new Map(); const M = men().filter((u) => u.man); if (M.length > 1) for (const [k, n] of [["dmg", "最佳輸出"], ["heal", "最佳治療"], ["taken", "最佳坦克"], ["ctl", "最佳控場"]]) { const u = M.sort((x, y) => PAGES[k].of(y.log) - PAGES[k].of(x.log))[0]; if (PAGES[k].of(u.log) > 0) out.set(u, [out.get(u), n].filter(Boolean).join("、")); } return out; },
     table() {
       const L = men().sort((x, y) => y.log.dmg - x.log.dmg), sum = L.reduce((s, u) => s + u.log.dmg, 0), t = Math.max(1, time()), th = (s) => { const x = el("th", "", s); x.scope = "col"; return x; };
       return el("table", "mt-sum", el("thead", "", el("tr", "", el("td"), ...["傷害", "占比", "DPS", "治療", "承傷", "控場"].map(th))), el("tbody", "", ...L.map((u) => { const g = u.log, n = el("th", "", u.name); n.scope = "row"; return el("tr", "", n, ...[num(g.dmg), `${sum ? (g.dmg / sum * 100).toFixed(1) : "0.0"}%`, num(g.dmg / t), num(heals(g)), num(g.taken), sec(g.ctl)].map((v) => el("td", "", v))); })));

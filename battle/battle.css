@@ -102,3 +102,28 @@
 @keyframes bt-cutT { 0%, 10% { opacity: 0; margin-left: 60px; } 24%, 100% { opacity: 1; margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .bt-cut, .bt-cut .cc { animation: none; } }
 .bt-dkh { grid-column: 1 / -1; margin: .4em 0 0; font: 700 1.1rem/1.4 var(--font-display); } .bt-stages .dk i { background: 0 0 / contain no-repeat; }
+
+/* 玩法：當勇者、當龍王 */
+.bt-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 10px; margin-top: .8em; }
+.bt-roles button { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 0 14px; align-items: center; text-align: left; padding: 12px 14px; border: 2px solid rgba(44,38,32,.18); border-radius: 8px; background: #fffaf0; color: var(--ink); } .bt-roles button:hover { border-color: #c9a45c; } .bt-roles [aria-checked=true] { border-color: var(--shu); box-shadow: inset 0 0 0 1px var(--shu); }
+.bt-roles i { grid-row: span 2; width: 72px; height: 72px; background: center / contain no-repeat; image-rendering: pixelated; } .bt-roles b { align-self: end; font: 700 1.25rem/1.3 var(--font-display); } .bt-roles span { align-self: start; font-size: .92rem; line-height: 1.5; color: #54483a; }
+.r-man { background-image: url(foe/goblin.webp) !important; background-size: 400% !important; background-position: 0 0 !important; } .r-dk { background-image: url(dk8/icon_fire.webp) !important; }
+/* 龍王的十招 */
+.dk-i { display: block; background-size: 600% 1600%; background-repeat: no-repeat; image-rendering: pixelated; }
+.dk-moves { list-style: none; margin: .6em 0 1em; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 16rem)), 1fr)); gap: 8px; }
+.dk-moves li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; padding: 8px 10px; border: 1px solid #b49a68; border-radius: 8px; background: #fffaf0; } .dk-moves .sig { border: 2px solid #c9742a; background: #fff3df; } .dk-moves .dk-i { width: 84px; height: 84px; }
+.dk-moves b { color: #24466e; font-size: 1.05rem; } .dk-moves .sig b { color: #9a4210; } .dk-moves kbd { font: inherit; font-weight: 700; color: #a02c22; display: inline-block; margin-left: .6em; padding: 0 .5em; border: 1px solid #c98a7e; border-bottom-width: 3px; border-radius: 5px; background: #fff; } .dk-moves small { display: block; color: #6a5a40; } .dk-moves p { margin: .15em 0 0; line-height: 1.55; }
+/* 龍王的按鈕：兩排各五個 */
+.dragon .bt-keys { grid-template-columns: repeat(5, var(--k)); --k: clamp(50px, 9.6vmin, 98px); }
+.dragon .bt-keys button { justify-content: flex-end; grid-area: auto; } .dragon .bt-keys .dk-i { position: absolute; inset: 0; width: 100%; height: 100%; background-color: #2c2622; transform: scale(1.12); } .dragon .bt-keys button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(0,0,0,.82) 82%); pointer-events: none; }
+.dragon .bt-keys button > :is(b, small) { text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000; line-height: 1.1; z-index: 2; } .dragon .bt-keys kbd { z-index: 3; } .dragon .bt-keys button > i:last-child { z-index: 1; }
+.dragon [data-k=tail] { order: 1; } .dragon [data-k=ripple] { order: 2; } .dragon [data-k=roar] { order: 3; } .dragon [data-k=homing] { order: 4; } .dragon [data-k=grab] { order: 5; } .dragon [data-k=dash] { order: 6; } .dragon [data-k=flight] { order: 7; } .dragon [data-k=breath] { order: 8; } .dragon [data-k=claw] { order: 9; } .dragon [data-k=sig] { order: 10; }
+.bt-keys .seal { border-color: #a03a2c; } .bt-keys .seal small { color: #ffb0a0; }
+/* 龍王練習的說明；練習時收起聊天，位置讓給說明 */
+.bt-stage.drill :is(.tk, .tk-open) { display: none; }
+.bt-ls { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(27em, 44vw); box-sizing: border-box; padding: 10px 14px 12px; border-radius: 10px; border: 1px solid #d8b56a; background: rgba(20,17,14,.9); font-size: 1.12em; display: grid; gap: 6px; }
+.bt-ls header { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; } .bt-ls header b { font: 700 1.25em/1.3 var(--font-display); color: #ffe9b0; } .bt-ls header small { color: #cdbd9c; } .bt-ls kbd { font: inherit; font-weight: 700; color: #1c1814; background: #ffe27a; border-radius: 5px; padding: 0 .6em; }
+.bt-ls p { margin: 0; line-height: 1.6; } .bt-ls footer { display: flex; align-items: center; gap: 8px; } .ls-n { margin-right: auto; color: #ffd98a; font-weight: 700; } .ls-n.ok { color: #9af09a; }
+.bt-ls button { font: inherit; color: inherit; border: 1px solid rgba(251,243,224,.55); border-radius: 7px; background: #3a322a; padding: .3em .9em; min-height: 34px; } .bt-ls button:hover { background: #54483a; } .bt-ls button:disabled { opacity: .45; cursor: default; } .bt-ls .main { background: #a8431c; border-color: #ffc98a; } .bt-ls .main:hover { background: #c05524; }
+.touch .bt-ls { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 9.5em); font-size: 1em; }
+@media (max-width: 700px) { .dragon .bt-keys { --k: min(17.5vw, 70px); gap: 5px; } .bt-ls { width: calc(100vw - 20px); } .dragon.touch .bt-ls { top: calc(max(8px, env(safe-area-inset-top)) + 17em); } .bt-go { flex-wrap: wrap; } }

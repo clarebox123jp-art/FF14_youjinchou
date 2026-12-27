@@ -60,10 +60,17 @@
 - 關卡代號就是 dk_<龍>，關卡、地圖由 data/foes.js 自動加入。
 - 強度測試：RAW=1 node tools/party.mjs dk_fire 3 5（沒點數的 LV.5）。一個人挑戰時 HP 八成、攻擊七成二。
 
+### 玩家操作龍王（1 對 4）
+- `createBattle({ role: "dragon", party: 四個人 })`：b.me 是龍王，party 全由電腦操作。`dragon.js` 的 `press`（按鍵出招）、`drive`（移動）、`aimAt`（滑鼠瞄準）和電腦龍王共用同一套招式。
+- 每個單位各自決定誰操作：`u.ai` 是電腦；人操作的看 `u.input`（沒有就看 `b.input`），按鍵用 `b.act(u, 按鍵)`。連線對戰也用這個。
+- 按鍵和說明在 `data/dragons.js` 的 `DRAGON_KEYS`、`SIG_HOW`，數值在 `config.js` 的 `dragon.play`。這個玩法倒下的人不會自己站起來，超過 `late` 秒後雙方傷害慢慢提高。
+- 練習關是 `dragonlesson.js`（`b.drill`：still 對手不動、不會倒下、冷卻變短）。
+- 勝率模擬 `RAW=1 node tools/vs.mjs 場數 等級`，整套流程測試 `tools/dragonplay.cjs dk_fire`。
+
 ## 新版特效（fx20.js、fx20/）
 - fx20/ 是小英雄迷宮 fx1220_*.js、fx1223_herofx.js、el9.js 的原樣複製（只拿掉 area.js 預先下載三張圖那一行），用 `<script>` 先載入，index.html 和 dojo.html 都要有。
 - fx20.js 換算座標（迷宮尺寸是這裡兩倍）並決定何時畫：預警、浮字、打擊、範圍、狀態、九尾貓和巨木靈招式（view.js 的 bossFx）、開場白（data/lines.js）。跑不到 30 格時會自動降畫質。
-- 爆發一次一個：config.js 的 burstHold、burstGap；engine.js 的 b.burstT、b.queued。玩家排隊優先，BOSS 等英雄放完。測試 tools/burst.mjs。
+- 爆發一次一個：config.js 的 burstHold、burstGap；engine.js 的 b.burstT、b.line（排隊的人）。玩家排隊優先，BOSS 等英雄放完。測試 tools/burst.mjs。
 - BOSS 大招特寫在 cutin.js 的 cutBoss，FACE 是臉在動作表上的位置。
 
 ## 聊天與自動發話（talk.js）

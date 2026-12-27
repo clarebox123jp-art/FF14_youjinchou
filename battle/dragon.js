@@ -1,17 +1,25 @@
 /* 八隻龍王的戰鬥規則（照小英雄迷宮的 muzha-test/dragon8.js，範圍和時間改成這裡的場地大小）。資料在 data/dragons.js，數值在 config.js 的 dragon。
    engine.js 開打時建立一份：D.ai 挑招、D.tick 每格、D.hurt 被打（部位破壞、救人）、D.struggle 被抓的人掙脫。
+   玩家也能操作龍王（u.ai 是 false）：D.press 按鍵出招、D.drive 每格移動，用的是同一套招式；對象改由 aimAt 照滑鼠決定。
    狀態放在龍的 u.dk：en 能量 0～10、cd 每招什麼時候能再用、parts 七個部位、half 用過半血招牌技
    u.act 是 { k:"dk", anim, t, dur, … }：anim 對應動作表的列（ROWS），f 指定第幾格，fx [開始, 結束] 是光影的時間 */
 import { CFG } from "./config.js";
 import { PARTS, BODY } from "./data/dragons.js";
 
-export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, inside, putSt, addFoe, spot, stopAct, move, team, few, fits, W, H }) {
+export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, inside, putSt, addFoe, spot, stopAct, move, team, few, fits, stopped, busy, input, W, H }) {
   const C = CFG.dragon, TAU = Math.PI * 2, clamp = (v, a, z) => Math.max(a, Math.min(z, v)), dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
   const men = () => live("p").filter((u) => !u.held), any = () => { const L = men(); return L[Math.floor(rng() * L.length)]; };
   const pow = (u, mul) => u.d.magic * mul * 1.15, scale = (u) => u.h / BODY;
   b.rings = []; b.orbs = []; b.hole = null;
 
-  const setup = (u) => (u.dk ||= { en: 0, half: false, cd: { roar: b.time + 5, grab: b.time + 12, flight: b.time + 20, homing: b.time + 6, dash: b.time + 5, ripple: b.time + 8 }, parts: PARTS.map(([k, n, x, y, seal, sn]) => ({ k, n, x, y, seal, sn, mh: u.mh * C.part, hp: u.mh * C.part, br: false })) });
+  /* 玩家瞄哪裡：滑鼠附近有人就鎖定那個人，沒有人就是那個位置；沒用滑鼠時是最近的人。被嘲諷時只能打嘲諷的人 */
+  function aimAt(u) {
+    const L = men(), tau = u.st.taunt?.src, near = (p) => L.reduce((m, x) => (!m || dist(x, p) < dist(m, p) ? x : m), null); if (tau?.alive && !tau.hidden) return tau;
+    const p = input(u).aim, t = near(p || u); if (!p) return t || { x: u.x + u.dir * 120, y: u.y };
+    return t && Math.hypot(t.x - p.x, t.y - 24 - p.y) < 46 ? t : { x: clamp(p.x, 20, W - 20), y: clamp(p.y, 30, H - 10) };
+  }
+  const pick = (u) => (u.ai ? any() : aimAt(u));
+  const setup = (u) => (u.dk ||= { en: 0, half: false, cd: !u.ai ? {} : { roar: b.time + 5, grab: b.time + 12, flight: b.time + 20, homing: b.time + 6, dash: b.time + 5, ripple: b.time + 8 }, parts: PARTS.map(([k, n, x, y, seal, sn]) => ({ k, n, x, y, seal, sn, mh: u.mh * C.part, hp: u.mh * C.part, br: false })) });
   const act = (u, anim, dur, o = {}) => (u.act = { k: "dk", anim, t: 0, dur, wind: o.wind || dur, ...o });
   /* 這一招還在做的時候才執行；中途倒地、被打斷就不做了 */
   const during = (u, k, f) => (x) => { if (u.alive && u.act === k) f(x); };
@@ -26,24 +34,28 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     breath(u, t) { const a = toward(u, t), A = act(u, "breath", 2, { wind: .9, fx: [.85, 2], aim: { x: u.x + Math.cos(a) * 200, y: u.y + Math.sin(a) * 200 } }); tele(u, { shape: "f", a, r: 230, sp: .55, wind: .9, go: during(u, A, (k) => { on("dragon", { u, k: "breath" }); strike(u, 1.2, { st: deb(u), kb: 40 })(k); }) }); },
     claw(u, t) { const a = toward(u, t), A = act(u, "claw", 1.15, { wind: .6, fx: [.5, 1.15] }); tele(u, { shape: "f", a, r: 125, sp: 1, wind: .6, go: during(u, A, strike(u, 1.25, { phys: 1 })) }); },
     tail(u) { const A = act(u, "tail", 1.35, { wind: .75, fx: [.7, 1.35] }); tele(u, { shape: "c", r: 128, wind: .75, go: during(u, A, strike(u, 1.15, { phys: 1, kb: 260 })) }); },
-    homing(u, t, sig) { const n = sig ? 10 : 5 + Math.floor(rng() * 4), A = act(u, "homing", sig ? 3 : 2.3, { wind: .6, sig, n, k2: 0, f: null }); A.step = () => { while (A.k2 < n && A.t >= .6 + A.k2 * .16) { A.k2++; const T = any(), s = scale(u); if (T) { b.orbs.push({ u, t: T, x: u.x + 50 * s * u.dir, y: u.y - 110 * s, vx: (rng() - .5) * 160, vy: -120 - rng() * 80, life: 5, sig, col: u.foe.dragon.col }); on("dragon", { u, k: "orb" }); } } }; },
+    homing(u, t, sig) { const n = sig ? 10 : 5 + Math.floor(rng() * 4), A = act(u, "homing", sig ? 3 : 2.3, { wind: .6, sig, n, k2: 0, f: null }); A.step = () => { while (A.k2 < n && A.t >= .6 + A.k2 * .16) { A.k2++; const T = !u.ai && t.alive && !t.hidden ? t : any(), s = scale(u); if (T) { b.orbs.push({ u, t: T, x: u.x + 50 * s * u.dir, y: u.y - 110 * s, vx: (rng() - .5) * 160, vy: -120 - rng() * 80, life: 5, sig, col: u.foe.dragon.col }); on("dragon", { u, k: "orb" }); } } }; },
     ripple(u, t, sig) { const n = sig ? 5 : 3, gap = sig ? .5 : .6, A = act(u, "ripple", .6 + n * gap + .5, { wind: .6, sig, k2: 0 }); tele(u, { shape: "c", r: 62, wind: .6, jump: 1, go: () => {} }); A.step = () => { while (A.k2 < n && A.t >= .6 + A.k2 * gap) { A.k2++; b.rings.push({ u, x: u.x, y: u.y, r: 0, sp: sig ? 230 : 190, max: 330, mul: sig ? .75 : .6, col: u.foe.dragon.col, had: new Set() }); on("dragon", { u, k: "ripple" }); } }; },
     dash(u, t, sig, left = 2) {
       const a = toward(u, t), wind = sig ? .7 : .95; let len = 0; while (len < 360 && fits(u, u.x + Math.cos(a) * (len + 10), u.y + Math.sin(a) * (len + 10))) len += 10; len = Math.max(60, len);
       const A = act(u, "dash", wind + .8, { wind, sig, fx: [wind, wind + .4] });
       tele(u, { shape: "r", a, len, wid: 74, wind, go: during(u, A, (k) => { u.dash = { x: Math.cos(a) * len / .32, y: Math.sin(a) * len / .32, t: .32 }; on("dragon", { u, k: "dash" }); strike(u, 1.35, { phys: 1, dizzy: 1, st: sig ? ["burn", 1, .6] : null, kb: 200 })(k); }) });
-      if (sig && left) A.end = () => { const T = any(); if (T) MOVES.dash(u, T, 1, left - 1); };
+      if (sig && left) A.end = () => { const T = pick(u); if (T) MOVES.dash(u, T, 1, left - 1); };
     },
     flight(u, t, sig) {
       const A = act(u, "flight", 99, { sig, ph: "up", n: 0, wind: 99 });
-      const fall = () => { const T = any() || u, p = spot(T.x, T.y); A.ph = "gone"; tele(u, { shape: "c", x: p.x, y: p.y, r: 92, wind: sig ? 1.3 : 1.9, go: during(u, A, (k) => { u.x = p.x; u.y = p.y; u.hidden = false; A.ph = "land"; A.t0 = A.t; on("dragon", { u, k: "fall" }); strike(u, sig ? 1.35 : 1.7, { dizzy: 1, phys: 1, kb: 160, st: sig ? deb(u, .5) : null })(k); }) }); };
+      const fall = () => { const T = u.ai ? any() || u : input(u).aim ? aimAt(u) : A.at || u, p = spot(T.x, T.y); A.wait = 0; A.ph = "gone"; tele(u, { shape: "c", x: p.x, y: p.y, r: 92, wind: sig ? 1.3 : 1.9, go: during(u, A, (k) => { u.x = p.x; u.y = p.y; u.hidden = false; A.ph = "land"; A.t0 = A.t; on("dragon", { u, k: "fall" }); strike(u, sig ? 1.35 : 1.7, { dizzy: 1, phys: 1, kb: 160, st: sig ? deb(u, .5) : null })(k); }) }); };
       A.step = () => {
         if (A.ph === "up" && A.t > .8) { A.ph = "gone"; A.t0 = A.t; A.wait = sig ? 1.5 : C.away; u.hidden = true; on("dragon", { u, k: "gone" }); }
-        else if (A.ph === "gone" && A.wait && A.t - A.t0 > A.wait) { A.wait = 0; fall(); }
+        else if (A.ph === "gone" && A.wait) {
+          if (!u.ai) { const i = input(u), at = (A.at ||= { x: u.x, y: u.y }); at.x = clamp(at.x + i.x * 300 * b.dt, 30, W - 30); at.y = clamp(at.y + i.y * 300 * b.dt, 60, H - 20); }   // 在天上選落點
+          if (A.t - A.t0 > A.wait || A.now && A.t - A.t0 > .5) fall();
+        }
         else if (A.ph === "land" && A.t - A.t0 > .5) { if (sig && ++A.n < 3) { u.hidden = true; fall(); } else A.dur = A.t; }
       };
     },
     grab(u, t, sig) {
+      if (!u.ai && !t.alive) { const d = dist(u, t); if (d > 250) t = { x: u.x + (t.x - u.x) / d * 250, y: u.y + (t.y - u.y) / d * 250 }; }
       const a = toward(u, t), A = act(u, "grab", 99, { sig, ph: "reach", wind: .8, f: 0 }), d = Math.max(0, dist(u, t) - 70);
       if (d > 10) u.dash = { x: Math.cos(a) * d / .5, y: Math.sin(a) * d / .5, t: .5 };
       tele(u, { shape: "c", x: t.x, y: t.y, r: 46, wind: .8, go: during(u, A, (k) => {
@@ -56,7 +68,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
         A.f = 3; const T = A.T; if (!T.alive) return release(u);
         const s = scale(u); T.x = clamp(u.x + 80 * s * u.dir, 20, W - 20); T.y = u.y + 3; T.z = 46; T.vz = 0; T.st.stun = { t: .15, m: 1, n: 1, held: 1 };
         if (T.ai && (A.wig = (A.wig || 0) + b.dt) > .6) { A.wig = 0; pull(u); }
-        if (u.act === A && A.t - A.t0 > (b.party.length > 1 ? C.hold : C.hold1)) { // 時間到：摔出去
+        if (u.act === A && (A.now && A.t - A.t0 > .6 || A.t - A.t0 > (b.party.length > 1 ? C.hold : C.hold1))) { // 時間到：摔出去
           release(u); const w = Math.atan2(T.y - u.y, T.x - u.x) + (rng() - .5); T.kx = Math.cos(w) * 900; T.ky = Math.sin(w) * 900; hit(u, T, pow(u, sig ? 2.6 : 2) * few(), { type: "p", el: u.el, sure: 1, kb: 0 }); if (T.alive) { dizzy(T); if (sig) putSt(T, deb(u, .8), u); } on("dragon", { u, k: "throw", t: T });
         }
       };
@@ -64,7 +76,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     /* ---- 招牌技 ---- */
     shield(u) { const A = act(u, "shield", 1.4, { sig: 1, wind: .6 }); A.step = () => { if (!A.done && A.t > .6) { A.done = 1; u.sh = Math.round(u.mh * C.shield); u.dk.sh = b.time + 12; on("dragon", { u, k: "shield" }); } }; },
     cast(u) { const A = act(u, "cast", 5.8, { sig: 1, wind: 5, bar: 1, fx: [0, 5.8] }); tele(u, { shape: "all", raid: 1, safe: [], wind: 5, el: u.el, go: during(u, A, (k) => { strike(u, C.cast * few(), { st: deb(u, .4), kb: 0 })(k); on("dragon", { u, k: "cast" }); }) }); },
-    portal(u) { const A = act(u, "portal", 1.7, { sig: 1, wind: .8 }); A.step = () => { if (A.done || A.t < .8) return; A.done = 1; const L = men(), x = L.reduce((s, m) => s + m.x, 0) / (L.length || 1) || u.x, y = L.reduce((s, m) => s + m.y, 0) / (L.length || 1) || u.y + 60, r = rng() * TAU, p = spot(x + Math.cos(r) * 90, y + Math.sin(r) * 60); b.hole = { u, x: p.x, y: p.y, end: b.time + C.hole, col: u.foe.dragon.col }; on("dragon", { u, k: "portal" }); }; },
+    portal(u) { const A = act(u, "portal", 1.7, { sig: 1, wind: .8 }); A.step = () => { if (A.done || A.t < .8) return; A.done = 1; const L = men(), x = L.reduce((s, m) => s + m.x, 0) / (L.length || 1) || u.x, y = L.reduce((s, m) => s + m.y, 0) / (L.length || 1) || u.y + 60, r = rng() * TAU, to = u.ai ? { x: x + Math.cos(r) * 90, y: y + Math.sin(r) * 60 } : aimAt(u), p = spot(to.x, to.y); b.hole = { u, x: p.x, y: p.y, end: b.time + C.hole, col: u.foe.dragon.col }; on("dragon", { u, k: "portal" }); }; },
   };
   MOVES.stomp = MOVES.ripple;
 
@@ -89,11 +101,38 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
   function ai(u, dt, t, d) {
     const S = setup(u), K = u.foe.dragon, go = (m, ...o) => { u.last = MOVES[m]; u.rest = (o[1] ? 1.4 : C.rest) * (u.hp < u.mh * .5 ? .85 : 1); MOVES[m](u, ...o); return true; };
     if (u.rest > 0) return false;
-    if ((S.en >= 10 || !S.half && u.hp <= u.mh * .5) && b.time >= b.burstT && !b.queued) { b.burstT = b.time + CFG.burstGap; S.en = 0; S.half = true; u.st = {}; on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
+    if ((S.en >= 10 || !S.half && u.hp <= u.mh * .5) && b.time >= b.burstT && !b.line.length) { b.burstT = b.time + CFG.burstGap; S.en = 0; S.half = true; u.st = {}; on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
     const L = [], ok = (m) => !S.parts.some((p) => p.br && p.seal === m) && (S.cd[m] || 0) <= b.time, mute = u.st.magic, add = (m, w, yes = true) => { if (yes && ok(m)) L.push([m, w]); };
     add("claw", 5, d < 110); add("tail", 3, d < 110); add("breath", 3, d < 210 && !mute); add("roar", 1, !mute); add("homing", 2, !mute); add("grab", 2, d < 170); add("flight", 1.6, u.hp < u.mh * .92); add("ripple", 2, d < 230); add("dash", 2, d > 90);
     if (!L.length) return false;
     let r = rng() * L.reduce((s, m) => s + m[1], 0); const m = (L.find((x) => (r -= x[1]) <= 0) || L[0])[0]; S.cd[m] = b.time + C.cd[m] * (.85 + rng() * .3); return go(m, t, 0);
+  }
+
+  /* ---------- 玩家操作 ---------- */
+  const O = C.play, sealed = (u, m) => setup(u).parts.find((p) => p.br && p.seal === m), hint = (u, text) => { on("hint", { u, text }); return false; };
+  /* 按一下招式鍵。m 是招式代號，sig 是招牌技；回傳有沒有放出去 */
+  function press(u, m) {
+    const S = setup(u), K = u.foe.dragon, A = u.act; if (!u.alive) return false;
+    if (m === "claw" && (A?.ph === "gone" && A.wait || A?.ph === "hold")) { A.now = 1; return true; }   // 飛在天上：落下；抓著人：摔出去
+    if (m === "sig") {
+      if (S.en < 10) return hint(u, "能量還沒滿");
+      if (b.time < b.burstT || b.line.length && b.line[0] !== u) { if (!b.line.includes(u)) { b.line.push(u); on("hint", { u, text: "招牌技排隊中" }); } return false; }
+      if (busy(u)) return false;
+      b.burstT = b.time + CFG.burstGap; S.en = 0; u.st = {}; u.rest = O.rest; on("ult", { u, name: K.title, note: "招牌技發動！" }); on("move", { u, m, sig: 1 }); MOVES[K.sig](u, aimAt(u), 1); return true;
+    }
+    if (!MOVES[m]) return false;
+    const br = sealed(u, m); if (br) return hint(u, `${br.n}被打壞，${br.sn}不能用了`);
+    if ((S.cd[m] || 0) > b.time) return hint(u, "冷卻中");
+    if (u.st.magic && ["roar", "breath", "homing"].includes(m)) return hint(u, "被封印，暫時不能用");
+    if (busy(u) || u.rest > 0) return false;
+    S.cd[m] = b.time + C.cd[m] * O.cd * (b.drill ? .4 : 1); (S.len ||= {})[m] = S.cd[m] - b.time; u.rest = O.rest; on("move", { u, m }); MOVES[m](u, aimAt(u), 0); return true;
+  }
+  /* 每格：移動；按住攻擊、防禦鍵會連續爪擊、吐息 */
+  function drive(u, dt) {
+    const i = input(u); let { x, y } = i; if (u.st.confuse) { x = -x; y = -y; }
+    if (u.rest <= 0) { const S = setup(u), can = (m) => (S.cd[m] || 0) <= b.time && !sealed(u, m); if (i.atk && can("claw") && press(u, "claw") || i.guard && can("breath") && !u.st.magic && press(u, "breath")) return; }
+    const l = Math.hypot(x, y); if (l < .15 || u.st.root) return;
+    const v = Math.min(1, l) * u.mv * O.mv * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1); move(u, x / l * v * dt, y / l * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt;
   }
 
   /* ---------- 每格 ---------- */
@@ -102,7 +141,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     for (const u of b.units) {
       if (!u.foe?.dragon) continue;
       if (!u.alive) { if (!u.gone) { u.gone = 1; release(u); u.hidden = false; b.orbs = []; b.rings = []; b.hole = null; for (const x of b.units) { back(x); if (x.dkAdd && x.alive) { x.alive = false; x.deadT = b.time; } } } continue; }
-      const S = setup(u), A = u.act; S.en = Math.min(10, S.en + dt * C.energy);
+      const S = setup(u), A = u.act; S.en = Math.min(10, S.en + dt * C.energy); if (!u.ai && !S.half && u.hp <= u.mh * .5) { S.half = true; S.en = 10; say(u, "怒氣爆發！能量全滿", "#ffd54a", 1); }
       if (A?.k === "dk") { A.step?.(); if (u.act === A && A.end && A.t + dt >= A.dur) { const f = A.end; A.end = null; u.act = null; f(); } } else if (b.units.some((x) => x.held === u)) release(u);
       if (!u.act && u.hidden) u.hidden = false;
       if (S.sh) { if (u.sh <= 0) { S.sh = 0; release(u); stopAct(u, true); u.down = Math.max(u.down, 3); say(u, "結界破了！", "#ffd54a", 1); on("down", { u }); } else if (b.time > S.sh) { S.sh = 0; u.sh = 0; } else u.hp = Math.min(u.mh, u.hp + u.mh * .004 * dt); }
@@ -124,5 +163,5 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     for (const x of b.units) if (x.lost) { if (b.time >= x.lost) back(x); else { x.st.stun = { t: .2, m: 1, n: 1, held: 1 }; x.iv = Math.max(x.iv, .2); } }
   }
   function back(x) { if (!x.lost) return; x.lost = 0; x.hidden = false; delete x.st.stun; x.iv = 1; on("dragon", { u: x, k: "back", t: x }); }
-  return { ai, tick, hurt, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
+  return { ai, tick, hurt, press, drive, aimAt, ready: (u) => u.alive && setup(u).en >= 10, busy: (u) => busy(u) || u.rest > 0, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
 }

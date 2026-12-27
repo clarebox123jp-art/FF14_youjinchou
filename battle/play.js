@@ -8,11 +8,13 @@
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
 import { createView } from "./view.js";
+import { foeFile } from "./dragondraw.js";
 import { createMeter } from "./meter.js";
 import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { skillIcon } from "./class.js";
 import { SKILL, BURST } from "./data/fx.js";
+import { DRAGON_KEYS, ROWS } from "./data/dragons.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -20,14 +22,19 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, shiver = (x
 const ART = ["active1", "active2", "burst"];
 const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
 const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
+/* 操作龍王時的鍵盤；左鍵和右鍵按住會連續出招（dragon.js 的 drive） */
+const DACT = { KeyJ: "claw", KeyK: "breath", KeyQ: "tail", KeyE: "ripple", KeyR: "roar", Digit1: "homing", Numpad1: "homing", KeyU: "homing", Digit2: "grab", Numpad2: "grab", KeyI: "grab", Digit3: "sig", Numpad3: "sig", KeyO: "sig", ShiftLeft: "dash", ShiftRight: "dash", KeyL: "dash", Space: "flight" }, HOLD = { claw: "atk", breath: "guard" };
 /* 畫面上的按鈕：代號、樣式、字、快捷鍵 */
 const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"]];
 
 export function createPlay({ live, escape, keep = () => false, tick: extra = () => {} }) {
   const stage = $("stage"), cv = $("cv"), keys = $("keys"), joy = $("joy"), knob = joy.firstElementChild, see = $("fxSee");
-  keys.replaceChildren(...KEYS.map(([k, cls, n, key]) => { const x = el("button", cls, el("b", "", n)); x.type = "button"; x.dataset.k = k; if (!n) x.append(el("small")); x.append(el("kbd", "", key)); if (!n) x.append(el("i")); return x; }));
+  const manKeys = () => keys.replaceChildren(...KEYS.map(([k, cls, n, key]) => { const x = el("button", cls, el("b", "", n)); x.type = "button"; x.dataset.k = k; if (!n) x.append(el("small")); x.append(el("kbd", "", key)); if (!n) x.append(el("i")); return x; }));
+  /* 龍王的按鈕：圖示直接用這隻龍動作表上的那個動作 */
+  const dragonKeys = (u) => keys.replaceChildren(...DRAGON_KEYS.map(({ k, n, key, row }) => { const sig = k === "sig", r = ROWS[row || ({ stomp: "ripple" })[u.foe.dragon.sig] || u.foe.dragon.sig], i = el("i", "dk-i"), x = el("button", sig ? "k-b" : "k-d", i, el("b", "", sig ? u.foe.dragon.title : n), el("small"), el("kbd", "", key), el("i")); i.style.cssText = `background-image:url(battle/${foeFile(u.code)});background-position:${3 / 5 * 100}% ${r / 15 * 100}%`; x.type = "button"; x.dataset.k = k; return x; }));
+  manKeys();
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
-  let b = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0;
+  let b = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0;
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
   const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; };
@@ -46,32 +53,40 @@ export function createPlay({ live, escape, keep = () => false, tick: extra = () 
   function loop(now) {
     raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused) return;
     const step = dt * view.pace(dt), K = input.keys, x = K.has("r") - K.has("l") + input.joy.x, y = K.has("d") - K.has("u") + input.joy.y;
-    Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
+    Object.assign(b.input, { aim: dragon && mouse ? view.world(mouse.x, mouse.y) : null, x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
     // 按早一點也算數：動作忙的時候先記住 0.25 秒
     if (want && (b.press[want.k]() || (want.t -= dt) <= 0)) want = null;
     if (!view.pause(dt)) for (let left = step; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
     view.draw(step); tick();
   }
   function press(k) {
-    if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press) || b.press[k]()) return;
+    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press) || b.press[k]()) return;
     if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
   }
 
   /* ---------- 隊伍血條、技能按鈕 ---------- */
   const bar = (cls) => el("i", cls, el("i"));
   function paintHud() {
-    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+    dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
+    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
     $("team").replaceChildren(...hud.p.map((x) => x.box));
-    for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child") }; }
+    if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild };
+    else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child") }; }
     sound();
   }
   function tick() {
     meter.tick();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
-    const m = b.me;
+    const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
     for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0); hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < A.mp); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
     extra(b);
+  }
+
+  function dragonTick(m) {
+    const S = m.dk; if (!S) return; const mode = m.act?.ph === "gone" ? "落下" : m.act?.ph === "hold" ? "摔出去" : "爪擊"; put(hud.claw.x.querySelector("b"), mode);
+    for (const { k } of DRAGON_KEYS) if (k !== "sig") { const cd = Math.max(0, (S.cd[k] || 0) - b.time), br = S.parts.find((p) => p.br && p.seal === k); hud[k].i.style.transform = `scaleY(${br ? 1 : cd ? Math.min(1, cd / (S.len?.[k] || 1)) : 0})`; put(hud[k].s, br ? `${br.n}壞了` : cd > 0 ? (cd < 1 ? "1 秒" : `${Math.ceil(cd)} 秒`) : ""); hud[k].x.classList.toggle("seal", !!br); }
+    const full = S.en >= 10; hud.sig.i.style.transform = `scaleY(${1 - S.en / 10})`; put(hud.sig.s, full ? "可以放了" : `${Math.floor(S.en * 10)}%`); hud.sig.x.classList.toggle("full", full); if (full && !hud.sig.was) play("full"); hud.sig.was = full;
   }
 
   /* 可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */
@@ -85,10 +100,10 @@ export function createPlay({ live, escape, keep = () => false, tick: extra = () 
   addEventListener("keydown", (e) => {
     if (e.code === "Escape") { if (escape() !== false) e.preventDefault(); return; }
     if (!live() || keep(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    const m = MOVE[e.code], a = ACT[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
-    if (m) input.keys.add(m); else if (a === "guard") input.guard = 1; else { if (a === "atk") input.atk = 1; press(a); }
+    const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
+    if (m) input.keys.add(m); else if (a === "guard") input.guard = 1; else { if (a === "atk") input.atk = 1; if (dragon && HOLD[a]) input[HOLD[a]] = 1; press(a); }
   });
-  addEventListener("keyup", (e) => { const m = MOVE[e.code], a = ACT[e.code]; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; if (a === input.hold) input.hold = null; });
+  addEventListener("keyup", (e) => { const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (dragon && HOLD[a]) input[HOLD[a]] = 0; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; if (a === input.hold) input.hold = null; });
   addEventListener("blur", release);
 
   /* ---------- 搖桿、滑鼠、按鈕 ---------- */
@@ -104,9 +119,10 @@ export function createPlay({ live, escape, keep = () => false, tick: extra = () 
   const lift = (e) => { if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
   addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
   bindMouse(cv, input, press);
+  stage.addEventListener("pointermove", (e) => { mouse = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null; }); stage.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") mouse = null; });   // 操作龍王時用滑鼠瞄準
   stage.addEventListener("contextmenu", (e) => e.preventDefault());
-  keys.addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") stage.classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; press(k); } });
-  for (const t of ["pointerup", "pointercancel"]) keys.addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; if (x.dataset.k === input.hold) input.hold = null; });
+  keys.addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") stage.classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; if (dragon && HOLD[k]) input[HOLD[k]] = 1; press(k); } });
+  for (const t of ["pointerup", "pointercancel"]) keys.addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; if (dragon && HOLD[x.dataset.k]) input[HOLD[x.dataset.k]] = 0; if (x.dataset.k === input.hold) input.hold = null; });
   // 用鍵盤 Tab 選到按鈕再按 Enter 也能放招
   keys.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && e.detail === 0 && k !== "guard") { press(k); input.hold = null; } });
   if (matchMedia("(pointer: coarse)").matches) stage.classList.add("touch");

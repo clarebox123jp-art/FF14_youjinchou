@@ -59,9 +59,15 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
     /* 剛被打到的部位：外圈是剩下的耐久 */
     if (S) for (const p of S.parts) { const age = b.time - (p.hitT ?? -9); if (age > 1.1) continue; const s = u.h / BODY, x = u.x + p.x * s * -u.dir, y = u.y + p.y * s; c.save(); c.globalAlpha = Math.min(1, (1.1 - age) * 3); c.lineWidth = 5; c.strokeStyle = "rgba(20,12,8,.75)"; c.beginPath(); c.arc(x, y, 10, 0, TAU); c.stroke(); c.lineWidth = 3; c.strokeStyle = p.br ? "#ff5a4a" : "#ffd84a"; c.beginPath(); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + TAU * (p.br ? 1 : p.hp / p.mh)); c.stroke(); label(p.br ? "破" : p.n, x, y + 4, p.br ? "#ffb0a0" : "#fff3c0", p.n.length > 1 ? 8 : 10); c.restore(); }
     const y = u.y + 16, bar = (n, v, col) => { c.fillStyle = "rgba(20,12,8,.85)"; c.fillRect(u.x - 61, y, 122, 9); c.fillStyle = col; c.fillRect(u.x - 60, y + 1, 120 * Math.max(0, Math.min(1, v)), 7); label(n, u.x, y + 24, "#ffe8b0", 12); };
-    if (A?.bar && A.t < A.wind) bar(`${u.foe.dragon.title}　躲不掉，舉盾`, A.t / A.wind, "#ffd84a");
-    else if (S?.sh) bar(`結界　${Math.ceil(S.sh - b.time)} 秒內打破`, u.sh / (u.mh * CFG.dragon.shield), "#9fe0ff");
-    else if (A?.ph === "hold") bar(A.T === b.me ? "連按攻擊掙脫！" : `打龍救${A.T.name}！`, A.hits / A.need, "#ff9a5a");
+    if (A?.bar && A.t < A.wind) bar(u === b.me ? u.foe.dragon.title : `${u.foe.dragon.title}　躲不掉，舉盾`, A.t / A.wind, "#ffd84a");
+    else if (S?.sh) bar(u === b.me ? `結界　再撐 ${Math.ceil(S.sh - b.time)} 秒` : `結界　${Math.ceil(S.sh - b.time)} 秒內打破`, u.sh / (u.mh * CFG.dragon.shield), "#9fe0ff");
+    else if (A?.ph === "hold") bar(u === b.me ? "按左鍵摔出去！" : A.T === b.me ? "連按攻擊掙脫！" : `打龍救${A.T.name}！`, A.hits / A.need, "#ff9a5a");
+  }
+  /* 玩家操作龍王時，瞄準的人或位置 */
+  function aim(b, T) {
+    const u = b.me; if (!u.alive || b.over || u.act?.ph === "hold") return; const up = u.act?.ph === "gone", t = up && !b.input.aim ? u.act.at || u : b.dragons.aimAt(u), r = t.man ? 19 : up ? 34 : 11, a = T * 1.6;
+    c.save(); c.strokeStyle = t.man ? "#ffe27a" : "rgba(255,226,122,.75)"; c.lineWidth = 2.2; c.translate(t.x, t.y - 1); c.scale(1, .5); for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r, a + i * TAU / 4, a + i * TAU / 4 + .9); c.stroke(); } c.restore();
+    if (up) label(u.act.wait ? "按左鍵落下" : "落下！", t.x, t.y - 30, "#ffe27a", 12);
   }
   /* 蓋在人前面的岩石、樹 */
   function front(b) { const f = dragonFiles(b.map)[0], i = f && img(f); if (ok(i)) { c.save(); c.imageSmoothingEnabled = false; c.drawImage(i, 0, 0, b.W, b.H); c.restore(); } }
@@ -72,7 +78,7 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
     if (k === "fall") ring(u.x, u.y, 120, d.col, { ground: 1, dur: .5 });
     if (k === "part") { ring(u.x, mid(u), 70, "#ffd84a", { spark: 1, dur: .35 }); kick(7, 0); }
     if (k === "grab" || k === "lost" || k === "back") ring(t.x, t.y - 20, 44, d?.col || "#fa8dde", { dur: .4 });
-    if (k === "adds") text({ x: u.x, y: u.y - u.h, text: "龍王叫來手下！", color: "#ffb0a0", big: 1 });
+    if (k === "adds") text({ x: u.x, y: u.y - u.h, text: "手下來幫忙了！", color: "#ffb0a0", big: 1 });
   }
-  return { draw, ground, sky, front, on };
+  return { draw, ground, sky, front, on, aim };
 }

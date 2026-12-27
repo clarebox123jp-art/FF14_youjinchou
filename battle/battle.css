@@ -1,5 +1,5 @@
 /* 修練場（只給 battle/index.html 用；按鈕沿用 calendar/cal.css） */
-.bt { width: min(100%, max(960px, 60rem)); margin: 0 auto; padding: 34px 20px 60px; display: grid; gap: 22px; }
+.bt { width: min(100%, max(960px, 60rem), 100vw - 2 * var(--side, 0px)); margin: 0 auto; padding: 34px 20px 60px; display: grid; gap: 22px; }
 .bt h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); text-align: center; } .bt header p { text-align: center; max-width: 48em; margin: 0 auto; text-wrap: balance; }
 .bt h2 { font-size: 1.4rem; } .bt h3 { font-size: 1.1rem; margin: 0 0 .3em; }
 .bt button, .bt input, .bt-stage button { font: inherit; letter-spacing: 0; } .bt button, .bt-stage button { cursor: pointer; }
@@ -9,8 +9,11 @@
 .bt-seg { display: flex; border: 1px solid rgba(44,38,32,.35); border-radius: 8px; overflow: hidden; } .bt-seg button { border: 0; background: #fffaf0; color: var(--ink); padding: .4em 1em; white-space: nowrap; } .bt-seg [aria-pressed=true] { background: var(--ink); color: var(--bg-2); }
 .bt-tip { margin: .4em 0 .8em; color: #54483a; }
 .bt-men { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.4rem, 92px), 1fr)); gap: 8px; }
-.bt-men button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 8px; border: 2px solid transparent; border-radius: 8px; background: #f3ead8; color: var(--ink); min-width: 0; }
-.bt-men button:hover { border-color: #c9a45c; } .bt-men .me { border-color: var(--shu); background: #fffaf0; } .bt-men .ally { border-color: var(--aether); background: #fffaf0; }
+.bt-man { position: relative; display: grid; min-width: 0; }
+.bt-men .q { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 1.7em; height: 1.7em; min-width: 26px; min-height: 26px; padding: 0; border: 1px solid #b08d3f; border-radius: 50%; background: #fffaf0; color: #7a4a10; font-weight: 700; line-height: 1; } .bt-men .q:hover { background: #7a4a10; color: #fff8ec; }
+.bt-men small { max-width: 100%; color: #24466e; font-size: .78rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.bt-men [data-n] { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 8px; border: 2px solid transparent; border-radius: 8px; background: #f3ead8; color: var(--ink); min-width: 0; }
+.bt-men [data-n]:hover { border-color: #c9a45c; } .bt-men .me { border-color: var(--shu); background: #fffaf0; } .bt-men .ally { border-color: var(--aether); background: #fffaf0; }
 .bt-men em { position: absolute; top: 4px; left: 4px; padding: 0 .5em; border-radius: 4px; background: var(--shu); color: #fff8ec; font-style: normal; font-size: .75rem; line-height: 1.6; } .bt-men .ally em { background: var(--aether); }
 .bt-men span { font-size: .82rem; line-height: 1.3; overflow-wrap: anywhere; text-align: center; }
 .bt-spr { display: block; width: 80px; height: 72px; background-position: -104px -22px; background-size: 384px 288px; image-rendering: pixelated; margin: 0 auto; }
@@ -26,9 +29,19 @@
 .bt-stages button { text-align: left; padding: 12px 14px; border: 2px solid rgba(44,38,32,.18); border-radius: 8px; background: #fffaf0; color: var(--ink); display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 12px; align-items: center; } .bt-stages [aria-checked=true] { border-color: var(--shu); box-shadow: inset 0 0 0 1px var(--shu); }
 .bt-stages i { width: 64px; height: 64px; image-rendering: pixelated; background: 0 0 / 256px 256px no-repeat; grid-row: span 2; } .bt-stages b { font: 700 1.15rem/1.3 var(--font-display); align-self: end; } .bt-stages span { font-size: .85rem; line-height: 1.5; color: #54483a; align-self: start; }
 .bt-lv { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; } .bt-lv input { width: 4.5em; padding: .3em .5em; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); } .bt-lv span { color: #54483a; }
-.bt-go { text-align: center; position: sticky; bottom: 14px; z-index: 5; pointer-events: none; } .bt-go .cal-b { pointer-events: auto; font-size: 1.25rem; padding: .5em 2.4em; box-shadow: 0 8px 22px rgba(120,30,20,.35); }
-.bt-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 16px 34px; margin-top: .6em; } .bt-how dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; } .bt-how dt { font-weight: 700; } .bt-how dd { margin: 0; }
-@media (max-width: 640px) { .bt { padding: 22px 12px 50px; } .bt-card { grid-template-columns: minmax(0, 1fr); } .bt-arts li { grid-template-columns: minmax(0, 1fr); } .bt-arts i { justify-self: start; padding: .1em .8em; } .bt-cls { grid-template-columns: auto minmax(0, 1fr); padding: 8px; } .bt-cls .cal-b { grid-column: 1 / -1; } }
+/* 開始練習和操作說明：貼在標籤列下面，不透明，不會蓋住角色卡 */
+.bt-go { display: flex; justify-content: center; gap: 12px; position: sticky; top: var(--navh, 64px); z-index: 5; padding: 10px; border-radius: 10px; background: var(--bg-2); box-shadow: 0 6px 18px rgba(44,38,32,.18); } .bt-go .cal-b { white-space: nowrap; font-size: 1.15rem; padding: .45em 1.6em; } .bt-go .main { padding-inline: 2.6em; }
+#how { scroll-margin-top: calc(var(--navh, 64px) + 5.5rem); } #how:focus { outline: none; }
+.bt-how { width: 100%; border-collapse: collapse; margin-top: 1em; background: #fffaf0; } .bt-how caption { text-align: left; font: 700 1.1rem/1.4 var(--font-display); padding-bottom: .3em; }
+.bt-how :is(th, td) { border: 1px solid #b49a68; padding: .5em .8em; text-align: left; vertical-align: top; line-height: 1.6; } .bt-how thead th { background: #e9dabb; white-space: nowrap; } .bt-how tbody th { background: #f6ecd6; color: #a02c22; font-weight: 700; white-space: nowrap; } .bt-how td { color: #3a332a; } .bt-how td b { color: #24466e; white-space: nowrap; }
+.bt-how kbd { font: inherit; display: inline-block; padding: 0 .5em; border: 1px solid #c98a7e; border-bottom-width: 3px; border-radius: 5px; background: #fff; }
+/* 畫面窄、兩邊沒有空位時，貓小胖和音樂鈕排到頁尾，不浮在角色卡上 */
+@media (max-width: 1099px) { body:not(.bt-on) :is(.audio-btn, .vol-wrap, .fatcat) { position: static; width: fit-content; margin: 0 auto 14px; } body .fatcat.fatcat { position: relative; left: 0 !important; bottom: 0 !important; width: 90px; height: auto; transform: none; } }
+/* 四招介紹視窗 */
+.bt-dlg { width: min(94vw, max(760px, 46rem)); max-height: 90dvh; margin: auto; padding: 18px clamp(14px, 3vw, 26px) 22px; border: 0; border-radius: 12px; background: var(--bg-2); color: var(--ink); overflow: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px rgba(20,14,8,.5); } .bt-dlg::backdrop { background: rgba(20,14,8,.62); }
+.bt-dlg header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; margin-bottom: 12px; } .bt-dlg h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; } .bt-dlg header p { margin: 0; } .bt-dlg header b { color: #24466e; } .bt-dlg .cls-sig { margin-bottom: 14px; }
+.bt-x { font: inherit; cursor: pointer; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fffaf0; color: var(--ink); padding: .3em .9em; }
+@media (max-width: 640px) { .bt-go .cal-b, .bt-go .main { padding-inline: 1.2em; } .bt-how :is(th, td) { padding: .4em .5em; } .bt-how tbody th { white-space: normal; } .bt { padding: 22px 12px 50px; } .bt-card { grid-template-columns: minmax(0, 1fr); } .bt-arts li { grid-template-columns: minmax(0, 1fr); } .bt-arts i { justify-self: start; padding: .1em .8em; } .bt-cls { grid-template-columns: auto minmax(0, 1fr); padding: 8px; } .bt-cls .cal-b { grid-column: 1 / -1; } }
 
 /* 對戰畫面：蓋滿整個視窗；尺寸看視窗短邊，不受字級設定影響 */
 .bt-stage { --u: clamp(10px, 1.9vmin, 21px); position: fixed; inset: 0; z-index: 1000; background: #0e1410; color: #fbf3e0; font-size: calc(var(--u) * 1.15); line-height: 1.4; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }

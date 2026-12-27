@@ -434,7 +434,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (offensive && !t) { on("hint", { u, text: "附近沒有敵人" }); return false; }
     u.guard = false; u.chg = null;
     const T = A.chant || 0, cast = (A.cast ?? (A.magic ? (slot === "burst" ? CFG.castBurst : CFG.castMagic) : .18)) * u.d.cast * (u.st.haste ? .8 : 1);
-    u.act = { k: A.magic || T ? "cast" : "ready", slot, t: 0, dur: Math.max(.1, cast), target: t, T, n: A.n, el: A.el || u.el, hold: T > 0 && (!(u.ai || b.auto) || calm(u, T)), need: T ? Math.max(.5, CFG.chantTime[T] * u.d.cast * (u.st.haste ? .7 : 1)) : 0 };
+    u.act = { k: A.magic || T ? "cast" : "ready", slot, t: 0, dur: Math.max(.1, cast), target: t, T, n: A.n, el: A.el || u.el, hold: T > 0 && (!(u.ai || b.auto) || calm(u, T)), need: T ? CFG.chantTime[T] * Math.max(CFG.chantLeast * (u.sig === "mgirl" ? 1.5 : 1), u.d.cast * (u.st.haste ? .7 : 1)) : 0 };
     on("cast", { u, slot, art: A, dur: u.act.dur, magic: A.magic, T });
     return true;
   }

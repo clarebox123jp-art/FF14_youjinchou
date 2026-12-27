@@ -25,20 +25,27 @@ function paintMen() {
   $("pickMe").setAttribute("aria-pressed", mode === "me"); $("pickAlly").setAttribute("aria-pressed", mode === "ally");
   $("pickTip").textContent = mode === "me" ? "點一位當自己。" : `點隊友，最多 3 位，現在 ${allies.length} 位。隊友會自己打、自己放招。`;
   $("men").replaceChildren(...MEN.map(([n, code]) => {
-    const isMe = n === me, k = allies.indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code), el("span", "", n)); b.type = "button"; b.dataset.n = n;
-    if (isMe || k >= 0) b.append(el("em", "", isMe ? "自己" : "隊友")); b.setAttribute("aria-pressed", isMe || k >= 0); return b;
+    const isMe = n === me, k = allies.indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code), el("span", "", n), el("small", "", classOf(n, intros.get(n)?.jobs).n)); b.type = "button"; b.dataset.n = n;
+    if (isMe || k >= 0) b.append(el("em", "", isMe ? "自己" : "隊友")); b.setAttribute("aria-pressed", isMe || k >= 0);
+    const q = el("button", "q", "?"); q.type = "button"; q.dataset.q = n; q.setAttribute("aria-label", `看${n}的四招`); q.title = "看四招"; return el("div", "bt-man", b, q);
   }));
 }
 const KIND = { melee: "近戰物理", ranged: "遠程物理", magic: "魔法" }, SN = { passive: "被動", active1: "主動", active2: "主動", burst: "極限爆發" };
+/* 上場的四招；自己的資料卡和「?」視窗共用 */
+const artList = (u) => el("ul", "bt-arts", ...SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; }));
+function showArts(n) {
+  const u = unit(n), c = classOf(n, intros.get(n)?.jobs), d = el("dialog", "bt-dlg"), x = el("button", "bt-x", "關閉"), h = el("h2", "", n); h.id = "artsT"; x.type = "button"; x.onclick = () => d.close(); d.setAttribute("aria-labelledby", "artsT");
+  d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`)), x), sigBox(c.id), artList(u));
+  d.onclick = (e) => { if (e.target === d) d.close(); }; d.addEventListener("close", () => d.remove()); document.body.append(d); d.showModal(); x.focus({ preventScroll: true });
+}
 function paintCard() {
   const box = $("card"); if (!me) { box.hidden = true; return; } box.hidden = false;
   const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
-  const arts = SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; });
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
-  change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: paintCard }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
-  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `SR 職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), change);
-  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), el("ul", "bt-arts", ...arts), sigBox(c.id), cls);
+  change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), change);
+  box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), artList(u), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
 function paintStages() {
@@ -46,7 +53,7 @@ function paintStages() {
   $("stages").replaceChildren(...Object.entries(STAGES).map(([k, s]) => { const i = el("i"), b = el("button", "", i, el("b", "", s.n), el("span", "", s.d)); if (ICON[k]) i.style.backgroundImage = `url(battle/foe/${ICON[k]}.webp)`; else { i.style.background = "url(battle/dummy.webp) center / contain no-repeat"; } b.type = "button"; b.dataset.s = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", k === stage); return b; }));
 }
 $("men").onclick = (e) => {
-  const n = e.target.closest("button")?.dataset.n; if (!n) return;
+  const B = e.target.closest("button")?.dataset, n = B?.n; if (B?.q) return showArts(B.q); if (!n) return;
   if (mode === "me") { me = n; allies = allies.filter((x) => x !== n); $("foeLv").value = statOf(n).lv; }
   else if (n !== me) { if (allies.includes(n)) allies = allies.filter((x) => x !== n); else allies = [...allies, n].slice(-3); }
   keep(); paintMen(); paintCard(); $("men").querySelector(`[data-n="${CSS.escape(n)}"]`)?.focus({ preventScroll: true });
@@ -139,7 +146,7 @@ function over({ r, time }) {
 }
 function pause(v) { if (!b || b.over || !$("over").hidden && !paused) return; paused = v; if (v) { table(); input.keys.clear(); input.atk = input.guard = 0; input.hold = null; show("暫停", "", "繼續"); } else { $("over").hidden = true; last = performance.now(); } }
 function leave() { cancelAnimationFrame(raf); view.clear(); b = null; cover(false); music("mz_b1.m4a"); $("go").focus({ preventScroll: true }); }
-$("go").onclick = start; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;
+$("go").onclick = start; $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (paused ? pause(false) : begin()); $("ov2").onclick = begin; $("ov3").onclick = leave;
 $("snd").onclick = () => { setSound(!soundOn()); $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
 
 /* ---------- 操作 ---------- */
@@ -177,7 +184,11 @@ $("keys").addEventListener("click", (e) => { const k = e.target.closest("button"
 if (matchMedia("(pointer: coarse)").matches) $("stage").classList.add("touch");
 
 /* ---------- 開場 ---------- */
+/* 固定在畫面上的標籤列、貓小胖、音樂鈕：量出大小，把位置讓出來 */
+function gutter() { const s = document.documentElement.style, nav = document.querySelector(".nav"); s.setProperty("--navh", nav.offsetHeight + "px");
+  const W = innerWidth, side = Math.max(0, ...[...document.querySelectorAll(".audio-btn,.vol-wrap,.fatcat")].map((e) => { const r = e.getBoundingClientRect(); return r.width ? Math.min(r.right, W - r.left) : 0; })); s.setProperty("--side", W >= 1100 ? Math.ceil(side + 8) + "px" : "0px"); }
+gutter(); addEventListener("resize", gutter); document.fonts?.ready.then(gutter); addEventListener("load", () => setTimeout(gutter, 300));
 home(); paintMen(); paintCard(); paintStages();
-loadIntros().then((m) => { intros = m; paintCard(); }); loadPicks().then(paintCard);
+loadIntros().then((m) => { intros = m; paintMen(); paintCard(); }); loadPicks().then(() => { paintMen(); paintCard(); });
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
 readStats().then(() => { if (me) $("foeLv").value = statOf(me).lv; });

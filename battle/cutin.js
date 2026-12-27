@@ -1,5 +1,5 @@
 /* 極限爆發的左上角眼部特寫（照小英雄迷宮 game.html 的 cutIn／cutFaceCv）
-   照片用會員圖鑑的第一張（會員自己選的封面優先），眼睛位置在 data/eyes.js；開場前先畫好，爆發時直接貼上 */
+   照片用會員圖鑑的第一張（照會員自己排的順序，intro.order；舊資料只有 cover），眼睛位置在 data/eyes.js；開場前先畫好，爆發時直接貼上 */
 import { EYES } from "./data/eyes.js";
 
 const D = 105, X = 147, Y = 145, S = 440;       // 畫布 440 見方，兩眼中心和兩眼距離固定，每個人的特寫大小一致
@@ -8,7 +8,8 @@ const ready = new Map(), pic = (src) => new Promise((ok, no) => { const i = new 
 /* 會員的第一張照片；那張沒有標眼睛（看不到眼睛、或會員剛上傳）就用下一張；會員收起來的照片不用，都沒有就回傳 null */
 export function faceOf(name, intro) {
   const all = EYES[name] || [], hide = intro?.hide || [], list = all.filter((p) => !hide.includes(p[0]));
-  return [...list.filter((p) => p[0] === intro?.cover), ...list].find((p) => p.length > 2) || null;
+  const order = (intro?.order || intro?.cover || "").split(","), at = (p) => { const i = order.indexOf(p[0]); return i < 0 ? order.length : i; };
+  return [...list].sort((a, b) => at(a) - at(b)).find((p) => p.length > 2) || null;
 }
 /* 照片要填滿左上角的三角形（畫布上 y 29～375 這一段看得到）：不夠寬的照片先把眼睛挪一點點，再放大到剛好蓋滿，才不會露出直直的切邊 */
 function place(W, H, ex, ey, s0) {

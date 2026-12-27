@@ -31,7 +31,7 @@ export const EYES = {
   "星爆擊": [["main", "members/starburst.webp", 0.4945, 0.233, 0.0807]],
   "哈魯德": [["main", "members/harud.webp", 0.503, 0.46, 0.128], ["harud-shiho", "members/harud-shiho.webp", 0.62, 0.295, 0.1459]],
   "小露貓": [["main", "members/xiaolu.webp", 0.527, 0.41, 0.1328]],
-  "變色龍": [["main", "members/chameleon-1.webp", 0.5, 0.32, 0.1649], ["main", "members/chameleon-2.webp"]],
+  "變色龍": [["main", "members/chameleon-1.webp", 0.5, 0.32, 0.1649], ["chameleon-2", "members/chameleon-2.webp"]],
   "申言": [["main", "members/shenyan.webp", 0.477, 0.2575, 0.0658]],
   "Bubu·n": [["main", "members/bubu.webp", 0.4525, 0.525, 0.1478]],
   "肚吉貳貳": [["main", "members/dujier.webp", 0.48, 0.425, 0.1286], ["dujier-shiho", "members/dujier-shiho.webp", 0.43, 0.36, 0.144]],

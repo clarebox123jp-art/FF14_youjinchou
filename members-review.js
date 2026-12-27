@@ -8,7 +8,7 @@ const fail = (text) => Object.assign(new Error(text), { show: text });
 const CHANGED = "這份技能剛剛被會員改過或撤回了，請重新整理清單。";
 
 /* 會員沒選就不寫進資料庫的欄位 */
-const MORE = ["jobs", "shape", "stickers", "pins", "hide", "cover", "look", "skills", "time", "likes", "goal"];
+const MORE = ["jobs", "shape", "stickers", "pins", "hide", "cover", "order", "look", "skills", "time", "likes", "goal"];
 export const extras = (d = {}) => Object.fromEntries(MORE.flatMap((k) => {
   const v = k === "skills" ? skillText(d.skills) && readSkills(d.skills) : d[k];
   return v && (k === "jobs" || typeof v !== "object" || !Array.isArray(v) || v.length) ? [[k, v]] : [];

@@ -400,6 +400,8 @@ onAuthStateChanged(auth, (user) => {
   renderStaff();                     // ★ 2026-07-11：店員名簿同樣依身分重畫（第 13 段）
   renderMenu();                      // ★ 2026-07-12：餐單同樣依身分重畫（第 16 段）
   renderRooms();                     // ★ 2026-07-12：包廂同樣依身分重畫（第 17 段）
+  { const save = isAdmin ? (o) => setDoc(doc(db, "siteContent", "config-member-order"), { ...o, updated: Date.now() }) : null;      // 會員頁：拖曳交換會員位置（members-sort.js）
+    (window.yjcSortWait ||= {}).menu = save; window.yjcSort?.allow("menu", save); }
   window.YJC_OFFICERS?.rerender?.(); // ★ 2026-07-19：幹部卡依身分重畫（第 22 段，顯示／隱藏 ✎✕）
 });
 
@@ -4276,7 +4278,7 @@ loadRooms();
         <label>照片路徑（例：images/officer-yumu.webp；留空＝顯示「印」佔位）
           <input id="ofPhoto" value="${esc(r?.photo || "")}" /></label>
         <label>或直接上傳照片（會覆蓋上面的路徑）<input id="ofFile" type="file" accept="image/*" /></label>
-        <label>排序（數字小的排前面）<input id="ofOrder" type="number" value="${Number.isFinite(r?.order) ? r.order : ((officerRows?.length || 0) + 1)}" /></label>
+        <label>排序（數字小的排前面；在列表拖曳交換過之後，以拖曳的順序為準）<input id="ofOrder" type="number" value="${Number.isFinite(r?.order) ? r.order : ((officerRows?.length || 0) + 1)}" /></label>
         <p class="admin-hint" id="ofMsg"></p>
         <div class="admin-modal-btns">
           <button type="button" id="ofSave" class="admin-btn primary">儲存</button>

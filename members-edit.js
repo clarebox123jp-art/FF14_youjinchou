@@ -12,9 +12,10 @@ import { GROUPS, MAX_JOBS, cleanJobs, firstJobs, jobIcon, jobName, jobNames } fr
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
 import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
 import { previewPage } from "./members-page.js";
-import { MAX_PHOTOS, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
+import { MAX_PHOTOS, byOrder, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
 import { REASON, accepted, extras, reviewTools } from "./members-review.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
+import { dragSwap } from "./members-sort.js";
 import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, placeSticker, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
@@ -36,6 +37,7 @@ async function open() {
   await new Promise((ok) => cal.onUser((u) => {
     if (u && waited) { dlg.close(); toast(`${u.name}，已經放行，可以編輯了。`); }
     user = u; waited = !!cal.wait; ok(); applyAll();
+    window.yjcSort?.allow("card", u?.admin ? db.saveOrder : null);
     if (u?.admin) db.queue().then((q) => { pending = q.length; marks(); }, () => {});
     if (u?.admin) db.asks().then((q) => { asking = q.length; marks(); }, () => {});
   }));
@@ -64,6 +66,7 @@ async function fireDb() {
       const s = await F.getDocs(F.query(F.collection(db, "memberIntroLog"), F.where("name", "==", name)));
       return s.docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() }));
     },
+    saveOrder: (o) => F.setDoc(F.doc(db, "siteContent", "config-member-order"), { ...o, updated: Date.now() }),      // 會員列表的排列（members-sort.js）
     /* 照片：本人和管理者看得到全部狀態 */
     photos: async (name) => (await F.getDocs(F.query(F.collection(db, "memberPhotos"), F.where("name", "==", name)))).docs.map((x) => x.data()).sort((a, b) => a.slot - b.slot),
     async addPhoto({ name, slot, key, state }, blob) {
@@ -88,7 +91,7 @@ function demoDb() {
     async addPhoto(p, blob) { tries.push({ ...p, reason: "", at: Date.now(), url: await toUrl(blob) }); },
     async dropPhoto(p) { tries.splice(tries.findIndex((x) => x.key === p.key), 1); },
     async judge(p, state, reason = "") { Object.assign(tries.find((x) => x.key === p.key), { state, reason }); },
-    all: () => Object.entries(read().now)
+    saveOrder: async () => {}, all: () => Object.entries(read().now)
   };
 }
 /* REST 的欄位 → 一般物件（只有文字和清單，其他用不到） */
@@ -137,7 +140,7 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   const text = d.intro || old.desc;
   if (!p && text) { p = h("p", { className: "me-intro" }); el.querySelector(".info").append(p); }
   if (p) { p.textContent = text; p.hidden = !text; }
-  setPhotos(el, name, photos.get(name), d.hide, d.cover);
+  setPhotos(el, name, photos.get(name), d.hide, d.cover, d.order);
   setPins(el, readPins(d));
   paintLook(el, d.look);
   if (moves) el.dataset.cls = moves.classOf(name, d.jobs)?.id || "";      // 個人頁的小人照職業拿武器（members-fight.js）
@@ -253,16 +256,24 @@ function shapeField(now, line) {
   };
 }
 
-/* 照片和貼紙：上面選照片，每張照片各有自己的貼紙。在照片上拖曳；拉控制點或用兩指可以旋轉、縮放，也可以用方向鍵、滑桿和按鈕微調 */
+/* 照片和貼紙：上面選照片，拖曳可以交換順序，第一張是代表照。每張照片各有自己的貼紙。在照片上拖曳；拉控制點或用兩指可以旋轉、縮放，也可以用方向鍵、滑桿和按鈕微調 */
 const STICKER = 56;                // 編輯視窗裡 100% 的邊長，和 members-edit.css 的 .stk 相同
 function photoField(name, cur, db, mine) {
   const sets = Object.fromEntries(Object.entries(readPins(cur)).map(([k, v]) => [k, readStickers(v)])), hide = new Set(cur?.hide || []), all = [];
-  let cover = cur?.cover || "";
+  let order = cur?.order || cur?.cover || "";                    // 排好的代號，用逗號隔開
   const el = cards().find((c) => c.name === name).el;
   let own = mine, on = null;                                    // own：這位會員上傳的照片（含審核中、退回）；on：正在看的照片
-  const shots = () => [...imagesOf(el).filter((im) => !im.yjcPhoto).sort((a, b) => (a.yjcAt || 0) - (b.yjcAt || 0)).map((im) => ({ key: keyOf(im), src: im.src })), ...own.map((p) => ({ ...p, up: true }))];
-  const shownNow = (p) => (!p.up || p.state === "ok") && !hide.has(p.key), front = () => { const l = shots().filter(shownNow); return (l.find((p) => p.key === cover) || l[0])?.key; };   // 封面：選的那張，沒有就第一張
+  const plain = () => [...imagesOf(el).filter((im) => !im.yjcPhoto).sort((a, b) => (a.yjcAt || 0) - (b.yjcAt || 0)).map((im) => ({ key: keyOf(im), src: im.src })), ...own.map((p) => ({ ...p, up: true }))];      // 沒排過的順序
+  const shots = () => { const sort = byOrder(order); return plain().sort((a, b) => counts(b) - counts(a) || sort(a.key, b.key)); };      // 不顯示、沒通過的放後面
+  const shownNow = (p) => (!p.up || p.state === "ok") && !hide.has(p.key), front = () => shots().find(shownNow)?.key;   // 代表照：大家看得到的第一張
   const counts = (p) => p.state !== "no" && !hide.has(p.key), used = () => shots().filter(counts).length;
+  /* 兩張對調 */
+  function trade(a, b) {
+    const keys = shots().map((p) => p.key), i = keys.indexOf(a), j = keys.indexOf(b), was = front();
+    if (i < 0 || j < 0 || i === j) return;
+    [keys[i], keys[j]] = [keys[j], keys[i]]; order = keys.join(","); draw();
+    say(front() !== was ? "代表照換好了，按最下面的「儲存」才會公開。" : "順序換好了，按最下面的「儲存」才會公開。", false);
+  }
   const strip = h("div", { className: "me-strip" }), about = h("div", { className: "me-photo" }), msg = message(), pic = h("img", { alt: "", draggable: false });
   const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { const f = file.files[0]; file.value = ""; if (f) upload(f); } });
   const grip = h("div", { className: "me-grip", hidden: true, ariaHidden: "true" }, "⟳"), layer = h("div", { className: "me-stage" }, grip);
@@ -366,24 +377,28 @@ function photoField(name, cur, db, mine) {
   function draw() {
     const list = shots(), n = used();
     strip.replaceChildren(...list.map((p, i) => {
-      const im = h("img", { alt: "", loading: "lazy" }), b = h("button", { type: "button", className: `me-shot ${counts(p) ? "" : "off"}`, onclick: () => look(p) }, im, h("span", {}, p.key === front() ? "封面" : hide.has(p.key) ? "不顯示" : p.up ? STATE[p.state] : `照片 ${i + 1}`));
+      const im = h("img", { alt: "", loading: "lazy" }), b = h("button", { type: "button", className: `me-shot ${counts(p) ? "" : "off"} ${p.key === front() ? "first" : ""}`, onclick: () => look(p) }, im, h("span", {}, p.key === front() ? "★ 代表照" : hide.has(p.key) ? "不顯示" : p.up ? STATE[p.state] : `照片 ${i + 1}`));
       srcOf(p).then((url) => { im.src = url; }, () => {});
-      b.setAttribute("aria-pressed", p.key === on?.key); b.setAttribute("aria-label", `第 ${i + 1} 張照片，${b.textContent}`);
+      b.dataset.shot = p.key; b.setAttribute("aria-pressed", p.key === on?.key); b.setAttribute("aria-label", `第 ${i + 1} 張照片，${b.textContent}`);
       return b;
     }), ...(n < MAX_PHOTOS && own.filter((p) => p.state !== "no").length < MAX_PHOTOS ? [h("button", { type: "button", className: "me-shot me-plus", onclick: () => file.click() }, h("b", {}, "＋"), h("span", {}, "加照片"))] : []));
     const p = on, left = list.filter((x) => counts(x) && x.state !== "wait").length;
     about.replaceChildren(...[
-      p?.state === "wait" && h("p", {}, "這張正在等管理者審核，通過後大家才看得到。可以先把貼紙貼好。"),
+      p?.state === "wait" && h("p", {}, `這張正在等管理者審核，通過後大家才看得到${list[0].key === p.key && front() ? "，並且會變成代表照" : ""}。可以先把貼紙貼好。`),
       p?.state === "no" && h("p", {}, `這張沒有通過${p.reason ? `：${p.reason}` : ""}。刪除後可以換一張再送。`),
       p && h("div", { className: "me-bs" },
-        shownNow(p) && p.key !== front() && btn("設為封面", () => { cover = p.key; draw(); }),
+        shownNow(p) && p.key !== front() && btn("設為代表照", () => trade(p.key, list[0].key)),
+        counts(p) && prev(p) && btn("往前移", () => { trade(p.key, prev(p)); again("往前移"); }), counts(p) && after(p) && btn("往後移", () => { trade(p.key, after(p)); again("往後移"); }),
         p.state !== "wait" && p.state !== "no" && (hide.has(p.key)
           ? btn("恢復顯示這張", () => { if (used() >= MAX_PHOTOS) return say(`最多顯示 ${MAX_PHOTOS} 張，先收起或刪除一張。`); hide.delete(p.key); draw(); })
-          : left > 1 && btn("不要顯示這張", () => { hide.add(p.key); if (cover === p.key) cover = ""; draw(); })),
+          : left > 1 && btn("不要顯示這張", () => { hide.add(p.key); draw(); })),
         p.up && user.admin && p.state === "wait" && btn("通過", (e) => run(e, () => db.judge(p, "ok"), "已經公開。"), "main"),
         p.up && sure("刪除這張照片", () => db.dropPhoto(p)))].filter(Boolean));
     count.textContent = `${n}／${MAX_PHOTOS} 張`;
   }
+  const near = (p, d) => { const l = shots().filter(counts), q = l[l.findIndex((x) => x.key === p.key) + d]; return q?.key; }, prev = (p) => near(p, -1), after = (p) => near(p, 1);
+  const again = (text) => ([...about.querySelectorAll("button")].find((b) => b.textContent === text) || about.querySelector("button"))?.focus();      // 用鍵盤連續移動時，焦點留在同一個按鈕
+  dragSwap(strip, { item: ".me-shot[data-shot]", can: (b) => !b.classList.contains("off"), done: (a, b) => trade(a.dataset.shot, b.dataset.shot) });
   const count = h("small"), say = (text, bad = true) => { msg.textContent = text; msg.classList.toggle("bad", bad); };
   function sure(text, job) {             // 按兩次才刪除
     const b = btn(text, (e) => { if (b.dataset.sure) return run(e, job, "已經刪除。"); b.dataset.sure = "1"; b.textContent = "確定刪除？再按一次"; setTimeout(() => { delete b.dataset.sure; b.textContent = text; }, 5000); });
@@ -414,10 +429,11 @@ function photoField(name, cur, db, mine) {
       stash();
       const keys = new Set([...shots().map((p) => p.key), "main", "none"]), keep = Object.fromEntries(Object.entries(sets).filter(([k, v]) => keys.has(k) && v.length).map(([k, v]) => [k, writeStickers(v)]));
       if (keep.none && !keep.main) keep.main = keep.none; delete keep.none;
-      return { ...writePins(keep), hide: [...hide].filter((k) => keys.has(k)), cover: keys.has(cover) ? cover : "" };
+      const seen = shots().filter(counts).map((p) => p.key).join(), moved = seen !== plain().filter(counts).map((p) => p.key).join();      // 和原本的順序一樣就不用存
+      return { ...writePins(keep), hide: [...hide].filter((k) => keys.has(k)), order: moved ? shots().map((p) => p.key).join() : "", cover: moved ? front() || "" : "" };
     },
     el: h("div", { className: "me-f" }, h("span", {}, "照片和貼紙", count), strip, file, about, msg, h("div", { className: "me-room" }, board), note, tools, sliders,
-      h("small", {}, `封面會排在第一張，也是列表上的照片。每張照片可以貼不同的貼紙。每人最多 ${MAX_PHOTOS} 張，審核中的也算；不顯示的不算。自己上傳的照片要等管理者審核通過，大家才看得到。上傳前請先裁掉遊戲介面、別人的名字和聊天內容。`))
+      h("small", {}, `拖曳照片到另一張上面就會交換順序（手機先按住再拖）。第一張是代表照，會用在會員列表、個人頁的第一張；副本爆發的特寫也用它，看不清楚眼睛或自己上傳的照片會改用後面的照片。每張照片可以貼不同的貼紙。每人最多 ${MAX_PHOTOS} 張，審核中的也算；不顯示的不算。自己上傳的照片要等管理者審核通過，大家才看得到。上傳前請先裁掉遊戲介面、別人的名字和聊天內容。`))
   };
 }
 function pickSticker(now, done) {
@@ -633,7 +649,7 @@ async function editor(db, name) {
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const a = clean(line.value), c = clean(intro.value);      // 和原本一樣就存成空白，之後原本的內容更新時會跟著變
       skills && skills.check(); const part = skills ? skills.split() : { keep: cur?.skills };
-      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, ...(shots ? shots.value : { stickers: cur?.stickers, pins: cur?.pins, hide: cur?.hide, cover: cur?.cover }), ...play.value, look: look ? look.value : cur?.look, skills: part.keep, locked: !!cur?.locked }, part.ask); if (part.ask && user.admin) { asking = (await db.asks()).length; marks(); } done(part.ask);
+      await save({ line: o.hasCard && a !== clean(o.line) ? a : "", intro: c !== clean(o.intro) ? c : "", jobs: String(jobs.value) !== String(firstJobs(name)) ? jobs.value : undefined, shape: shape ? (shape.value !== o.shape ? shape.value : undefined) : cur?.shape, ...(shots ? shots.value : { stickers: cur?.stickers, pins: cur?.pins, hide: cur?.hide, cover: cur?.cover, order: cur?.order }), ...play.value, look: look ? look.value : cur?.look, skills: part.keep, locked: !!cur?.locked }, part.ask); if (part.ask && user.admin) { asking = (await db.asks()).length; marks(); } done(part.ask);
     }); } },
       o.hasCard ? counted("一句話", line, LINE, "顯示在列表，和個人頁照片下的對話泡泡。留空會恢復原本的句子。") : h("p", { className: "me-hint" }, "你還沒有照片卡片，可以先寫介紹，會顯示在下方的友人名冊。"),
       shape && shape.el, shots && shots.el, look && look.el,
@@ -660,7 +676,7 @@ async function adminPart(db, name, cur, save, done) {
     h("p", { className: "me-hint" }, locked ? "目前已鎖定，只有管理者能改。" : "持有這個 ID 的裝置能改。換裝置的會員，請到", !locked && h("a", { href: "calendar.html?gm" }, "放行清單"), !locked && "放行。"),
     h("div", { className: "me-bs" }, b), msg,
     h("h3", {}, "修改紀錄"),
-    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${Object.values(readPins(r)).flatMap(readStickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}${r.hide?.length ? `；不顯示 ${r.hide.length} 張照片` : ""}`), h("span", {}, `上線時間：${r.time || "（原本的內容）"}`), h("span", {}, `遊戲取向：${[r.likes && [...r.likes].map((n, i) => +n ? LIKES[i] + n + "星" : "").filter(Boolean).join("、"), r.goal].filter(Boolean).join("；") || "（原本的內容）"}`), h("span", {}, `外框、底色、背景：${lookName(readLook(r.look)) || "（原本的樣子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `技能：${skillText(r.skills) || "（沒有）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
+    list.length ? h("ul", { className: "me-log" }, list.map((r, i) => h("li", {}, h("div", {}, h("b", {}, `${when(r.at)}　${r.by}（末四碼 ${r.uid.slice(-4)}）`), h("span", {}, `一句話：${r.line || "（原本的句子）"}`), h("span", {}, `泡泡外框：${shapeName(r.shape) || "（原本的外框）"}`), h("span", {}, `貼紙：${Object.values(readPins(r)).flatMap(readStickers).map((s) => stickerName(s.id)).join("、") || "（沒有）"}${r.hide?.length ? `；不顯示 ${r.hide.length} 張照片` : ""}${r.order || r.cover ? "；自己排過照片順序" : ""}`), h("span", {}, `上線時間：${r.time || "（原本的內容）"}`), h("span", {}, `遊戲取向：${[r.likes && [...r.likes].map((n, i) => +n ? LIKES[i] + n + "星" : "").filter(Boolean).join("、"), r.goal].filter(Boolean).join("；") || "（原本的內容）"}`), h("span", {}, `外框、底色、背景：${lookName(readLook(r.look)) || "（原本的樣子）"}`), h("span", {}, `介紹：${r.intro || "（原本的內容）"}`), h("span", {}, `技能：${skillText(r.skills) || "（沒有）"}`), h("span", {}, `職業：${r.jobs ? jobNames(cleanJobs(r.jobs)) || "（不顯示）" : "（原本的職業）"}`)),
       i ? restore("還原成這版", r) : h("i", {}, "目前")))) : h("p", {}, "還沒有人改過。"),
     (now.line || now.intro || Object.keys(extras(now)).length > 0) && restore("恢復成網站原本的內容", { line: "", intro: "" }));
   function restore(text, r) {

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="members-walk.css" />
   <link rel="stylesheet" href="members-look.css" />
   <link rel="stylesheet" href="members-page.css" />
+  <link rel="stylesheet" href="members-sort.css" />
   <link rel="stylesheet" href="members-dojo.css" />
 <link rel="stylesheet" href="bookmarks.css?v=3" />
 </head>
@@ -358,7 +359,7 @@
         <article class="member">
           <div class="pics">
             <img src="images/members/chameleon-1.webp" alt="變色龍" loading="lazy" />
-            <img src="images/members/chameleon-2.webp" alt="變色龍（夕陽海邊）" loading="lazy" />
+            <img data-pic="chameleon-2" src="images/members/chameleon-2.webp" alt="變色龍（夕陽海邊）" loading="lazy" />
           </div>
           <div class="say say-talk"><span>友人帳，友人棒，一起當怪人<wbr>不流浪。</span></div>
           <div class="info">
@@ -603,6 +604,8 @@
   <!-- ★ Firebase（線上編輯／內容覆寫）：ES 模組、載入失敗不影響其他功能 -->
   <script type="module" src="firebase-app.js"></script>
   <script type="module" src="members-edit.js"></script>
+  <!-- ★ 拖曳交換：編輯視窗的照片順序、管理者在列表交換會員位置 -->
+  <script type="module" src="members-sort.js"></script>
   <!-- ★ 會員圖鑑：列表點一下打開滿版個人頁（網址 members.html#member=ID 可以分享） -->
   <script type="module" src="members-page.js"></script>
   <!-- ★ 會員等級、經驗值條、分配能力點 -->

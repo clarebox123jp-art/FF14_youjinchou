@@ -1,8 +1,9 @@
 /* 會員照片：每張照片有固定代號，貼紙跟著代號走，換順序或增減照片都不會貼錯張
-   ‧ 代號：卡片原本那張是 main；members.html／members.js 加的照片用檔名（例如 clair-card1）；會員上傳的是 u＋8 個英數
+   ‧ 代號：卡片原本那張是 main（同一張卡有第二張一般照片時，在 HTML 用 data-pic 給代號）；members.html／members.js 加的照片用檔名（例如 clair-card1）；會員上傳的是 u＋8 個英數
    ‧ 會員上傳的照片在 Firestore：memberPhotos/<完整 ID>_<1～5> 存狀態（wait 審核中、ok 公開、no 退回），memberPhotoData 存圖片。
      審核中和退回的照片，資料庫規則只讓本人和管理者讀取；網頁打開那位會員時才下載圖片
-   ‧ 封面（列表的照片）就是第一張；會員可以自己選，沒選或封面不見了，就用原本的第一張
+   ‧ 代表照（列表的照片、副本爆發特寫）就是第一張。會員拖曳排好的順序存在 order（代號用逗號隔開），cover 同時存第一張的代號；
+     只有 cover 沒有 order 的是舊資料：那張排第一，其他照原本的順序。order 裡沒有的（之後才加的）排在最後
    ‧ 每人最多 MAX_PHOTOS 張：顯示中的照片加上審核中的照片 */
 import { paintStickers, riseOf } from "./members-stickers.js";
 
@@ -39,15 +40,20 @@ const fill = (im) => { if (im?.yjcPhoto && !im.getAttribute("src")) picture(...i
 /* ---------- 卡片上的照片 ---------- */
 export function keyOf(im) {
   if (!im) return "none";
-  return im.dataset.key || (/（(十穗攝影|銘牌照)）/.test(im.alt) ? im.getAttribute("src").split("/").pop().replace(/\.\w+$/, "").toLowerCase() : "main");
+  return im.dataset.key || im.dataset.pic || (/（(十穗攝影|銘牌照)）/.test(im.alt) ? im.getAttribute("src").split("/").pop().replace(/\.\w+$/, "").toLowerCase() : "main");
 }
 export const imagesOf = (card) => [...card.querySelectorAll(":scope > .pics img, :scope > img")];
 const shownOf = (card) => {
   const all = imagesOf(card).filter((im) => !im.hidden);
   return (card.matches(TILE) ? all.find((im) => im.classList.contains("face")) : all.find((im) => im.classList.contains("on"))) || all[0];
 };
-/* 加上會員上傳的照片，收起會員選擇不顯示的；cover 是會員選的封面，排到第一張 */
-export function setPhotos(card, name, uploads = [], hide = [], cover = "") {
+/* 照會員排的順序比較兩個代號；一樣就是 0，照原本的先後 */
+export function byOrder(order = "", cover = "") {
+  const list = (order || cover).split(","), at = (key) => { const i = list.indexOf(key); return i < 0 ? list.length : i; };
+  return (a, b) => at(a) - at(b);
+}
+/* 加上會員上傳的照片，收起會員選擇不顯示的；order、cover 是會員排的順序 */
+export function setPhotos(card, name, uploads = [], hide = [], cover = "", order = "") {
   let pics = card.querySelector(":scope > .pics");
   const blank = card.querySelector(":scope > .noimg");
   if (!pics && uploads.length) {
@@ -66,7 +72,7 @@ export function setPhotos(card, name, uploads = [], hide = [], cover = "") {
   }
   old.forEach((im) => im.remove());
   const now = [...pics.querySelectorAll("img")], at = (im) => im.yjcPhoto ? 100 + im.yjcPhoto[1].slot : (im.yjcAt ??= now.indexOf(im));
-  const all = [...now].sort((a, b) => (keyOf(b) === cover) - (keyOf(a) === cover) || at(a) - at(b));
+  const sort = byOrder(order, cover), all = [...now].sort((a, b) => sort(keyOf(a), keyOf(b)) || at(a) - at(b));
   if (all.some((im, i) => im !== now[i])) pics.prepend(...all);
   all.forEach((im) => { im.hidden = hide.includes(keyOf(im)); });
   if (all.length && all.every((im) => im.hidden)) all[0].hidden = false;   // 至少留一張

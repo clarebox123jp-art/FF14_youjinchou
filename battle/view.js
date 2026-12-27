@@ -6,6 +6,7 @@ import { CFG } from "./config.js";
 import { cue, skillHit, play, step as footstep } from "./sound.js";
 import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
+import { createPetDraw, petFile } from "./petdraw.js";
 import { createSigDraw } from "./sigdraw.js";
 import { createFx, filesOf, hasFx, warm } from "./fxplay.js";
 
@@ -30,6 +31,7 @@ export async function preload(party, waves, map, onp, more = []) {
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(ONE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
+  for (const p of party) for (const a of Object.values(p.arts)) for (const [k, v, o] of a.ops) { const L = k === "V" ? [v] : k === "P" && o.pet ? [o.pet] : k === "B" && v === "suzaku" ? ["suzaku", "genbu", "byakko"] : k === "B" && v === "seiryu" ? ["seiryu"] : []; L.forEach((x) => setTimeout(() => img(petFile(x)), 60)); }
   setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
   // 載不到的圖重抓一次，還是不行就算失敗
   let n = 0; const got = () => onp?.(++n, need.length);
@@ -89,7 +91,7 @@ export function createView(cv) {
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
     cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("burst", u.ai ? .6 : 1, .3); play("explode", u.ai ? .4 : 1, .3); } },
     art: ({ u, slot, art, full }) => { if (hasFx(art.fx)) playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me); if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
-    summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
+    summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: ({ u }) => say("jump", u.ai ? .4 : 1, u), guardUp: ({ u }) => cue("def", u.ai ? .4 : 1), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "block", u.ai ? .4 : 1, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
     land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.raid) { ring(k.src.x, k.src.y, 300, COL[m.el] || "#ffb080", { ground: 1 }); flash = .3; shake = 7; } else if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
@@ -104,6 +106,7 @@ export function createView(cv) {
   };
 
   const flora = createFlora(c, img, still);
+  const pets = createPetDraw(c, { img, ring, text: (d) => EV.text(d), say, mid, still }); Object.assign(EV, pets.on);
   const sigs = createSigDraw(c, (...a) => label(...a));
   /* ---------- 小人與敵人 ---------- */
   function manPose(u) {
@@ -228,7 +231,7 @@ export function createView(cv) {
     sigs.ground(b, T); b.tele.forEach(tele);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
-    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
+    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
     if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
@@ -238,7 +241,7 @@ export function createView(cv) {
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
     chant.top(); own.step(dt); FE.step(dt); FE.draw(c);
-    sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); staArc(b.me, dt);
+    pets.sky(b, T, dt); sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); staArc(b.me, dt);
     for (const t of texts) { t.t += dt; const a = t.t > .7 ? 1 - (t.t - .7) / .35 : 1; c.globalAlpha = Math.max(0, a); label(t.text, t.x, t.y - 26 * Math.min(1, t.t * 2.2), t.color, (t.big ? 15 : 11) * (t.t < .08 ? 1.35 : 1)); } c.globalAlpha = 1; texts = texts.filter((t) => t.t < 1.05);
     c.setTransform(dpr, 0, 0, dpr, 0, 0); chant.screen(cv.clientWidth, cv.clientHeight, still);
     if (flash > 0 && !still) { c.fillStyle = `rgba(255,250,225,${flash * .4})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); } flash = Math.max(0, flash - dt * 2.4);
@@ -258,5 +261,5 @@ export function createView(cv) {
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); sigs.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); sigs.clear(); pets.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
 }

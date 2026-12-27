@@ -4,7 +4,7 @@
 import { CFG } from "./config.js";
 
 export function createSig(b, api) {
-  const { rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, stopAct, inside, aim, near } = api, C = CFG.sig, { W, H } = b;
+  const { rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, stopAct, inside, aim, near, pets } = api, C = CFG.sig, { W, H } = b;
   Object.assign(b, { flames: [], trees: [], herbs: [], items: [], papers: [], cakes: [], thrown: [], dooms: [], strat: null, night: false, rain: false });
   const men = (k) => b.units.filter((u) => u.man && u.alive && u.sig === k), self = (u) => !(u.ai || b.auto), foes = () => live("e");
   const mark = (x, y, r, col, snd, more) => on("mark", { x, y, r, col, snd, ...more }), over = (u, text, col, big = 1) => say(u, text, col, big);
@@ -86,7 +86,7 @@ export function createSig(b, api) {
   }
   /* 式神代擋、機械師反彈：回傳 true 表示完全沒受傷 */
   function block(src, u, amt) {
-    if (u.sig === "onmyo" && (u.st.suzaku || u.st.seiryu) && chance(C.proxy)) { say(u, "🪶 式神代擋！", "#ffcf6a"); mark(u.x, u.y, 40, "#ffcf6a"); return true; }
+    if (u.sig === "onmyo" && (u.st.suzaku || u.st.seiryu) && chance(C.proxy)) { say(u, "🪶 式神代擋！", "#ffcf6a"); mark(u.x, u.y, 40, "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return true; }
     if (u.sig === "mech" && u.guard && dist(src, u) >= 100) { over(u, "🛡️ 反彈！", "#9fe8ff"); mark(u.x, u.y, 44, "#9fe8ff", "parry"); on("orb", { a: u, b: src, col: "#9fe8ff" }); after(.12, () => hit(u, src, amt, { fixed: 1 })); return true; }
     return false;
   }

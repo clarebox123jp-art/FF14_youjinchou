@@ -2,6 +2,7 @@
    readArt(名稱, 效果, 欄位, 職業) → { n, ops, mp, cd, el, magic, guess }；describe(招式) → 「系統讀成」的那句話。
    讀不懂就用 config.js 的 art 預設值；所有倍率、次數、秒數都有上限。 */
 import { CFG } from "./config.js";
+import { PETS, petOf } from "./data/pets.js";
 import { secs, rounds } from "./engine.js";
 
 const A = CFG.art, ZH = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -47,6 +48,8 @@ export function readArt(name, effect, slot, job) {
   const ops = passive ? readPassive(s, job, cd, sm) : readActive(s, D, maxM, job, sm);
   let guess = false;
   if (!ops.length) { guess = true; ops.push(...fallback(full, slot, D, job, sm)); }
+  // 寫到召喚的招式：場上會出現一隻召喚獸，由牠去打；沒有攻擊的就陪在旁邊 8 秒
+  if (!passive && /召喚|召來|喚出/.test(full)) { const k = petOf(full, el || job.el), p = ops.filter((x) => x[0] === "P"); p.forEach((x) => { x[2].pet = k; }); if (!p.length) ops.unshift(["V", k, { sec: 8 }]); }
   // 只有名稱有寫屬性時，也會套用；沒寫就用職業的屬性
   return { n: name, d: effect || "", ops, mp: burst || passive ? 0 : cap(mp ?? D.mp, 0, A.maxMp), cd: burst || passive ? 0 : cap(cd ?? D.cd, A.minCd, A.maxCd), el: el || job.el || "", magic: !passive && magic, ...(cast ? { cast } : {}), guess };
 }
@@ -182,7 +185,8 @@ function one([k, v, o = {}]) {
   if (k === "W") return `宣告 1 名敵人，${v} 秒後小怪只剩 1 HP；BOSS 受到最大 HP ${P(o.boss)} 的傷害（最多威力 ${P(o.cap)}）`;
   if (k === "T") return `讓附近敵人都來打自己，${S("taunt", o.r || 1)}`;
   if (k === "G") return "把附近敵人拉過來";
-  if (k === "P") return `每 ${o.every} 秒自動${v.map(one).join("、")}，共 ${o.n} 次`;
+  if (k === "V") return `召喚${PETS[v].n}`;
+  if (k === "P") return `${o.pet ? `召喚${PETS[o.pet].n}，` : ""}每 ${o.every} 秒自動${v.map(one).join("、")}，共 ${o.n} 次`;
   return "";
 }
 const TAL = {

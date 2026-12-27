@@ -48,7 +48,7 @@ export const SR = {
     tal: { d: "星語", ops: [["tick", [["N", 3, { t: "self", p: .4 }]]]] } },
   vamp: { n: "吸血鬼", el: "dark",
     s1: { n: "靈魂收割", c: 3, ops: [["h", 2.5, { exec: .15, lif: .5, own: 1 }]] },
-    s2: { n: "召喚蝙蝠群", c: 4, ops: [["x", .5, { n: 5, s: 1, lif: .3, own: 1 }]] },
+    s2: { n: "召喚蝙蝠群", c: 4, ops: [["V", "bats", { sec: 2 }], ["x", .5, { n: 5, s: 1, lif: .3, own: 1 }]] },
     bu: { n: "鮮血契約", ops: [["B", "blood", { r: 2, v: 1 }]] },
     tal: { d: "噬血", ops: [["drain", .25]] } },
   samurai: { n: "武士", el: "wind",

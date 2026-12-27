@@ -1,0 +1,36 @@
+/* 召喚獸的畫面（規則在 pets.js）：本體、剩餘時間條、衝過去打／補血／代擋的動作，還有每位隊友身邊的小式神 */
+import { BEAST, PETS } from "./data/pets.js";
+const S = 96, DUR = .5;
+export const petFile = (k) => `pet/${PETS[k].file || k}.webp`;
+export function createPetDraw(c, { img, ring, text, say, mid, still }) {
+  const ok = (i) => i?.complete && i.naturalWidth, beams = [];
+  const sprite = (k, row, col, x, foot, h, a = 1) => { const i = img(petFile(k)); if (!ok(i)) return; const z = h / S; c.save(); c.globalAlpha *= a; c.imageSmoothingEnabled = h < 30; c.drawImage(i, col * S, row * S, S, S, x - h / 2, foot - PETS[k].base * z, h, h); c.restore(); };
+  /* 現在畫在哪裡：平常在召喚者旁邊，做動作時去目標那裡再回來 */
+  const where = (p, b) => {
+    const g = p.go; if (!g) return { x: p.x, y: p.y, k: 0 }; const q = Math.min(1, (b.time - g.t0) / DUR), k = Math.sin(Math.min(1, q * 1.1) * Math.PI) ** .7 || 0, d = g.how === "heal" ? .72 : 1, side = p.x < g.t.x ? -1 : 1, X = g.t.x + side * (g.how === "guard" ? 0 : 24), Y = g.t.y + (g.how === "guard" ? 4 : 2);
+    return { x: p.x + (X - p.x) * k * d, y: p.y + (Y - p.y) * k * d, k, dir: g.t.x > p.x ? 1 : -1 };
+  };
+  function one(p, b, T) {
+    const D = PETS[p.k], w = where(p, b), age = b.time - p.born, left = p.end - b.time, pop = Math.min(1, age * 4), h = D.h * pop * (1 + w.k * .16), bob = still ? 0 : Math.sin(T * 3 + p.ph * 2) * 3, foot = w.y - (D.fly ? D.fly + bob : 0);
+    const go = Math.abs(p.vx) > 14 || w.k > .05, dir = w.dir || Math.sign(p.vx) || p.u.dir, row = go || p.u.act ? (dir > 0 ? 3 : 2) : 0, a = left < 2 ? .6 + .4 * Math.sin(T * 12) : 1;
+    c.fillStyle = "rgba(12,16,8,.32)"; c.beginPath(); c.ellipse(w.x, w.y, 14, 5, 0, 0, 7); c.fill();
+    const g = c.createRadialGradient(w.x, foot - h * .45, 2, w.x, foot - h * .45, h * .7); g.addColorStop(0, D.col + (w.k ? "88" : "44")); g.addColorStop(1, D.col + "00"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(w.x - h, foot - h * 1.3, h * 2, h * 2); c.restore();
+    sprite(p.k, row, Math.floor(T * (go ? 9 : 5)) % 4, w.x, foot, h, a);
+    if (p.all > 3) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(w.x - 15, w.y + 5, 30, 4); c.fillStyle = D.col; c.fillRect(w.x - 14, w.y + 6, 28 * Math.max(0, Math.min(1, left / p.all)), 2); }
+  }
+  return {
+    things: (b, T) => b.pets.map((p) => ({ y: where(p, b).y, draw: () => one(p, b, T) })),
+    /* 召喚獸和目標之間的光、得到加持的人身邊的小式神 */
+    sky(b, T, dt) {
+      for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = W; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + X) / 2, Math.min(y, Y) - 30, X, Y); c.stroke(); } c.restore(); }
+      for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t > .35) beams.splice(i, 1);
+      for (const u of b.units) { if (!u.alive || u.hidden) continue; const L = Object.keys(BEAST).filter((s) => u.st[s]?.pet); L.forEach((s, i) => { const a = i * Math.PI * 2 / L.length + (still ? 0 : T * 1.3), back = Math.sin(a) < 0; sprite(BEAST[s], 0, Math.floor(T * 6 + i) % 4, u.x + Math.cos(a) * 27, u.y - (u.z || 0) - u.h * .55 + Math.sin(a) * 9 + 10, 22, back ? .6 : 1); }); }
+    },
+    on: {
+      petIn: ({ p }) => { ring(p.x, p.y, 44, PETS[p.k].col, { ground: 1, dur: .5 }); text({ x: p.x, y: p.y - 62, text: PETS[p.k].n, color: PETS[p.k].col, big: 1 }); say("up", .8, p.u, .2); },
+      petOut: ({ p }) => ring(p.x, p.y - 20, 30, PETS[p.k].col, { dur: .3 }),
+      petAct: ({ p, t, how }) => { const col = PETS[p.k].col; if (how === "heal") { beams.push({ p, u: t, t: 0, col }); ring(t.x, t.y, 26, col, { ground: 1, dur: .4 }); } else if (how === "guard") ring(t.x, mid(t), 40, col, { dur: .35 }); else if (how === "hit") ring(t.x, mid(t), 26, col, { spark: 1, dur: .25 }); },
+    },
+    clear() { beams.length = 0; },
+  };
+}

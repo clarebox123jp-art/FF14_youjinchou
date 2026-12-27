@@ -1,9 +1,10 @@
 /* 教室場景：小人走路、入座、上台。背景是 art/wide.webp（512×320）或 art/tall.webp（256×342），
    小人沿用會員頁的走路圖 images/walk/（名單直接讀 members-walk.js，那邊加人這裡就會有）；沒有小人的會員用莫古利。
    只有東西在動的時候才重畫。 */
-export const LAY = {
-  wide: { w: 512, h: 320, board: [120, 20, 272, 170], cols: 6, y: [231, 284], stand: [98, 217], area: [18, 494, 222, 314] },
-  tall: { w: 256, h: 342, board: [10, 12, 236, 147.5], cols: 4, y: [216, 264, 312], stand: [34, 203], area: [16, 240, 214, 336] }
+/* rows：依人數換座位表 [最多幾人, 一排幾人, 間距, 每一排桌子的位置]。超過 CROWD 人時桌子連成長桌，名牌只掛自己、畫家和滑鼠指到的人 */
+export const CROWD = 12, LAY = {
+  wide: { w: 512, h: 320, board: [120, 20, 272, 170], rows: [[12, 6, 64, [231, 284]], [24, 12, 40, [231, 280]], [36, 12, 40, [226, 256, 286]], [52, 13, 38, [222, 246, 270, 294]]], stand: [98, 217], area: [18, 494, 222, 314] },
+  tall: { w: 256, h: 342, board: [10, 12, 236, 147.5], rows: [[12, 4, 64, [216, 264, 312]], [28, 7, 36, [212, 244, 276, 308]], [54, 9, 28, [208, 230, 252, 274, 296, 318]]], stand: [34, 203], area: [16, 240, 214, 336] }
 };
 const root = new URL("../", import.meta.url), pic = (u) => { const i = new Image(); i.src = u; return i; };
 let heroes = null;
@@ -19,7 +20,13 @@ export class Scene {
   /* 0～1 的位置換成場景座標，讓電腦版和手機版看到的相對位置一樣 */
   spot(x, y) { const [a, b, c, d] = this.L.area; return [a + x * (b - a), c + y * (d - c)]; }
   unspot(x, y) { const [a, b, c, d] = this.L.area, f = (v, p, q) => Math.max(0, Math.min(1, (v - p) / (q - p))); return [f(x, a, b), f(y, c, d)]; }
-  seat(i) { const L = this.L, r = Math.floor(i / L.cols), n = Math.max(1, Math.min(L.cols, this.men.size - r * L.cols)); return [L.w / 2 + (i % L.cols - (n - 1) / 2) * 64, L.y[r] ?? L.y.at(-1)]; }     // 每一排都置中
+  plan() { const R = this.L.rows, [, cols, dx, y] = R.find((r) => this.men.size <= r[0]) || R.at(-1); return { cols, dx, y }; }
+  seat(i) { const { cols, dx, y } = this.plan(), r = Math.floor(i / cols), n = Math.max(1, Math.min(cols, this.men.size - r * cols)); return [this.L.w / 2 + (i % cols - (n - 1) / 2) * dx, y[r] ?? y.at(-1)]; }     // 每一排都置中
+  /* 指到誰：畫面座標（0～1）附近最近的小人，掛出他的名牌 */
+  point(x, y) {
+    let hit = null, best = 20; if (x !== null) for (const m of this.men.values()) { const d = Math.hypot(m.x - x * this.L.w, m.y - 26 - y * this.L.h); if (d < best) { best = d; hit = m; } }
+    for (const m of this.men.values()) m.el.classList.toggle("hot", m.hot = m === hit);
+  }
   /* list：[{uid,name,seat,on,pos,stage}] */
   set(list, sit) {
     this.sit = sit; const keep = new Set(list.map((p) => p.uid));
@@ -39,15 +46,19 @@ export class Scene {
       const L = this.L;
       if (m.stage) [m.tx, m.ty, m.end] = [...L.stand, 1];
       else if (this.sit) { const [x, y] = this.seat(m.seat); m.tx = x; m.ty = y + Math.max(0, Math.min(23, (m.look?.rows || 42) - 30)); m.end = x < L.w / 2 ? 1 : -1; }
-      else { const p = m.pos || { x: (m.seat % 6 + .5) / 6, y: .25 + (m.seat % 3) * .25 }; [m.tx, m.ty] = this.spot(p.x, p.y); m.end = 0; }
+      else { const p = m.pos || { x: .05 + (m.seat * .7549 + .3) % 1 * .9, y: .1 + (m.seat * .5698 + .3) % 1 * .75 };     // 還沒走動的人平均散開
+        [m.tx, m.ty] = this.spot(p.x, p.y); m.end = 0; }
       if (m.x === null || this.still.matches) { m.x = m.tx; m.y = m.ty; if (m.end) m.face = m.end; }
-      m.tag.textContent = m.label ?? m.name; m.el.className = "dg-man " + (m.cls || "") + (m.on ? "" : " off");
+      m.tag.textContent = m.label ?? m.name; m.el.className = "dg-man " + (m.cls || "") + (m.on ? "" : " off") + (m.hot ? " hot" : "");
     }
+    this.layer.classList.toggle("crowd", this.men.size > CROWD);
     this.wake();
   }
   hop(uid) { const m = this.men.get(uid); if (m && !this.still.matches) { m.hop = 1; this.wake(); } }
   say(uid, text, cls = "") {
-    const m = this.men.get(uid); if (!m) return; m.talk?.remove(); const b = document.createElement("span"); b.className = "dg-talk " + cls; b.textContent = text; m.el.append(b); m.talk = b;
+    const m = this.men.get(uid); if (!m) return; m.talk?.remove();
+    if (this.men.size > CROWD) { const on = this.layer.querySelectorAll(".dg-talk"); if (on.length > 7) on[0].remove(); }     // 人多時同時最多八個泡泡
+    const b = document.createElement("span"); b.className = "dg-talk " + cls; b.textContent = text; m.el.append(b); m.talk = b;
     clearTimeout(m.tt); m.tt = setTimeout(() => { b.remove(); if (m.talk === b) m.talk = null; }, 3200); this.wake();
   }
   wake() { if (!this.on) { this.on = true; this.was = 0; requestAnimationFrame((t) => this.tick(t)); } }
@@ -63,12 +74,12 @@ export class Scene {
     this.draw(); if (busy) requestAnimationFrame((x) => this.tick(x)); else this.on = false;
   }
   draw() {
-    const g = this.g, L = this.L; g.clearRect(0, 0, L.w, L.h);
+    const g = this.g, L = this.L, w = this.plan().dx; g.clearRect(0, 0, L.w, L.h);
     const seated = (m) => this.sit && !m.stage && !m.walk, items = [...this.men.values()].map((m) => ({ y: seated(m) ? this.seat(m.seat)[1] - 1 : m.y, m }));
-    if (this.sit) for (const m of this.men.values()) { const [x, y] = this.seat(m.seat); items.push({ y, desk: [x - 32, y] }); }
+    if (this.sit) for (const m of this.men.values()) { const [x, y] = this.seat(m.seat); items.push({ y, desk: x }); }
     items.sort((a, b) => a.y - b.y);
-    for (const { m, desk } of items) {
-      if (desk) { if (this.desk.complete) g.drawImage(this.desk, ...desk); continue; }
+    for (const { y: at, m, desk } of items) {
+      if (desk) { if (this.desk.complete) g.drawImage(this.desk, 32 - w / 2, 0, w, 24, Math.round(desk - w / 2), at, w, 24); continue; }
       const up = Math.sin(m.hop * Math.PI) * 13, x = Math.round(m.x), y = Math.round(m.y - up), f = m.walk ? Math.floor(m.t) % 4 : 1;
       if (!seated(m)) { g.fillStyle = "rgba(30,14,8,.28)"; g.beginPath(); g.ellipse(x, Math.round(m.y), 11, 3, 0, 0, 7); g.fill(); }
       if (m.img?.complete && m.img.naturalWidth) { g.save(); g.globalAlpha = m.on ? 1 : .45; g.translate(x, y - 62); if (m.face > 0) g.scale(-1, 1); g.drawImage(m.img, f * 64, 0, 64, 64, -32, 0, 64, 64); g.restore(); }

@@ -62,7 +62,7 @@
           <form id="guess" autocomplete="off"><input type="text" id="gIn" maxlength="60" aria-label="輸入答案或聊天" enterkeyhint="send" /><button type="submit" class="cal-b main">送出</button></form>
           <div id="emos" role="group" aria-label="小人動作"></div>
         </div>
-        <aside><h2>成績</h2><ol id="rank"></ol><h2>聊天</h2><div id="chat" role="log" aria-live="polite"></div></aside>
+        <aside><h2>成績</h2><div class="dg-ranks"><ol id="rank" class="dg-rank"></ol><button type="button" class="dg-link" id="allBtn" hidden></button></div><h2>聊天</h2><div id="chat" role="log" aria-live="polite"></div></aside>
         <div class="dg-tip" id="tip"><h2>怎麼得分</h2><p>第一個猜中得 10 分，之後依序少 1 分，最少 5 分。每有一人猜中，畫家得 2 分。</p><p id="refNote"></p></div>
         <div id="works"></div>
         <div id="aud"></div>

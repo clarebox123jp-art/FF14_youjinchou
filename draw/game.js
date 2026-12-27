@@ -1,6 +1,6 @@
 /* 你畫我猜的規則計算：不碰畫面也不碰資料庫，每個人的畫面都用同一套算法得到同樣的分數。 */
 import { BANKS } from "./words.js";
-export const SECS = [20, 120], TOTAL = [3, 40], SEATS = 12, PICK = 15, SHOW = 9;
+export const SECS = [20, 120], TOTAL = [3, 40], SEATS = 50, PICK = 15, SHOW = 9;
 export const DEFAULTS = { title: "", secs: 80, total: 10, max: SEATS, hint: true, banks: ["mob", "mount", "emote", "food"] };
 /* 「作畫參考」關閉時，題庫清單裡多一個 noref 記號（資料庫規則只收固定欄位，題庫清單可以放短字串） */
 export const NOREF = "noref", hasRef = (set) => !(set?.banks || []).includes(NOREF), bankNames = (set) => (set?.banks || []).filter((b) => b !== NOREF).map(bankName).join("、");

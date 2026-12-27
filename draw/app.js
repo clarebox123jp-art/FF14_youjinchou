@@ -4,7 +4,7 @@ import { BANKS } from "./words.js";
 import { REF } from "./ref.js";
 import * as G from "./game.js";
 import { Board, pen } from "./board.js";
-import { Scene, LAY } from "./scene.js";
+import { Scene, LAY, CROWD } from "./scene.js";
 import { checkName, waitText } from "../calendar/member.js";
 import { growthDb } from "../growth/data.js";
 import { badge, resultBox, xpInput } from "../growth/ui.js";
@@ -19,7 +19,7 @@ const refImg = h("img", { alt: "作畫參考圖", decoding: "async" }), refBox =
 refImg.onerror = () => { refImg.hidden = true; };
 const field = (label, el, hint) => h("label", { className: "cal-f" }, h("span", {}, label), el, hint && h("small", {}, hint));
 const dlg = $("dlg");
-function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); dlg.classList.remove("dg-set", "dg-wl"); if (!dlg.open) dlg.showModal(); }
+function openDlg(title, ...kids) { dlg.replaceChildren(h("div", { className: "cal-dlg-in" }, h("button", { type: "button", className: "cal-x", ariaLabel: "關閉", onclick: () => dlg.close() }, "×"), h("h2", {}, title), ...kids)); dlg.classList.remove("dg-set", "dg-wl", "dg-all"); if (!dlg.open) dlg.showModal(); }
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 
 let net, user = null, netErr = null, lobby = null, R = null;     // R：目前所在的房間
@@ -73,7 +73,7 @@ $("newBtn").onclick = () => ready(() => settings(null));
 /* ---- 開房與房間設定（同一張表單） ---- */
 function settings(cur, own) {
   let saved = {}; try { saved = JSON.parse(store("yjcDrawSet")) || {}; } catch { }
-  const s = { ...G.DEFAULTS, ...(cur || saved) }; if (!cur) { s.title = `${user.name}的繪畫課`.slice(0, 24); }
+  const s = { ...G.DEFAULTS, ...(cur || saved) }; if (!cur) { s.title = `${user.name}的繪畫課`.slice(0, 24); if (saved.max === 12) s.max = G.SEATS; }     // 12 是以前的上限
   let list = G.openList(own);     // 新增和刪除的題目只跟著這間房，不會帶到下一間
   const title = h("input", { type: "text", maxLength: 24, value: s.title }), msg = h("p", { className: "cal-msg", role: "alert" }), b = h("button", { type: "submit", className: "cal-b main" }, cur ? "儲存設定" : "開房間");
   const range = (min, max, step, v, unit) => { const o = h("output", {}, `${v} ${unit}`), i = h("input", { type: "range", min, max, step, value: v, oninput: () => { o.textContent = `${i.value} ${unit}`; note(); } }); return { i, el: h("span", { className: "dg-range" }, i, o) }; };
@@ -190,7 +190,7 @@ async function enter(id) {
     r.seen = true; draw(); shareRow();
   });
   on("state", (v) => { if (v) phase(v); });
-  on("turns", (v) => { const was = r.turns; r.turns = v || {}; solved(was); draw(); });
+  on("turns", (v) => { const was = r.turns; r.turns = v || {}; if (r.got) solved(was); r.got = true; draw(); });     // 剛進門時收到的是之前的結果，不用一一播報
   on("pos", (v) => { r.pos = v || {}; men(); });
   on("fx", (v) => { for (const [u, x] of Object.entries(v || {})) { const k = u + x.at; if (x.at > r.t0 && !r.said.has(k)) { r.said.add(k); if (u !== user.uid || r.echo !== x.e) act(u, x.e); r.echo = null; } } });
   on("near/" + user.uid, (v) => { if (v > r.t0 - 2000 && r.near !== v) { r.near = v; if (r.state.ph === "draw" && !iGot()) { line("hot", "很接近了，再想想看！"); scene.say(user.uid, "差一點！", "hot"); } } });
@@ -236,7 +236,7 @@ function sweep() {
     R.lost ||= now; if (now - R.lost > 8000 && G.order(R.players).find((p) => p.on)?.uid === user.uid) { R.lost = now; net.set(`rooms/${R.id}/host`, user.uid).catch(() => {}); }
   } else R.lost = 0;
   if (isHost() && s.ph === "wait") for (const p of G.order(R.players)) if (!p.on) { R.gone ||= {}; R.gone[p.uid] ||= now; if (now - R.gone[p.uid] > 20000) net.set(`rooms/${R.id}/players/${p.uid}`, null).catch(() => {}); } else if (R.gone) delete R.gone[p.uid];
-  const lead = isHost(), late = lead ? 0 : 3000 + (G.order(R.players).findIndex((p) => p.uid === user.uid) + 1) * 500;
+  const lead = isHost(), late = lead ? 0 : 3000 + (G.order(R.players).filter((p) => p.on).findIndex((p) => p.uid === user.uid) + 1) * 500;
   if (s.ph === "pick") {
     if (isBy() && l < 300 && R.opts && !R.chosen) choose(R.opts[0]);
     else if (l < -(late || 2500) || (lead && !R.players[s.by]?.on && l < G.PICK * 1000 - 3000)) move((x) => ({ ...x, ph: "show", ends: net.now() + 3000 }));
@@ -296,7 +296,7 @@ async function reveal(s) {
 }
 function solved(was) {
   const n = R.state.n, a = was[n]?.ok || {}, b = R.turns[n]?.ok || {}; if (R.state.ph !== "draw") return;
-  for (const u in b) if (!a[u]) { const nm = R.players[u]?.name || ""; line("ok", u === user.uid ? `你猜中了，得 ${G.turnScore(R.turns[n], "-")[u]} 分！` : `${nm}猜中了！`); scene.hop(u); scene.say(u, "猜中了！", "ok"); u === user.uid ? SND.ok() : SND.other(); }
+  for (const u in b) if (!a[u]) { const nm = R.players[u]?.name || ""; line("ok", u === user.uid ? `你猜中了，得 ${G.turnScore(R.turns[n], "-")[u]} 分！` : `${nm}猜中了！`); scene.hop(u); if (u === user.uid || scene.men.size <= CROWD) scene.say(u, "猜中了！", "ok"); u === user.uid ? SND.ok() : SND.other(); }
 }
 
 /* ---- 聊天與猜題 ---- */
@@ -328,9 +328,10 @@ const roam = () => R && ["wait", "end"].includes(R.state.ph);
 let sentPos = 0, posT = 0;
 function walkTo(x, y) {
   const m = scene.men.get(user.uid); if (!m || !roam()) return; const v = { x: +x.toFixed(3), y: +y.toFixed(3) }; R.pos = { ...R.pos, [user.uid]: v }; men(); clearTimeout(posT);
-  const r = R, go = () => { sentPos = Date.now(); if (R === r) net.set(`rooms/${r.id}/pos/${user.uid}`, r.pos[user.uid]).catch(() => {}); }; posT = setTimeout(go, Math.max(0, 260 - (Date.now() - sentPos)));
+  const r = R, go = () => { sentPos = Date.now(); if (R === r) net.set(`rooms/${r.id}/pos/${user.uid}`, r.pos[user.uid]).catch(() => {}); }; posT = setTimeout(go, Math.max(0, 260 + scene.men.size * 15 - (Date.now() - sentPos)));
 }
 $("stage").onclick = (e) => { if (!roam() || e.target.closest("#paper")) return; const b = $("stage").getBoundingClientRect(); walkTo(...scene.unspot((e.clientX - b.left) / b.width * scene.L.w, (e.clientY - b.top) / b.height * scene.L.h)); };
+$("stage").onpointermove = (e) => { const b = $("stage").getBoundingClientRect(); scene.point((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); }; $("stage").onpointerleave = () => scene.point(null);
 const held = new Set(), KEY = { ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r", ArrowUp: "u", w: "u", ArrowDown: "d", s: "d" }; let stepT = 0;
 addEventListener("keydown", (e) => {
   const k = KEY[e.key] || KEY[e.key.toLowerCase?.()]; if (!R || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || dlg.open) return;
@@ -385,20 +386,26 @@ function sheet() {
   if (s.ph === "pick") return isBy() ? put(h("h2", {}, "選一個來畫"), h("div", { className: "dg-opts" }, (r.opts || []).map((x) => h("button", { type: "button", disabled: r.chosen, onclick: () => choose(x) }, x.w, h("small", {}, G.bankName(x.c)))))) : put(h("h2", {}, `${by}正在選題目`), h("p", {}, "準備好你的靈感。"));
   if (s.ph === "end") {
     const l = G.ranking(r.players, G.scores(r.turns, s.log)).filter((p) => p.pts || p.on), best = G.bestTurns(r.turns, s.log);
-    return put(h("h2", {}, l[0]?.pts ? `${l.filter((p) => p.rank === 1).map((p) => p.name).join("、")}第一名！` : "下課了"), h("ol", { className: "dg-pod" }, l.slice(0, 5).map((p) => h("li", {}, h("i", {}, p.rank), h("b", {}, p.name), h("span", {}, `${p.pts} 分`)))), r.xpBox,
+    return put(h("h2", {}, l[0]?.pts ? `${some(l.filter((p) => p.rank === 1).map((p) => p.name), 3)}第一名！` : "下課了"), h("ol", { className: "dg-pod" }, l.slice(0, 5).map((p) => h("li", {}, h("i", {}, p.rank), h("b", {}, p.name), h("span", {}, `${p.pts} 分`)))), r.xpBox,
       best.length > 0 && h("p", { className: "dg-sm" }, "最受歡迎的畫：" + best.slice(0, 2).map((b) => `${r.players[b.by]?.name || "已離開的人"}的「${r.words[b.n]?.w || "？"}」（${b.like} 個讚）`).join("、")), isHost() ? h("div", { className: "cal-bs" }, btn("再來一場", start, "main"), btn("回到等候", () => again().catch(() => toast("沒有成功，請再按一次。")))) : h("p", { className: "dg-sm" }, "等房主開下一場，也可以往下看大家的作品。"));
   }
   box.hidden = true; box.replaceChildren();
 }
+const some = (l, n) => l.length > n + 1 ? `${l.slice(0, n).join("、")}…等 ${l.length} 人` : l.join("、");
 function answer() {
   const s = R.state, r = R, box = $("ans"), t = r.turns[s.n], w = r.words[s.n]; box.hidden = !(s.ph === "show" && w); if (box.hidden) return;
   const pts = G.turnScore(t, s.by), got = Object.entries(t?.ok || {}).sort((a, b) => a[1] - b[1]).map(([u]) => `${r.players[u]?.name || "已離開的人"} +${pts[u]}`), like = t?.like || {}, n = Object.keys(like).length;
-  box.replaceChildren(h("div", {}, h("b", {}, w.w), h("span", {}, got.length ? `${got.join("、")}　畫家 +${pts[s.by] || 0}` : "這題沒有人猜中。")), isBy() ? h("span", {}, `${n} 個讚`) : h("button", { type: "button", className: "cal-b", disabled: !!like[user.uid], onclick: () => { net.set(`rooms/${r.id}/turns/${s.n}/like/${user.uid}`, true).catch(() => {}); } }, `讚 ${n || ""}`));
+  box.replaceChildren(h("div", {}, h("b", {}, w.w), h("span", {}, got.length ? `${some(got, 6)}　畫家 +${pts[s.by] || 0}` : "這題沒有人猜中。")), isBy() ? h("span", {}, `${n} 個讚`) : h("button", { type: "button", className: "cal-b", disabled: !!like[user.uid], onclick: () => { net.set(`rooms/${r.id}/turns/${s.n}/like/${user.uid}`, true).catch(() => {}); } }, `讚 ${n || ""}`));
 }
+const all = h("ol", { className: "dg-rank dg-roll" });
 function rank() {
   const s = R.state, r = R, ok = r.turns[s.n]?.ok || {}, live = s.ph === "draw", l = G.ranking(r.players, G.scores(r.turns, s.log)).filter((p) => p.on || p.pts);
-  $("rank").replaceChildren(...l.map((p) => h("li", { className: (p.on ? "" : "off ") + (p.uid === user.uid ? "me" : "") }, h("i", {}, p.rank), h("b", {}, p.name), h("small", {}, !p.on ? "離線" : s.by === p.uid && ["pick", "draw"].includes(s.ph) ? "作畫中" : live && ok[p.uid] ? "猜中" : p.uid === r.host ? "房主" : ""), h("span", {}, p.pts),
-    isHost() && p.uid !== user.uid && h("button", { type: "button", className: "dg-kick", ariaLabel: `請${p.name}離開`, title: "請出教室", onclick: () => openDlg(`請${p.name}離開？`, h("p", {}, "他會被請出教室，而且這間教室不能再進來。"), h("div", { className: "cal-bs" }, btn("請他離開", () => { dlg.close(); net.update({ [`rooms/${r.id}/kicked/${p.uid}`]: true, [`rooms/${r.id}/players/${p.uid}`]: null }).catch(() => toast("沒有成功，請再試一次。")); }, "warn"), btn("取消", () => dlg.close()))) }, "×"))));
+  const row = (p) => h("li", { className: (p.on ? "" : "off ") + (p.uid === user.uid ? "me" : "") }, h("i", {}, p.rank), h("b", {}, p.name), h("small", {}, !p.on ? "離線" : s.by === p.uid && ["pick", "draw"].includes(s.ph) ? "作畫中" : live && ok[p.uid] ? "猜中" : p.uid === r.host ? "房主" : ""), h("span", {}, p.pts),
+    isHost() && p.uid !== user.uid && h("button", { type: "button", className: "dg-kick", ariaLabel: `請${p.name}離開`, title: "請出教室", onclick: () => openDlg(`請${p.name}離開？`, h("p", {}, "他會被請出教室，而且這間教室不能再進來。"), h("div", { className: "cal-bs" }, btn("請他離開", () => { dlg.close(); net.update({ [`rooms/${r.id}/kicked/${p.uid}`]: true, [`rooms/${r.id}/players/${p.uid}`]: null }).catch(() => toast("沒有成功，請再試一次。")); }, "warn"), btn("取消", () => dlg.close()))) }, "×"));
+  /* 人多時只列前幾名、畫家和自己，其他人在「全部名單」裡一次看完 */
+  const many = l.length > CROWD, top = many ? l.filter((p, i) => i < 8 || p.uid === user.uid || p.uid === s.by) : l;
+  $("rank").replaceChildren(...top.map(row)); $("allBtn").hidden = !many; $("allBtn").textContent = `全部名單（${l.length} 人）`; if (all.isConnected && dlg.open) all.replaceChildren(...l.map(row));
+  $("allBtn").onclick = () => { openDlg("全部名單", all); dlg.classList.add("dg-all"); rank(); };
 }
 /* 作品集：結算後列出每一題的畫，可以存成圖片 */
 let worksKey = "";

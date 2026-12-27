@@ -37,4 +37,5 @@ export const EYES = {
   "肚吉貳貳": [["main", "members/dujier.webp", 0.48, 0.425, 0.1286], ["dujier-shiho", "members/dujier-shiho.webp", 0.43, 0.36, 0.144]],
   "朔雪緋璃": [["main", "members/shuoxue.webp", 0.4545, 0.505, 0.1577], ["shuoxue-shiho", "members/shuoxue-shiho.webp", 0.38, 0.2275, 0.1022]],
   "格子": [["main", "members/kakuko.webp", 0.6765, 0.3515, 0.1371], ["kakuko-card1", "members/kakuko-card1.webp", 0.4435, 0.4415, 0.1187]],
+  "卡比": [["main", "members/kabi.webp", 0.5376, 0.2405, 0.0861]],
 };

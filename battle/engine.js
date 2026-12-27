@@ -43,6 +43,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 一次實際造成的傷害：soak 是護盾擋掉的部分 */
   function record(src, u, v, { dot, soak } = {}) { b.from ??= b.time; if (src && src.side !== u.side) { note(src, "dmg", v); if (dot) note(src, "dot", v); } note(u, "taken", v); if (soak) note(u, "soak", v); }
   const after = (t, f) => (b.halt ? b.halt.q.push({ t: b.halt.t + t, f }) : b.sched.push({ t: b.time + t, f }));
+  /* 被動真的發動時說一聲（技能教學用來判定過關）；luck 是照機率發動 */
+  const tell = (u, k) => on("tal", { u, k }), luck = (u, t) => chance(t[1]) && (tell(u, t[0]), true);
   const say = (u, text, color = "#fff", big = 0) => on("text", { x: u.x, y: u.y - u.h - (u.z || 0) - 6, text, color, big });
   const live = (side) => b.units.filter((u) => u.side === side && u.alive && !u.hidden);
   const other = (u) => (u.side === "p" ? "e" : "p");
@@ -163,7 +165,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (BAD.includes(ty)) {
       if (u.st.pure || u.st.invinc) return false;
       if ([...HARD, "root", "slow", "para"].includes(ty) && u.man && sprint(u)) return false;
-      for (const x of u.tal) if (x[0] === "pure" && chance(x[1])) { say(u, "擋掉不利", "#9fe8ff"); return false; }
+      for (const x of u.tal) if (x[0] === "pure" && luck(u, x)) { say(u, "擋掉不利", "#9fe8ff"); return false; }
       if (VS && ty === "taunt") t *= VS.taunt;
       if (u.boss && SHORT[ty]) { t *= CFG.bossControl; if (u.st[ty]) return false; }
       // 元素互動
@@ -177,7 +179,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (HARD.includes(ty)) stopAct(u, true);
     on("status", { u, ty, fresh: !old });
     if (BAD.includes(ty) && src && src.side !== u.side) revenge(u, src, () => addSt(src, ty, r, { v, src: u, m, old: was, sec }));
-    if (BAD.includes(ty) && src !== u) for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "ward" && u.st[ty] && chance(t[1])) { delete u.st[ty]; say(u, "淨化", "#c8ffd8"); heal(u, x.d.heal * t[2] * CFG.healMul, { quiet: 1, by: x }); }
+    if (BAD.includes(ty) && src !== u) for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "ward" && u.st[ty] && luck(x, t)) { delete u.st[ty]; say(u, "淨化", "#c8ffd8"); heal(u, x.d.heal * t[2] * CFG.healMul, { quiet: 1, by: x }); }
     return true;
   }
   const strip = (u, n) => { let c = 0; for (const k of GOOD) if (c < n && u.st[k]) { delete u.st[k]; c++; } if (c) say(u, "拆掉有利", "#9cf"); };
@@ -204,7 +206,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     src.loots = [...src.loots.filter((x) => x !== same), L]; while (src.loots.length > B.max) dropLoot(src, src.loots[0]);
     if (k) delete u.st[k]; else if (atk) u.robT = b.time + B.t; else { u.nabbed = 1; if (u.afx === "rage") u.raged = 0; if (u.afx === "swift") u.mv /= TM.swift; }
-    say(src, `奪取「${atk ? "攻擊力" : ty === "sh" ? "護盾" : ST[ty] || ty}」！`, "#e0c0ff", 1); say(u, "被偷走了", "#b8a0d0"); on("orb", { a: u, b: src, col: "#e0c0ff" });
+    say(src, `奪取「${atk ? "攻擊力" : ty === "sh" ? "護盾" : ST[ty] || ty}」！`, "#e0c0ff", 1); say(u, "被偷走了", "#b8a0d0"); on("orb", { a: u, b: src, col: "#e0c0ff" }); if (how === "tal") tell(src, "loot");
   }
   /* 爆發能量：造成傷害、受到傷害各自每 energyGap 秒最多算一次 */
   const charge = (u, k, v) => { if (u[k] > b.time) return; u[k] = b.time + CFG.energyGap; u.en = Math.min(CFG.energyMax, u.en + v); };
@@ -265,7 +267,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   let paying = false;
   function revenge(u, src, f) {
     const t = u.tal.find((x) => x[0] === "revenge"); if (!t || paying || !u.alive || !src.alive || src === u) return;
-    if (!(u.revT > b.time - .02 && u.revAt > b.time - .02)) { if (u.revT > b.time || u.mp < t[1]) return; u.mp -= t[1]; u.revT = b.time + t[2]; u.revAt = b.time; say(u, "以牙還牙！", "#ffcf8a", 1); }
+    if (!(u.revT > b.time - .02 && u.revAt > b.time - .02)) { if (u.revT > b.time || u.mp < t[1]) return; u.mp -= t[1]; u.revT = b.time + t[2]; u.revAt = b.time; tell(u, "revenge"); say(u, "以牙還牙！", "#ffcf8a", 1); }
     after(.1, () => { if (src.alive && !b.over) { paying = true; f(); paying = false; } });
   }
 
@@ -281,16 +283,16 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.trap && src && src !== u && !o.dot && !o.fixed && !o.sure) { u.trap = 0; say(u, "陷阱擋下", "#c8ffb0"); return 0; }
     if (!o.dot && src?.alive && src !== u && !o.fixed && sig.block(src, u, amt)) return 0;
     if (!o.dot && src?.alive && src !== u && !o.fixed) for (const t of u.tal) {
-      if (t[0] === "strikeback" && chance(t[1])) after(.05, () => { if (u.alive && src.alive) { say(u, "反擊", "#e0f0ff"); hit(u, src, u.d.melee * t[2] * CFG.skillMul, { type: "p", skill: 1, fixed: 1, crit: chance(.5) }); } });
-      if (t[0] === "echo" && !(u.echoT > b.time)) { u.echoT = b.time + CFG.every; amt *= .85; u.en = Math.min(CFG.energyMax, u.en + 2); u.echo = Math.min(t[2], (u.echo || 0) + t[1]); say(u, `魔皇鬥氣 +${Math.round(u.echo * 100)}%`, "#ff9ab0"); }
-      if (t[0] === "counter" && !o.sure && chance(t[1])) { say(u, "迴避反擊", "#e0f0ff"); after(.05, () => hit(u, src, u.d.melee * t[2], { type: "p", fixed: 1 })); return 0; }
-      if (t[0] === "proxy" && u.sig !== "onmyo" && (u.st.suzaku || u.st.seiryu) && chance(t[1])) { say(u, "式神替身", "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return 0; }
+      if (t[0] === "strikeback" && luck(u, t)) after(.05, () => { if (u.alive && src.alive) { say(u, "反擊", "#e0f0ff"); hit(u, src, u.d.melee * t[2] * CFG.skillMul, { type: "p", skill: 1, fixed: 1, crit: chance(.5) }); } });
+      if (t[0] === "echo" && !(u.echoT > b.time)) { u.echoT = b.time + CFG.every; tell(u, "echo"); amt *= .85; u.en = Math.min(CFG.energyMax, u.en + 2); u.echo = Math.min(t[2], (u.echo || 0) + t[1]); say(u, `魔皇鬥氣 +${Math.round(u.echo * 100)}%`, "#ff9ab0"); }
+      if (t[0] === "counter" && !o.sure && luck(u, t)) { say(u, "迴避反擊", "#e0f0ff"); after(.05, () => hit(u, src, u.d.melee * t[2], { type: "p", fixed: 1 })); return 0; }
+      if (t[0] === "proxy" && u.sig !== "onmyo" && (u.st.suzaku || u.st.seiryu) && luck(u, t)) { say(u, "式神替身", "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return 0; }
     }
     let a = amt, crit = false, back = false, adv = 0;
     if (!o.dot && !o.fixed && src) {
       if (!o.sure && !o.skill && !chance(o.aim ? 1 - u.d.evade : clamp(src.d.hit - u.d.evade - (src.st.blind ? .5 : 0), .1, 1))) { say(u, "MISS", "#c8c8c8"); on("miss", { u }); return 0; }
       const ev = Math.max(u.st.evade ? u.st.evade.v ?? .3 : 0, ...u.tal.filter((t) => t[0] === "evade").map((t) => t[1]), ...alliesOf(u).flatMap((x) => x.tal).filter((t) => t[0] === "teamEvade").map((t) => t[1]), 0) + (u.paper || 0) * .05;
-      if (!o.sure && ev && chance(ev)) { say(u, "閃避！", "#9fe8ff"); return 0; }
+      if (!o.sure && ev && chance(ev)) { for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamEvade" || t[0] === "evade" && x === u) tell(x, t[0]); say(u, "閃避！", "#9fe8ff"); return 0; }
       if (src.st.atkup) a *= 1 + (src.st.atkup.v ?? .3);
       a *= (1 - frail(src)) * (1 + frail(u));
       if (src.st.weak) a *= 1 - (src.st.weak.v ?? .3);
@@ -323,8 +325,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!o.dot) {
       if (u.st.dr) a *= 1 - (u.st.dr.v ?? .3);
       for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamDr") a *= t[1];
-      for (const t of u.tal) { if (t[0] === "in") a *= t[1]; if (t[0] === "blk" && chance(t[1])) { a *= 1 - t[2]; say(u, "格擋", "#9cf"); } }
-      for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "share" && x !== u && x.hp > x.mh * .15) { const v = a * t[1]; a -= v; const h = x.hp; x.hp = Math.max(1, Math.round(x.hp - v)); note(x, "taken", h - x.hp); note(x, "cover", h - x.hp); say(x, "分擔 " + Math.round(v), "#ffe680"); }
+      for (const t of u.tal) { if (t[0] === "in") a *= t[1]; if (t[0] === "blk" && luck(u, t)) { a *= 1 - t[2]; say(u, "格擋", "#9cf"); } }
+      for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "share" && x !== u && x.hp > x.mh * .15) { const v = a * t[1]; a -= v; const h = x.hp; x.hp = Math.max(1, Math.round(x.hp - v)); note(x, "taken", h - x.hp); note(x, "cover", h - x.hp); tell(x, "share"); say(x, "分擔 " + Math.round(v), "#ffe680"); }
       if (u.tank && team()) a *= (VS ? VS.tankIn : TM.tankIn) * (o.smash ? TM.smashTank : 1); else if (VS && u.man && !b.party.some((p) => p.tank)) a *= VS.bare;
       if (o.big && alliesOf(u).some((x) => x !== u && x.tank && x.guard && dist(x, u) < TM.wallR)) { a *= TM.wall; say(u, "盾牆保護", "#9eeaff"); }
       if (u.man && team() && src && src.side !== u.side && u.hp < u.mh * TM.coverAt && !(u.guard && u.guardT < CFG.perfect)) {   // 坦克隊友代擋（迷宮的 aidIntercept）
@@ -340,8 +342,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       }
       if (src?.alive && src !== u && !o.fixed) {
         if (u.st.thorn) { const T = u.st.thorn; let v = a * (T.v ?? .5); if (T.cap && src.boss) { v = Math.min(v, src.mh * T.cap - (T.paid || 0)); T.paid = (T.paid || 0) + v; } if (v >= 1) after(.05, () => hit(u, src, v, { fixed: 1 })); }
-        for (const t of u.tal) { if (t[0] === "thorn" && chance(t[1])) putSt(src, t[2], u); if (t[0] === "ref" && chance(t[1])) { const v = a * t[2]; say(u, "彈回去！", "#ffe08a"); after(.05, () => hit(u, src, v, { fixed: 1 })); } }
-        for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamThorn" && chance(t[1])) putSt(src, t[2], u);
+        for (const t of u.tal) { if (t[0] === "thorn" && luck(u, t)) putSt(src, t[2], u); if (t[0] === "ref" && luck(u, t)) { const v = a * t[2]; say(u, "彈回去！", "#ffe08a"); after(.05, () => hit(u, src, v, { fixed: 1 })); } }
+        for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamThorn" && luck(x, t)) putSt(src, t[2], u);
       }
     }
     a = Math.max(1, Math.round(o.exact ? amt : a));   // exact：固定傷害，不受任何加減成
@@ -388,22 +390,22 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!o.dot && !o.fixed && src?.alive) {
       for (const t of src.tal) {
         if (t[0] === "splash") near(u.x, u.y, 110, foesOf(src)).filter((x) => x !== u).forEach((x) => hit(src, x, a * t[1], { fixed: 1 }));
-        if (t[0] === "quickcd" && (o.skill || o.fin) && !(src.qcT > b.time) && chance(t[1])) { src.qcT = b.time + t[3]; for (const k in src.cd) src.cd[k] -= t[2]; say(src, "冷卻縮短", "#8fd6ff"); }
+        if (t[0] === "quickcd" && (o.skill || o.fin) && !(src.qcT > b.time) && luck(src, t)) { src.qcT = b.time + t[3]; for (const k in src.cd) src.cd[k] -= t[2]; say(src, "冷卻縮短", "#8fd6ff"); }
         if (o.skill) continue;
-        if (t[0] === "drain") heal(src, a * t[1], { quiet: 1, by: src });
-        if (t[0] === "hitStrip" && chance(t[1])) strip(u, 1);
-        if (t[0] === "trap" && !src.trap && !(src.trapT > b.time) && chance(t[1])) { src.trap = 1; src.trapT = b.time + t[2]; say(src, "佈陷阱", "#c8ffb0"); }
-        if (t[0] === "nova" && chance(t[1])) { on("area", { x: u.x, y: u.y, r: 130, el: src.el, side: src.side }); near(u.x, u.y, 130, foesOf(src)).forEach((x) => hit(src, x, power(src) * t[2], { type: o.type, fixed: 1 })); }
-        if (t[0] === "lowHeal" && !(src.lhT > b.time) && chance(t[1])) { src.lhT = b.time + t[3]; const l = low(src)[0]; if (l) { if (src.sig === "priest") { on("orb", { a: u, b: l, col: "#fff6b0" }); after(.4, () => heal(l, l.mh * t[2], { by: src })); } else heal(l, l.mh * t[2], { by: src }); } }
-        if (t[0] === "onHit" && chance(t[1])) putSt(u, t[2], src);
-        if (t[0] === "poisonOut" && chance(t[1])) addSt(u, "bleed", 2, { src });
-        if (t[0] === "double" && chance(t[1])) after(.18, () => hit(src, u, amt * .8, { type: o.type, fixed: 1 }));
-        if (t[0] === "hitHeal" && chance(t[1])) alliesOf(src).forEach((x) => heal(x, x.mh * t[2], { by: src }));
+        if (t[0] === "drain") tell(src, "drain"), heal(src, a * t[1], { quiet: 1, by: src });
+        if (t[0] === "hitStrip" && luck(src, t)) strip(u, 1);
+        if (t[0] === "trap" && !src.trap && !(src.trapT > b.time) && luck(src, t)) { src.trap = 1; src.trapT = b.time + t[2]; say(src, "佈陷阱", "#c8ffb0"); }
+        if (t[0] === "nova" && luck(src, t)) { on("area", { x: u.x, y: u.y, r: 130, el: src.el, side: src.side }); near(u.x, u.y, 130, foesOf(src)).forEach((x) => hit(src, x, power(src) * t[2], { type: o.type, fixed: 1 })); }
+        if (t[0] === "lowHeal" && !(src.lhT > b.time) && luck(src, t)) { src.lhT = b.time + t[3]; const l = low(src)[0]; if (l) { if (src.sig === "priest") { on("orb", { a: u, b: l, col: "#fff6b0" }); after(.4, () => heal(l, l.mh * t[2], { by: src })); } else heal(l, l.mh * t[2], { by: src }); } }
+        if (t[0] === "onHit" && luck(src, t)) putSt(u, t[2], src);
+        if (t[0] === "poisonOut" && luck(src, t)) addSt(u, "bleed", 2, { src });
+        if (t[0] === "double" && luck(src, t)) after(.18, () => hit(src, u, amt * .8, { type: o.type, fixed: 1 }));
+        if (t[0] === "hitHeal" && luck(src, t)) alliesOf(src).forEach((x) => heal(x, x.mh * t[2], { by: src }));
       }
       if (!o.skill) {
         pickpocket(src, u);
         const z = src.st.seiryu; if (z?.src) pets.act(z.src, "seiryu", u, "hit"), after(.2, () => hit(z.src, u, z.src.d.magic * z.v, { type: "m", fixed: 1 }));
-        for (const x of alliesOf(src)) for (const t of x.tal) if (t[0] === "pursue" && x !== src && chance(t[1])) after(.12, () => { if (u.alive) { say(x, "追擊", "#e0f0ff"); hit(x, u, x.d.melee * t[2], { type: "p", fixed: 1 }); } });
+        for (const x of alliesOf(src)) for (const t of x.tal) if (t[0] === "pursue" && x !== src && luck(x, t)) after(.12, () => { if (u.alive) { say(x, "追擊", "#e0f0ff"); hit(x, u, x.d.melee * t[2], { type: "p", fixed: 1 }); } });
       }
     }
     return a;
@@ -619,8 +621,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!run(u, S.ops, { slot, target, at, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx })) { u.act = null; return; }
     if (slot === "burst") { u.en = full ? CFG.chantEnergy : 0; u.iv = Math.max(u.iv, .9); } else { if (!S.free && !u.st.quick) u.mp -= Math.min(u.mp, Math.round(A.mp * (u.tal.find((t) => t[0] === "thrift")?.[1] || 1))); u.cd[slot] = S.now ? 0 : (A.solo && !human(u) ? A.cdSolo : A.cd) * (A.solo && human(u) ? 1 : u.d.cdr) * (full ? CFG.chantCd : 1); }
     on("art", { u, slot, art: A, full, t: target?.alive ? target : nearest(u, 330), at: at && (target?.alive ? target : within(u, at, 330)) });
-    for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "castHeal" && !(t[3] && x.chT > b.time) && chance(t[1])) x.chT = b.time + (t[3] || 0), heal(low(u)[0], x.d.heal * t[2] * CFG.healMul, { by: x });
-    for (const t of u.tal) if (t[0] === "again" && slot !== "active1" && chance(t[1])) after(.5, () => { const e = nearest(u, 330); if (e) { say(u, "追加一擊", "#b08cff"); strike(u, e, 1.5, {}, slot); } });
+    for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "castHeal" && !(t[3] && x.chT > b.time) && luck(x, t)) x.chT = b.time + (t[3] || 0), heal(low(u)[0], x.d.heal * t[2] * CFG.healMul, { by: x });
+    for (const t of u.tal) if (t[0] === "again" && slot !== "active1" && luck(u, t)) after(.5, () => { const e = nearest(u, 330); if (e) { say(u, "追加一擊", "#b08cff"); strike(u, e, 1.5, {}, slot); } });
   }
   function roll(u, x, y) {
     if (!u.alive || stopped(u) || u.st.root || u.rollT > b.time && !sig.flash(u) || u.z > 0 || u.act?.k === "roll" || !able(u, CFG.staRoll)) return false;
@@ -815,6 +817,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.talT >= CFG.every && live(other(u)).length) {
       u.talT = 0;
       for (const [k, v, w] of u.tal) {
+        tell(u, k + "@");   // 定時的被動，名稱後面加 @
         if (k === "teamHealTick") alliesOf(u).forEach((x) => heal(x, u.d.heal * v * CFG.healMul, { quiet: 1, by: u, hot: 1 }));
         if (k === "teamRegen") alliesOf(u).forEach((x) => heal(x, x.mh * v, { quiet: 1, by: u, hot: 1 }));
         if (k === "teamCleanse") alliesOf(u).forEach((x) => cleanse(x, v));

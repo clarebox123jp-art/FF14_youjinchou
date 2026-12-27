@@ -114,6 +114,32 @@ const SIGS = {
   clown: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "box"), text: /彈簧拳|彩帶|氣球/, x: "走到哥布林旁邊放重擊，多試幾次，看看三種驚喜。" },
 };
 
+/* ---------- 被動 ----------
+   真的發動一次就過關。[有這些被動, 怎麼做, { key 按鍵, foe 敵人, ev 事件名（沒寫就是被動自己的代號，見 engine.js 的 tell）, on 自己判定, need 次數, go／tick 準備狀況 }]
+   一招裡有好幾種被動時用排在最前面的那一列，其他種先發動也算；表裡沒有的（倒下才發動、復活之類）只能說明 */
+const HITME = "站在哥布林旁邊讓牠打，先不要防禦。", weakMate = (b, m) => { if (m.alive && m.hp > m.mh * .6) m.hp = Math.round(m.mh * .3); };
+const foesIn = (b) => b.units.filter((e) => e.side === "e" && e.alive), timed = (k) => [[k], "靠近木樁等幾秒，時間到就會自己發動。", { ev: k + "@", tick: weakMate }];
+const byMe = (b) => (t, d) => t === "hit" && d.src === b.me && !d.o.dot, onMe = (b) => (t, d) => t === "hit" && d.u === b.me && !!d.src;
+const PROC = [
+  [["lowHeal", "hitHeal"], "一直用普通攻擊打木樁，隊友受傷了，發動時會幫他補血。", { key: "atk", tick: weakMate }],
+  [["loot"], "敵人身上有攻擊提高，用普通攻擊把它偷過來。", { key: "atk", tick: (b) => foesIn(b).forEach((e) => { if (!e.st.atkup) b.addSt(e, "atkup", 2, {}); }) }],
+  [["hitStrip"], "敵人身上有攻擊提高，用普通攻擊把它拆掉。", { key: "atk", tick: (b) => foesIn(b).forEach((e) => { if (!e.st.atkup) b.addSt(e, "atkup", 2, {}); }) }],
+  [["drain"], "用普通攻擊打木樁，看自己的血補回來。", { key: "atk", tick: (b) => { b.me.hp = Math.min(b.me.hp, Math.round(b.me.mh * .8)); } }],
+  [["quickcd", "onHit", "poisonOut", "nova", "trap", "double"], "用普通攻擊連打木樁，照機率發動。", { key: "atk", foe: ["dummy", "dummy"] }],
+  [["counter", "strikeback", "revenge", "ref", "thorn", "teamThorn", "blk", "evade", "teamEvade", "echo"], HITME, { foe: ["goblin", "goblin"] }],
+  [["share"], "敵人現在會打隊友，看你幫他分擔傷害。", { foe: ["goblin", "goblin"], tick: (b, m) => { for (const e of foesIn(b)) e.keep = m; } }],
+  [["pursue"], "隊友打中敵人時，你會跟著追擊。站在旁邊看隊友打。", { tick: (b) => { b.drill.still = false; }, off: (b) => { b.drill.still = true; } }],
+  [["castHeal"], "放主動招式，發動時會幫血最少的隊友補血。", { key: "active1", tick: weakMate }],
+  [["again"], "放第二個主動招式，發動時會多打一下。", { key: "active2" }],
+  [["ward"], "隊友中毒了，等一下看你幫他淨化。", { tick: (b, m) => { if (m.alive && !m.st.poison && !(m.wardT > b.time)) { m.wardT = b.time + 1; b.addSt(m, "poison", 2, {}); } } }],
+  [["herbs"], "幫你長出三株了，走過去碰到就採。", { key: "move", tick: (b) => { if (!b.herbs.some((h) => h.k !== "bomb")) b.run(b.me, [["Y", 3]], { quiet: 1 }); }, on: () => (t, d) => t === "text" && /採到/.test(d.text) }],
+  [["darts"], "用普通攻擊射出星鏢，打中 3 下。", { key: "atk", need: 3, on: byMe }],
+  timed("tick"), timed("boon"), timed("startShield"), timed("teamHealTick"), timed("teamRegen"), timed("teamCleanse"), timed("selfCleanse"), timed("regen"),
+  [["out"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe, tick: (b) => { if (b.me.tal.some((t) => t[0] === "out" && t[2] === "low")) b.me.hp = Math.min(b.me.hp, Math.round(b.me.mh * .4)); } }],
+  [["ampAll", "sharp", "stack"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe }],
+  [["in", "teamDr"], `${HITME}被打中 2 下，減傷已經算在裡面。`, { foe: ["goblin", "goblin"], need: 2, on: onMe }],
+];
+
 /* ---------- 步驟 ---------- */
 function steps(b) {
   const u = b.me, mate = b.units[1], C = CLASSES.get(u.sig), S = b.party[0].arts;
@@ -143,7 +169,14 @@ function steps(b) {
     make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
   ];
   const aid = make({ t: "急救隊友", n: "急救", key: "rescue", x: "隊友倒下時，走到他旁邊按急救，站著不動 5 秒就能救起來。移動、出手、被打到都會中斷。這樣救起來只有 10% HP，還會虛弱 30 秒，傷害、治療、速度都少 30%，受到的傷害多 30%。用復活的招式就不會虛弱。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });
-  const talent = make({ t: `被動　${S.passive.n}`, n: "被動", x: `${S.passive.text || "沒有額外效果"}。被動不用按，一直有效。` });
+  /* 被動的招式：能發動的就等它真的發動，其他的只說明 */
+  const gift = (a, t, n) => {
+    const has = a.ops.map((o) => o[0]), L = PROC.filter(([k]) => k.some((x) => has.includes(x))), x = `${a.text || "沒有額外效果"}。這是被動，不用按，一直有效。`;
+    if (!L.length) return make({ t, n, x: `${x}這個練習時不用做，看完按「下一步」。` });
+    const o = L[0][2], own = o.on?.(b), evs = L.filter(([, , q]) => !q.on).flatMap(([k, , q]) => (q.ev ? [q.ev] : k.filter((v) => has.includes(v))));
+    return make({ t, n, key: o.key, foe: o.foe, need: o.need || 1, x: `${x}${L[0][1]}`, go: () => o.tick?.(b, mate), tick: () => o.tick?.(b, mate), off: () => { ready(); o.off?.(b); }, on: (t, d) => t === "tal" && d.u === u && evs.includes(d.k) || !!own?.(t, d) });
+  };
+  const talent = gift(S.passive, `被動　${S.passive.n}`, "被動");
 
   /* 浮空的被動：在空中再按一次跳；重擊放彈簧、吹風 */
   const tal = (k) => u.tal.some((t) => t[0] === k), flight = tal("fly") || tal("j2") ? make({ t: tal("j2") ? "二段跳" : "飛起來", key: "jump jump", x: `先跳起來，在空中馬上再按一次跳。${tal("j2") ? "第二下跳得更高。" : `飛的時候可以越過障礙物，近戰敵人打不到，耐力會一直減少。${tal("dive") ? "飛著按普通攻擊是俯衝斬。" : ""}`}`, need: 1, tick: () => { u.flyCd = Math.min(u.flyCd || 0, b.time + 1.5); }, on: (t, d) => t === "text" && /^(二段跳！|.*飛起來！)$/.test(d.text) }) : null;
@@ -151,7 +184,7 @@ function steps(b) {
 
   /* 主動招式和爆發 */
   const art = (slot, name) => {
-    const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return make({ t: title, n: name, x: `${a.text}。這招是被動，不用按，一直有效。` });
+    const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return gift(a, title, name);
     const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
     const cost = slot === "burst" ? "能量滿了才能放，每秒自動回 1%，打人和被打也會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
     const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];

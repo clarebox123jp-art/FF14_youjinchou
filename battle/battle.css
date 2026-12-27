@@ -67,7 +67,7 @@
 .bt-keys .cd > :is(b, small, kbd) { z-index: 3; }
 .touch .bt-keys .cd > b { visibility: hidden; } .touch .bt-keys .cd > i:last-child { font-size: calc(var(--k) * .46); padding-bottom: calc(var(--k) * .14); } /* 手機按鈕小，冷卻中只留秒數 */
 .bt-keys .down, .bt-keys button:active { border-color: #ffe27a; background: rgba(96,70,30,.9); }
-.k-s { border-color: #7fb4f0 !important; } .k-b { border-color: #ff9b4a !important; } .k-b small { color: #ffcf8a; } .bt-keys .lack { opacity: .72; } .bt-keys .lack small { color: #ffb0a0; }
+.k-s { border-color: #7fb4f0 !important; } .k-b { border-color: #ff9b4a !important; } .k-b small { color: #ffcf8a; } .bt-keys .lack { border-color: #ff5a4a !important; } .bt-keys .lack small { color: #ffd0c4; }
 .k-b.full { background: #b4501a; border-color: #ffe27a !important; box-shadow: 0 0 18px rgba(255,190,80,.8); }
 .k-atk { grid-area: 2 / 4; } .k-s[data-k=active1] { grid-area: 1 / 2; } .k-s[data-k=active2] { grid-area: 1 / 3; } .k-b { grid-area: 1 / 4; } [data-k=guard] { grid-area: 2 / 1; } [data-k=jump] { grid-area: 2 / 2; } [data-k=roll] { grid-area: 2 / 3; }
 .bt-over { z-index: 2; position: absolute; inset: 0; display: grid; place-items: safe center center; background: rgba(10,8,6,.6); padding: 16px; overflow: auto; } .bt-over > div { background: var(--bg-2); color: var(--ink); border-radius: 12px; padding: 22px 26px; width: min(100%, 38em); font-size: clamp(15px, 2.2vmin, 20px); text-align: center; } .bt-over h2 { font-size: 1.9em; } .bt-over p { margin: .4em 0; } .bt-bs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 1em; } .bt-over table { margin: .6em auto; border-collapse: collapse; } .bt-over td, .bt-over th { padding: .15em .9em; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; } .bt-over th { text-align: left; }
@@ -83,6 +83,7 @@
 .bt-arts li > div { position: relative; padding-left: 3.9em; min-height: 3.3em; } .bt-arts li > div > .sk-i { --sk: 3.2em; position: absolute; left: 0; top: 2px; }
 .bt-keys button > .sk-i { --sk: calc(var(--k) * .86); position: absolute; left: 50%; top: 50%; translate: -50% -56%; }
 .bt-keys :is(.k-s, .k-b) { justify-content: flex-end; } .bt-keys :is(.k-s, .k-b)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0,0,0,.8) 80%); pointer-events: none; }
+.bt-keys .k-s.lack::after { background: linear-gradient(transparent 45%, rgba(40,0,0,.6) 90%), rgba(222,30,30,.56); } /* MP 不夠放這一招：整個圖示蓋上半透明的紅色；冷卻中是黑色圓餅加秒數（使用者 2026-12-27） */
 .bt-keys :is(.k-s, .k-b) > :is(b, small) { text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000; line-height: 1.1; -webkit-line-clamp: 2; }
 
 /* 結算（樣子照小英雄迷宮）：深藍底、金邊、大字、星星、會跳舞的小人 */

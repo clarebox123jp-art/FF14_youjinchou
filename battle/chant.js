@@ -27,7 +27,7 @@ function dot(col) {
 }
 
 export function createChant(c) {
-  let P = [], done = [], T = 0, dim = 0, white = 0;
+  let P = [], done = [], T = 0, dim = 0, white = 0; const held = new WeakSet();   // held：按住唸過的，提早放開時讀條才不會跳一下
   const size = (u) => u.h / 78 * (u.man ? .72 : 1), top = (u) => (u.man ? u.h * 1.02 : u.h), prog = (A) => Math.min(1, A.t / (A.need || 1)), inner = (t, p) => (t === 3 ? Math.min(1, p * 2) : p);
   const of = (u) => (u.act?.k === "cast" && u.act.T && u.act.hold && u.act.t > .18 ? u.act : null);
   const geo = (t, u, s) => { const R = 58 * s * [0, 1, 1.3, 1.55][t]; return { R, ry: R * .3, cx: u.x, cy: u.y - (u.z || 0) - top(u) - (16 + 14 * (t - 1)) * s - 3 * s * Math.sin(T * 2), spin: T * .55 * (t === 3 ? .7 : 1) }; };
@@ -142,6 +142,15 @@ export function createChant(c) {
     back(u) { charge(u); const A = of(u); if (A) { ground(u, A); halo(u, A, true); } for (const d of done) if (d.u === u) finish(d); },
     /* 畫在角色前面 */
     front(u) { const A = of(u); if (!A) return; halo(u, A, false); headGlow(u, A); const g = geo(A.T, u, size(u)); word(A.n, g.cx, g.cy, 9 + 1.2 * A.T, colOf(A.el), Math.min(1, (A.t - .18) / .25)); },
+    /* 腳底下的讀條（使用者 2026-12-27）：一開始唸就出現，按住時照完整詠唱的時間走，唱滿亮一下才消失；提早放開或被打斷就收掉。回傳條的下緣，給狀態小圖排位置 */
+    bar(u) {
+      const A = u.act?.k === "cast" && u.alive && !u.hidden ? u.act : null, d = A ? null : done.find((x) => x.u === u && x.t < .4); if (!A && !d) return 0;
+      if (A?.hold && A.T) held.add(A); const long = A ? held.has(A) : 1, p = d ? 1 : Math.min(1, long ? A.t / A.need : A.t / A.dur), C = colOf(A ? A.el : d.el), w = u.man ? 76 : 60, h = 8, x = u.x - w / 2, y = u.y + 13;
+      c.save(); if (d) c.globalAlpha = 1 - d.t / .4; c.fillStyle = "rgba(20,12,8,.88)"; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, h + 4, 5); c.fill(); c.strokeStyle = `rgba(${C[1]},.75)`; c.lineWidth = 1.2; c.stroke();
+      if (p > 0) { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, `rgb(${C[0]})`); g.addColorStop(1, `rgb(${C[1]})`); c.save(); c.beginPath(); c.roundRect(x, y, w, h, 3.5); c.clip(); c.fillStyle = d ? "#fff" : g; c.fillRect(x, y, w * p, h); c.restore(); }
+      if (A && long) word((Math.max(0, A.need - A.t)).toFixed(1), u.x, y + h / 2 + .5, 9.5, ["", "255,255,255"], 1);
+      c.restore(); return y + h + 2;
+    },
     top() { particles(); for (const d of done) { const s = size(d.u), g = geo(d.T, { x: d.x, y: d.y, z: 0 }, s), p = d.t / .8; if (p < 1) word(d.n, g.cx, g.cy, 9 + 1.2 * d.T, colOf(d.el), 1 - p, 1 + (1 - (1 - p) ** 2)); } },
     /* 整個畫面：終極法術唸的時候變暗，唸完閃一下 */
     screen(w, h, still) { if (dim > .01) { c.fillStyle = `rgba(5,0,25,${dim})`; c.fillRect(0, 0, w, h); } if (white > 0 && !still) { c.fillStyle = `rgba(255,255,255,${white})`; c.fillRect(0, 0, w, h); } },

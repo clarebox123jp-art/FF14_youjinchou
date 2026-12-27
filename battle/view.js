@@ -254,13 +254,13 @@ export function createView(cv) {
   }
   function bars(u) {
     if (u.post) return postBar(u);
-    if (u.alive && chant.busy(u)) return tags(u, u.x, u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
+    const foot = chant.bar(u);                                  // 讀條在腳底下
+    if (u.alive && chant.busy(u)) return tags(u, u.x, foot ? foot + 14 : u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive && u.man && !u.hidden && !b.over) return fallen(u);
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
     const w = u.man ? 56 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
     if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
-    if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
     if (u.afx) label(u.name, u.x, y - 4, "#ffd9a0", 10);
     if (u.man) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
     tags(u, u.x, y - (u.man || u.afx ? 14 : 3));

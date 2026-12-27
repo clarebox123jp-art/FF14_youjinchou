@@ -1,0 +1,78 @@
+/* 八隻龍王的畫面（規則在 dragon.js）：動作表、招式光影、震波、追蹤彈、漩渦、部位標記、詠唱條、聲音。
+   圖在 dk8/：<龍>.webp 是 6 格 × 16 列的動作表（每格 112，腳底在 56,101，朝左），room_ 場地、fg_ 蓋在人前面的遮擋 */
+import { CFG } from "./config.js";
+import { BODY, ROWS } from "./data/dragons.js";
+import { dragonFX } from "./dragonfx.js";
+import { play } from "./sound.js";
+
+const CELL = 112, FX = 56, FY = 101, key = (code) => code.slice(3);
+export const isDragon = (code) => code.startsWith("dk_");
+export const mapFile = (map) => (isDragon(map) ? `dk8/room_${key(map)}.webp` : `map/sc_${map}.webp`);
+export const foeFile = (code) => (isDragon(code) ? `dk8/${key(code)}.webp` : `foe/${code}.webp`);
+export const dragonFiles = (map) => (isDragon(map) ? [`dk8/fg_${key(map)}.webp`] : []);
+/* 和魔物同一類的動作借用龍的列：全隊機制的重擊、龍威 */
+const SAME = { smash: "claw", raid: "roar" };
+/* 出招和打中的聲音 */
+const SND = { roar: ["roar", 1], breath: ["mz_fire", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], dash: ["Bwind", 1], gone: ["Bwind", 1], fall: ["explode", .9], grab: ["Bdark", 1], wiggle: ["swing", .6], throw: ["Bpunch", 1.2], freed: ["ready", 1], shield: ["iron", 1], cast: ["Bsanct", 1.2], portal: ["Bdark", 1], lost: ["Bhell", .8], back: ["light", .8], part: ["crit", 1.3], adds: ["roar", .6] };
+
+export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
+  const ok = (i) => i?.complete && i.naturalWidth, TAU = Math.PI * 2;
+  const pose = (u, T, b) => {
+    const A = u.act; let k = "idle", f = Math.floor(T * 5) % 6;
+    if (!u.alive) return ["death", Math.min(5, Math.floor((b.time - u.deadT) / .16))];
+    if (u.down > 0 || u.st.stun || u.st.sleep || u.st.freeze) return ["hit", u.st.freeze ? 2 : 2 + Math.floor(T * 4) % 2];
+    if (A) {
+      k = A.k === "dk" ? A.anim : SAME[A.k] || "idle"; if (A.k === "dk" && A.ph === "land") return ["flight", Math.min(5, 4 + Math.floor((A.t - A.t0) / .2))];
+      if (A.ph === "up") return ["flight", Math.min(3, Math.floor(A.t / .2))];
+      if (A.f !== undefined && A.f !== null) return [k, A.f];
+      return [k, A.t < A.wind ? Math.min(2, Math.floor(A.t / A.wind * 3)) : Math.min(5, 3 + Math.floor((A.t - A.wind) / Math.max(.2, A.dur - A.wind) * 3))];
+    }
+    if (u.hurt > .02) return ["hit", 1];
+    if (u.moving) return ["move", Math.floor(u.walk / 16) % 6];
+    return [k, f];
+  };
+  /* 光影畫兩層：0 在龍腳下、1 在龍身上 */
+  const light = (u, T, layer) => {
+    const A = u.act, d = u.foe.dragon, s = u.h / BODY; if (A?.k !== "dk" || u.hidden) return;
+    let a = A.anim, p = A.t / A.dur, o = {};
+    if (A.fx) { p = (A.t - A.fx[0]) / (A.fx[1] - A.fx[0]); if (p <= 0 || p >= 1) return; }
+    else if (a === "flight") { if (A.ph === "up") p = A.t / .85 * .5; else if (A.ph === "land") p = .5 + (A.t - A.t0) / .55 * .5; else return; }
+    else if (a === "grab" || a === "homing" || a === "portal" || a === "ripple") return;
+    if (A.aim) o = { tx: (A.aim.x - u.x) / (s * -u.dir), ty: (A.aim.y - u.y) / s };
+    if (p > 0 && p < 1) dragonFX(c, { x: u.x, y: u.y, scale: s, face: -u.dir, p, t: T, action: a, color: d.col, layer, ...o });
+  };
+  function draw(u, T, b) {
+    const i = img(foeFile(u.code)); if (u.hidden || !ok(i)) return;
+    const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - 1.6) / .8); if (!gone) return;
+    const [k, f] = pose(u, T, b), s = u.h / BODY * 2, w = CELL * s; light(u, T, 0);
+    c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), u.y); c.scale(-u.dir, 1); c.imageSmoothingEnabled = false;
+    c.drawImage(i, f * CELL, ROWS[k] * CELL, CELL, CELL, -FX * s, -FY * s, w, w); c.restore(); light(u, T, 1);
+  }
+  /* 地上的東西：震波、漩渦 */
+  function ground(b, T) {
+    for (const r of b.rings) { c.save(); c.globalAlpha = Math.min(1, (1 - r.r / r.max) * 2.5); for (const [w, col] of [[13, r.col + "44"], [6, r.col], [2, "#fff"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.ellipse(r.x, r.y, r.r, r.r / 1.15, 0, 0, TAU); c.stroke(); } c.restore(); }
+    const P = b.hole; if (P) { c.strokeStyle = "rgba(230,160,255,.45)"; c.lineWidth = 1.5; c.setLineDash([7, 7]); c.beginPath(); c.ellipse(P.x, P.y, 190, 165, 0, 0, TAU); c.stroke(); c.setLineDash([]); dragonFX(c, { x: P.x, y: P.y, scale: .5, p: .5, t: T, action: "portal", color: P.col, tx: 0, ty: 0 }); }
+  }
+  function sky(b, T) {
+    for (const o of b.orbs) { const g = c.createRadialGradient(o.x, o.y, 0, o.x, o.y, 13); g.addColorStop(0, "#fff"); g.addColorStop(.3, o.col); g.addColorStop(1, o.col + "00"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; for (let i = 3; i >= 0; i--) { c.globalAlpha = 1 - i * .24; c.save(); c.translate(-o.vx * i * .022, -o.vy * i * .022); c.beginPath(); c.arc(o.x, o.y, 13 - i * 2, 0, TAU); c.fill(); c.restore(); } c.restore(); }
+    const u = b.units.find((x) => x.foe?.dragon); if (!u?.alive || u.hidden) return; const S = u.dk, A = u.act;
+    /* 剛被打到的部位：外圈是剩下的耐久 */
+    if (S) for (const p of S.parts) { const age = b.time - (p.hitT ?? -9); if (age > 1.1) continue; const s = u.h / BODY, x = u.x + p.x * s * -u.dir, y = u.y + p.y * s; c.save(); c.globalAlpha = Math.min(1, (1.1 - age) * 3); c.lineWidth = 5; c.strokeStyle = "rgba(20,12,8,.75)"; c.beginPath(); c.arc(x, y, 10, 0, TAU); c.stroke(); c.lineWidth = 3; c.strokeStyle = p.br ? "#ff5a4a" : "#ffd84a"; c.beginPath(); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + TAU * (p.br ? 1 : p.hp / p.mh)); c.stroke(); label(p.br ? "破" : p.n, x, y + 4, p.br ? "#ffb0a0" : "#fff3c0", p.n.length > 1 ? 8 : 10); c.restore(); }
+    const y = u.y + 16, bar = (n, v, col) => { c.fillStyle = "rgba(20,12,8,.85)"; c.fillRect(u.x - 61, y, 122, 9); c.fillStyle = col; c.fillRect(u.x - 60, y + 1, 120 * Math.max(0, Math.min(1, v)), 7); label(n, u.x, y + 24, "#ffe8b0", 12); };
+    if (A?.bar && A.t < A.wind) bar(`${u.foe.dragon.title}　躲不掉，舉盾`, A.t / A.wind, "#ffd84a");
+    else if (S?.sh) bar(`結界　${Math.ceil(S.sh - b.time)} 秒內打破`, u.sh / (u.mh * CFG.dragon.shield), "#9fe0ff");
+    else if (A?.ph === "hold") bar(A.T === b.me ? "連按攻擊掙脫！" : `打龍救${A.T.name}！`, A.hits / A.need, "#ff9a5a");
+  }
+  /* 蓋在人前面的岩石、樹 */
+  function front(b) { const f = dragonFiles(b.map)[0], i = f && img(f); if (ok(i)) { c.save(); c.imageSmoothingEnabled = false; c.drawImage(i, 0, 0, b.W, b.H); c.restore(); } }
+  function on({ u, k, t, p }) {
+    const s = SND[k], d = u.foe?.dragon; if (s) play(s[0], s[1], .05);
+    if (k === "roar" || k === "fall" || k === "cast") kick(k === "roar" ? 8 : 12, k === "cast" ? .9 : 0);
+    if (k === "ripple") kick(4, 0); if (k === "dash" || k === "throw") kick(9, 0);
+    if (k === "fall") ring(u.x, u.y, 120, d.col, { ground: 1, dur: .5 });
+    if (k === "part") { ring(u.x, mid(u), 70, "#ffd84a", { spark: 1, dur: .35 }); kick(7, 0); }
+    if (k === "grab" || k === "lost" || k === "back") ring(t.x, t.y - 20, 44, d?.col || "#fa8dde", { dur: .4 });
+    if (k === "adds") text({ x: u.x, y: u.y - u.h, text: "龍王叫來手下！", color: "#ffb0a0", big: 1 });
+  }
+  return { draw, ground, sky, front, on };
+}

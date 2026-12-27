@@ -6,7 +6,9 @@
    smash 重擊點名（跟著目標走，坦克挨得住）｜raid 全隊衝擊（躲不掉，靠防禦、護盾和補血）：這兩種寫在 team，組隊時才會照順序放
    fierce 組隊時攻擊力再乘多少
    wind 預告秒數、r 半徑、mul 傷害倍率、st [狀態, 回合, 機率]、jump:1＝跳起來可以躲過 */
+import { DRAGONS, DRAGON_MAPS } from "./dragons.js";
 export const FOES = {
+  ...DRAGONS,
   goblin:  { n: "哥布林", hp: 74, atk: 10, mv: 92, h: 62, el: "earth", moves: [{ k: "bite", w: 3, r: 40, wind: .55, cd: 1.6 }, { k: "dash", w: 1, len: 150, wid: 34, wind: .75, mul: 1.3, cd: 2.6 }] },
   bamboo:  { n: "竹筍怪", team: [{ k: "smash", n: "竹筍炸裂" }], hp: 120, atk: 10, mv: 58, h: 66, el: "grass", pdef: .1, moves: [{ k: "bite", w: 2, r: 44, wind: .7, mul: 1.2, cd: 2 }, { k: "ring", w: 1, r: 84, wind: 1, mul: 1.2, jump: 1, cd: 3 }] },
   slime:   { n: "史萊姆", hp: 52, atk: 7, mv: 56, h: 54, el: "water", moves: [{ k: "leap", w: 2, r: 42, wind: .8, cd: 2.2, st: ["wet", 1, .6] }, { k: "bite", w: 1, r: 36, wind: .5, cd: 1.6 }] },
@@ -52,6 +54,7 @@ export const STAGES = {
   dummy: { n: "木樁", d: "不會還手，用來試招式和看傷害。", map: "s05", waves: [["dummy"]] },
   waves: { n: "竹林小怪", d: "三波小怪，一波比一波多。", map: "s01", waves: [["goblin", "goblin", "slime"], ["bamboo*", "bat", "hornet", "mole"], ["stag*", "shroom**", "fairy", "crab", "vine"]] },
   cat:   { n: "九尾空貓怪", d: "BOSS。會撲擊、放紫火；血剩一半和兩成時放大招，要站進光圈。", map: "s07", waves: [["cat"]] },
+  ...Object.fromEntries(Object.entries(DRAGONS).map(([k, x]) => [k, { n: x.n, d: `龍王。${x.dragon.title}：${x.dragon.how}`, map: k, dragon: 1, waves: [[k]] }])),
   tree:  { n: "絞殺巨木靈", d: "BOSS。樹根貼著地面來，跳起來可以躲；樹苗不管它會長成藤蔓。", map: "s07", waves: [["tree"]] },
 };
 
@@ -61,6 +64,7 @@ export const POSTS = [["post_slow", 170, 340], ["post_mid", 285, 295], ["post_fa
 /* 地圖：圖在 map/sc_<代號>.webp；一格 48，# ~ ^ 不能走 */
 export const TILE = 48;
 export const MAPS = {
+  ...DRAGON_MAPS,
   s01: ["######.######", "#####.p######", "###.fpf.#####", "#..f#p#.ff..#", ".pppppp.#f...", "pp....ffppfpp", "..ffff.#ppp..", "#.###fppp.pp.", "#f..#.p....f#", "##ff..p.ffff#", "#####.p.#####"],
   dojo: ["#".repeat(20), "#".repeat(20), "#".repeat(20), ...Array(8).fill("##................##"), "#".repeat(20), "#".repeat(20)],
   s05: ["#####.pp#####", "#####pp######", "###ppp#^##^##", "###ppp###.###", "pppppp..pppp.", "p.fffpppppppp", ".##f##.p.###.", "####..p.#^^^#", "#..#.pp.##+##", "#....pp...+.#", "#####pp######"],

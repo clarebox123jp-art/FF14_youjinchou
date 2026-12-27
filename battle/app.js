@@ -47,9 +47,11 @@ function paintCard() {
   box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), artList(u), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
+/* 關卡：上排是一般練習關，下排是八隻龍王 */
 function paintStages() {
   const ICON = { waves: "goblin", cat: "cat", tree: "tree" };
-  $("stages").replaceChildren(...Object.entries(STAGES).map(([k, s]) => { const i = el("i"), b = el("button", "", i, el("b", "", s.n), el("span", "", s.d)); if (ICON[k]) i.style.backgroundImage = `url(battle/foe/${ICON[k]}.webp)`; else { i.style.background = "url(battle/dummy.webp) center / contain no-repeat"; } b.type = "button"; b.dataset.s = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", k === stage); return b; }));
+  const pick = Object.entries(STAGES).map(([k, s]) => { const i = el("i"), b = el("button", s.dragon ? "dk" : "", i, el("b", "", s.n), el("span", "", s.d)); if (s.dragon) i.style.backgroundImage = `url(battle/dk8/icon_${k.slice(3)}.webp)`; else if (ICON[k]) i.style.backgroundImage = `url(battle/foe/${ICON[k]}.webp)`; else { i.style.background = "url(battle/dummy.webp) center / contain no-repeat"; } b.type = "button"; b.dataset.s = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", k === stage); return b; });
+  $("stages").replaceChildren(...pick.filter((x) => !STAGES[x.dataset.s].dragon), el("h3", "bt-dkh", "八隻龍王"), ...pick.filter((x) => STAGES[x.dataset.s].dragon));
 }
 $("men").onclick = (e) => {
   const B = e.target.closest("button")?.dataset, n = B?.n; if (B?.q) return showArts(B.q); if (!n) return;
@@ -66,7 +68,7 @@ let b = null, party = [];
 /* 舞台蓋滿畫面時，頁面其他部分不能被點到或用 Tab 選到 */
 const cover = (on) => { document.body.classList.toggle("bt-on", on); $("stage").hidden = !on; for (const x of document.body.children) if (x !== $("stage") && x.tagName !== "SCRIPT") x.inert = on; };
 /* once：只播一次（勝利、戰敗）。使用者關掉音樂時只換曲、不播 */
-const music = (src, once) => { if (typeof bgm === "undefined") return; bgm.loop = !once; if (bgm.src.endsWith("/" + src) && !bgm.ended) return; const p = !bgm.paused || bgm.ended && musicOn; bgm.src = "battle/snd/" + src; if (p) bgm.play().catch(() => {}); };
+const music = (src, once, dir = "snd/") => { if (typeof bgm === "undefined") return; bgm.loop = !once; if (bgm.src.endsWith("/" + src) && !bgm.ended) return; const p = !bgm.paused || bgm.ended && musicOn; bgm.src = "battle/" + dir + src; if (p) bgm.play().catch(() => {}); };
 /* 小怪戰五首輪流；兩隻 BOSS 各一首，血剩 35% 換激戰曲 */
 const TUNES = ["mz_b1", "mz_b2", "mz_b3", "mz_b4", "mz_b5"], BOSS = { cat: "mz_boss", tree: "mz_boss2" }; let tune = -1;
 const theme = (S) => { const c = S.waves[0].find((x) => BOSS[x]); if (c) return BOSS[c]; tune = (tune < 0 ? Math.floor(Math.random() * TUNES.length) : tune + 1) % TUNES.length; return TUNES[tune]; };
@@ -84,13 +86,14 @@ function begin() {
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0 });
   b = P.fight({ map: S.map, party, foeLv: lv, on(t, d) {
     if (t === "kill") tally[d.u.man ? "falls" : "kills"]++; if (t === "guard" && d.perfect && d.u.man) tally.guards++; if (t === "dodge" && d.u.man) tally.dodges++; if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`);
+    if (t === "spawn" && d.u.foe?.dragon) hint(`${d.u.name}：「${d.u.foe.dragon.say}」`, 3200);
     if (t === "over") { music(d.r === "win" ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); }
   } });
-  b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); music(theme(S) + ".m4a");
+  b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); S.dragon ? music(`bgm_${stage.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
 }
 /* 上方的 BOSS 血條和波數；其他的在 play.js */
 function paintTop() {
-  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = $("boss").querySelectorAll("i > i"), p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over) music("mz_rage.m4a"); }
+  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = $("boss").querySelectorAll("i > i"), p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over && !boss.foe.dragon) music("mz_rage.m4a"); }
   put($("info"), stage === "dummy" ? dps() : `${b.waves.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
 }
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };

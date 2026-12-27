@@ -1,12 +1,13 @@
 /* 畫面：把 engine.js 的狀態畫到 canvas，並把事件變成特效、數字和聲音。座標都是世界座標（地圖 624×528）。 */
 import { createFlora, floraFile } from "./flora.js";
 import { cutIn } from "./cutin.js";
-import { MAPS, TILE } from "./data/foes.js";
+import { FOES, MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
 import { cue, skillHit, play, step as footstep } from "./sound.js";
 import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
 import { createPetDraw, petFile } from "./petdraw.js";
+import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
 import { createFx, filesOf, hasFx, warm } from "./fxplay.js";
 
@@ -25,9 +26,10 @@ let META = {};
 /* onp(完成數, 總數)：給下載畫面用；more：另外要等的圖 */
 export async function preload(party, waves, map, onp, more = []) {
   META = await fetch("battle/fx/meta.json").then((r) => r.json());
-  const need = [img(`map/sc_${map}.webp`), ...(floraFile(map) ? [img(floraFile(map))] : []), ...more.map(img)];
+  const need = [img(mapFile(map)), ...dragonFiles(map).map(img), ...(floraFile(map) ? [img(floraFile(map))] : []), ...more.map(img)];
   for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
-  for (const c of new Set(waves.flat().map((x) => x.replace(/\*/g, "")))) need.push(img(c === "dummy" ? "dojo/post_man.webp" : `foe/${c}.webp`));
+  for (const c of new Set(waves.flat().map((x) => x.replace(/\*/g, "")))) need.push(img(c === "dummy" ? "dojo/post_man.webp" : foeFile(c)));
+  for (const c of new Set(waves.flat().flatMap((x) => (isDragon(x) ? FOES[x].adds : [])))) need.push(img(foeFile(c)));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(ONE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
@@ -97,16 +99,18 @@ export function createView(cv) {
     land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.raid) { ring(k.src.x, k.src.y, 300, COL[m.el] || "#ffb080", { ground: 1 }); flash = .3; shake = 7; } else if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
     big: ({ u, m, t }) => { EV.text({ x: u.x, y: Math.max(cam.y + 70, u.y - u.h * (u.foe.head || 1) - 10), text: m.n, color: "#ff9a7a", big: 1 }); play(u.boss ? "roar" : "Bdark", .5);
       if (t === b.me) EV.text({ x: t.x, y: t.y - t.h - 26, text: "重擊瞄準你！舉盾或翻滾", color: "#ffe27a", big: 1 }); else if (!t) EV.text({ x: b.me.x, y: b.me.y - b.me.h - 26, text: b.units.some((x) => x.man && x.tank && x.alive && x !== b.me) ? "躲不掉！舉盾、靠到坦克身邊" : "躲不掉！舉盾", color: "#ffe27a", big: 1 }); },
-    ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); play("roar"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
+    ult: ({ name, u, note }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: note || "站進亮圈！" }; play("Bdark"); play("roar"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
     down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => { fx("T31", u.x, mid(u), 120); say("revive", 1, u, .3); },
     mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
     /* 專屬玩法：一圈光加一個音效；光球 */
     mark: ({ x, y, r, col, snd, dur = .4 }) => { ring(x, y, r, col, { ground: 1, dur }); if (snd) say(snd, .8, { x }); }, orb: (d) => { sigs.orb(d); if (d.flash) play("ready", .7); },
+    dragon: (d) => dk.on(d),
     spawn: ({ u }) => { ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }); if (u.boss && !u.post) play("gong", 1, 1); },
   };
 
   const flora = createFlora(c, img, still);
   const pets = createPetDraw(c, { img, ring, text: (d) => EV.text(d), say, mid, still }); Object.assign(EV, pets.on);
+  const dk = createDragonDraw(c, { img, label: (...a) => label(...a), ring, text: EV.text, mid, kick: (s, f) => { shake = Math.max(shake, s); flash = Math.max(flash, f); } });
   const sigs = createSigDraw(c, (...a) => label(...a));
   /* ---------- 小人與敵人 ---------- */
   function manPose(u) {
@@ -126,6 +130,7 @@ export function createView(cv) {
     return ["walk", f, 1, u.dir];
   }
   function drawMan(u) {
+    if (u.hidden) return;
     const [a, row, col, dir] = manPose(u), i = img(`men/${u.code}_${a}.webp`); if (!ok(i)) return;
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
     c.save(); c.translate(u.x, u.y - (u.z || 0)); if (dir < 0 && !front) c.scale(-1, 1);
@@ -136,6 +141,7 @@ export function createView(cv) {
     c.drawImage(i, col * 96, row * 96, 96, 96, -48, -91, 96, 96); c.restore();
   }
   function drawFoe(u) {
+    if (u.foe.dragon) return dk.draw(u, T, b);
     if (u.hidden) { c.fillStyle = "#6a4a2a"; c.beginPath(); c.ellipse(u.x, u.y, 18, 8, 0, 0, 7); c.fill(); return; }
     if (u.post) return drawPost(u);
     if (u.foe.dummy) return drawDummy(u);
@@ -179,6 +185,8 @@ export function createView(cv) {
     c.save(); c.fillStyle = `rgba(${col},.2)`; c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2;
     if (k.shape === "c") { c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.beginPath(); c.ellipse(k.x, k.y, k.r * p, k.r * p / 1.15, 0, 0, 7); c.fill(); if (k.jump) label("跳", k.x, k.y + 4, "#fff3c0"); if (k.follow) label("重擊", k.x, k.y + k.r / 1.15 + 14, "#ffd0a0", 13); }
     else if (k.shape === "r") { c.translate(k.x, k.y); c.rotate(k.a); c.beginPath(); c.rect(0, -k.wid / 2, k.len, k.wid); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.fillRect(0, -k.wid / 2, k.len * p, k.wid); if (k.jump) { c.translate(Math.min(110, k.len / 2), 0); c.rotate(-k.a); label("跳", 0, 4, "#fff3c0"); } }
+    else if (k.shape === "f") { const fan = (r) => { c.beginPath(); c.moveTo(k.x, k.y); for (let i = 0; i <= 16; i++) { const a = k.a - k.sp + k.sp * i / 8; c.lineTo(k.x + Math.cos(a) * r, k.y + Math.sin(a) * r / 1.15); } c.closePath(); }; fan(k.r); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; fan(k.r * p); c.fill(); }
+    else if (k.shape === "none") { c.restore(); return; }
     else if (k.raid) { c.fillStyle = `rgba(150,30,30,${.06 + p * .16})`; c.fillRect(0, 0, b.W, b.H); c.strokeStyle = `rgba(255,120,70,${.35 + p * .5})`; c.lineWidth = 4; for (let i = 0; i < 3; i++) { const r = ((p * 1.5 + i / 3) % 1) * 260; c.globalAlpha = 1 - r / 260; c.beginPath(); c.ellipse(k.src.x, k.src.y, r, r / 1.6, 0, 0, 7); c.stroke(); } }
     else if (k.shape === "all") { c.beginPath(); c.rect(0, 0, b.W, b.H); for (const s of k.safe) { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, Math.PI * 2, true); } c.fillStyle = `rgba(120,20,40,${.25 + p * .3})`; c.fill("evenodd"); c.strokeStyle = "#a8ffd0"; c.lineWidth = 3; for (const s of k.safe) { c.fillStyle = `rgba(140,255,200,${.18 + Math.sin(T * 8) * .08})`; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill(); c.stroke(); label("安全", s.x, s.y + 4, "#e8fff2"); } }
     c.restore();
@@ -220,7 +228,7 @@ export function createView(cv) {
   }
   function draw(dt) {
     T += dt; camera(dt); if (!b.over) steps(); b.units.forEach((u) => trail(u, dt)); chant.step(dt, b.units, b.me);
-    const m = img(`map/sc_${b.map}.webp`), W = cv.width, H = cv.height;
+    const m = img(mapFile(b.map)), W = cv.width, H = cv.height;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#0e1410"; c.fillRect(0, 0, W, H);
     if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
     const z = cam.z * dpr, q = still ? 0 : shake; shake = Math.max(0, shake - dt * 22);
@@ -228,14 +236,14 @@ export function createView(cv) {
     if (ok(m)) c.drawImage(m, 0, 0, b.W, b.H);
     flora.ground(b, m, cam, T, dt); c.imageSmoothingEnabled = false;
     for (const k of b.zones) { c.fillStyle = `rgba(150,90,190,${.18 + .1 * Math.sin(T * 4)})`; c.strokeStyle = "rgba(200,140,240,.8)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); }
-    sigs.ground(b, T); b.tele.forEach(tele);
+    sigs.ground(b, T); dk.ground(b, T); b.tele.forEach(tele);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
     const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
     if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
-    things.forEach((o) => o.draw());
+    things.forEach((o) => o.draw()); dk.front(b); dk.sky(b, T);
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
     rings.forEach((r) => { if (!r.ground) drawRing(r); }); rings = rings.filter((r) => r.t < r.dur);
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }

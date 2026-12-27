@@ -50,3 +50,10 @@
 - 種類、大小、顏色在 data/pets.js，圖在 pet/（4×4，每格 96，從小英雄迷宮 muzha-test/img/summons 搬來，用到才下載），規則 pets.js，畫面 petdraw.js。
 - 本體跟在召喚者旁邊，效果由 engine.js 計算並給全隊：朱雀受傷補血、青龍普攻追加、四聖降臨的玄武減傷和白虎加攻。身上有效果的隊友旁邊會繞著小式神。
 - 招式要叫出召喚獸：ops 的 P（定時攻擊）加 pet: "代號"，或加一個 ["V", "代號", { sec: 秒數 }]。會員自己寫的技能有「召喚」就自動挑一隻（petOf）。
+
+## 八隻龍王
+- 照小英雄迷宮的 muzha-test/dragon8.js 改寫。資料 data/dragons.js、規則 dragon.js、畫面 dragondraw.js 和 dragonfx.js、數值 config.js 的 dragon。
+- 圖和音樂在 dk8/，選了那一隻才下載，不列入 pack-list.js。圖由 tools/dragonpx.py 縮成像素風。
+- 每隻九種共同招式加一個招牌技；七個部位各有耐久，破壞後封住對應的招式並讓牠倒地；血剩 75% 叫手下，能量滿或血剩一半放招牌技。
+- 關卡代號就是 dk_<龍>，關卡、地圖由 data/foes.js 自動加入。
+- 強度測試：RAW=1 node tools/party.mjs dk_fire 3 5（沒點數的 LV.5）。一個人挑戰時 HP 八成、攻擊七成二。

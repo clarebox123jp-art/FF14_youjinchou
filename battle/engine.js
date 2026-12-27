@@ -7,6 +7,7 @@ import { AFFIX, FOES, MAPS, TILE } from "./data/foes.js";
 import { createSig } from "./sig.js";
 import { createPets } from "./pets.js";
 import { BEAST, PETS } from "./data/pets.js";
+import { createDragons } from "./dragon.js";
 
 export const ELN = { fire: "火", water: "水", ice: "冰", wind: "風", thunder: "雷", light: "光", dark: "暗", grass: "草", earth: "土" };
 export const GOOD = ["atkup", "haste", "dr", "evade", "regen", "invinc", "deathless", "thorn", "pure", "critup", "blood", "suzaku", "seiryu", "fortune", "quick", "ambush"];
@@ -101,7 +102,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function addFoe(name, x, y, small) {
     const code = name.replace(/\*/g, ""), afx = name !== code && b.party.length >= (name.endsWith("**") ? 3 : 2) ? Object.keys(AFFIX)[Math.floor(rng() * 5)] : "";
     const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), more = f.dummy ? 1 : 1 + (b.party.length - 1) * TM.hp;
-    const hp = f.dummy ? f.hp : Math.round(f.hp * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
+    const one = f.dragon && !team() ? CFG.dragon : { soloHp: 1, soloAtk: 1 };
+    const hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
     const u = add({ side: "e", foe: f, code, afx, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
       d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : CFG.foeEvade(foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
     if (afx === "shield") u.sh = Math.round(u.mh * TM.shield);
@@ -136,6 +138,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function addSt(u, ty, r, { v, src, m = 1 } = {}) {
     if (!u?.alive || u.mend > 0 || u.foe?.dummy && HARD.includes(ty) === false && ["taunt", "charm", "confuse", "root"].includes(ty)) return false;
     let t = secs(ty, r);
+    if (u.act?.sig && u.boss && HARD.includes(ty)) return false;   // 龍王放招牌技時不會被控場打斷
     if (BAD.includes(ty)) {
       if (u.st.pure || u.st.invinc) return false;
       for (const x of u.tal) if (x[0] === "pure" && chance(x[1])) { say(u, "擋掉不利", "#9fe8ff"); return false; }
@@ -269,6 +272,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     on("hit", { u, src, a, crit, back, adv, o, dir: src ? Math.sign(u.x - src.x) || 1 : 1 });
     if (u.st.sleep && !o.dot && chance(.5)) delete u.st.sleep;
     sig.hurt(src, u, a, o);
+    if (u.foe?.dragon && u.hp > 0) dragons.hurt(src, u, a);
     if (!o.dot && src && src.side !== u.side) revenge(u, src, () => hit(u, src, a, { fixed: 1 }));
     if (src?.man && !o.dot && !o.fixed && o.slot !== "burst") src.en = Math.min(CFG.energyMax, src.en + CFG.energyHit);
     if (u.man) u.en = Math.min(CFG.energyMax, u.en + CFG.energyHurt);
@@ -279,7 +283,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (!rock && src) { const k = (o.kb ?? (o.skill ? 90 : 50)) * (u.guard ? .3 : 1) * (u.foe?.heavy ? .4 : 1), d = dist(u, src) || 1; u.kx += (u.x - src.x) / d * k * 3; u.ky += (u.y - src.y) / d * k * 3; }
       if (u.man && !u.guard && u.act?.k !== "cast" && a > u.mh * .06) { u.act = u.act?.k === "roll" ? u.act : null; u.hurt = .25; }
     }
-    if (u.boss && !u.post && !o.dot && u.down <= 0 && u.act?.k !== "ult") { u.tough += a; if (u.tough > u.mh * CFG.tough) { u.tough = 0; stopAct(u, true); u.down = CFG.downTime; say(u, "倒地！", "#ffd54a", 1); on("down", { u }); } }
+    if (u.boss && !u.post && !o.dot && u.down <= 0 && u.act?.k !== "ult" && !u.act?.sig) { u.tough += a; if (u.tough > u.mh * CFG.tough) { u.tough = 0; stopAct(u, true); u.down = CFG.downTime; say(u, "倒地！", "#ffd54a", 1); on("down", { u }); } }
     if (o.lif && src?.alive) heal(src, a * o.lif, { quiet: 1, by: src });
     if (src?.st.blood && src.alive && !o.dot) heal(src, a * src.st.blood.v, { quiet: 1, by: src.st.blood.src || src });
     if (src && src !== u && !o.dot && u.hp > 0) {
@@ -574,6 +578,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function tele(u, o) { const t = { src: u, side: u.st.charm || u.st.confuse ? u.side : other(u), t: o.wind, dur: o.wind, x: u.x, y: u.y, ...o }; b.tele.push(t); on("tele", t); return t; }
   function inside(k, u, pad = 0) {
     if (k.shape === "all") return !k.safe.some((s) => dist(s, u) < s.r);
+    if (k.shape === "f") { const X = u.x - k.x, Y = (u.y - k.y) * 1.15, d = Math.hypot(X, Y); return d < k.r + pad + 4 && (d < 30 || Math.abs((Math.atan2(u.y - k.y, X) - k.a + Math.PI * 3) % (Math.PI * 2) - Math.PI) < k.sp + pad * .02); }
     if (k.shape === "c") return Math.hypot(u.x - k.x, (u.y - k.y) * 1.15) < k.r + pad + 4;
     const dx = u.x - k.x, dy = u.y - k.y, f = dx * Math.cos(k.a) + dy * Math.sin(k.a), s = -dx * Math.sin(k.a) + dy * Math.cos(k.a);
     return f > -10 - pad && f < k.len + 8 + pad && Math.abs(s) < k.wid / 2 + 6 + pad;
@@ -632,7 +637,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const go = (m) => { u.last = m; u.rest = (m.cd || 2) * (.85 + rng() * .4) * (u.boss && u.hp < u.mh * .5 ? .8 : 1); const wind = m.wind || (m.k === "smash" ? TM.smashWind : TM.raidWind), dur = wind + (m.k === "rain" ? (m.n - 1) * .12 : 0) + (m.k === "roots" ? (m.n - 1) * .15 : 0) + (m.k === "burrow" ? .55 : 0) + .3; u.act = { k: m.k, t: 0, wind: wind + (m.k === "burrow" ? .55 : 0), dur }; MOVES[m.k](u, m, t); };
     if (u.ults.length && u.hp <= u.mh * u.ults[0]) { u.ults.shift(); u.st = {}; return go(u.foe.ult); }
     if (u.foe.team && u.big <= 0 && team() && (u.boss || u.afx) && !u.st.magic) { u.big = u.boss ? TM.every : TM.eliteEvery; return go(u.foe.team[u.bigN++ % u.foe.team.length]); }
-    if (u.rest <= 0) {
+    if (u.foe.dragon) { if (dragons.ai(u, dt, t, d)) return; } else if (u.rest <= 0) {
       let L = u.foe.moves.filter((m) => d <= REACH[m.k](m, u) && !(m.k === "heal" && !live(u.side).some((x) => x.hp < x.mh * .7)) && !(m.k === "nap" && u.hp > u.mh * .8) && !(u.st.magic && m.k !== "bite") && !(m.k === "summon" && live("e").filter((x) => x.code === m.who).length >= m.max));
       // 察覺蛛絲馬跡（noRepeat）：敵人不能連續用同一招，沒有別招可用就停一輪
       if (L.includes(u.last) && live(other(u)).some((x) => x.tal.some((t) => t[0] === "noRepeat"))) { L = L.filter((m) => m !== u.last); if (!L.length) { u.last = null; u.rest = CFG.sig.seen; say(u, "被看穿了", "#ffe9a8"); } }
@@ -703,7 +708,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) p.life = 0;
     }
     b.proj = b.proj.filter((p) => p.life > 0);
-    sig.tick(dt); pets.tick(dt);
+    sig.tick(dt); pets.tick(dt); dragons.tick(dt);
     for (const z of b.zones) { z.t -= dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 1; live(z.side).filter((u) => u.z < 10 && Math.hypot(u.x - z.x, u.y - z.y) < z.r).forEach((u) => { hit(z.src, u, z.src.d.magic * z.m.mul, { type: "m", sure: 1, kb: 0 }); putSt(u, z.m.st, z.src); }); } }
     b.zones = b.zones.filter((z) => z.t > 0);
     if (!live("p").length && !b.units.some((u) => u.man && u.alive)) end("lose");
@@ -719,9 +724,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
 
   const pets = createPets(b, { on, open });
   const sig = createSig(b, { pets, rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, fits, stopAct, stopped, inside, reachable, aim, near, move, towards, water: (x, y) => grid[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === "~" });
+  const dragons = createDragons(b, { rng, chance, say, live, hit, on, tele, land, inside, putSt, addFoe, spot, stopAct, move, team, few, fits, W, H }); b.hop = jump; b.dragons = dragons;
   b.party = party; party.forEach((p, i) => addMan(p, i, party.length));
   b.me = b.units[0];
   Object.assign(b, { step, hit, heal, addSt, run, addFoe, addPost, refill, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside,
-    press: { atk: () => { if (sig.fourth(b.me)) return true; const ok = attack(b.me); if (ok) sig.cook(b.me, "atk"); return ok; }, jump: () => jump(b.me), roll: () => roll(b.me, b.input.x, b.input.y), active1: () => art(b.me, "active1"), active2: () => art(b.me, "active2"), burst: () => art(b.me, "burst") } });
+    press: { atk: () => { if (dragons.struggle(b.me)) return true; if (sig.fourth(b.me)) return true; const ok = attack(b.me); if (ok) sig.cook(b.me, "atk"); return ok; }, jump: () => jump(b.me), roll: () => roll(b.me, b.input.x, b.input.y), active1: () => art(b.me, "active1"), active2: () => art(b.me, "active2"), burst: () => art(b.me, "burst") } });
   return b;
 }

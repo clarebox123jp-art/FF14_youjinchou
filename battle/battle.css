@@ -136,7 +136,7 @@
 @media (max-width: 1000px) { .ls-a { width: 56px; height: 71px; } }
 @media (max-width: 700px) { .dragon .bt-keys { --k: min(17.5vw, 70px); gap: 5px; } .bt-ls { width: calc(100vw - 20px); } .dragon.touch .bt-ls { top: calc(max(8px, env(safe-area-inset-top)) + 17em); } .bt-go { flex-wrap: wrap; } }
 /* 技能教學開始前的確認 */
-.bt-ask { margin: 0 0 10px; line-height: 1.6; } .bt-bs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } .bt-bs button { min-height: 44px; padding: .3em 1.3em; font: 700 1.05rem var(--font-display); border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; } .bt-bs button:hover { background: #f1e2c0; } .bt-bs .main { background: #a8362e; border-color: #a8362e; color: #fff8ec; } .bt-bs .main:hover { background: #8c2a23; } .bt-arts .bt-ty { color: #24466e; font-weight: 700; }
+.bt-ask { margin: 0 0 10px; line-height: 1.6; } .bt-askb { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } .bt-askb button { min-height: 44px; padding: .3em 1.3em; font: 700 1.05rem var(--font-display); border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; } .bt-askb button:hover { background: #f1e2c0; } .bt-askb .main { background: #a8362e; border-color: #a8362e; color: #fff8ec; } .bt-askb .main:hover { background: #8c2a23; } .bt-arts .bt-ty { color: #24466e; font-weight: 700; }
 
 /* 連線對戰的房間 */
 .r-net { background-image: url(dk8/icon_star.webp) !important; }
@@ -147,3 +147,11 @@
 .on-rooms { display: grid; gap: 8px; margin: .6em 0; } .on-room { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em 1em; width: 100%; text-align: left; } .on-room em { margin-left: auto; font-style: normal; color: #1f6b34; font-weight: 700; }
 .on-join { display: grid; gap: .6em; max-width: 26rem; } .on-join label { display: grid; gap: .2em; } .on-join input { padding: .45em .6em; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fff; color: var(--ink); } .on-join .cal-b { justify-self: start; }
 .on-note { color: #a5281f; min-height: 1.5em; margin: .5em 0 0; overflow-wrap: anywhere; } .on-wait { align-self: center; margin: 0 .5em 0 0; }
+
+/* 搖桿：選到的按鈕、按鈕角落的手把提示、設定視窗（pad.js、padmenu.js、padset.js） */
+.pad-nav :focus { outline: 4px solid #e08a00 !important; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(255,226,122,.55) !important; }
+[data-pad] { position: relative; } [data-pad]::after { content: attr(data-pad); position: absolute; right: -6px; top: -10px; z-index: 4; min-width: 1.5em; box-sizing: border-box; padding: 0 .45em; border-radius: 9px; border: 1.5px solid #ffd98a; background: #3a2a1c; color: #fff8e6; font: 700 13px/1.45 system-ui, sans-serif; text-align: center; white-space: nowrap; pointer-events: none; }
+.pad-tabs { display: flex; gap: 8px; margin-bottom: 10px; } .pad-tabs button { font: 700 1.05rem var(--font-display); min-height: 42px; padding: .2em 1.3em; border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; } .pad-tabs [aria-pressed=true] { background: #2f4b6e; border-color: #2f4b6e; color: #fff; }
+.pad-say { margin: 0 0 8px; min-height: 1.6em; color: #1f6b34; font-weight: 700; }
+.pad-keys { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, 17rem)), 1fr)); gap: 6px 14px; } .pad-keys li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #d9c79f; padding: 4px 0; }
+.pad-keys button { flex: none; font: inherit; font-weight: 700; color: #a02c22; min-width: 5em; min-height: 38px; padding: .1em .8em; border: 1px solid #c98a7e; border-bottom-width: 3px; border-radius: 6px; background: #fff; cursor: pointer; } .pad-keys .wait { background: #ffe27a; color: #2c2620; } .pad-set table { width: 100%; border-collapse: collapse; } .pad-set .cal-b { min-height: 42px; padding: .2em 1.2em; font: 700 1rem var(--font-display); border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; }

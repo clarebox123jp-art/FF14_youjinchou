@@ -8,6 +8,7 @@
    ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
    ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
+import { sayKeys } from "./keyname.js";
 import { CLASSES, FILTERS, GROUPS } from "./data/classes.js";
 import { classArt, firstClass, build, SLOTS } from "./party.js";
 import { SIG } from "./data/sig.js";
@@ -34,7 +35,7 @@ export const pickOf = (name) => { const d = local[name] || cloud.get(name) || {}
 export const classOf = (name, jobs) => CLASSES.get(pickOf(name).cls) || CLASSES.get(firstClass(name, jobs));
 /* 這個職業的專屬玩法：{ how, ctl }，沒有就是 null。跟著職業走，換招式不影響 */
 export const sigOf = (id) => SIG[id] || null;
-export function sigBox(id) { const s = sigOf(id); css(); return s ? el("div", "cls-sig", el("b", "", "🌟 專屬玩法"), el("p", "", s.how), el("p", "", el("i", "", "操作"), ` ${s.ctl}`)) : ""; }
+export function sigBox(id) { const s = sigOf(id); css(); return s ? el("div", "cls-sig", el("b", "", "🌟 專屬玩法"), el("p", "", s.how), el("p", "", el("i", "", "操作"), ` ${sayKeys(s.ctl)}`)) : ""; }
 export const fromText = (a) => `效果來自${a.from}${a.n === a.orig ? "" : `「${a.orig}」`}`;
 const KIND = { passive: "被動", active1: "主動一", active2: "主動二", burst: "極限爆發" };
 export function movesOf(name, intro) {

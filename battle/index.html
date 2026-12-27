@@ -41,7 +41,7 @@
   <main class="bt" id="lobby">
     <header><h1>幻想副本挑戰</h1>
     <p>帶著自己的小人和自創技能上場，試招式、打小怪、挑戰 BOSS。這裡是練習，不給經驗值。</p></header>
-    <div class="bt-go"><div class="bt-seg" id="seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">操作說明</button><button type="button" class="cal-b" id="teach">技能教學</button><button type="button" class="cal-b" id="drill" hidden>龍王練習</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
+    <div class="bt-go"><div class="bt-seg" id="seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">操作說明</button><button type="button" class="cal-b" id="padSet">搖桿設定</button><button type="button" class="cal-b" id="teach">技能教學</button><button type="button" class="cal-b" id="drill" hidden>龍王練習</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
 
     <section class="bt-box" aria-labelledby="h0"><h2 id="h0">玩法</h2>
       <div class="bt-roles" id="roles" role="radiogroup" aria-labelledby="h0">
@@ -74,6 +74,8 @@
         <tr><th scope="row"><kbd>滑鼠右鍵</kbd> 或 <kbd>K</kbd></th><td><b>防禦</b></td><td>按住就是防禦。敵人打到的瞬間按下是完美防禦，不會受傷還會反擊。</td></tr>
         <tr><th scope="row"><kbd>Enter</kbd></th><td><b>說話</b></td><td>打字後再按一次 Enter 送出，Esc 取消。手機按上面的「聊天」。打字時戰鬥不會停。</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td><b>暫停</b></td><td>暫停時可以看自己的招式和專屬玩法。</td></tr>
+      <tr><th scope="row"><kbd>T</kbd></th><td><b>換鎖定的對象</b></td><td>沒有鎖定時自動打最近的敵人。Shift + T 取消鎖定。</td></tr>
+        <tr><th scope="row"><kbd>搖桿</kbd></th><td><b>PS、Switch、Xbox 手把</b></td><td>接上後按任一顆鍵就能用，選單也能操作。按鍵看上面的「搖桿設定」，可以自己改。</td></tr>
       </tbody></table>
       <table class="bt-how"><caption>當龍王的按鍵</caption><thead><tr><th scope="col">快捷鍵</th><th scope="col">招式</th><th scope="col">說明</th></tr></thead><tbody id="dkKeys"></tbody></table>
       <table class="bt-how two"><caption>規則</caption><thead><tr><th scope="col">項目</th><th scope="col">說明</th></tr></thead><tbody>
@@ -103,7 +105,7 @@
     <div class="bt-hint" id="hint" role="status"></div>
     <div class="bt-joy" id="joy"><i></i></div>
     <div class="bt-keys" id="keys"></div>
-    <div class="bt-over" id="over" hidden><div role="dialog" aria-modal="true" aria-labelledby="overT"><h2 id="overT"></h2><div id="overK" role="img"></div><p id="overP"></p><div id="overS"></div><div class="bt-bs"><button type="button" class="cal-b main" id="ov1"></button><button type="button" class="cal-b" id="ov2">重新開始</button><button type="button" class="cal-b" id="ov3">回選單</button></div></div></div>
+    <div class="bt-over" id="over" hidden><div role="dialog" aria-modal="true" aria-labelledby="overT"><h2 id="overT"></h2><div id="overK" role="img"></div><p id="overP"></p><div id="overS"></div><div class="bt-bs"><button type="button" class="cal-b main" id="ov1"></button><button type="button" class="cal-b" id="ov2">重新開始</button><button type="button" class="cal-b" id="ovPad">搖桿設定</button><button type="button" class="cal-b" id="ov3">回選單</button></div></div></div>
   </section>
 
   <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>

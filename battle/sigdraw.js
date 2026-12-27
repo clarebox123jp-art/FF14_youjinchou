@@ -63,7 +63,7 @@ export function createSigDraw(c, label) {
     },
     /* 頭上的提示 */
     marks(b, T) {
-      const me = b.me, l = me.sig === "archer" && me.lock;
+      const me = b.me, l = b.aimed || me.sig === "archer" && me.lock;
       if (l?.alive && !l.hidden) { const y = l.y - (l.z || 0) - (l.fly ? 14 : 0) - l.h * .5, r = 15 + Math.sin(T * 6) * 1.5; for (const [w, col] of [[4.5, "rgba(40,0,0,.6)"], [2.2, "#ff4a3a"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(l.x, y, r, 0, 7); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.moveTo(l.x + Math.cos(a) * (r - 5), y + Math.sin(a) * (r - 5)); c.lineTo(l.x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6)); } c.stroke(); } }
       for (const q of b.dooms) if (q.t.alive && !q.t.hidden) label(`☠ ${Math.max(1, Math.ceil(q.end - b.time))}`, q.t.x, top(q.t) - 26, "#d4b4ff", 22);
       for (const u of b.units) if (u.seen > b.time && u.alive && !u.hidden) label("🔍", u.x + u.h * .3, top(u) - 14, "#fff", 13);

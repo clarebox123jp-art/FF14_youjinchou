@@ -44,7 +44,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const foesOf = (u) => (u.st.charm || u.st.confuse ? live(u.side).filter((x) => x !== u) : live(other(u)));
   const alliesOf = (u) => live(u.side).filter((x) => !(x.mend > 0));   // 修復中的木樁不用補血
   const near = (x, y, r, list) => list.filter((u) => Math.hypot(u.x - x, u.y - y) <= r + u.rad);
-  const nearest = (u, r = 9999, list = foesOf(u)) => list.reduce((m, x) => { const d = dist(u, x) - x.rad; return d < r && (!m || d < m[1]) ? [x, d] : m; }, null)?.[0];
+  /* 用手把（或按 T）鎖定了對象，就先打他；對象用位置傳，連線時每台電腦算出來才會一樣 */
+  const locked = (u, r) => { const p = u.man && human(u) && input(u).aim; if (!p) return null; const t = foesOf(u).reduce((m, x) => { const d = Math.hypot(x.x - p.x, x.y - p.y); return d < 44 && !x.hidden && (!m || d < m[1]) ? [x, d] : m; }, null)?.[0]; return t && dist(u, t) - t.rad < r ? t : null; };
+  const nearest = (u, r = 9999, list = null) => !list && locked(u, r) || (list || foesOf(u)).reduce((m, x) => { const d = dist(u, x) - x.rad; return d < r && (!m || d < m[1]) ? [x, d] : m; }, null)?.[0];
 
   /* ---------- 地圖 ---------- */
   const open = (x, y) => { const c = grid[Math.floor(y / TILE)]?.[Math.floor(x / TILE)]; return c !== undefined && !"#~^".includes(c); };

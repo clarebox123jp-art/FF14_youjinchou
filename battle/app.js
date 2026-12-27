@@ -14,6 +14,8 @@ import { memberStats } from "./growth.js";
 import { createOnline } from "./online.js";
 import { createLesson } from "./dragonlesson.js";
 import { createTeach, artList, KIND, TEACH_FOES } from "./skilllesson.js";
+import { openPadSet } from "./padset.js";
+import { how as using, keyOf, onHow, sayKeys } from "./keyname.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
 import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon, sigBox } from "./class.js";
 
@@ -81,7 +83,7 @@ $("roles").onclick = (e) => { const r = e.target.closest("button")?.dataset.r; i
 const move = (code, k) => { const i = el("i", "dk-i"), s = DRAGONS[code].dragon.sig; i.style.cssText = `background-image:url(battle/dk8/${code.slice(3)}.webp);background-position:60% ${ROWS[k === "sig" ? (s === "stomp" ? "ripple" : s) : k] / 15 * 100}%`; i.setAttribute("aria-hidden", "true"); return i; };
 function paintDragon() {
   const box = $("dkCard"); box.hidden = !isD(); if (box.hidden) return; const D = DRAGONS[dkey], C = CFG.dragon;
-  box.replaceChildren(el("h3", "bt-dkh", `${D.n}　${ELN[D.el] ? ELN[D.el] + "屬性" : "無屬性"}`), el("ul", "dk-moves", ...DRAGON_KEYS.map(({ k, n, key, how }) => { const p = PARTS.find((x) => x[4] === k), sig = k === "sig"; return el("li", sig ? "sig" : "", move(dkey, k), el("div", "", el("b", "", sig ? `招牌技　${D.dragon.title}` : n), el("kbd", "", key), el("small", "", sig ? "能量滿了才能放" : `冷卻 ${+(C.cd[k] * C.play.cd).toFixed(1)} 秒${p ? `，${p[1]}壞了就不能用` : ""}`), el("p", "", sig ? SIG_HOW[dkey] : how))); })));
+  box.replaceChildren(el("h3", "bt-dkh", `${D.n}　${ELN[D.el] ? ELN[D.el] + "屬性" : "無屬性"}`), el("ul", "dk-moves", ...DRAGON_KEYS.map(({ k, n, key, how }) => { const p = PARTS.find((x) => x[4] === k), sig = k === "sig"; return el("li", sig ? "sig" : "", move(dkey, k), el("div", "", el("b", "", sig ? `招牌技　${D.dragon.title}` : n), el("kbd", "", using() === "pad" ? keyOf(k) : key), el("small", "", sig ? "能量滿了才能放" : `冷卻 ${+(C.cd[k] * C.play.cd).toFixed(1)} 秒${p ? `，${p[1]}壞了就不能用` : ""}`), el("p", "", sayKeys(sig ? SIG_HOW[dkey] : how, 1)))); })));
 }
 $("dkKeys").replaceChildren(...[["W A S D／方向鍵", "移動", "出招時不能移動。"], ["滑鼠", "瞄準", "移到誰附近就瞄準誰，地上會有黃圈；沒有人就瞄準那個位置。"], ...DRAGON_KEYS.map((x) => [x.k === "claw" ? "滑鼠左鍵 或 J" : x.k === "breath" ? "滑鼠右鍵 或 K" : x.key, x.n, x.how])].map(([k, n, t]) => { const h = el("th", "", el("kbd", "", k)); h.scope = "row"; return el("tr", "", h, el("td", "", el("b", "", n)), el("td", "", t)); }));
 
@@ -155,7 +157,7 @@ function askTeach() {
   if (!me) return start();
   lessons.skill.ask({ unit: unit(me), onStart: () => start("teach"), onLater: () => $("teach").focus({ preventScroll: true }), onChange: () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", askTeach) });
 }
-$("teach").onclick = askTeach; $("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
+$("teach").onclick = askTeach; $("padSet").onclick = $("ovPad").onclick = () => openPadSet(isD() || b?.me.foe ? "dragon" : "man"); onHow(paintDragon); $("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
 
 addEventListener("blur", () => { if (!$("stage").hidden && !line) pause(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && !$("stage").hidden && !line) pause(true); });

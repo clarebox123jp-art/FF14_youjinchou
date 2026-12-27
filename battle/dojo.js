@@ -2,6 +2,7 @@
    ‧ 木樁的種類、位置在 data/foes.js（post_…、POSTS），失血和修復的規則在 engine.js 的 addPost
    ‧ 由 members-dojo.js 用 iframe 打開；音樂由外面那頁換，這裡只有音效
    ‧ 操作、對戰迴圈、血條、統計面板在 play.js，和幻想副本挑戰共用 */
+import { openPadSet } from "./padset.js";
 import { POSTS, FOES } from "./data/foes.js";
 import { loadIntros, build, MEN, CFG, BASE } from "./party.js";
 import { preload } from "./view.js";
@@ -29,7 +30,7 @@ function paintTips() {
 }
 
 /* ---------- 對戰 ---------- */
-const P = createPlay({ live: () => $("help").hidden && $("load").hidden && !document.querySelector("dialog[open]"), escape: () => ($("help").hidden ? close() : help(false)), keep: (e) => e.target.closest("input, select") || e.code === "Space" && e.target.closest("button"), tick: () => teach.tick() }), { view, meter, hint } = P;
+const P = createPlay({ live: () => $("help").hidden && $("load").hidden && !document.querySelector("dialog[open]"), escape: () => ($("help").hidden ? close() : help(false)), start: () => help(true), keep: (e) => e.target.closest("input, select") || e.code === "Space" && e.target.closest("button"), tick: () => teach.tick() }), { view, meter, hint } = P;
 let b = null, unit = null, intros = new Map(), stats = null;
 const teach = createTeach($("stage"), { onEnd: () => free() }), make = (n) => build(n, intros.get(n), stats?.get(n) || BASE, pickOf(n));
 const heals = (u) => ["active1", "active2", "burst"].some((s) => JSON.stringify(u.arts[s].ops).match(/\["(H|S|R)",|"regen"|"lif"/));
@@ -70,7 +71,7 @@ const music = (flip) => { $("bgm").textContent = outer.music(flip) ? "音樂：�
 $("hpForm").onsubmit = (e) => { e.preventDefault(); setHp($("hp").value); hint(`木樁 HP 改成 ${hp}`); back(); };
 $("hp").onchange = () => { $("hp").value = whole($("hp").value); };
 $("how").onclick = () => help($("help").hidden); $("helpX").onclick = () => help(false);
-$("teach").onclick = () => (teach.live ? (free(), back()) : askTeach()); $("exit").onclick = close; $("snd").onclick = back;
+$("padSet").onclick = () => openPadSet(); $("teach").onclick = () => (teach.live ? (free(), back()) : askTeach()); $("exit").onclick = close; $("snd").onclick = back;
 $("zero").onclick = () => { meter.zero(); back(); };
 if (outer) { $("bgm").hidden = false; music(false); $("bgm").onclick = () => { music(true); back(); }; }
 

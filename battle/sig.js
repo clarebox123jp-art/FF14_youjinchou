@@ -168,7 +168,7 @@ export function createSig(b, api) {
   const spear = (u, e, i) => u.sig === "guard" && small(e) ? C.spear[i] : 0, reach = (u) => u.sig === "guard" ? C.spearReach : 0;
   /* 神射手：往別的敵人方向走再射，就換目標 */
   function lockOn(u, r) {
-    const l = u.lock; if (u.sig !== "archer" || !l) return null; if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
+    const l = u.lock; if (u.sig !== "archer" || !l || u.man && self(u) && api.input(u).aim) return null; if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
     if (self(u) && Math.hypot(api.input(u).x, api.input(u).y) > .3) { const a = Math.atan2(api.input(u).y, api.input(u).x), off = (e) => Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - a), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - a))), t = foesOf(u).filter((e) => dist(e, u) - e.rad < r && off(e) < .7).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (t && off(l) > .7) return (u.lock = t); }
     return l.hidden ? null : l;
   }

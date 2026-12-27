@@ -10,7 +10,7 @@ import { CFG, SLOTS, MEN, chantText } from "./party.js";
 import { fromText, skillIcon, sigBox, sigOf, classIcon } from "./class.js";
 import { CLASSES } from "./data/classes.js";
 import { createLesson } from "./lesson.js";
-import { keyOf } from "./keyname.js";
+import { how } from "./keyname.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 export const KIND = { melee: "近戰物理", ranged: "遠程物理", magic: "魔法" }, SN = { passive: "被動", active1: "主動", active2: "主動", burst: "極限爆發" };
@@ -54,7 +54,7 @@ const skill = (f) => (u) => SLOTS.slice(1).some((s) => !u.arts[s].p && f(u.arts[
 const SIGS = {
   sword: { key: "atk", text: /第 4 斬/, x: "連按三下普通攻擊，看到「再按！」馬上補第四下。" },
   samurai: { key: "guard roll", foe: ["goblin"], text: /^⚔️ 完美閃避/, x: "站在哥布林旁邊按住防禦，看到「⚡ 閃！」馬上翻滾。" },
-  monk: { late: 1, foe: ["goblin", "goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "thorn")), lack: "金鐘罩", tick: (b) => { if (b.me.st.thorn) b.me.cd.active1 = b.me.cd.active2 = 1.5; }, text: /金鐘震波/, x: "放金鐘罩，站在哥布林中間讓牠們打，響滿 5 聲就會震開。" },
+  monk: { late: 1, foe: ["goblin", "goblin", "goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "thorn")), lack: "金鐘罩", tick: (b) => { if (b.me.st.thorn) b.me.cd.active1 = b.me.cd.active2 = 1.5; }, text: /金鐘震波/, x: "放金鐘罩，站在哥布林中間讓牠們打，響滿 5 聲就會震開。" },
   strong: { key: "heavy", foe: ["goblin", "goblin"], text: /撞牆|摔落/, x: "走到哥布林旁邊放重擊把牠舉起來，再重擊一次丟出去。" },
   paladin: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "走到史萊姆旁邊，按住防禦，再往牠的方向走。" },
   guard: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "先用普通攻擊刺牠看看擊退，再按住防禦往牠的方向走。" },
@@ -115,6 +115,7 @@ function steps(b) {
     make({ t: "移動", key: "move", x: "先走走看。跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
     make({ t: "普通攻擊", n: "普攻", key: "atk", x: `${close}，打中 3 下。連續打時，第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
     make({ t: "重擊", key: "heavy", x: `蓄滿時身上會發光，這時放開。${u.kind === "melee" ? "近戰的重擊會把身邊一圈的敵人都震開。" : "遠程和魔法的重擊會直線貫穿一整排敵人。"}蓄力時還可以走路。`, need: 1, on: heavyHit(b) }),
+    ...(how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。想打特定的那一個，就換鎖定的對象，被鎖定的頭上有紅色準星。手把也可以把右類比往他的方向撥一下。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
     make({ t: "防禦", key: "guard", foe: ["goblin"], x: "地上的紅色範圍填滿時就會被打。站在裡面按住防禦，擋下 1 次。剛要被打到時才按下去是「完美防禦」，不會受傷，還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
     make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻的時候打不到你，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
     make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
@@ -158,7 +159,7 @@ export function createTeach(host, { onEnd }) {
   /* 先讓玩家看清楚現在裝的是哪四招，再決定要不要開始 */
   L.ask = ({ unit: u, onStart, onChange, onLater = () => {} }) => {
     const d = el("dialog", "bt-dlg"), c = CLASSES.get(u.cls), h = el("h2", "", `${u.name}現在的招式`), b = (n, f, cls) => { const x = el("button", "cal-b " + (cls || ""), n); x.type = "button"; x.onclick = () => { d.close(); f(); }; return x; }; h.id = "teachT"; d.setAttribute("aria-labelledby", "teachT");
-    const go = b("開始教學", onStart, "main"); d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`))), el("p", "bt-ask", "教學會照這四招一步一步帶你操作。想用別的招式，先換好再開始。"), el("div", "bt-bs", go, b("換職業和招式", onChange), b("先不要", onLater)), artList(u, 1), sigBox(c.id));
+    const go = b("開始教學", onStart, "main"); d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`))), el("p", "bt-ask", "教學會照這四招一步一步帶你操作。想用別的招式，先換好再開始。"), el("div", "bt-askb", go, b("換職業和招式", onChange), b("先不要", onLater)), artList(u, 1), sigBox(c.id));
     d.addEventListener("cancel", () => setTimeout(onLater)); d.addEventListener("close", () => d.remove()); document.body.append(d); d.showModal(); go.focus({ preventScroll: true });
   };
   return L;

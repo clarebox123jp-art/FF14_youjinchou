@@ -5,7 +5,7 @@
    ‧ openLines({ name, intro, unit, member })  打開對白視窗；unit 是 build() 的結果，member 是 openMember() 的結果或 Promise。只有本人和管理者能改，其他人只能看
    存放：Firestore memberTalk/<完整 ID> 的 lines，一個情境一段文字，一行一句；每次修改另存一筆 memberTalkLog（只有管理者可讀）。
    加新情境要改三個地方：data/talk.js 的 ROLE.any、這裡的 SCENES、資料庫規則 memberTalk 的清單。 */
-import { TALK, ROLE, DRAGON, LIKES } from "./data/talk.js";
+import { TALK, ROLE, DRAGON, LIKES, DUOS } from "./data/talk.js";
 
 export const MAX = 40, ROWS = 12, TOTAL = 4000;      // 一句最多幾字、一個情境最多幾句、全部加起來最多幾字（TOTAL 和資料庫規則相同）
 /* 去掉換行、控制字元、看不見和改變方向的字、疊太多層的符號，再截到 40 字 */
@@ -38,6 +38,10 @@ export function linesOf(u, ev, intro) {
   if (!u.man) return ev === "start" && u.foe?.dragon?.say ? [u.foe.dragon.say] : split(DRAGON[ev]);
   return cloud.get(u.name)?.lines[ev] || defaultsOf(u, ev, intro);
 }
+
+/* 特別搭檔（data/talk.js 的 DUOS）：duoOf 是搭檔的名字；duo 是搭檔在場時，這個情境的 [他說的話, 對方的回話]。自己改過那個情境的就沒有 */
+export const duoOf = (name) => { const d = DUOS.find((x) => x.who.includes(name)); return d ? d.who.find((n) => n !== name) : ""; };
+export const duo = (name, ev) => (cloud.get(name)?.lines[ev] ? [] : DUOS.find((x) => x.who.includes(name))?.lines[name]?.[ev] || []);
 
 /* ---------- 資料 ---------- */
 const cloud = new Map(), rows = (t) => String(t ?? "").split("\n").map(clean).filter(Boolean).slice(0, ROWS);
@@ -118,6 +122,7 @@ export function openLines({ name, intro = {}, unit, member }) {
   function role() {
     can = mine(M, name); for (const x of items.values()) x.t.readOnly = !can;
     tip.replaceChildren(...(can ? [`一行寫一句，寫好幾句時每次隨機說一句。每句最多 ${MAX} 字，留空就是用預設。儲存後不用審核，所有玩家馬上看得到，請不要寫電話、地址等個人資料。`] : ["這裡列出目前的對白。只有本人和管理者能改：到", Object.assign(el("a", "", "會員列表"), { href: new URL("../members.html", import.meta.url).href }), "打開自己的圖鑑，按「✎ 編輯圖鑑」裡的「編輯戰鬥對白」。"]));
+    if (duoOf(name)) tip.append(`和${duoOf(name)}一起出戰時還會互相喊話，自己改過的情境除外。`);
     KEYS.forEach(paint); logs();
   }
   d.append(el("header", "", title, btn("bl-x", "關閉", close)), tip, body, bar); body.append(log);

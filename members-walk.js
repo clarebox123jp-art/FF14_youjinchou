@@ -39,6 +39,7 @@
     "朔雪緋璃": ["shuoxue", 44, 16],
     "格子": ["kakuko", 44, 17],
     "卡比": ["kabi", 44, 17],
+    "Nana·b": ["nana", 44, 18],
     "吼希": ["hoshi", 49, 11],
   };
   const seen = new IntersectionObserver((entries) => {

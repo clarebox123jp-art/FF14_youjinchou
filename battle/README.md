@@ -121,6 +121,7 @@
 - 打字聊天、會員自動發話、電腦隊友說話。台詞和情境清單在 data/talk.js，加新會員時要補一行（含 half、nomp、ctrl）；用法和連線介面（send、hear、mine）寫在 talk.js 檔頭。
 - 台詞只取自網站公開的介紹、對白、喜好和職能。自動發話是綠色泡泡加「自動」標籤，玩家打的字是白色泡泡，兩者不能混在一起。
 - 會員自己改的對白：視窗和讀寫都在 `lines.js`（樣式 lines.css），從會員頁的編輯視窗和這裡的角色卡打開。存 Firestore `memberTalk/<完整 ID>`，修改紀錄 `memberTalkLog`。改過的情境只說會員寫的，其他用預設。app.js 的 `ready()` 每次開打前重讀。
+- 特別搭檔：data/talk.js 的 DUOS，兩人同場時互相喊話（一人說、另一人接）；其中一格被會員自己改過，那個情境就只說會員寫的。
 - 加新情境要改三個地方：data/talk.js 的 ROLE.any、lines.js 的 SCENES、資料庫規則 memberTalk 的清單。
 - 連線時 T.mine 要改成「自己，房主再加電腦補位的人」，不能替真人說話。
 

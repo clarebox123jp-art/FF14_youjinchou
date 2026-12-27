@@ -7,7 +7,7 @@
    ‧ 打的字是白色泡泡；自動發話是淡綠色泡泡，紀錄裡標「自動」，讓人看得出不是本人打的
    ‧ 文字一律先過 clean()，只用 textContent 和 canvas 顯示，不能放 HTML */
 import { REPLY } from "./data/talk.js";
-import { CTRL, MAX, clean, linesOf, roleOf } from "./lines.js";
+import { CTRL, MAX, clean, duo, duoOf, linesOf, roleOf } from "./lines.js";
 export { MAX, clean, linesOf, roleOf };
 
 const GAP = .8;                                   // 同一個人兩句話至少隔幾秒（打字和連線收到的都算）
@@ -44,8 +44,15 @@ export function createTalk({ stage, view, live, release, rng = Math.random }) {
   function say(u, ev, rank = 0) {
     if (!b || !u || !auto(u)) return false; const m = of(u);
     if (clock < next + [2.6, 1, .2][rank] || clock < m.at + [8, 3.5, 1][rank]) return false;
+    if (chatter(u, ev)) return true;
     const all = linesOf(u, ev, intros.get(u.name)), fresh = all.filter((x) => !m.said.includes(x) && x !== last), L = fresh.length ? fresh : all; if (!L.length) return false;
     const text = L[Math.floor(rng() * L.length)]; tell(u, text); return true;
+  }
+  /* 搭檔也在場上：一半以上的機會改說兩人的對話，對方過一下接話（對方是真人而且沒開自動發話就不接） */
+  function chatter(u, ev) {
+    const n = u.man && duoOf(u.name), p = n && b.units.find((x) => x.man && x !== u && x.name === n && (x.alive || b.over)); if (!p) return false;
+    const L = duo(u.name, ev).filter(([x]) => !of(u).said.includes(x)); if (!L.length || !odds(.7)) return false;
+    const [a, r] = L[Math.floor(rng() * L.length)]; tell(u, a); jobs.push({ at: clock + 1.7, u: p, text: r }); return true;
   }
   function tell(u, text) { const m = of(u); m.said = [...m.said, text].slice(-5); last = text; next = chat = clock; speak(u, text, true); T.send(u, text, true); }
   const plan = (u, ev, rank = 0, wait = 0) => { if (u) jobs.push({ at: clock + wait, u, ev, rank }); };
@@ -94,7 +101,7 @@ export function createTalk({ stage, view, live, release, rng = Math.random }) {
   /* 時間到的話拿出來說；HP、MP 的判斷 */
   T.run = () => {
     const due = jobs.filter((j) => j.at <= clock).sort((p, q) => (q.rank ?? 2) - (p.rank ?? 2)); jobs = jobs.filter((j) => j.at > clock);
-    for (const j of due) if (j.text) { if (j.u.alive && auto(j.u)) tell(j.u, j.text); } else if (j.u.alive || j.ev === "down" || b.over) say(j.u, j.ev, j.rank);
+    for (const j of due) if (j.text) { if ((j.u.alive || b.over) && auto(j.u)) tell(j.u, j.text); } else if (j.u.alive || j.ev === "down" || b.over) say(j.u, j.ev, j.rank);
     if (b.over) return;
     for (const u of b.units) if (u.man || u === b.me) level(u);
     if (clock > chat + 11 && clock > 6) { chat = clock - 5; const u = one() || (auto(b.me) && !b.me.man ? b.me : null); if (u) say(u, "idle"); }

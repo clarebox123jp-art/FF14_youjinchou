@@ -92,7 +92,7 @@ export const ASSIGN = {
   "拉可歐": "blade", "骸梅十穗": "gunner", "珈納希亞": "alchem", "榛果布朗尼": "pastry", "卡爾": "paladin", "火烤就是美味": "chef", "菲亞梅塔": "inventor",
   "涅維亞": "puppet", "龍鬚糖": "lmage", "宇治凜": "idol", "小露貓": "assn", "太太郎": "clown", "摩摩喳喳": "dartman", "可遇不可達鴨": "wood",
   "魯加大棒棒": "monk", "日曜": "tmage", "星爆擊": "bomber", "哈魯德": "smith", "變色龍": "thief", "小鬼鬼ouo": "mech", "申言": "strat",
-  "Bubu·n": "hacker", "肚吉貳貳": "bard", "朔雪緋璃": "image", "格子": "strong",
+  "Bubu·n": "hacker", "肚吉貳貳": "bard", "朔雪緋璃": "image", "格子": "strong", "Nana·b": "sword",
 };
 export function defaultClass(name, job, order = -1) {
   if (CLASSES.has(ASSIGN[name])) return ASSIGN[name];

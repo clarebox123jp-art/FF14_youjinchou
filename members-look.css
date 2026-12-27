@@ -12,7 +12,9 @@
 /* 背景鋪滿整個個人頁，照片、泡泡和技能有自己的底 */
 .look-back { position: absolute; z-index: -1; inset: 0; display: flex; }
 .look-back > div { position: relative; flex: 1; overflow: hidden; }
-.look-back i { position: absolute; inset: 0; background: center / cover no-repeat; }
+.look-back i { position: absolute; inset: 0; background: var(--square, none) 50% 75% / cover no-repeat; }
+.me-card .look-back i { background-image: var(--wide, none); }
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) { .mp-view .look-back i { background-image: var(--wide, none); } }
 .look-back > div::after { content: ""; position: absolute; inset: 0; background: var(--card, var(--bg-2)); opacity: 0.48; }
 /* 深色底：背景圖反轉明暗、保留色相，圖案變成淡淡發亮 */
 .look-dark .look-back i { filter: invert(1) hue-rotate(180deg); }

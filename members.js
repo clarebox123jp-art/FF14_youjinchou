@@ -121,7 +121,16 @@
   document.querySelectorAll(".pics").forEach(startCarousel);
   const grid = document.getElementById("officerGrid");
   if (!grid) return;
-  const dress = () => dressOfficers(grid);
+  /* 寫在 members.html、帶 data-stay 的幹部卡：後台資料重畫幹部卡時接回後面；後台已有同名的就不用 */
+  const stay = [...grid.querySelectorAll("[data-stay]")], nameOf = (c) => c.querySelector("h3")?.textContent.trim();
+  const dress = () => {
+    const others = [...grid.querySelectorAll(".member:not([data-stay])")].map(nameOf);
+    for (const c of stay) {
+      if (others.includes(nameOf(c))) c.remove();
+      else if (!c.isConnected) grid.append(c);
+    }
+    dressOfficers(grid);
+  };
   dress();
   new MutationObserver(dress).observe(grid, { childList: true });
 })();

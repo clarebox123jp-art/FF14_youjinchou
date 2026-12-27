@@ -145,6 +145,7 @@ document.addEventListener("keydown", (e) => {
 });
 function refresh() {
   document.querySelectorAll(TILE).forEach(asTile);
+  if (card?.isConnected && "stay" in card.dataset && !seat.isConnected) document.getElementById("officerGrid").append(seat);   // data-stay 的卡不會重畫，只要補回空位
   if (card && !seat.isConnected) { const name = nameOf(card); open(name) || leave(); }   // 開著的時候幹部卡被重畫，換成新的那張
 }
 refresh();

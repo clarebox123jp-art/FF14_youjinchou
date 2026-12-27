@@ -1,7 +1,7 @@
-/* 會員卡的外框、底色、背景（樣式在 members-look.css，背景圖在 images/cards/<代號>.webp）
+/* 會員卡的外框、底色、背景（樣式在 members-look.css，背景圖在 images/cards/<代號>.webp，同主題的橫式圖是 <代號>-wide.webp）
    ‧ 會員在「編輯我的介紹」挑選，存在 Firestore memberIntros 的 look 欄，每項寫成「種類.代號」，
      例如 ["frame.gold", "color.mint", "bg.sakura"]；沒選的項目就是原本的樣子
-   ‧ 加新款式：下面的清單加一筆；外框要在 members-look.css 加 .look-frame[data-frame=…]，背景要放圖。資料庫規則不用改
+   ‧ 加新款式：下面的清單加一筆；外框要在 members-look.css 加 .look-frame[data-frame=…]，背景要放方形和橫式兩張圖。資料庫規則不用改
    ‧ 底色的 veil 是疊在背景圖上的濃度，用專案檔 card-look/make.py 檢查過，每種組合的文字對比都在 4.5 以上 */
 export const FRAMES = [["gold", "金邊"], ["ink", "墨線"], ["shu", "朱紅"], ["double", "雙線"], ["stitch", "縫線"], ["dots", "圓點"], ["pixel", "像素"], ["corner", "金角"], ["neon", "霓光"], ["rainbow", "彩虹"]];
 export const COLORS = [
@@ -29,10 +29,12 @@ export function readLook(list) {
 export const writeLook = (look) => Object.keys(LISTS).filter((k) => look[k]).map((k) => `${k}.${look[k]}`);
 export const lookName = (look) => Object.keys(LISTS).filter((k) => look[k]).map((k) => LISTS[k].find(([x]) => x === look[k])[1]).join("、");
 export const backUrl = (id) => `images/cards/${id}.webp`;
+/* 方形給列表小卡和手機，橫式給電腦的個人頁；用哪一張由 members-look.css 決定，只會下載用到的 */
+const asUrl = (path) => `url("${new URL(path, location.href.split(/[?#]/)[0])}")`;
 
 /* 背景圖捲到附近才載入 */
 const seen = new IntersectionObserver((all) => {
-  for (const { isIntersecting, target } of all) if (isIntersecting) { target.style.backgroundImage = `url("${target.dataset.src}")`; seen.unobserve(target); }
+  for (const { isIntersecting, target } of all) if (isIntersecting) { const { id } = target.dataset; target.style.setProperty("--square", asUrl(backUrl(id))); target.style.setProperty("--wide", asUrl(`images/cards/${id}-wide.webp`)); seen.unobserve(target); }
 }, { rootMargin: "300px" });
 
 const layer = (card, name, on) => {
@@ -48,7 +50,7 @@ export function paintLook(card, list) {
   const frame = layer(card, "look-frame", look.frame); if (frame) frame.dataset.frame = look.frame;
   const back = layer(card, "look-back", look.bg);
   if (back && back.dataset.bg !== look.bg) {
-    const area = document.createElement("div"), pic = document.createElement("i"); pic.dataset.src = backUrl(look.bg); area.append(pic);
+    const area = document.createElement("div"), pic = document.createElement("i"); pic.dataset.id = look.bg; area.append(pic);
     back.dataset.bg = look.bg; back.replaceChildren(area); seen.observe(pic);
   }
 }

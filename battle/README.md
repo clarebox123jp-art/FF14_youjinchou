@@ -23,6 +23,7 @@
 | `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `cutin.js`、`data/eyes.js` | 極限爆發的左上角眼部特寫；`eyes.js` 是每張代表照片的眼睛位置，網站加新照片時補一行（`tools/eyegrid.py` 印出量尺圖） |
+| `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |
 | `chant.js`、`fx/runes.webp` | 詠唱特效和蓄力圈（由小英雄的詠唱系統改寫） |
 | `skills.webp` | 38 個職業的技能圖示，一職一組三格（主動一、主動二、極限爆發），順序照 `data/classes.js`。原圖來自小英雄迷宮；被動在迷宮沒有圖，畫面用 ✨ |
 | `fxplay.js`、`data/fx.js` | 每一招專屬特效的播放和對照表（301 招技能、174 招極限爆發） |
@@ -39,3 +40,4 @@
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
 - 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。
 - 音樂：小怪戰 `mz_b1`～`mz_b5` 輪流、BOSS `mz_boss`／`mz_boss2`、血剩 35% `mz_rage`、勝敗 `mz_win`／`mz_lose`，曲目對照在 `app.js` 的 `TUNES`、`BOSS`。
+- 組隊難度：`config.js` 的 `team`。兩人以上才生效：敵人 HP 和攻擊隨人數增加、菁英（`foes.js` 關卡代號後面的 `*`）、`smash` 重擊點名、`raid` 全隊衝擊、坦克減傷和代擋、治療提早補血。調完用 `tools/party.mjs 關卡 場數 等級` 看各種隊伍的勝率；目標是純輸出三人約四到八成、有坦有補接近全勝，一個人的數字不能變。

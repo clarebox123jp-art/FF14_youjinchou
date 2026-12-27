@@ -5,9 +5,9 @@ import { EYES } from "./data/eyes.js";
 const D = 105, X = 147, Y = 145, S = 440;       // 畫布 440 見方，兩眼中心和兩眼距離固定，每個人的特寫大小一致
 const ready = new Map(), pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = no; i.src = src; });
 
-/* 會員的第一張照片；那張沒有標眼睛（看不到眼睛、或會員剛上傳）就用下一張 */
+/* 會員的第一張照片；那張沒有標眼睛（看不到眼睛、或會員剛上傳）就用下一張；會員收起來的照片不用，都沒有就回傳 null */
 export function faceOf(name, intro) {
-  const all = EYES[name] || [], hide = intro?.hide || [], open = all.filter((p) => !hide.includes(p[0])), list = open.length ? open : all;
+  const all = EYES[name] || [], hide = intro?.hide || [], list = all.filter((p) => !hide.includes(p[0]));
   return [...list.filter((p) => p[0] === intro?.cover), ...list].find((p) => p.length > 2) || null;
 }
 async function paint(u, intro) {

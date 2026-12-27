@@ -1,4 +1,5 @@
 /* 畫面：把 engine.js 的狀態畫到 canvas，並把事件變成特效、數字和聲音。座標都是世界座標（地圖 624×528）。 */
+import { createFlora, floraFile } from "./flora.js";
 import { cutIn } from "./cutin.js";
 import { MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
@@ -18,14 +19,15 @@ const FE = window.FXE;
 
 const cache = {};
 export function img(src) { return (cache[src] ||= (() => { const i = new Image(); i.src = "battle/" + src; return i; })()); }
+const AURA = { rage: "255,70,40", shield: "110,200,255", swift: "150,255,190", regen: "120,255,110", split: "215,130,255" };   // 菁英腳下的光
 const ok = (i) => i.complete && i.naturalWidth > 0;
 let META = {};
 /* onp(完成數, 總數)：給下載畫面用；more：另外要等的圖 */
 export async function preload(party, waves, map, onp, more = []) {
   META = await fetch("battle/fx/meta.json").then((r) => r.json());
-  const need = [img(`map/sc_${map}.webp`), ...more.map(img)];
+  const need = [img(`map/sc_${map}.webp`), ...(floraFile(map) ? [img(floraFile(map))] : []), ...more.map(img)];
   for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
-  for (const c of new Set(waves.flat())) need.push(img(c === "dummy" ? "dojo/post_man.webp" : `foe/${c}.webp`));
+  for (const c of new Set(waves.flat().map((x) => x.replace(/\*/g, "")))) need.push(img(c === "dummy" ? "dojo/post_man.webp" : `foe/${c}.webp`));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(WIDE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
@@ -91,7 +93,9 @@ export function createView(cv) {
     summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "iron", u.ai ? .4 : perfect ? 1 : .6, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
-    land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
+    land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.raid) { ring(k.src.x, k.src.y, 300, COL[m.el] || "#ffb080", { ground: 1 }); flash = .3; shake = 7; } else if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
+    big: ({ u, m, t }) => { EV.text({ x: u.x, y: Math.max(cam.y + 70, u.y - u.h * (u.foe.head || 1) - 10), text: m.n, color: "#ff9a7a", big: 1 }); play("Bdark", .5);
+      if (t === b.me) EV.text({ x: t.x, y: t.y - t.h - 26, text: "重擊瞄準你！舉盾或翻滾", color: "#ffe27a", big: 1 }); else if (!t) EV.text({ x: b.me.x, y: b.me.y - b.me.h - 26, text: b.units.some((x) => x.man && x.tank && x.alive && x !== b.me) ? "躲不掉！舉盾、靠到坦克身邊" : "躲不掉！舉盾", color: "#ffe27a", big: 1 }); },
     ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
     down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
     mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
@@ -100,6 +104,7 @@ export function createView(cv) {
     spawn: ({ u }) => ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }),
   };
 
+  const flora = createFlora(c, img, still);
   const sigs = createSigDraw(c, (...a) => label(...a));
   /* ---------- 小人與敵人 ---------- */
   function manPose(u) {
@@ -141,6 +146,7 @@ export function createView(cv) {
     else if (u.moving) f = Math.floor(u.walk / 14) % 4; else f = Math.floor(T * 2.4) % 2;
     const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - .8) / .6); if (!gone) return;
     const s = u.h * 1.12 / 112, w = 128 * s, sx = u.dir * (u.foe.left ? -1 : 1), y = u.y - (u.z || 0) - (u.fly && u.alive ? 14 + Math.sin(T * 5 + u.x) * 3 : 0), breath = u.foe.fix || !u.moving ? 1 + Math.sin(T * 3) * .012 : 1;
+    if (u.afx && u.alive) { const col = AURA[u.afx]; c.save(); c.globalCompositeOperation = "lighter"; const r = u.rad * 2.6 + (still ? 0 : Math.sin(T * 4) * 3), g = c.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, `rgba(${col},.55)`); g.addColorStop(1, `rgba(${col},0)`); c.translate(u.x, u.y - 2); c.scale(1, .5); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore(); }
     c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = false; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
   }
   /* 練功場的木樁：dojo/<代號>.webp，左格完好、右格壞掉，腳底在最下面一列 */
@@ -169,8 +175,9 @@ export function createView(cv) {
   function tele(k) {
     const p = 1 - Math.max(0, k.t) / k.dur, col = k.side === "e" ? "120,200,255" : k.jump ? "255,190,40" : "255,60,40";
     c.save(); c.fillStyle = `rgba(${col},.2)`; c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 2;
-    if (k.shape === "c") { c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.beginPath(); c.ellipse(k.x, k.y, k.r * p, k.r * p / 1.15, 0, 0, 7); c.fill(); if (k.jump) label("跳", k.x, k.y + 4, "#fff3c0"); }
+    if (k.shape === "c") { c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.beginPath(); c.ellipse(k.x, k.y, k.r * p, k.r * p / 1.15, 0, 0, 7); c.fill(); if (k.jump) label("跳", k.x, k.y + 4, "#fff3c0"); if (k.follow) label("重擊", k.x, k.y + k.r / 1.15 + 14, "#ffd0a0", 13); }
     else if (k.shape === "r") { c.translate(k.x, k.y); c.rotate(k.a); c.beginPath(); c.rect(0, -k.wid / 2, k.len, k.wid); c.fill(); c.stroke(); c.fillStyle = `rgba(${col},.32)`; c.fillRect(0, -k.wid / 2, k.len * p, k.wid); if (k.jump) { c.translate(Math.min(110, k.len / 2), 0); c.rotate(-k.a); label("跳", 0, 4, "#fff3c0"); } }
+    else if (k.raid) { c.fillStyle = `rgba(150,30,30,${.06 + p * .16})`; c.fillRect(0, 0, b.W, b.H); c.strokeStyle = `rgba(255,120,70,${.35 + p * .5})`; c.lineWidth = 4; for (let i = 0; i < 3; i++) { const r = ((p * 1.5 + i / 3) % 1) * 260; c.globalAlpha = 1 - r / 260; c.beginPath(); c.ellipse(k.src.x, k.src.y, r, r / 1.6, 0, 0, 7); c.stroke(); } }
     else if (k.shape === "all") { c.beginPath(); c.rect(0, 0, b.W, b.H); for (const s of k.safe) { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, Math.PI * 2, true); } c.fillStyle = `rgba(120,20,40,${.25 + p * .3})`; c.fill("evenodd"); c.strokeStyle = "#a8ffd0"; c.lineWidth = 3; for (const s of k.safe) { c.fillStyle = `rgba(140,255,200,${.18 + Math.sin(T * 8) * .08})`; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill(); c.stroke(); label("安全", s.x, s.y + 4, "#e8fff2"); } }
     c.restore();
   }
@@ -183,8 +190,9 @@ export function createView(cv) {
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
     if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
     if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
+    if (u.afx) label(u.name, u.x, y - 4, "#ffd9a0", 10);
     if (u.man) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
-    tags(u, u.x, y - (u.man ? 14 : 3));
+    tags(u, u.x, y - (u.man || u.afx ? 14 : 3));
   }
   function tags(u, x, y) { const L = Object.keys(u.st).filter((k) => TAG[k]).slice(0, 6); L.forEach((k, i) => { const X = x + (i - (L.length - 1) / 2) * 12; c.fillStyle = TAG[k][1]; c.beginPath(); c.roundRect(X - 5.5, y - 11, 11, 11, 2.5); c.fill(); c.fillStyle = "#24160c"; c.font = '700 9px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(TAG[k][0], X, y - 2.4); }); }
 
@@ -216,11 +224,12 @@ export function createView(cv) {
     const z = cam.z * dpr, q = still ? 0 : shake; shake = Math.max(0, shake - dt * 22);
     c.setTransform(z, 0, 0, z, (-cam.x + (Math.random() - .5) * q) * z, (-cam.y + (Math.random() - .5) * q) * z);
     if (ok(m)) c.drawImage(m, 0, 0, b.W, b.H);
+    flora.ground(b, m, cam, T, dt); c.imageSmoothingEnabled = false;
     for (const k of b.zones) { c.fillStyle = `rgba(150,90,190,${.18 + .1 * Math.sin(T * 4)})`; c.strokeStyle = "rgba(200,140,240,.8)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); }
     sigs.ground(b, T); b.tele.forEach(tele);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
-    const U = b.units.slice().sort((p, q) => p.y - q.y), things = sigs.things(b, T).sort((p, q) => p.y - q.y);
+    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
     if (b.me.alive) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.me.x, b.me.y - 1, 15, 6.5, 0, 0, 7); c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { FE.status(c, u.boss && u.st.blind ? { ...u.st, blind: null } : u.st, { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, T); if (u.sh > 0) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }

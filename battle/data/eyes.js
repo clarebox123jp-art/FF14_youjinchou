@@ -1,6 +1,7 @@
 /* 每張代表照片的眼睛位置（逐張看圖標的），爆發特寫用。格式照小英雄的 MZ_EYE：
    [照片代號, 圖檔, 兩眼中心 x/寬, 兩眼中心 y/高, 兩眼距離/高]，順序＝會員圖鑑的順序；代號同 members-photos.js 的 keyOf。
-   沒有第三欄以後的，是這張看不到睜開的眼睛，特寫會改用下一張。加新照片時補一行；沒補的照片特寫會用有標的那張。 */
+   沒有第三欄以後的，是這張看不到睜開的眼睛，特寫會改用下一張。加新照片時補一行；沒補的照片特寫會用有標的那張。
+   幹部的第一張可能是管理員在線上換的（siteContent/config-officers），換了要把同一張存到 images/ 再改這裡（珈納希亞就是）。 */
 export const EYES = {
   "小克瑞爾": [["main", "officer-clair.webp", 0.61, 0.43, 0.1641], ["clair-shiho", "members/clair-shiho.webp", 0.55, 0.395, 0.1454], ["clair-card1", "members/clair-card1.webp", 0.425, 0.43, 0.1418], ["clair-card2", "members/clair-card2.webp", 0.535, 0.265, 0.1059]],
   "Izumi澄": [["main", "members/izumi.webp", 0.53, 0.3375, 0.0724]],
@@ -10,7 +11,8 @@ export const EYES = {
   "九尾焱狐": [["main", "members/kitsune.webp", 0.4225, 0.215, 0.1002], ["kitsune-card1", "members/kitsune-card1.webp"]],
   "豐川奏": [["main", "officer-toyokawa.webp", 0.655, 0.3, 0.1061]],
   "狂月巴": [["main", "members/kyogetsuba.webp", 0.5215, 0.24, 0.1577]],
-  "Yumu": [["yumu-shiho", "members/yumu-shiho.webp", 0.5365, 0.3775, 0.1609]],
+  "珈納希亞": [["main", "members/gaenasia.webp", 0.556, 0.38, 0.0615]],
+  "Yumu": [["main", ""], ["yumu-shiho", "members/yumu-shiho.webp", 0.5365, 0.3775, 0.1609]],
   "小鬼鬼ouo": [["main", "members/xiaogui.webp", 0.716, 0.284, 0.0788], ["xiaogui-shiho", "members/xiaogui-shiho.webp", 0.5485, 0.38, 0.1467]],
   "埃米爾": [["main", "members/emil.webp", 0.65, 0.105, 0.08], ["emil-shiho", "members/emil-shiho.webp", 0.5555, 0.23, 0.1112]],
   "榛果布朗尼": [["main", "members/hazel.webp", 0.7, 0.545, 0.1626]],

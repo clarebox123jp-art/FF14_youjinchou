@@ -59,6 +59,6 @@ export function build(name, intro, stats = BASE, pick = {}) {
   // 專屬玩法裡和數值有關的兩個：凡人用別人的招式少花 1 MP、魔法少女詠唱時間 +50%
   if (c.id === "mortal") for (const s of ["active1", "active2"]) { const a = arts[s]; if (a.mp > 1 && (a.by === "move" && a.from !== c.n || (a.orig || a.n) === "模仿")) arts[s] = { ...a, mp: a.mp - 1 }; }
   const d = derive(stats); if (c.id === "mgirl") d.cast *= 1.5;
-  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, snd: soundOf(c.id, chosen ? "" : id, job), stats, d, arts };
+  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, tank: c.tags.includes("坦克") || SLOTS.some((s) => arts[s].ops.some(([k]) => k === "T")), heals: c.tags.includes("治療"), snd: soundOf(c.id, chosen ? "" : id, job), stats, d, arts };
 }
 export { CFG, BASE, MEN };

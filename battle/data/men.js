@@ -4,5 +4,5 @@ export const MEN = [
   ["Yumu", "yumu", 43], ["拉可歐", "rakopa", 46], ["骸梅十穗", "shiho", 44], ["珈納希亞", "gaenasia", 48], ["榛果布朗尼", "hazel", 56], ["卡爾", "karl", 49], ["火烤就是美味", "hoyaki", 49], ["菲亞梅塔", "fiammetta", 46],
   ["涅維亞", "nivia", 52], ["龍鬚糖", "longxu", 46], ["宇治凜", "ujirin", 28], ["小露貓", "xiaolu", 28], ["太太郎", "taitailang", 32], ["摩摩喳喳", "ernula", 34], ["埃米爾", "emil", 49], ["可遇不可達鴨", "duck", 48],
   ["魯加大棒棒", "rugada", 56], ["日曜", "nichiyo", 46], ["星爆擊", "starburst", 44], ["哈魯德", "harud", 46], ["變色龍", "chameleon", 56], ["小鬼鬼ouo", "xiaogui", 43], ["申言", "shenyan", 47], ["Bubu·n", "bubu", 46],
-  ["肚吉貳貳", "dujier", 45], ["朔雪緋璃", "shuoxue", 47], ["格子", "kakuko", 50],
+  ["肚吉貳貳", "dujier", 45], ["朔雪緋璃", "shuoxue", 47], ["格子", "kakuko", 50], ["卡比", "kabi", 43],
 ];

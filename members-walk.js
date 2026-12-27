@@ -38,6 +38,7 @@
     "肚吉貳貳": ["dujier", 45, 13],
     "朔雪緋璃": ["shuoxue", 47, 16],
     "格子": ["kakuko", 50, 13],
+    "卡比": ["kabi", 43, 13],
     "吼希": ["hoshi", 49, 11],
   };
   const seen = new IntersectionObserver((entries) => {

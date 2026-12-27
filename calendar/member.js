@@ -13,6 +13,24 @@ const ADMIN = "clarebox123@gmail.com";
 const denied = (e) => /permission/i.test(e?.code || "");
 const show = (text) => Object.assign(new Error(text), { show: text });
 
+/* 管理者看登記的裝置、放行、移除。行事曆的「GM 管理」和管理選單的「待審核」（admin-review.js）共用 */
+export function deviceTools(F, db) {
+  const col = (n) => F.collection(db, n), idRef = (name) => F.doc(db, "idHolders", name), list = (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }));
+  return {
+    /* 所有登記的裝置；held 是已持有，others 是同一個 ID 已持有的其他裝置數 */
+    async devices() {
+      const [m, h] = await Promise.all([F.getDocs(col("calendarMembers")), F.getDocs(col("idHolders"))]), by = new Map(list(h).map((x) => [x.id, x.uids]));
+      return list(m).map((x) => { const uids = by.get(x.name) || []; return { ...x, at: x.at?.toMillis?.() || 0, held: uids.includes(x.id), others: uids.filter((i) => i !== x.id).length }; });
+    },
+    admit: (d, only) => F.setDoc(idRef(d.name), { uids: only ? [d.id] : F.arrayUnion(d.id), at: F.serverTimestamp() }, { merge: true }),
+    async kick(d) {
+      const b = F.writeBatch(db), s = await F.getDoc(idRef(d.name));
+      if (s.exists() && s.data().uids.includes(d.id)) b.update(idRef(d.name), { uids: F.arrayRemove(d.id), at: F.serverTimestamp() });
+      b.delete(F.doc(db, "calendarMembers", d.id)); await b.commit();
+    }
+  };
+}
+
 export async function openMember() {
   const [A, U, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
   const app = A.initializeApp(CONFIG, "calendar"), auth = U.getAuth(app), db = F.getFirestore(app);
@@ -85,17 +103,7 @@ export async function openMember() {
     signOut: () => U.signOut(auth),
     getCode: async () => (await F.getDoc(ref("calendarConfig", "gate"))).data()?.code || "",
     setCode: (code) => F.setDoc(ref("calendarConfig", "gate"), { code }),
-    /* 管理者用：所有登記的裝置；held 是已持有，others 是同一個 ID 已持有的其他裝置數 */
-    async devices() {
-      const [m, h] = await Promise.all([F.getDocs(col("calendarMembers")), F.getDocs(col("idHolders"))]), by = new Map(list(h).map((x) => [x.id, x.uids]));
-      return list(m).map((x) => { const uids = by.get(x.name) || []; return { ...x, at: x.at?.toMillis?.() || 0, held: uids.includes(x.id), others: uids.filter((i) => i !== x.id).length }; });
-    },
-    admit: (d, only) => F.setDoc(idRef(d.name), { uids: only ? [d.id] : F.arrayUnion(d.id), at: F.serverTimestamp() }, { merge: true }),
-    async kick(d) {
-      const b = F.writeBatch(db);
-      if ((await uidsOf(d.name))?.includes(d.id)) b.update(idRef(d.name), { uids: F.arrayRemove(d.id), at: F.serverTimestamp() });
-      b.delete(memRef(d.id)); await b.commit();
-    }
+    ...deviceTools(F, db)
   } };
 }
 export const demoMember = { wait: null, taken: async () => false, devices: async () => [], admit: async () => {}, kick: async () => {} };

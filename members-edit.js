@@ -13,11 +13,12 @@ import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js"
 import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
 import { previewPage } from "./members-page.js";
 import { MAX_PHOTOS, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
+import { REASON, accepted, extras, reviewTools } from "./members-review.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
 import { GROUPS as STICKERS, MAX_SIZE, MAX_STICKERS, MIN_SIZE, freeSpot, placeSticker, readStickers, stickerIcon, stickerName, writeStickers } from "./members-stickers.js";
 
 const V = "https://www.gstatic.com/firebasejs/10.12.2/";
-const LINE = 30, INTRO = 120, TIME = 40, GOAL = 40, REASON = 60;
+const LINE = 30, INTRO = 120, TIME = 40, GOAL = 40;
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
 const btn = (text, onclick, className = "") => h("button", { type: "button", className: "me-b " + className, onclick }, text);
 const clean = (s) => s.replace(/\s+/g, " ").trim();
@@ -25,12 +26,6 @@ const when = (ms) => new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei",
 const fail = (text) => Object.assign(new Error(text), { show: text });
 const denied = (e) => /permission/i.test(e?.code || "");
 
-/* 會員沒選就不寫進資料庫的欄位 */
-const MORE = ["jobs", "shape", "stickers", "pins", "hide", "cover", "look", "skills", "time", "likes", "goal"];
-const extras = (d = {}) => Object.fromEntries(MORE.flatMap((k) => {
-  const v = k === "skills" ? skillText(d.skills) && readSkills(d.skills) : d[k];
-  return v && (k === "jobs" || typeof v !== "object" || !Array.isArray(v) || v.length) ? [[k, v]] : [];
-}));
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
@@ -53,6 +48,7 @@ async function fireDb() {
   const db = F.getFirestore(A.getApp("calendar"));
   member = { F, ref: (n, id) => F.doc(db, n, id), get user() { return user; } };
   return {
+    ...reviewTools(F, db, () => user),      // 待審的技能和照片：asks、refuse、accept、queue、image、judge
     async get(name) { const s = await F.getDoc(F.doc(db, "memberIntros", name)); return s.exists() ? s.data() : null; },
     /* ask：要送審的技能；false＝撤回；沒給＝不動 */
     async put(name, d, ask) {
@@ -64,47 +60,21 @@ async function fireDb() {
     },
     /* 送審中或被退回的技能 */
     async ask(name) { const s = await F.getDoc(F.doc(db, "memberSkillReview", name)); return s.exists() ? { name, ...s.data(), at: s.data().at.toMillis() } : null; },
-    asks: async () => (await F.getDocs(F.query(F.collection(db, "memberSkillReview"), F.where("state", "==", "wait")))).docs.map((x) => ({ name: x.id, ...x.data(), at: x.data().at.toMillis() })).sort((a, b) => a.at - b.at),
-    refuse: (p, reason) => F.runTransaction(db, async (t) => {
-      const r = F.doc(db, "memberSkillReview", p.name), s = await t.get(r);
-      if (s.data()?.at.toMillis() !== p.at) throw fail(CHANGED);
-      t.update(r, { state: "no", reason });
-    }),
-    /* 通過：寫進公開的介紹和修改紀錄，同時清掉同一格套用的現成招式，讓自創的上場 */
-    accept: (p) => F.runTransaction(db, async (t) => {
-      const r = F.doc(db, "memberSkillReview", p.name), i = F.doc(db, "memberIntros", p.name), c = F.doc(db, "memberClass", p.name);
-      const [s, now, pick] = await Promise.all([r, i, c].map((x) => t.get(x))), at = F.serverTimestamp();
-      if (s.data()?.at.toMillis() !== p.at) throw fail(CHANGED);
-      const d = accepted(now.exists() ? now.data() : null, p), { locked, ...log } = d;
-      t.set(i, { ...d, at }); t.set(F.doc(db, "memberIntroLog", `${p.name}_${d.rev}`), { name: p.name, ...log, uid: user.uid, at });
-      if (pick.exists()) t.set(c, { ...pick.data(), ...Object.fromEntries(Object.keys(p.skills).map((k) => [k, ""])), at });
-      t.delete(r); return d;
-    }),
     async log(name) {
       const s = await F.getDocs(F.query(F.collection(db, "memberIntroLog"), F.where("name", "==", name)));
       return s.docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() }));
     },
     /* 照片：本人和管理者看得到全部狀態 */
     photos: async (name) => (await F.getDocs(F.query(F.collection(db, "memberPhotos"), F.where("name", "==", name)))).docs.map((x) => x.data()).sort((a, b) => a.slot - b.slot),
-    queue: async () => (await F.getDocs(F.query(F.collection(db, "memberPhotos"), F.where("state", "==", "wait")))).docs.map((x) => ({ ...x.data(), at: x.data().at.toMillis() })).sort((a, b) => a.at - b.at),
-    async image({ name, slot }) { const d = (await F.getDoc(F.doc(db, "memberPhotoData", `${name}_${slot}`))).data(); return `data:${d.type};base64,${d.data.toBase64()}`; },
     async addPhoto({ name, slot, key, state }, blob) {
       const b = F.writeBatch(db), at = F.serverTimestamp(), id = `${name}_${slot}`;
       b.set(F.doc(db, "memberPhotos", id), { name, slot, key, state, reason: "", uid: user.uid, at });
       b.set(F.doc(db, "memberPhotoData", id), { name, key, type: blob.type, data: F.Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())), at });
       await b.commit();
     },
-    async dropPhoto({ name, slot }) { const b = F.writeBatch(db), id = `${name}_${slot}`; b.delete(F.doc(db, "memberPhotos", id)); b.delete(F.doc(db, "memberPhotoData", id)); await b.commit(); },
-    /* 審核：看的時候和按下時必須是同一張，中途被換掉就不算 */
-    judge: ({ name, slot, key }, state, reason = "") => F.runTransaction(db, async (t) => {
-      const r = F.doc(db, "memberPhotos", `${name}_${slot}`), s = await t.get(r);
-      if (s.data()?.key !== key) throw fail("這張照片剛剛被會員換掉或刪除了，請重新整理清單。");
-      t.update(r, { state, reason });
-    })
+    async dropPhoto({ name, slot }) { const b = F.writeBatch(db), id = `${name}_${slot}`; b.delete(F.doc(db, "memberPhotos", id)); b.delete(F.doc(db, "memberPhotoData", id)); await b.commit(); }
   };
 }
-const CHANGED = "這份技能剛剛被會員改過或撤回了，請重新整理清單。";
-const accepted = (cur, p) => ({ line: cur?.line || "", intro: cur?.intro || "", ...extras({ ...cur, skills: { ...readSkills(cur?.skills), ...readSkills(p.skills) } }), locked: !!cur?.locked, by: user.name.slice(0, 24), rev: (cur?.rev || 0) + 1 });
 function demoDb() {
   const K = "yjcIntroDemo", tries = [], read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
   return {
@@ -112,7 +82,7 @@ function demoDb() {
     async put(name, d, ask) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); s.ask ??= {}; if (ask) s.ask[name] = { name, skills: ask, state: "wait", reason: "", at: Date.now() }; else if (ask === false) delete s.ask[name]; localStorage.setItem(K, JSON.stringify(s)); },
     ask: async (name) => read().ask?.[name] || null, asks: async () => Object.values(read().ask || {}).filter((p) => p.state === "wait"),
     async refuse(p, reason) { const s = read(); Object.assign(s.ask[p.name], { state: "no", reason }); localStorage.setItem(K, JSON.stringify(s)); },
-    async accept(p) { const s = read(), d = accepted(s.now[p.name], p); s.now[p.name] = d; delete s.ask[p.name]; localStorage.setItem(K, JSON.stringify(s)); return d; },
+    async accept(p) { const s = read(), d = accepted(s.now[p.name], p, user.name); s.now[p.name] = d; delete s.ask[p.name]; localStorage.setItem(K, JSON.stringify(s)); return d; },
     log: async (name) => read().log.filter((r) => r.name === name),
     photos: async (name) => tries.filter((p) => p.name === name).sort((a, b) => a.slot - b.slot), queue: async () => tries.filter((p) => p.state === "wait"), image: async (p) => p.url,
     async addPhoto(p, blob) { tries.push({ ...p, reason: "", at: Date.now(), url: await toUrl(blob) }); },
@@ -703,6 +673,16 @@ function toast(text) {
   ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(t); setTimeout(() => t.remove(), 4000);
 }
 
+/* 和管理選單的「待審核」（admin-review.js）互相通知：這裡審完，選單重算件數；選單審完，這裡更新卡片和件數 */
+const judged = () => document.dispatchEvent(new Event("yjc-judged"));
+const showPhoto = (p) => photos.set(p.name, [...(photos.get(p.name) || []).filter((x) => x.slot !== p.slot), { key: p.key, slot: p.slot, state: "ok" }].sort((a, b) => a.slot - b.slot));
+document.addEventListener("yjc-admin-judged", async ({ detail: d }) => {
+  if (d.photo) { keepPicture(d.photo.key, d.url); showPhoto(d.photo); }
+  if (d.intro) { intros.set(d.name, d.intro); await moves?.loadPicks().catch(() => {}); }
+  if (d.photo || d.intro) applyAll();
+  if (user?.admin) { const db = await store(); [pending, asking] = (await Promise.all([db.queue(), db.asks()])).map((q) => q.length); marks(); }
+});
+
 /* 管理者：待審照片清單 */
 async function review() {
   const msg = message(), list = h("div", { className: "me-queue" });
@@ -716,8 +696,8 @@ async function review() {
         h("div", { className: "me-bs" }, btn("通過，公開", (e) => done(e, "ok"), "main")), h("label", { className: "me-f" }, h("span", {}, "不適合時"), why), h("div", { className: "me-bs" }, btn("退回", (e) => done(e, "no"))), m));
       const done = (e, state) => work(e.currentTarget, m, async () => {
         await db.judge(p, state, state === "no" ? clean(why.value) : "");
-        if (state === "ok") { photos.set(p.name, [...(photos.get(p.name) || []), { key: p.key, slot: p.slot, state }].sort((a, b) => a.slot - b.slot)); applyAll(); }
-        card.remove(); left();
+        if (state === "ok") { showPhoto(p); applyAll(); }
+        card.remove(); left(); judged();
       });
       db.image(p).then((url) => { keepPicture(p.key, url); im.src = url; }, () => { m.textContent = "圖片讀不到。"; });
       return card;
@@ -742,7 +722,7 @@ async function reviewSkills() {
         h("div", { className: "me-bs" }, btn("全部通過，公開", (e) => done(e, true), "main")), h("label", { className: "me-f" }, h("span", {}, "不適合時"), why), h("div", { className: "me-bs" }, btn("退回", (e) => done(e, false))), m));
       const done = (e, yes) => work(e.currentTarget, m, async () => {
         if (yes) { intros.set(p.name, await db.accept(p)); await moves?.loadPicks(); applyAll(); } else await db.refuse(p, clean(why.value));
-        card.remove(); left();
+        card.remove(); left(); judged();
       });
       return card;
     }));

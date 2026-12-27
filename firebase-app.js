@@ -277,6 +277,7 @@ function buildAdminBar(email) {
   };
   bar.innerHTML = [
     `<span title="${esc(email)}">🔧 管理模式</span>`,
+    btn("abReview", "📥 待審核"),
     btn("abEditMode", ""),
     has("#officerGrid") && btn("abOfficerAdd", "＋ 新增幹部"),
     has(".rank-table") && btn("abRankEdit", "✎ 編輯職掌表"),
@@ -303,6 +304,9 @@ function buildAdminBar(email) {
   document.body.appendChild(bar);
   /* ★ 2026-07-11：直式選單可收合——套用上次記住的收合狀態（點標題列切換，見第 12 段） */
   try { if (localStorage.getItem("yjcAdminFold") === "1") bar.classList.add("folded"); } catch (_) {}
+  /* ★ 2026-12-27：待審核（裝置放行、自創技能、會員照片），實作在 admin-review.js */
+  import("./admin-review.js").then((m) => m.mountReview(document.getElementById("abReview"), db, auth.currentUser))
+    .catch((e) => { console.error("待審核載入失敗：", e); const b = document.getElementById("abReview"); if (b) b.textContent = "📥 待審核（載入失敗，請重新整理）"; });
   document.getElementById("abEditMode").onclick = () => setEditMode(!YJC_EDITMODE);
   setEditMode(YJC_EDITMODE);
   /* 群組一次只開一個；展開後捲到看得見的位置（手機畫面矮） */

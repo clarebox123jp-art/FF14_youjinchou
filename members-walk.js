@@ -25,7 +25,7 @@
     "小露貓": ["xiaolu", 30, 21],
     "太太郎": ["taitailang", 31, 23],
     "摩摩喳喳": ["ernula", 36, 23],
-    "埃米爾": ["emil", 49, 17],
+    "埃米爾": ["emil2", 51, 16],
     "可遇不可達鴨": ["duck", 44, 18],
     "魯加大棒棒": ["rugada", 56, 14],
     "日曜": ["nichiyo", 44, 19],
@@ -40,6 +40,7 @@
     "格子": ["kakuko", 44, 17],
     "卡比": ["kabi", 44, 17],
     "Nana·b": ["nana", 44, 18],
+    "蒼響": ["cangxiang", 44, 17],
     "吼希": ["hoshi", 49, 11],
   };
   const seen = new IntersectionObserver((entries) => {

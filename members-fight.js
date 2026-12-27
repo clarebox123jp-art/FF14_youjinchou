@@ -2,7 +2,7 @@
    ‧ 圖和幻想副本挑戰共用 battle/men/<代號>_<動作>.webp（768×576，4×3 格，每格 192、腳底第 181 列），名單在 battle/data/men.js
    ‧ 手上的武器跟著幻想副本挑戰的職業（卡片的 data-cls，由 members-edit.js 寫入），畫法在 battle/arms.js；職業還沒讀到就先空手
    ‧ 只有打開個人頁時才下載和播放；系統設定「減少動態效果」時只站著；沒有戰鬥圖的會員維持走路小人 */
-import { MEN } from "./battle/data/men.js";
+import { MEN, looksOf, lookAt, nextLook } from "./battle/data/men.js";
 import { armFile, armedUrl } from "./battle/arms.js";
 
 const TICK = 120, LONG = 12;             // 每格 120 毫秒，一個動作 12 格
@@ -15,7 +15,6 @@ const POSES = [
 ];
 const LIFT = [0, 0, 0, 5, 10, 13, 13, 12, 9, 4, 0, 0];      // 跳起來的高度（一格的百分比）
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const codes = new Map(MEN.map(([name, code]) => [name, code]));
 const sheets = new Map();
 function sheet(code, act, cls) {
   const arm = act === "atk" && cls && armFile(code, cls), key = arm ? arm.slice(4, -5) : `${code}_${act}`;
@@ -44,12 +43,22 @@ function run() {
 }
 export function playFight(card, name) {
   stopFight();
-  const lane = card.querySelector(".walk-lane"), code = codes.get(name);
+  const lane = card.querySelector(".walk-lane"), [, code] = MEN.find((m) => m[0] === name) || [], rows = Math.max(...looksOf(name).map((m) => m[2]));
   if (!lane || !code) return;
   let hero = lane.querySelector(".walk-fight");
   if (!hero) { hero = document.createElement("div"); hero.className = "walk-fight"; lane.append(hero); }
-  lane.classList.add("fight");
+  lane.classList.add("fight"); lane.style.setProperty("--rows", rows);
   now = { hero, code, tick: 0 }; run();
+}
+/* 有兩套以上造型的會員，小人下方放「切換造型」，按一次換下一套，最後一套再按回到第一套（造型名單在 battle/data/men.js） */
+export function placeLook(card, name) {
+  const lane = card.querySelector(":scope > .walk-lane"), n = looksOf(name).length;
+  if (!lane || n < 2 || lane.querySelector(".look-go")) return;
+  const b = document.createElement("button"), at = document.createElement("small");
+  const show = (i) => { at.textContent = `${i + 1}／${n}`; b.setAttribute("aria-label", `切換造型，現在是第 ${i + 1} 套，共 ${n} 套`); };
+  b.type = "button"; b.className = "look-go"; b.append("切換造型", at); show(lookAt(name));
+  b.onclick = () => { const i = nextLook(name), tick = now?.tick || 0; show(i); playFight(card, name); if (now) { now.tick = tick; draw(); } };
+  lane.append(b);
 }
 export function stopFight() { now = null; run(); }
 document.addEventListener("visibilitychange", run);

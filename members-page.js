@@ -2,7 +2,7 @@
    ‧ 個人頁就是同一張 <article class="member">，打開時移進視窗、關閉時放回列表，所以貼紙、外框、小人、編輯鈕都不用另外做
    ‧ 列表和個人頁各顯示哪些東西由 members-page.css 決定
    ‧ 網址 #member=ID 會直接打開那一位；返回鍵、Esc、「← 返回」都會回到列表原來的位置 */
-import { playFight, stopFight } from "./members-fight.js";
+import { playFight, stopFight, placeLook } from "./members-fight.js";
 import { placeDojo } from "./members-dojo.js";
 import { paintShown } from "./members-photos.js";
 import { paintStats, statsFor } from "./members-stats.js";
@@ -41,9 +41,9 @@ function fitText(room) {
 function fitWalk(room) {
   const c = room.querySelector(":scope > .member"), say = c?.querySelector(":scope > .say"), lane = c?.querySelector(":scope > .walk-lane");
   if (!say || !lane) return;
-  const top = say.offsetTop + say.offsetHeight, floor = room.clientWidth > 760 ? room.clientHeight - 20 : 0;
+  const top = say.offsetTop + say.offsetHeight, look = lane.querySelector(".look-go"), bar = look ? look.offsetHeight + 8 : 0, floor = room.clientWidth > 760 ? room.clientHeight - 20 - bar : 0;      // bar：留給「切換造型」按鈕
   const rows = Math.max(+lane.style.getPropertyValue("--rows"), 44) + 5, u = Math.min(4.5, Math.max(2.5, Math.floor((floor - top) / Math.max(rows, 53) * 4) / 4)), tall = Math.round(rows * u);
-  c.style.setProperty("--u", u); c.style.setProperty("--stand", tall + "px");
+  c.style.setProperty("--u", u); c.style.setProperty("--stand", tall + bar + "px");
   c.style.setProperty("--foot", Math.max(top + tall, floor) - lane.offsetHeight + "px");
 }
 
@@ -82,7 +82,7 @@ function open(name, dir = 0) {
     for (const a of ["role", "tabindex", "aria-label"]) card.removeAttribute(a);
     const pics = card.querySelector(".pics"); if (pics) pics.tabIndex = 0;
     paintStats(card, statsFor(name));
-    view.replaceChildren(card); view.scrollTop = 0; paintShown(card); playFight(card, name); placeDojo(card, name);
+    view.replaceChildren(card); view.scrollTop = 0; paintShown(card); playFight(card, name); placeDojo(card, name); placeLook(card, name);
     pics?.dispatchEvent(new CustomEvent("yjc-open", { detail: photo }));
     view.classList.remove("from-left", "from-right"); void view.offsetWidth;
     if (dir) view.classList.add(dir < 0 ? "from-left" : "from-right");

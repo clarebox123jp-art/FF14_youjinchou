@@ -6,6 +6,7 @@ import { preload } from "./view.js";
 import { createPlay } from "./play.js";
 import { prepare } from "./cutin.js";
 import { loadGame } from "./load.js";
+import { wear } from "./arms.js";
 import { unlock, starChime } from "./sound.js";
 import { jobIcon, jobName } from "../members-jobs.js";
 import { memberStats } from "./growth.js";
@@ -19,12 +20,12 @@ const statOf = (n) => stats.get(n) || BASE, unit = (n) => build(n, intros.get(n)
 const keep = () => localStorage.setItem("battlePick", JSON.stringify({ me, allies, stage }));
 
 /* ---------- 選單 ---------- */
-const spr = (code) => { const i = el("i", "bt-spr"); i.style.backgroundImage = `url(battle/men/${code}_walk.webp)`; i.setAttribute("aria-hidden", "true"); return i; };
+const spr = (code, cls) => { const i = el("i", "bt-spr"); wear(i, code, "walk", cls); i.setAttribute("aria-hidden", "true"); return i; };
 function paintMen() {
   $("pickMe").setAttribute("aria-pressed", mode === "me"); $("pickAlly").setAttribute("aria-pressed", mode === "ally");
   $("pickTip").textContent = mode === "me" ? "點一位當自己。" : `點隊友，最多 3 位，現在 ${allies.length} 位。隊友會自己打、自己放招。`;
   $("men").replaceChildren(...MEN.map(([n, code]) => {
-    const isMe = n === me, k = allies.indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code), el("span", "", n), el("small", "", classOf(n, intros.get(n)?.jobs).n)); b.type = "button"; b.dataset.n = n;
+    const isMe = n === me, k = allies.indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code, classOf(n, intros.get(n)?.jobs).id), el("span", "", n), el("small", "", classOf(n, intros.get(n)?.jobs).n)); b.type = "button"; b.dataset.n = n;
     if (isMe || k >= 0) b.append(el("em", "", isMe ? "自己" : "隊友")); b.setAttribute("aria-pressed", isMe || k >= 0);
     const q = el("button", "q", "?"); q.type = "button"; q.dataset.q = n; q.setAttribute("aria-label", `看${n}的四招`); q.title = "看四招"; return el("div", "bt-man", b, q);
   }));
@@ -77,7 +78,7 @@ async function start() {
   if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   unlock(); const go = $("go"); go.disabled = true;
   // 等級讀太久（2.5 秒）就用上次讀到的
-  const ok = await loadGame({ title: ["幻想友人帳", "幻想副本挑戰"], code: MEN.find((m) => m[0] === me)[1], wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); prepare(party, intros); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
+  const ok = await loadGame({ title: ["幻想友人帳", "幻想副本挑戰"], code: MEN.find((m) => m[0] === me)[1], cls: classOf(me, intros.get(me)?.jobs)?.id, wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); prepare(party, intros); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
   go.disabled = false; if (ok) begin(); else go.focus({ preventScroll: true });
 }
 function begin() {
@@ -111,7 +112,7 @@ function over({ r, time }) {
   const win = r === "win", stars = win ? tally.falls ? 2 : 3 : 1, men = b.units.filter((u) => u.man), merit = meter.merits();
   show(win ? "✦ VICTORY ✦" : "✦ DEFEAT ✦", win ? `「${STAGES[stage].n}」過關！這是練習關，不給經驗值。` : "全員倒下了。紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", "再打一次"); $("over").classList.add("res", win ? "win" : "lose");
   $("overK").replaceChildren(...[0, 1, 2].map((i) => { const x = el("i", i < stars ? "on" : "", "★"); x.style.animationDelay = `${.3 + i * .35}s`; if (i < stars) setTimeout(() => { if (b?.over === r && !$("over").hidden) starChime(i, i === stars - 1); }, 300 + i * 350); return x; })); $("overK").setAttribute("aria-label", `${stars} 顆星，滿分 3 顆`);
-  $("overS").replaceChildren(el("div", "res-men", ...men.map((u) => { const i = el("i"), t = merit.get(u); i.style.backgroundImage = `url(battle/men/${u.code}_${win ? "win" : "hit"}.webp)`; return el("div", u.alive ? "" : "out", i, el("b", "", u.name), el("small", "", `LV.${u.d.lv ?? statOf(u.name).lv}`), ...(t ? [el("em", "", t)] : [])); })),
+  $("overS").replaceChildren(el("div", "res-men", ...men.map((u) => { const i = el("i"), t = merit.get(u); wear(i, u.code, win ? "win" : "hit", u.sig); return el("div", u.alive ? "" : "out", i, el("b", "", u.name), el("small", "", `LV.${u.d.lv ?? statOf(u.name).lv}`), ...(t ? [el("em", "", t)] : [])); })),
     el("div", "res-rec", cell("⏱", "用時", clock(time)), cell("👾", "打倒敵人", tally.kills), cell("🛡️", "完美防禦", tally.guards), cell("💨", "完美閃避", tally.dodges), cell("💫", "倒下次數", tally.falls)), meter.table());
 }
 function pause(v) { if (!b || b.over || !$("over").hidden && !P.paused) return; P.pause(v); if (v) { table(); show("暫停", "", "繼續"); } else $("over").hidden = true; }

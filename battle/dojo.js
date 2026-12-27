@@ -35,7 +35,7 @@ const heals = (u) => ["active1", "active2", "burst"].some((s) => JSON.stringify(
 async function begin() {
   const late = (p, ms, other) => Promise.race([p, new Promise((r) => setTimeout(r, ms, other))]);
   const info = Promise.all([late(loadIntros(), 4000, new Map()), late(memberStats(), 4000, null), late(loadPicks(), 4000)]); let unit;
-  const ok = await loadGame({ title: ["幻想友人帳", "練功場・木樁練習"], code: MEN.find((m) => m[0] === name)[1], host: $("stage"), back: "返回", stage: async (p) => {
+  const ok = await loadGame({ title: ["幻想友人帳", "練功場・木樁練習"], code: MEN.find((m) => m[0] === name)[1], cls: pickOf(name).cls, host: $("stage"), back: "返回", stage: async (p) => {
     const [intros, stats] = await info; unit = build(name, intros.get(name), stats?.get(name) || BASE, pickOf(name)); prepare([unit], intros);
     await preload([unit], [], "dojo", p, POSTS.map(([c]) => `dojo/${c}.webp`));
   } });

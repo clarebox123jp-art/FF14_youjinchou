@@ -22,6 +22,7 @@
 | `meter.js`、`meter.css` | 右上角的統計面板：傷害、治療、承傷、控場。數字來自 `engine.js` 記在每位會員身上的 `u.log` |
 | `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
 | `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |
+| `arms.js`、`data/hands.js` | 小人手上的武器，跟著職業換。38 種武器的形狀、每個動作的角度在 `arms.js`；`hands.js` 是每一格左右手的位置（程式產生）。拿武器的攻擊圖是 `men/<代號>_w_<招式>.webp`，左半面向右、右半面向左。武器一律右手，盾、弓、書左手 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `cutin.js`、`data/eyes.js` | 極限爆發的左上角眼部特寫；`eyes.js` 是每張代表照片的眼睛位置，網站加新照片時補一行（`tools/eyegrid.py` 印出量尺圖） |
 | `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |
@@ -35,7 +36,8 @@
 
 - 練功場：`dojo.html`、`dojo.js`、`dojo.css`，由會員圖鑑個人頁的木樁人（`../members-dojo.js`）用視窗打開，網址帶 `?m=會員ID`。木樁種類、失血速度、位置在 `data/foes.js` 的 `post_…` 和 `POSTS`，圖在 `dojo/`（左格完好、右格壞掉），修復秒數是 `config.js` 的 `mend`，規則在 `engine.js` 的 `addPost`。
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格，像素風：每格實際畫 64×64 再放大兩倍，腳底在第 123 列），在 `data/foes.js` 加一筆。
-- 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
+- 加會員：小人圖放 `men/`，在 `data/men.js` 加一行；再用專案檔 `site/pixel-weapons/tools/hands.py` 產生手的位置和拿武器的攻擊圖，不然會空手。
+- 加職業：`arms.js` 的 `ARMS` 加一筆武器。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。

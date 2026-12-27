@@ -140,6 +140,7 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   setPhotos(el, name, photos.get(name), d.hide, d.cover);
   setPins(el, readPins(d));
   paintLook(el, d.look);
+  if (moves) el.dataset.cls = moves.classOf(name, d.jobs)?.id || "";      // 個人頁的小人照職業拿武器（members-fight.js）
   paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, icon: moves.skillIcon, change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
   paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
 }

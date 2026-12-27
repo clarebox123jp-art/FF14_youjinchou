@@ -1,21 +1,22 @@
 /* 進關前的下載畫面（作法照小英雄幻境迷宮的 mzPrepare）：先下載整包特效和音效，再載入這一關的圖。
    await loadGame({ title, code, wait, stage, host, back })
-     title  標題的兩行文字；code 小人代號（data/men.js）
+     title  標題的兩行文字；code 小人代號（data/men.js）；cls 職業，小人會拿著武器（可省略）
      wait   可省略，一起等的 Promise（例如讀等級），失敗不擋
      stage  (progress) => Promise，載入這一關；progress(完成數, 總數)
      host   可省略，畫面蓋在哪個元素上（預設整頁；元素要有 position）；back 是離開按鈕的字（預設「回選單」）
    回傳 true 可以開打，false 是按了離開按鈕。
    改了 fx/、snd/、foe/、map/ 裡的檔案，要重跑 tools/pack.py 更新 pack-list.js。 */
+import { armedUrl } from "./arms.js";
 const CACHE = "ff14-battle-pack-v1", base = new URL("./", import.meta.url), here = (f) => new URL(f, base).href;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, mb = (n) => (n / 1e6).toFixed(1) + " MB", nap = (t) => new Promise((r) => setTimeout(r, t));
 let checked = false;   // 這次開網頁已經下載好，或選了先進入遊戲
 
 /* 小人輪流做動作：正面走、跑、跳，側面走、跑、跳；每格 0.12 秒、12 格換一個 */
 const POSES = [["walk", 0, "012301230123"], ["run", 0, "012301230123"], ["jump", 0, "000112223333"], ["walk", 2, "012301230123"], ["run", 2, "012301230123"], ["jump", 2, "000112223333"]], LIFT = [0, 0, 0, 10, 19, 25, 26, 24, 17, 8, 0, 0];
-function runner(box, code) {
+function runner(box, code, cls) {
   const man = box.querySelector(".ld-man"), sh = box.querySelector(".ld-sh"), pics = {}; let t = 0, over = false;
   // 先整張抓下來，下載到一半斷線小人也不會消失
-  const load = async (s) => { try { const r = await fetch(here(`men/${code}_${s}.webp`)); if (r.ok && !over) { pics[s] = URL.createObjectURL(await r.blob()); if (s === "walk") draw(); } } catch { /* 沒有小人也能下載 */ } };
+  const load = async (s) => { try { const r = await fetch(here(`men/${code}_${s}.webp`)); if (r.ok && !over) { const u = pics[s] = URL.createObjectURL(await r.blob()); if (s === "walk") draw(); if (cls) { const im = new Image(); im.onload = () => { const w = !over && armedUrl(im, code, s, cls); if (w) { pics[s] = w; delete man.dataset.s; draw(); URL.revokeObjectURL(u); } }; im.src = u; } } } catch { /* 沒有小人也能下載 */ } };
   const draw = () => {
     let [s, row, f] = calm ? ["walk", 0, "0"] : POSES[Math.floor(t / 12) % 6]; const k = t % 12; let fr = +f[calm ? 0 : k], up = s === "jump" ? LIFT[k] : 0;
     if (!pics[s]) { s = "walk"; row = fr = up = 0; if (!pics[s]) return; }
@@ -26,12 +27,12 @@ function runner(box, code) {
   const id = calm ? 0 : setInterval(() => { t++; draw(); }, 120); return () => { over = true; clearInterval(id); Object.values(pics).forEach((u) => URL.revokeObjectURL(u)); };
 }
 
-export async function loadGame({ title, code, wait, stage, host = document.body, back = "回選單" }) {
+export async function loadGame({ title, code, cls, wait, stage, host = document.body, back = "回選單" }) {
   const box = document.createElement("section"); box.className = host === document.body ? "ld" : "ld in"; box.setAttribute("aria-label", "下載遊戲資源");
   box.innerHTML = '<div><div class="ld-hero" aria-hidden="true"><i class="ld-sh"></i><i class="ld-man"></i></div><strong></strong><p role="status">正在檢查遊戲資源…</p><progress hidden aria-label="下載進度"></progress><div class="ld-b"><button type="button" hidden></button><button type="button" hidden></button></div></div>';
   title.forEach((x, i) => box.querySelector("strong").append(...(i ? [document.createElement("br"), x] : [x])));
   const label = box.querySelector("p"), bar = box.querySelector("progress"), btns = [...box.querySelectorAll("button")], rest = [...host.children].filter((x) => x.tagName !== "SCRIPT" && !x.inert);
-  host.append(box); rest.forEach((x) => (x.inert = true)); document.body.classList.add("ld-on"); const halt = runner(box, code);
+  host.append(box); rest.forEach((x) => (x.inert = true)); document.body.classList.add("ld-on"); const halt = runner(box, code, cls);
   box.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });   // 空白鍵、Enter 按按鈕，不要變成遊戲操作
   const say = (t, live) => { label.setAttribute("aria-live", live ? "polite" : "off"); label.textContent = t; };
   const ask = (msg, ...names) => { say(msg, true); btns.forEach((b, i) => { b.hidden = !names[i]; b.textContent = names[i] || ""; }); btns[0].focus(); return new Promise((ok) => btns.forEach((b, i) => (b.onclick = () => { btns.forEach((x) => (x.hidden = true)); ok(i); }))); };

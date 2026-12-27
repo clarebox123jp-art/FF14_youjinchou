@@ -1,7 +1,9 @@
 /* 個人頁的小人：站在原地輪播走、跑、跳、翻滾、攻擊、詠唱、受傷、勝利（節奏和「小英雄大對抗」幻境迷宮首頁相同）
    ‧ 圖和幻想副本挑戰共用 battle/men/<代號>_<動作>.webp（384×288，4×3 格，腳底在每格第 90 列），名單在 battle/data/men.js
+   ‧ 手上的武器跟著幻想副本挑戰的職業（卡片的 data-cls，由 members-edit.js 寫入），畫法在 battle/arms.js；職業還沒讀到就先空手
    ‧ 只有打開個人頁時才下載和播放；系統設定「減少動態效果」時只站著；沒有戰鬥圖的會員維持走路小人 */
 import { MEN } from "./battle/data/men.js";
+import { armFile, armedUrl } from "./battle/arms.js";
 
 const TICK = 120, LONG = 12;             // 每格 120 毫秒，一個動作 12 格
 /* [動作圖, 第幾列, 12 格各用第幾張]。列：走跑跳滾詠唱是 0 正面、2 側面；攻擊 0 直拳、1 飛踢、2 大招；勝利 0 揮手、1 歡呼、2 舉拳 */
@@ -15,20 +17,20 @@ const LIFT = [0, 0, 0, 5, 10, 13, 13, 12, 9, 4, 0, 0];      // 跳起來的高�
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const codes = new Map(MEN.map(([name, code]) => [name, code]));
 const sheets = new Map();
-function sheet(code, act) {
-  const key = `${code}_${act}`;
+function sheet(code, act, cls) {
+  const arm = act === "atk" && cls && armFile(code, cls), key = arm ? arm.slice(4, -5) : `${code}_${act}`;
   if (!sheets.has(key)) { const im = new Image(); im.src = `battle/men/${key}.webp`; sheets.set(key, im); }
   return sheets.get(key);
 }
 let now = null, timer = 0;               // 正在播的 { hero, code, tick }
 function draw() {
-  const { hero, code, tick } = now, still = calm.matches, at = Math.floor(tick / LONG) % POSES.length, t = still ? 1 : tick % LONG;
+  const { hero, code, tick } = now, cls = hero.closest("article.member")?.dataset.cls || "", still = calm.matches, at = Math.floor(tick / LONG) % POSES.length, t = still ? 1 : tick % LONG;
   let [act, row, frames] = POSES[still ? 3 : at], frame = +frames[t];
-  if (!still && t === 4) sheet(code, POSES[(at + 1) % POSES.length][0]);      // 先準備下一個動作的圖
-  let im = sheet(code, act);
-  if (!im.naturalWidth) { act = "walk"; frame = 1; im = sheet(code, act); if (row > 2) row = 0; }
+  if (!still && t === 4) sheet(code, POSES[(at + 1) % POSES.length][0], cls);      // 先準備下一個動作的圖
+  let im = sheet(code, act, cls);
+  if (!im.naturalWidth) { act = "walk"; frame = 1; im = sheet(code, act, cls); if (row > 2) row = 0; }
   if (!im.naturalWidth) return;
-  hero.style.backgroundImage = `url("${im.src}")`;
+  hero.style.backgroundImage = `url("${cls && armedUrl(im, code, act, cls) || im.src}")`;
   hero.style.backgroundPosition = `${frame * 100 / 3}% ${row * 50}%`;
   hero.style.transform = act === "jump" ? `translateY(-${LIFT[t]}%)` : "";
   hero.dataset.pose = `${act}${row}`;

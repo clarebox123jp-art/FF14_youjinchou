@@ -10,6 +10,7 @@ import { createChant } from "./chant.js";
 import { createPetDraw, petFile } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
+import { armFile, dress } from "./arms.js";
 import { createFx, filesOf, hasFx, warm } from "./fxplay.js";
 
 const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
@@ -28,7 +29,7 @@ let META = {};
 export async function preload(party, waves, map, onp, more = []) {
   META = await fetch("battle/fx/meta.json").then((r) => r.json());
   const need = [img(mapFile(map)), ...dragonFiles(map).map(img), ...(floraFile(map) ? [img(floraFile(map))] : []), ...more.map(img)];
-  for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
+  for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(a === "atk" && armFile(p.code, p.cls) || `men/${p.code}_${a}.webp`));
   for (const c of new Set(waves.flat().map((x) => x.replace(/\*/g, "")))) need.push(img(c === "dummy" ? "dojo/post_man.webp" : foeFile(c)));
   for (const c of new Set(waves.flat().flatMap((x) => (isDragon(x) ? FOES[x].adds : [])))) need.push(img(foeFile(c)));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
@@ -151,7 +152,8 @@ export function createView(cv) {
   }
   function drawMan(u) {
     if (u.hidden) return;
-    const [a, row, col, dir] = manPose(u), i = img(`men/${u.code}_${a}.webp`); if (!ok(i)) return;
+    const [a, row, col, dir] = manPose(u), raw = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`); if (!ok(raw)) return;
+    const i = dress(raw, u.code, a, u.sig, dir < 0) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
     c.save(); c.translate(u.x, u.y - (u.z || 0)); if (dir < 0 && !front) c.scale(-1, 1);
     c.imageSmoothingEnabled = false;

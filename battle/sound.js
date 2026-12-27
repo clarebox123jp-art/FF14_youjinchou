@@ -164,13 +164,8 @@ export function drone(T, p) {
   const t = ac.currentTime; hum.g.gain.setTargetAtTime((hum.T === 3 ? .1 : .06) * (.35 + .65 * p), t, .1); hum.lp.frequency.setTargetAtTime(250 + (hum.T === 3 ? 2200 : 1200) * p * p, t, .1);
 }
 export function chantBreak() { tone(330, .25, .12, "square"); tone(220, .35, .1, "square", .08); }
-/* 唸完放招：低音重擊＋爆裂聲，等級越高越重越長 */
-export function chantBoom(T) {
+/* 唸完放招：只剩清脆的完成提示音（小：上揚、中：叮、大：鐘聲和弦）。低音重擊和爆炸聲照使用者的要求拿掉（2026-12-27），爆炸聲只留給爆發技 */
+export function chantDone(T) {
   if (!ready()) return;
-  const t = ac.currentTime, V = [0, .6, .8, 1][T], D = [0, .45, .7, 1.1][T], cp = ac.createDynamicsCompressor(), mg = ac.createGain(); cp.threshold.value = -20; cp.ratio.value = 6; cp.attack.value = .002; cp.release.value = .25; mg.gain.value = 1.4; cp.connect(mg).connect(out);
-  const osc = (type, f0, f1, d, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(cp); o.start(t); o.stop(t + d + .05); };
-  osc("sine", 160, 45, D, .8 * V); osc("triangle", 420, 90, D * .55, .7 * V); osc("square", 220, 60, D * .35, .18 * V);
-  const n = Math.floor(ac.sampleRate * D * .9), b = ac.createBuffer(1, n, ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = "lowpass"; f.frequency.setValueAtTime(6000, t); f.frequency.exponentialRampToValueAtTime(250, t + D * .9); g.gain.value = .9 * V; s.connect(f).connect(g).connect(cp); s.start(t);
-  play("explode", [0, .45, .6, .7][T]); if (T === 2) play("ready", .6); if (T === 1) play("up", .7); if (T === 3) { play("gong", .9); [0, 4, 7, 12].forEach((st, i) => tone(261.6 * 2 ** (st / 12), 1.6, .07, "triangle", i * .06)); }
+  if (T === 1) play("up", .7); if (T === 2) play("ready", .6); if (T === 3) { play("gong", .9); [0, 4, 7, 12].forEach((st, i) => tone(261.6 * 2 ** (st / 12), 1.6, .07, "triangle", i * .06)); }
 }

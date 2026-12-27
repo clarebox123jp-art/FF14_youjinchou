@@ -1,7 +1,7 @@
 /* 詠唱特效：頭頂符文光環、腳下魔法陣、屬性粒子、唸完時的光束和衝擊波，還有蓄力圈。
    由小英雄迷宮的詠唱系統改寫：符文改用小圖，發光先畫好再重複使用，手機才不會變慢。
    三個等級：1 小法術、2 中法術、3 終極法術（多一圈符文、大五芒星、畫面變暗）。 */
-import { chantBeat, drone, chantBoom, chantBreak, spark, play } from "./sound.js";
+import { chantBeat, drone, chantDone, chantBreak, spark, play } from "./sound.js";
 
 export const CHANT_COL = { fire: ["255,120,40", "255,215,90"], water: ["70,160,255", "190,235,255"], ice: ["150,220,255", "235,250,255"], wind: ["90,220,160", "225,255,240"], thunder: ["255,225,60", "255,255,210"], earth: ["200,140,70", "240,210,150"], grass: ["90,200,80", "210,255,160"], light: ["255,215,110", "255,250,225"], dark: ["160,80,240", "235,200,255"] };
 const colOf = (el) => CHANT_COL[el] || CHANT_COL.light;
@@ -159,7 +159,7 @@ export function createChant(c) {
       dim += (deep - dim) * Math.min(1, dt * 5); white = Math.max(0, white - dt * 1.1);
       P.forEach((q) => drift(q, dt)); P = P.filter((q) => q.t < q.l); done.forEach((d) => (d.t += dt)); done = done.filter((d) => d.t < .8);
     },
-    done({ u, T: t, el, n }) { const s = size(u); done.push({ u, T: t, el: el || "light", n, x: u.x, y: u.y, t: 0 }); for (let i = 0; i < [0, 16, 24, 40][t]; i++) add(el || "light", u.x, u.y - top(u) - 16 * s, s * [0, 1, 1.05, 1.15][t], "burst", u.x); if (t === 3) white = .55; chantBoom(t); },
+    done({ u, T: t, el, n }) { const s = size(u); done.push({ u, T: t, el: el || "light", n, x: u.x, y: u.y, t: 0 }); for (let i = 0; i < [0, 16, 24, 40][t]; i++) add(el || "light", u.x, u.y - top(u) - 16 * s, s * [0, 1, 1.05, 1.15][t], "burst", u.x); if (t === 3) white = .55; chantDone(t); },
     broken() { chantBreak(); },
     full() { play("charge", 1); },
     clear() { P = []; done = []; dim = white = 0; drone(0, 0); },

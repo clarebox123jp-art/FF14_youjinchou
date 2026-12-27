@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="battle/battle.css" />
+  <link rel="stylesheet" href="battle/meter.css" />
   <link rel="stylesheet" href="battle/dojo.css" />
   <link rel="stylesheet" href="battle/load.css" />
 </head>
@@ -25,18 +26,10 @@
     <canvas id="cv" aria-hidden="true"></canvas>
     <div class="bt-fs" id="fsfx" aria-hidden="true"></div>
     <div class="bt-team" id="team"></div>
-    <div class="dj-stat"><table><thead><tr><td></td><th scope="col">累計</th><th scope="col">每秒</th></tr></thead><tbody><tr class="dmg"><th scope="row">傷害</th><td id="dmg">0</td><td id="dps">0</td></tr><tr class="cure"><th scope="row">治療</th><td id="cure">0</td><td id="hps">0</td></tr></tbody></table><button type="button" id="zero">重新計算</button></div>
+    <div class="bt-top"><select id="fxSee" aria-label="看招式特效"></select><button type="button" id="zero">重新計算</button></div>
     <div class="bt-hint" id="hint" role="status"></div>
     <div class="bt-joy" id="joy"><i></i></div>
-    <div class="bt-keys" id="keys">
-      <button type="button" data-k="atk" class="k-atk"><b>攻擊</b><kbd>左鍵</kbd></button>
-      <button type="button" data-k="active1" class="k-s"><b></b><small></small><kbd>1</kbd><i></i></button>
-      <button type="button" data-k="active2" class="k-s"><b></b><small></small><kbd>2</kbd><i></i></button>
-      <button type="button" data-k="burst" class="k-b"><b></b><small></small><kbd>3</kbd><i></i></button>
-      <button type="button" data-k="jump" class="k-m"><b>跳</b><kbd>空白</kbd></button>
-      <button type="button" data-k="roll" class="k-m"><b>翻滾</b><kbd>Shift</kbd></button>
-      <button type="button" data-k="guard" class="k-m"><b>防禦</b><kbd>右鍵</kbd></button>
-    </div>
+    <div class="bt-keys" id="keys"></div>
     <div class="dj-help" id="help" hidden>
       <h2>操作說明</h2>
       <p class="dj-pc">移動：W A S D 或方向鍵。攻擊：滑鼠左鍵（或 J），按住 2 秒放開是重擊。技能：1、2、3，魔法按住可以唸完整詠唱。跳：空白鍵。翻滾：Shift。防禦：滑鼠右鍵（或 K）。</p>

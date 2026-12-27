@@ -11,7 +11,6 @@ import { createFx, filesOf, hasFx, warm } from "./fxplay.js";
 
 const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
 const ONE = { fire: "T01", water: "T03", ice: "T05", wind: "T07", thunder: "T09", earth: "T11", grass: "T13", light: "T15", dark: "T17", "": "B_star" };
-const WIDE = { fire: "T02", water: "T04", ice: "T06", wind: "T08", thunder: "T10", earth: "T12", grass: "T14", light: "T16", dark: "T18", "": "B_slash" };
 const PJ = { fire: "fire", water: "water", ice: "star", wind: "wind", thunder: "plasma", light: "holy", dark: "moon", grass: "leaf", earth: "bolt", "": "star" };
 const STC = { stun: "T19", freeze: "T20", magic: "T21", charm: "T22", confuse: "T22", sleep: "T19" };
 const TAG = { atkup: ["攻", "#ff9b4a"], haste: ["速", "#6fd8ff"], dr: ["防", "#9cc4ff"], evade: ["閃", "#9fe8c8"], regen: ["癒", "#8fe88f"], invinc: ["無", "#ffe27a"], deathless: ["命", "#ffd0e0"], thorn: ["反", "#e0b0ff"], pure: ["淨", "#fff3c0"], critup: ["暴", "#ffb0a0"], ambush: ["暴", "#ffb0a0"], blood: ["血", "#ff9aa8"], suzaku: ["朱", "#ffb08a"], seiryu: ["青", "#8fe8c8"], fortune: ["福", "#d8c0ff"], quick: ["冷", "#c0b8ff"], weak: ["弱", "#b0a0c8"], vuln: ["破", "#ff7a7a"], nobuff: ["禁", "#c9a0ff"], magic: ["封", "#c9a0ff"], blind: ["盲", "#909090"], sleep: ["睡", "#a0b8ff"], charm: ["魅", "#ff9ad0"], confuse: ["亂", "#ffb8e0"], taunt: ["怒", "#ff6a5a"], root: ["縛", "#a0d070"], slow: ["緩", "#a8d8f0"], para: ["痺", "#ffe14a"], burn: ["燃", "#ff8a3c"], poison: ["毒", "#b070e0"], wet: ["濕", "#5cb8ff"] };
@@ -30,7 +29,7 @@ export async function preload(party, waves, map, onp, more = []) {
   for (const c of new Set(waves.flat().map((x) => x.replace(/\*/g, "")))) need.push(img(c === "dummy" ? "dojo/post_man.webp" : `foe/${c}.webp`));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
-  for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(WIDE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
+  for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(ONE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
   setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
   // 載不到的圖重抓一次，還是不行就算失敗
   let n = 0; const got = () => onp?.(++n, need.length);
@@ -42,8 +41,8 @@ export async function preload(party, waves, map, onp, more = []) {
 
 export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all }); } });
-  const playOwn = (key, u, el, mul = 1, quiet) => own.play(key, { u, el, mul, quiet, foes: () => b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
+  const chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all, on) => { if (sheets.length > 40) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all, on, dx: on ? x - on.x : 0, dy: on ? y - on.y : 0 }); } });
+  const playOwn = (key, u, el, mul = 1, quiet) => own.play(key, { u, el, quiet, pals: () => b.units.filter((e) => e.side === u.side && e.alive && !e.hidden), foes: () => b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
   let b, stop = 0, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
@@ -77,7 +76,7 @@ export function createView(cv) {
     dodge: ({ u }) => { ring(u.x, u.y - 8, 56, "#83eaff", { dur: .3 }); say("evade", 1, u); if (u === b.me) slow = [.235, .42]; }, tired: ({ u }) => { if (u === b.me) say("evade", .5, u); },
     pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
     strike: ({ t, el, small, fx: mine }) => { if (hasFx(mine)) return; fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 104 : 150, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
-    area: ({ x, y, r, el, slot, fx: mine }) => { ring(x, y, r, COL[el], { dur: .55, ground: 1 }); if (hasFx(mine)) { shake = Math.max(shake, slot === "burst" ? 7 : 3); return; } fx(slot === "burst" ? "B_" + (el || "star") : WIDE[el] || WIDE[""], x, y - 40, r * (slot === "burst" ? 2.5 : 2.3), { dur: 1.1 }); play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
+    area: ({ x, y, r, el, slot, side = "p", fx: mine }) => { ring(x, y, r, COL[el], { dur: .55, ground: 1 }); if (hasFx(mine)) { shake = Math.max(shake, slot === "burst" ? 7 : 3); return; } if (slot === "burst") fx("B_" + (el || "star"), x, y - 40, r * 2.5, { dur: 1.1 }); else { const L = b.units.filter((e) => e.side !== side && e.alive && !e.hidden && Math.hypot(e.x - x, e.y - y) < r + (e.rad || 0)).slice(0, 8); if (!L.length || !el) fx(el ? ONE[el] : "B_slash", x, y - 40, el ? 220 : r * 2.3, { dur: 1.1 }); else L.forEach((e, i) => fx(ONE[el], e.x, mid(e), Math.max(170, e.h * 2.3), { dur: 1.1, wait: i * .06 })); } play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
     buff: ({ L, k, all, u, fx: mine }) => { if (hasFx(mine)) { L.forEach((x) => ring(x.x, x.y, 26, k === "shield" ? "#9fd8ff" : k === "buff" ? "#ffe08a" : "#a8ff9f", { ground: 1 })); return; } const one = { heal: "T24", shield: "T26", buff: "T28", revive: "T31" }[k]; L.forEach((x) => fx(one, x.x, mid(x), 116)); if (all) ring(u.x, u.y, 130, k === "heal" || k === "revive" ? "#a8ff9f" : k === "shield" ? "#9fd8ff" : "#ffe08a", { ground: 1, dur: .5 }); play(k === "heal" || k === "revive" ? "light" : k === "shield" ? "iron" : "mz_hblade", .8); },
     debuff: ({ u, st, el, fx: mine }) => { if (hasFx(mine)) return; fx(STC[st] || "T23", u.x, mid(u), 110); ring(u.x, u.y, 34, COL[el], { ground: 1 }); play("dark", .8); },
     fx: ({ k, x, y, w }) => fx(k, x, y, w),
@@ -166,7 +165,7 @@ export function createView(cv) {
     label(u.name, u.x, y + 34, u.side === "p" ? "#c8ffd0" : "#ffe0c8", 11);
     tags(u, u.x, u.y - u.h - 6);
   }
-  /* 副本挑戰的木樁：用練功場的像素木樁 */
+  /* 幻想副本挑戰的木樁：用練功場的像素木樁 */
   function drawDummy(u) {
     const i = img("dojo/post_man.webp"); if (!ok(i)) return;
     const w = i.naturalWidth / 2, h = i.naturalHeight;
@@ -236,7 +235,7 @@ export function createView(cv) {
     things.forEach((o) => o.draw());
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
     rings.forEach((r) => { if (!r.ground) drawRing(r); }); rings = rings.filter((r) => r.t < r.dur);
-    for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
+    for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
     chant.top(); own.step(dt); FE.step(dt); FE.draw(c);
     sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); staArc(b.me, dt);

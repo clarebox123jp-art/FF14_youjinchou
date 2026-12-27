@@ -23,7 +23,7 @@ export function paintSkills(card, d, use) {
     node("li", `skill skill-${id}${s[id].icon ? " has-icon" : ""}`, ...(s[id].icon ? [s[id].icon] : []), node("div", "skill-top", node("span", "skill-kind", node("span", "", kind)), node("b", "", s[id].name)), ...(s[id].effect ? [node("div", "skill-fx", s[id].effect)] : []), ...(s[id].note ? [node("small", "skill-from", s[id].note)] : []))));
   if (use?.job) {
     const b = use.change && node("button", "me-b", "換職業和招式"); if (b) { b.type = "button"; b.onclick = use.change; }
-    box.prepend(node("li", "skill-job", node("span", "", "副本挑戰職業：", node("b", "", use.job)), ...(b ? [b] : [])));
+    box.prepend(node("li", "skill-job", node("span", "", "幻想副本挑戰的職業：", node("b", "", use.job)), ...(b ? [b] : [])));
   }
   if (old) old.replaceWith(box); else card.querySelector(".info").after(box);
 }

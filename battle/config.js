@@ -64,8 +64,10 @@ export const CFG = {
   herb: { heal: 0.5, mana: 0.5, weak: 0.2, weakTime: 10, wind: 0.2, bomb: 0.2, bombBoss: 0.05, bombMax: 3, fuse: 5, near: 110, go: 360 },
 
   /* ---- 敵人隨等級變強 ---- */
-  foeHp:  (lv) => 1.15 + 0.084 * (lv - 1),
-  foeAtk: (lv) => 1.35 + 0.042 * (lv - 1),
+  foeHp:  (lv) => 1.15 + 0.09 * (lv - 5),             // 最低 LV.5（會員起始等級）；LV.5 還沒配點也打得過
+  foeAtk: (lv) => 1.35 + 0.044 * (lv - 5),
+  foeDef: (lv) => Math.min(0.3, 0.0025 * (lv - 4)),  // 敵人的減傷；下面是迴避率
+  foeEvade: (lv) => Math.min(0.15, 0.02 + 0.001 * (lv - 4)),
   bossHp: 3.6,                                       // BOSS 血量倍率
 
   /* ---- 組隊時怪物變強，讓坦克和治療有事做；一個人練習時全部不生效 ---- */
@@ -93,5 +95,7 @@ export const CFG = {
     minCd: 2, maxCd: 90, maxMp: 99, maxChance: 1,
   },
 };
-/* LV.1 的基本能力（成長系統還沒讀到時使用） */
-export const BASE = { lv: 1, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
+/* 最低等級；敵人、木樁也從這級開始 */
+export const MIN_LV = 5;
+/* 起始（LV.5，還沒配點）的基本能力（成長系統還沒讀到時使用） */
+export const BASE = { lv: MIN_LV, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };

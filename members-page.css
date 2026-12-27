@@ -146,7 +146,7 @@
 .mp-view > .member:not(:has(> .skills))::after {
   content: "還沒有寫下自創技能"; grid-area: 2 / 2 / 3 / 4; padding: 14px 18px; border: 1px dashed #b08d3f; border-radius: 4px; background: rgba(255, 250, 240, 0.9); color: #5f5446; font: 400 min(1rem, 24px)/1.5 var(--font-body);
 }
-/* 標題置中，兩邊金線；寬的時候和「副本挑戰職業」同一排 */
+/* 標題置中，兩邊金線；寬的時候和「幻想副本挑戰職業」同一排 */
 .mp-view > .member > .skills::before {
   content: "友人帳幻想技能"; grid-column: 1 / -1; grid-row: 1; padding: 0 0 2px; text-align: center; color: var(--ink); font: 700 max(18px, min(1.35rem, 32px) * var(--fit, 1))/1.4 var(--font-display); letter-spacing: 0.14em;
 }

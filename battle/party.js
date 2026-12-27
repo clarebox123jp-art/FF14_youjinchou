@@ -1,5 +1,5 @@
 /* 把會員資料（職業、自創技能、六維）組成可以上場的單位 */
-import { CFG, BASE } from "./config.js";
+import { CFG, BASE, MIN_LV } from "./config.js";
 import { derive } from "./stats.js";
 import { JOBS } from "./data/jobs.js";
 import { CLASSES, defaultClass } from "./data/classes.js";
@@ -61,4 +61,4 @@ export function build(name, intro, stats = BASE, pick = {}) {
   const d = derive(stats); if (c.id === "mgirl") d.cast *= 1.5;
   return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, tank: c.tags.includes("坦克") || SLOTS.some((s) => arts[s].ops.some(([k]) => k === "T")), heals: c.tags.includes("治療"), snd: soundOf(c.id, chosen ? "" : id, job), stats, d, arts };
 }
-export { CFG, BASE, MEN };
+export { CFG, BASE, MIN_LV, MEN };

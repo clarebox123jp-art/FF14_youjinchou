@@ -1,0 +1,120 @@
+/* 對戰的共用外殼：操作（鍵盤、滑鼠、搖桿、按鈕）、對戰迴圈、隊伍血條、技能按鈕、統計面板、看招式特效。
+   幻想副本挑戰（app.js）和練功場（dojo.js）都用這一份，改這裡兩邊一起變；兩頁各自只留自己的選單、關卡或木樁。
+   頁面要有 #stage #cv #fsfx #team #keys #joy #hint #fxSee #snd。
+     const P = createPlay({ live, escape, keep, tick });
+       live()：現在能不能操作；escape()：按 Esc；keep(e)：這個按鍵留給網頁（例如正在打字）；tick(b)：每格更新頁面自己的數字
+     P.fight(設定)：開打，設定同 createBattle，on 會先交給畫面；P.go(b)：木樁或敵人放好後開始跑
+     P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
+import { createBattle } from "./engine.js";
+import { CFG } from "./config.js";
+import { createView } from "./view.js";
+import { createMeter } from "./meter.js";
+import { bindMouse } from "./mouse.js";
+import { unlock, setSound, soundOn, play } from "./sound.js";
+import { skillIcon } from "./class.js";
+import { SKILL, BURST } from "./data/fx.js";
+
+const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, shiver = (x) => calm || x.animate([0, 3, -3, 2, 0].map((v) => ({ transform: `translateX(${v}px)` })), 220);
+const ART = ["active1", "active2", "burst"];
+const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
+const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
+/* 畫面上的按鈕：代號、樣式、字、快捷鍵 */
+const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"]];
+
+export function createPlay({ live, escape, keep = () => false, tick: extra = () => {} }) {
+  const stage = $("stage"), cv = $("cv"), keys = $("keys"), joy = $("joy"), knob = joy.firstElementChild, see = $("fxSee");
+  keys.replaceChildren(...KEYS.map(([k, cls, n, key]) => { const x = el("button", cls, el("b", "", n)); x.type = "button"; x.dataset.k = k; if (!n) x.append(el("small")); x.append(el("kbd", "", key)); if (!n) x.append(el("i")); return x; }));
+  const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
+  let b = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0;
+
+  const hint = (t) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), 1200); };
+  const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; };
+  const sound = () => { $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
+
+  /* ---------- 對戰迴圈 ---------- */
+  function fight({ on = () => {}, ...o }) {
+    stop(); release(); want = null; paused = false;
+    return (b = createBattle({ ...o, on: (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); on(t, d); } }));
+  }
+  function go() {
+    view.resize(); view.bind(b); meter.bind(b); paintHud(); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
+    if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
+  }
+  const stop = () => cancelAnimationFrame(raf);
+  function loop(now) {
+    raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; if (paused) return;
+    const step = dt * view.pace(dt), K = input.keys, x = K.has("r") - K.has("l") + input.joy.x, y = K.has("d") - K.has("u") + input.joy.y;
+    Object.assign(b.input, { x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
+    // 按早一點也算數：動作忙的時候先記住 0.25 秒
+    if (want && (b.press[want.k]() || (want.t -= dt) <= 0)) want = null;
+    if (!view.pause(dt)) for (let left = step; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
+    view.draw(step); tick();
+  }
+  function press(k) {
+    if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press) || b.press[k]()) return;
+    if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
+  }
+
+  /* ---------- 隊伍血條、技能按鈕 ---------- */
+  const bar = (cls) => el("i", cls, el("i"));
+  function paintHud() {
+    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+    $("team").replaceChildren(...hud.p.map((x) => x.box));
+    for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child") }; }
+    sound();
+  }
+  function tick() {
+    meter.tick();
+    for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : u.up ? `${Math.max(1, Math.ceil(u.up - b.time))} 秒後起身` : "倒下"); }
+    const m = b.me;
+    for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0); hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < A.mp); }
+    const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
+    extra(b);
+  }
+
+  /* 可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */
+  {
+    const by = new Map(); for (const k of [...Object.keys(SKILL), ...Object.keys(BURST)]) { const [h, n] = k.split("|"); by.set(h, [...(by.get(h) || []), [n, k]]); }
+    see.append(new Option("看招式特效", ""), ...[...by].map(([h, L]) => { const g = document.createElement("optgroup"); g.label = h; g.append(...L.map(([n, k]) => new Option(n, k))); return g; }));
+    see.onchange = () => { if (see.value && b?.me) view.playOwn(see.value, b.me, b.me.el); see.value = ""; see.blur(); };
+  }
+
+  /* ---------- 鍵盤 ---------- */
+  addEventListener("keydown", (e) => {
+    if (e.code === "Escape") { if (escape() !== false) e.preventDefault(); return; }
+    if (!live() || keep(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const m = MOVE[e.code], a = ACT[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
+    if (m) input.keys.add(m); else if (a === "guard") input.guard = 1; else { if (a === "atk") input.atk = 1; press(a); }
+  });
+  addEventListener("keyup", (e) => { const m = MOVE[e.code], a = ACT[e.code]; if (m) input.keys.delete(m); if (a === "guard") input.guard = 0; if (a === "atk") input.atk = 0; if (a === input.hold) input.hold = null; });
+  addEventListener("blur", release);
+
+  /* ---------- 搖桿、滑鼠、按鈕 ---------- */
+  function home() { joy.style.left = "92px"; joy.style.top = `${stage.clientHeight - 100}px`; knob.style.transform = ""; joy.classList.remove("on"); }
+  addEventListener("resize", () => { if (!stage.hidden) { view.resize(); home(); } });
+  cv.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); unlock(); document.activeElement?.blur();
+    if (e.pointerType === "mouse") return;
+    stage.classList.add("touch"); if (joyId !== null || e.clientX > innerWidth * .6) return;
+    joyId = e.pointerId; cv.setPointerCapture(joyId); jx = e.clientX; jy = e.clientY; joy.style.left = jx + "px"; joy.style.top = jy - stage.getBoundingClientRect().top + "px"; joy.classList.add("on");
+  });
+  cv.addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; let x = e.clientX - jx, y = e.clientY - jy; const d = Math.hypot(x, y), k = Math.min(1, d / 46); if (d) { x /= d; y /= d; } input.joy = d < 8 ? { x: 0, y: 0 } : { x: x * k, y: y * k }; knob.style.transform = `translate(${x * k * 42}px,${y * k * 42}px)`; });
+  const lift = (e) => { if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
+  addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
+  bindMouse(cv, input, press);
+  stage.addEventListener("contextmenu", (e) => e.preventDefault());
+  keys.addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") stage.classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; press(k); } });
+  for (const t of ["pointerup", "pointercancel"]) keys.addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; if (x.dataset.k === input.hold) input.hold = null; });
+  // 用鍵盤 Tab 選到按鈕再按 Enter 也能放招
+  keys.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && e.detail === 0 && k !== "guard") { press(k); input.hold = null; } });
+  if (matchMedia("(pointer: coarse)").matches) stage.classList.add("touch");
+
+  $("snd").addEventListener("click", () => { unlock(); setSound(!soundOn()); sound(); });
+  /* 按按鈕的聲音（迷宮的「選擇中」）；攻擊和招式鍵有自己的聲音 */
+  document.addEventListener("pointerdown", (e) => { const x = e.target.closest?.("button"); if (x && !x.closest("#keys")) play("sel"); }, true);
+  home(); sound();
+
+  return { view, meter, input, hint, release, home, fight, go, stop, get paused() { return paused; }, pause(v) { paused = v; if (v) release(); else last = performance.now(); } };
+}

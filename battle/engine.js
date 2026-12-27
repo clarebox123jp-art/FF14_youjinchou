@@ -26,6 +26,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 每位會員的統計（u.log）。dmg 傷害（dot 是其中的持續傷害）；heal 直接治療、hot 持續治療、over 溢出、shield 護盾、rev 復活補的血；
      taken 承傷（soak 是其中護盾擋掉的、cover 是代替隊友承受的）；ctl 控場秒數（by 是每種狀態各幾秒） */
   const newLog = () => ({ dmg: 0, dot: 0, heal: 0, hot: 0, over: 0, shield: 0, rev: 0, taken: 0, soak: 0, cover: 0, ctl: 0, by: {} });
+  b.resetLog = () => { b.from = undefined; b.dealt = b.healed = 0; b.units.forEach((u) => { if (u.man) u.log = newLog(); }); };
   const note = (u, k, v) => { if (u?.man && v > 0) u.log[k] += v; };
   /* 一次實際造成的傷害：soak 是護盾擋掉的部分 */
   function record(src, u, v, { dot, soak } = {}) { b.from ??= b.time; if (src && src.side !== u.side) { note(src, "dmg", v); if (dot) note(src, "dot", v); } note(u, "taken", v); if (soak) note(u, "soak", v); }
@@ -98,9 +99,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function addFoe(name, x, y, small) {
     const code = name.replace(/\*/g, ""), afx = name !== code && b.party.length >= (name.endsWith("**") ? 3 : 2) ? Object.keys(AFFIX)[Math.floor(rng() * 5)] : "";
     const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), more = f.dummy ? 1 : 1 + (b.party.length - 1) * TM.hp;
-    const hp = f.dummy ? f.hp : Math.round(f.hp * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = Math.min(.3, .0025 * foeLv);
+    const hp = f.dummy ? f.hp : Math.round(f.hp * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
     const u = add({ side: "e", foe: f, code, afx, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
-      d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : Math.min(.15, .02 + .001 * foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
+      d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : CFG.foeEvade(foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
     if (afx === "shield") u.sh = Math.round(u.mh * TM.shield);
     on("spawn", { u });
     return u;
@@ -291,7 +292,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         if (t[0] === "drain") heal(src, a * t[1], { quiet: 1, by: src });
         if (t[0] === "hitStrip" && chance(t[1])) strip(u, 1);
         if (t[0] === "trap" && !src.trap && !(src.trapT > b.time) && chance(t[1])) { src.trap = 1; src.trapT = b.time + t[2]; say(src, "佈陷阱", "#c8ffb0"); }
-        if (t[0] === "nova" && chance(t[1])) { on("area", { x: u.x, y: u.y, r: 130, el: src.el }); near(u.x, u.y, 130, foesOf(src)).forEach((x) => hit(src, x, power(src) * t[2], { type: o.type, fixed: 1 })); }
+        if (t[0] === "nova" && chance(t[1])) { on("area", { x: u.x, y: u.y, r: 130, el: src.el, side: src.side }); near(u.x, u.y, 130, foesOf(src)).forEach((x) => hit(src, x, power(src) * t[2], { type: o.type, fixed: 1 })); }
         if (t[0] === "lowHeal" && !(src.lhT > b.time) && chance(t[1])) { src.lhT = b.time + t[3]; const l = low(src)[0]; if (l) { if (src.sig === "priest") { on("orb", { a: u, b: l, col: "#fff6b0" }); after(.4, () => heal(l, l.mh * t[2], { by: src })); } else heal(l, l.mh * t[2], { by: src }); } }
         if (t[0] === "onHit" && chance(t[1])) putSt(u, t[2], src);
         if (t[0] === "poisonOut" && chance(t[1])) addSt(u, "poison", 2, { src });
@@ -329,7 +330,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.man) u.up = standUp ? b.time + (team() ? TM.stand : CFG.standUp) : 0;
     if (src?.man) src.en = Math.min(CFG.energyMax, src.en + 1);
     for (const t of u.tal) if (t[0] === "legacy") after(.1, () => {
-      on("area", { x: u.x, y: u.y, r: 200, el: u.el }); near(u.x, u.y, 200, live(other(u))).forEach((x) => hit(u, x, u.mh * t[1], { fixed: 1 }));
+      on("area", { x: u.x, y: u.y, r: 200, el: u.el, side: u.side }); near(u.x, u.y, 200, live(other(u))).forEach((x) => hit(u, x, u.mh * t[1], { fixed: 1 }));
       const l = b.units.filter((x) => x.side === u.side && x.man && x !== u).sort((x, y) => x.hp / x.mh - y.hp / y.mh)[0]; if (l) { if (l.alive) heal(l, u.mh * t[1], { by: u }); else revive(l, .5, u); say(l, "獻祭的餘暉", "#c8ff9f", 1); }
     });
     on("kill", { u, src });
@@ -368,7 +369,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         for (let i = 0; i < n; i++) after(.14 + i * .15, () => { const p = o.last && i < n - 1 ? { ...o, st: null } : o; let e = t; if (!e.alive) e = nearest(u, 330); if (!e) return; if (u.kind === "melee" && !o.s) { on("strike", { u, t: e, el: el2, wide: 0, melee: 1 }); strike(u, e, v, p, slot, m); } else shoot(u, e, 0, { big: 1, el: el2, go: () => { on("strike", { u, t: e, el: el2, wide: 0 }); strike(u, e, v, p, slot, m); } }); });
       } else if (k === "a") {
         const c = o.self ? u : t || u, r = (o.rad ? clamp(o.rad, 60, 320) : 150) * wide, x = c.x, y = c.y;
-        on("area", { x, y, r, el: el2, slot });
+        on("area", { x, y, r, el: el2, slot, side: u.side });
         after(.22, () => { const L = near(x, y, r, foesOf(u)), part = o.split && L.length > 1 ? Math.max(.35, 1.6 / L.length) : 1; for (let i = 0; i < n; i++) after(i * .18, () => L.forEach((e) => strike(u, e, v * part, o, slot, m))); });
       } else if (k === "x") {
         let was = null; // hop：在敵人之間彈跳，下一下優先跳到別的敵人

@@ -13,10 +13,6 @@
 .dj-head input { box-sizing: border-box; width: 4.6em; min-height: 40px; padding: 2px 6px; border: 1px solid rgba(44,38,32,.45); border-radius: 6px; background: #fff; color: #2c2620; font-variant-numeric: tabular-nums; }
 .dj-r { margin-left: auto; display: flex; gap: 6px; }
 .dojo .bt-stage { inset: var(--head) 0 0; }
-.dj-stat { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 8px; display: grid; gap: 5px; justify-items: end; }
-.dj-stat table { border-collapse: collapse; border-radius: 6px; background: rgba(16,14,12,.76); pointer-events: none; } .dj-stat :is(td, th) { padding: .1em .65em; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } .dj-stat tbody td { min-width: 3em; font-weight: 700; font-size: 1.15em; } .dj-stat thead { color: #e8d8b0; font-size: .85em; }
-.dj-stat .dmg th { color: #ffb8a8; } .dj-stat .cure th { color: #a8f0a8; }
-.dj-stat button { border: 1px solid rgba(251,243,224,.5); border-radius: 6px; background: rgba(16,14,12,.76); color: inherit; padding: .3em .8em; min-height: 36px; }
 .dj-help { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(34em, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto; padding: 18px 24px; border-radius: 8px; background: var(--bg-2); color: var(--ink); font-size: 16px; line-height: 1.6; box-shadow: inset 0 0 0 1px #b08d3f, 0 14px 40px rgba(0,0,0,.5); touch-action: auto; }
 .dj-help h2 { margin: 0 0 .3em; font-size: 1.4em; } .dj-help p, .dj-help ul { margin: .5em 0; } .dj-help ul { padding-left: 1.3em; }
 .dj-help button { display: block; margin: 12px auto 0; min-height: 44px; padding: 4px 26px; border: 0; border-radius: 6px; background: var(--shu); color: #fff8ec; }

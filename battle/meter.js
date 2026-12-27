@@ -1,5 +1,5 @@
 /* 右上角的統計面板：傷害、治療、承傷、控場四頁，照數字高低排名。
-   const m = createMeter(放面板的元素)；開打時 m.bind(b)，每格 m.tick()；m.table() 是結算用的表格。數字來自 engine.js 的 u.log */
+   const m = createMeter(放面板的元素)；開打時 m.bind(b)，每格 m.tick()；m.zero() 歸零；m.table() 是結算用的表格。數字來自 engine.js 的 u.log */
 import { CONTROL } from "./engine.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -43,6 +43,8 @@ export function createMeter(host) {
   look();
   return {
     bind(x) { b = x; rows = new Map(); ol.replaceChildren(); next = 0; tick(); }, tick,
+    /* 全部歸零，從下一次出手重新算 */
+    zero() { b?.resetLog(); next = 0; tick(); },
     /* 每項第一名的稱號 */
     merits() { const out = new Map(); if (men().length > 1) for (const [k, n] of [["dmg", "最佳輸出"], ["heal", "最佳治療"], ["taken", "最佳坦克"], ["ctl", "最佳控場"]]) { const u = men().sort((x, y) => PAGES[k].of(y.log) - PAGES[k].of(x.log))[0]; if (PAGES[k].of(u.log) > 0) out.set(u, [out.get(u), n].filter(Boolean).join("、")); } return out; },
     table() {

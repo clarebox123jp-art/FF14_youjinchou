@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <base href="../" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>副本挑戰 | 幻想友人帳</title>
-  <meta name="description" content="幻想友人帳 副本挑戰：帶著自己的像素小人和自創技能，挑戰木樁、竹林小怪和 BOSS。" />
+  <title>幻想副本挑戰 | 幻想友人帳</title>
+  <meta name="description" content="幻想友人帳 幻想副本挑戰：帶著自己的像素小人和自創技能，挑戰木樁、竹林小怪和 BOSS。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
@@ -38,7 +38,7 @@
   </nav>
 
   <main class="bt" id="lobby">
-    <header><h1>副本挑戰</h1>
+    <header><h1>幻想副本挑戰</h1>
     <p>帶著自己的小人和自創技能上場，試招式、打小怪、挑戰 BOSS。這裡是練習，不給經驗值。</p></header>
     <div class="bt-go"><button type="button" class="cal-b" id="toHow">操作說明</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
 
@@ -51,7 +51,7 @@
 
     <section class="bt-box" aria-labelledby="h2"><h2 id="h2">挑戰什麼</h2>
       <div class="bt-stages" id="stages" role="radiogroup" aria-label="練習關"></div>
-      <label class="bt-lv">敵人等級 <input type="number" id="foeLv" min="1" max="99" value="1" inputmode="numeric" /> <span id="myLv"></span></label>
+      <label class="bt-lv">敵人等級 <input type="number" id="foeLv" min="5" max="99" value="5" inputmode="numeric" /> <span id="myLv"></span></label>
     </section>
     <section class="bt-box" id="how" aria-labelledby="h3" tabindex="-1"><h2 id="h3">操作說明</h2>
       <table class="bt-how"><caption>按鍵</caption><thead><tr><th scope="col">快捷鍵</th><th scope="col">動作</th><th scope="col">說明</th></tr></thead><tbody>
@@ -88,15 +88,7 @@
     <div class="bt-top"><span id="info"></span><select id="fxSee" aria-label="看招式特效" hidden></select><button type="button" id="snd"></button><button type="button" id="pause">暫停</button></div>
     <div class="bt-hint" id="hint" role="status"></div>
     <div class="bt-joy" id="joy"><i></i></div>
-    <div class="bt-keys" id="keys">
-      <button type="button" data-k="atk" class="k-atk"><b>攻擊</b><kbd>左鍵</kbd></button>
-      <button type="button" data-k="active1" class="k-s"><b></b><small></small><kbd>1</kbd><i></i></button>
-      <button type="button" data-k="active2" class="k-s"><b></b><small></small><kbd>2</kbd><i></i></button>
-      <button type="button" data-k="burst" class="k-b"><b></b><small></small><kbd>3</kbd><i></i></button>
-      <button type="button" data-k="jump" class="k-m"><b>跳</b><kbd>空白</kbd></button>
-      <button type="button" data-k="roll" class="k-m"><b>翻滾</b><kbd>Shift</kbd></button>
-      <button type="button" data-k="guard" class="k-m"><b>防禦</b><kbd>右鍵</kbd></button>
-    </div>
+    <div class="bt-keys" id="keys"></div>
     <div class="bt-over" id="over" hidden><div role="dialog" aria-modal="true" aria-labelledby="overT"><h2 id="overT"></h2><div id="overK" role="img"></div><p id="overP"></p><div id="overS"></div><div class="bt-bs"><button type="button" class="cal-b main" id="ov1"></button><button type="button" class="cal-b" id="ov2">重新開始</button><button type="button" class="cal-b" id="ov3">回選單</button></div></div></div>
   </section>
 

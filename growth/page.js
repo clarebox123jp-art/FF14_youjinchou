@@ -2,9 +2,9 @@
    網址加 ?demo 是試玩版（資料只存在自己的瀏覽器），加 ?gm 會出現管理者登入。 */
 import { openStore } from "../calendar/store.js";
 import { checkName, waitText } from "../calendar/member.js";
-import { HP_PER_VIT, MAX_LV, MP_PER_MND, POINTS, STATS, XP_PER_GAME, need, statsOf } from "./level.js";
+import { HP_PER_VIT, MAX_LV, MIN_LV, MP_PER_MND, POINTS, STATS, need, statsOf } from "./level.js";
 import { DEMO, allGrowth, growthDb, openEvents } from "./data.js";
-import { badge, bar, btn, fmt, h, openSpend } from "./ui.js";
+import { badge, bar, btn, fmt, h, openSpend, xpInput } from "./ui.js";
 
 const $ = (id) => document.getElementById(id), GM = new URLSearchParams(location.search).has("gm");
 const QUIZ = [["p1", "第1期"], ["p2", "第2期"]];      // 知識王新增一期時，這裡也加一行
@@ -15,10 +15,10 @@ const seen = (e) => { console.error(e); return e.show || (/permission/i.test(e?.
 async function work(b, msg, f) { b.disabled = true; msg.textContent = "處理中…"; try { msg.textContent = (await f()) || ""; } catch (e) { msg.textContent = seen(e); } finally { b.disabled = false; } }
 
 $("rule").append(...[
-  `只有會長主辦的場次有經驗值，每一場、每個人都是 ${XP_PER_GAME}，和名次、分數無關。`,
+  "只有會長主辦的場次有經驗值。每一場給多少由會長決定，畫面上會標示；同一場每個人拿到的都一樣多，和名次、分數無關。",
   "平常自由遊玩和練習關都不計經驗值，畫面上會標示這一場是哪一種。",
-  `每升 1 級得到 ${POINTS} 點能力點，自由分配到六項能力。最高 ${MAX_LV} 級，單項能力最高 99。`,
-  `1 級升 2 級要 ${need(2)} 經驗值，之後每級多要 2。`,
+  `所有會員從 ${MIN_LV} 級開始，一開始就有 ${(MIN_LV - 1) * POINTS} 點能力點。每升 1 級再得到 ${POINTS} 點，自由分配到六項能力。最高 ${MAX_LV} 級，單項能力最高 99。`,
+  `${MIN_LV} 級升 ${MIN_LV + 1} 級要 ${need(MIN_LV + 1)} 經驗值，之後每級多要 10。`,
   `耐力每多 1 點，HP 加 ${HP_PER_VIT}；精神每多 1 點，MP 加 ${MP_PER_MND}。`,
   "能力點可以隨時免費重置、重新分配，沒有次數限制。"
 ].map((t) => h("li", {}, t)));
@@ -34,7 +34,7 @@ async function drawOpen() {
 async function drawRank() {
   try {
     const list = [...await allGrowth()].map(([name, g]) => ({ name, xp: g.xp, lv: statsOf(g).lv })).filter((x) => x.xp > 0).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name, "zh-Hant"));
-    $("rank").replaceChildren(...(list.length ? list.map((x) => h("li", { className: x.name === user?.name ? "me" : "" }, h("span", {}, String(list.findIndex((y) => y.xp === x.xp) + 1)), h("b", {}, x.name), h("span", {}, `LV.${x.lv}　${fmt(x.xp)} 經驗值`))) : [h("p", {}, "大家都還是 LV.1，等會長開第一場。")]));
+    $("rank").replaceChildren(...(list.length ? list.map((x) => h("li", { className: x.name === user?.name ? "me" : "" }, h("span", {}, String(list.findIndex((y) => y.xp === x.xp) + 1)), h("b", {}, x.name), h("span", {}, `LV.${x.lv}　${fmt(x.xp)} 經驗值`))) : [h("p", {}, `大家都還是 LV.${MIN_LV}，等會長開第一場。`)]));
   } catch (e) { console.error(e); $("rank").replaceChildren(h("p", {}, "讀不到資料，請檢查網路後重新整理。")); }
 }
 /* ---- 自己 ---- */
@@ -42,7 +42,7 @@ function drawMe(g) {
   const s = statsOf(g);
   $("meT").textContent = `${user.name}的等級`;
   $("me").replaceChildren(bar(g), h("p", {}, `HP ${fmt(s.hp)}　MP ${s.mp}　總經驗值 ${fmt(s.xp)}`), h("ul", { className: "gw-six" }, STATS.map((x) => h("li", { title: x.note }, x.name, h("b", {}, String(s[x.id]))))),
-    h("div", { className: "gw-bs" }, btn(s.points ? `分配能力點（${s.points} 點）` : s.lv > 1 ? "重新分配能力點" : "看能力說明", () => openSpend(db, user.name, drawRank), s.points ? "main" : "")));
+    h("div", { className: "gw-bs" }, btn(s.points ? `分配能力點（${s.points} 點）` : "重新分配能力點", () => openSpend(db, user.name, drawRank), s.points ? "main" : "")));
 }
 let warned = "";
 function drawJoin() {
@@ -74,24 +74,26 @@ async function drawGm() {
   let list; try { list = await db.events(30); } catch (e) { return box.replaceChildren(h("p", {}, seen(e))); }
   /* 開知識王 */
   const set = h("select", {}, QUIZ.map(([id, t]) => h("option", { value: id }, t))), hours = h("select", {}, [[1, "1 小時"], [2, "2 小時"], [3, "3 小時"], [24, "1 天"]].map(([v, t]) => h("option", { value: v }, t)));
-  const openQ = btn("開始主辦", () => work(openQ, msg, async () => { const t = QUIZ.find((q) => q[0] === set.value)[1]; if (list.some((e) => e.state === "open" && e.key === "quiz_" + set.value && e.ends > Date.now())) return `${t}已經在主辦中。`; await db.openEvent({ game: "quiz", key: "quiz_" + set.value, title: "友人帳知識王 " + t, hours: +hours.value }); await again(); }), "main");
+  const xpQ = xpInput(), openQ = btn("開始主辦", () => work(openQ, msg, async () => { const t = QUIZ.find((q) => q[0] === set.value)[1]; if (list.some((e) => e.state === "open" && e.key === "quiz_" + set.value && e.ends > Date.now())) return `${t}已經在主辦中。`; const xp = xpQ.get(); await db.openEvent({ game: "quiz", key: "quiz_" + set.value, title: "友人帳知識王 " + t, xp, hours: +hours.value }); await again(); }), "main");
   /* 每一場：還沒發的展開，發過的收起來可以補發 */
   const card = (e) => {
-    const m = h("p", { className: "gw-msg", role: "status" }), slot = h("div"), open = e.state === "open";
+    const m = h("p", { className: "gw-msg", role: "status" }), slot = h("div"), open = e.state === "open", xpE = xpInput(e.xp);
     const show = async () => {
       slot.textContent = "讀取中…"; let joined; try { joined = await db.joins(e.id); } catch (x) { slot.textContent = seen(x); return; }
       const p = picker(await names([...joined, ...e.names]), joined, e.names), give = btn(open ? "結束並發經驗值" : "補發給選取的人", () => work(give, m, async () => {
-        if (!p.value.length) return "還沒有選人。"; const got = await db.award(e.id, p.value); note = `「${e.title}」發給 ${got.length} 人：${got.join("、")}。`; await again();
+        if (!p.value.length) return "還沒有選人。"; const got = await db.award(e.id, p.value, open ? xpE.get() : 0); note = `「${e.title}」發給 ${got.length} 人：${got.join("、")}。`; await again();
       }), "main"), no = open && btn("取消這一場", () => { if (!no.dataset.sure) { no.dataset.sure = 1; no.textContent = "確定取消？"; return; } work(no, m, async () => { await db.cancel(e.id); await again(); }); });
-      slot.replaceChildren(h("p", {}, h("small", {}, `已選好玩完簽到的 ${joined.filter((n) => !e.names.includes(n)).length} 人，發之前可以增減。`)), p.el, h("div", { className: "gw-bs" }, no, give), m);
+      const keep = btn("儲存經驗值", () => work(keep, m, async () => { const v = xpE.get(); await db.setXp(e.id, v); drawOpen(); return `這一場改成每人 ${fmt(v)} 經驗值。`; }));
+      slot.replaceChildren(open ? h("div", { className: "gw-form gw-xp" }, field("每人經驗值（發之前可以改）", xpE.el), keep) : "", h("p", {}, h("small", {}, `已選好玩完簽到的 ${joined.filter((n) => !e.names.includes(n)).length} 人，發之前可以增減。`)), p.el, h("div", { className: "gw-bs" }, no, give), m);
     };
     if (open) show();
-    return h("div", { className: "gw-ev" }, h("p", {}, h("b", {}, e.title), " ", h("small", {}, `${when(e.at)}，${open ? e.ends > Date.now() ? "進行中" : "時間到，還沒發經驗值" : `發給 ${e.names.length} 人`}`)), slot, !open && e.game !== "adjust" && h("div", {}, btn("看名單、補發", (x) => { x.target.hidden = true; show(); })));
+    const each = e.game === "adjust" ? "" : `每人 ${fmt(e.xp)} 經驗值，`;
+    return h("div", { className: "gw-ev" }, h("p", {}, h("b", {}, e.title), " ", h("small", {}, `${when(e.at)}，${open ? e.ends > Date.now() ? "進行中" : "時間到，還沒發經驗值" : `${each}發給 ${e.names.length} 人`}`)), slot, !open && e.game !== "adjust" && h("div", {}, btn("看名單、補發", (x) => { x.target.hidden = true; show(); })));
   };
   /* 其他活動直接發 */
-  const title = h("input", { type: "text", maxLength: 60, placeholder: "例：會長藏寶團" }), other = picker(await names(), []), sure = btn("發經驗值", () => work(sure, msg2, async () => {
+  const title = h("input", { type: "text", maxLength: 60, placeholder: "例：會長藏寶團" }), xpO = xpInput(), other = picker(await names(), []), sure = btn("發經驗值", () => work(sure, msg2, async () => {
     if (!title.value.trim()) return "請填活動名稱。"; if (!other.value.length) return "還沒有選人。";
-    const id = await db.openEvent({ game: "other", key: "other", title: title.value.trim() }), got = await db.award(id, other.value); note = `「${title.value.trim()}」發給 ${got.length} 人：${got.join("、")}。`; await again();
+    const xp = xpO.get(), id = await db.openEvent({ game: "other", key: "other", title: title.value.trim(), xp }), got = await db.award(id, other.value); note = `「${title.value.trim()}」發給 ${got.length} 人：${got.join("、")}。`; await again();
   }), "main"), msg2 = h("p", { className: "gw-msg", role: "status" });
   /* 調整一位 */
   const who = h("input", { type: "text", maxLength: 24 }), xp = h("input", { type: "number", min: 0, step: 1 }), why = h("input", { type: "text", maxLength: 30 }), reset = h("input", { type: "checkbox" }), msg3 = h("p", { className: "gw-msg", role: "status" });
@@ -103,10 +105,10 @@ async function drawGm() {
     await db.adjust(n, { xp: v, reset: reset.checked, why: why.value.trim() }); note = `${n}調整好了。`; await again();
   }), "main");
   const pending = list.filter((e) => e.state === "open"), past = list.filter((e) => e.state !== "open");
-  box.replaceChildren(...[note && h("p", { className: "gw-note", role: "status" }, note), h("p", {}, "你畫我猜：", h("a", { href: "draw/index.html" }, "開房間"), "時勾選「會長主辦場」，結束時會自動發給參加的人，不用在這裡操作。"),
-    h("h3", {}, "開知識王主辦場"), h("div", { className: "gw-form" }, field("題目", set), field("開放時間", hours), openQ), msg,
+  box.replaceChildren(...[note && h("p", { className: "gw-note", role: "status" }, note), h("p", {}, "你畫我猜：", h("a", { href: "draw/index.html" }, "開房間"), "時勾選「會長主辦場」並填經驗值，結束時會自動發給參加的人，不用在這裡操作。"),
+    h("h3", {}, "開知識王主辦場"), h("div", { className: "gw-form" }, field("題目", set), field("開放時間", hours), field("每人經驗值", xpQ.el), openQ), msg,
     pending.length > 0 && h("h3", {}, "等著發經驗值"), ...pending.map(card),
-    h("details", {}, h("summary", {}, "其他會長主辦活動，直接發"), h("div", { className: "gw-form" }, field("活動名稱", title)), other.el, h("div", { className: "gw-bs" }, sure), msg2),
+    h("details", {}, h("summary", {}, "其他會長主辦活動，直接發"), h("div", { className: "gw-form" }, field("活動名稱", title), field("每人經驗值", xpO.el)), other.el, h("div", { className: "gw-bs" }, sure), msg2),
     h("details", {}, h("summary", {}, "調整一位會員、能力點重置"), h("div", { className: "gw-form" }, field("完整 ID", who), read, field("總經驗值", xp), field("原因", why)), h("label", {}, reset, " 能力點重置（收回已分配的點數，讓本人重新分配）"), h("div", { className: "gw-bs" }, fix), msg3),
     h("details", {}, h("summary", {}, `最近的紀錄（${past.length} 筆）`), ...past.map(card))].filter(Boolean)); note = "";
 }

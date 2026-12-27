@@ -27,7 +27,7 @@ function paint() {
   for (const el of document.querySelectorAll(".stats-more")) {
     const name = nameOf(el), g = all.get(name), s = statsOf(g), mine = me?.name === name, key = [name, s.xp, s.points, mine].join("|");
     if (el.dataset.key === key) continue; el.dataset.key = key;
-    el.replaceChildren(h("div", { className: "gw-card" }, bar(g), mine && btn(s.points ? `分配能力點（${s.points} 點）` : s.lv > 1 ? "重新分配能力點" : "看能力說明", async () => {
+    el.replaceChildren(h("div", { className: "gw-card" }, bar(g), mine && btn(s.points ? `分配能力點（${s.points} 點）` : "重新分配能力點", async () => {
       openSpend(await growthDb(() => me), name, (v) => { all.set(name, v); show(); });
     }, s.points ? "main" : "")));
   }

@@ -2,10 +2,10 @@
    小遊戲接「會長主辦場」的方法（之後的新遊戲照做就好）：
      import { growthDb } from "../growth/data.js"; import { badge, resultBox } from "../growth/ui.js";
      const grow = await growthDb(() => user);                       // user 來自 calendar/member.js
-     管理者開場：const id = await grow.openEvent({ game: "battle", key: "battle_房號", title: "戰鬥：房名" });
+     管理者開場：const id = await grow.openEvent({ game: "battle", key: "battle_房號", title: "戰鬥：房名", xp: 會長填的經驗值 });   // 欄位用 xpInput()
      標示場次：  grow.watchOpen((list) => 放 badge(list.find((e) => e.key === "battle_房號")));
      結束時：    會員 → 放 resultBox(grow, user.name, id)（會簽到並顯示領到的經驗值）；管理者 → grow.award(id, 參加者的完整 ID 清單) */
-import { MAX, STATS, noAdd, statsOf } from "./level.js";
+import { MAX, STATS, XP_DEFAULT, XP_MAX, noAdd, statsOf, xpOk } from "./level.js";
 
 const css = new URL("growth.css", import.meta.url).href;
 if (![...document.styleSheets].some((s) => s.href === css)) document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: css }));
@@ -14,8 +14,14 @@ export const btn = (t, f, c = "") => h("button", { type: "button", className: "g
 export const fmt = (n) => n.toLocaleString("en-US");
 const denied = (e) => /permission/i.test(e?.code || "");
 
+/* 會長填「這一場的經驗值」的欄位；get() 不合格時丟出要顯示的說明 */
+export function xpInput(v = XP_DEFAULT) {
+  const el = h("input", { type: "number", min: 1, max: XP_MAX, step: 1, inputMode: "numeric", value: v, ariaLabel: "每人經驗值" });
+  return { el, get() { const n = Number(el.value); if (el.value === "" || !xpOk(n)) throw Object.assign(new Error("xp"), { show: `經驗值請填 1 到 ${fmt(XP_MAX)} 的整數。` }); return n; } };
+}
+
 /* 這一場有沒有經驗值 */
-export const badge = (ev) => ev ? h("span", { className: "gw-badge on" }, `會長主辦場，經驗值 ${ev.xp}`) : h("span", { className: "gw-badge" }, "練習場，不計經驗值");
+export const badge = (ev) => ev ? h("span", { className: "gw-badge on" }, `會長主辦場，經驗值 ${fmt(ev.xp)}`) : h("span", { className: "gw-badge" }, "練習場，不計經驗值");
 
 /* 等級和經驗值條 */
 export function bar(growth) {
@@ -33,9 +39,9 @@ export function resultBox(db, name, id) {
     if (ev.state !== "done") return;
     if (!ev.names.includes(name)) { box.textContent = "這場已經發過經驗值，名單裡沒有你。有參加的話，請會長補發。"; return; }
     done = true; queueMicrotask(() => stop?.());
-    const g = await db.get(name).catch(() => null); if (!g) { box.textContent = `獲得 ${ev.xp} 經驗值。`; return; }
+    const g = await db.get(name).catch(() => null); if (!g) { box.textContent = `獲得 ${fmt(ev.xp)} 經驗值。`; return; }
     const was = statsOf({ ...g, xp: Math.max(0, g.xp - ev.xp) }), s = statsOf(g);
-    const draw = (v) => { const n = statsOf(v); box.replaceChildren(h("b", {}, s.lv > was.lv ? `獲得 ${ev.xp} 經驗值，升到 LV.${s.lv}！` : `獲得 ${ev.xp} 經驗值`), bar(v), ...(n.points ? [btn(`分配能力點（${n.points} 點）`, () => openSpend(db, name, draw), "main")] : [])); };
+    const draw = (v) => { const n = statsOf(v); box.replaceChildren(h("b", {}, s.lv > was.lv ? `獲得 ${fmt(ev.xp)} 經驗值，升到 LV.${s.lv}！` : `獲得 ${fmt(ev.xp)} 經驗值`), bar(v), ...(n.points ? [btn(`分配能力點（${n.points} 點）`, () => openSpend(db, name, draw), "main")] : [])); };
     draw(g);
   });
   return box;
@@ -58,7 +64,7 @@ export async function openSpend(db, name, done) {
     const a = statsOf(g), v = statsOf(now()), moved = STATS.some((s) => plus[s.id]), diff = (k) => v[k] !== a[k] ? h("em", {}, `${a[k]} → ${v[k]}`) : String(v[k]);
     top.replaceChildren(h("b", {}, `LV.${v.lv}`), h("span", {}, "HP ", diff("hp")), h("span", {}, "MP ", diff("mp")), h("strong", {}, `還有 ${v.points} 點`));
     for (const r of rows) { const id = r.s.id; r.val.replaceChildren(diff(id)); r.up.style.width = v[id] / MAX * 100 + "%"; r.less.disabled = !(g.add[id] + plus[id]); r.more.disabled = r.five.disabled = !v.points || v[id] >= MAX; }
-    ok.disabled = clear.disabled = !moved; zero.disabled = STATS.every((s) => !(g.add[s.id] + plus[s.id])); msg.textContent = moved ? "按「確定分配」才會儲存。" : a.lv > 1 ? "可以隨時免費重置、重新分配。" : "目前沒有可以分配的點數，升級後會得到 3 點。";
+    ok.disabled = clear.disabled = !moved; zero.disabled = STATS.every((s) => !(g.add[s.id] + plus[s.id])); msg.textContent = moved ? "按「確定分配」才會儲存。" : "可以隨時免費重置、重新分配。";
   }
   async function save() {
     ok.disabled = true; msg.textContent = "儲存中…"; const v = now();

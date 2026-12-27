@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261227" />
-<link rel="stylesheet" href="bookmarks.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=20261227b" />
+<link rel="stylesheet" href="bookmarks.css?v=4" />
   <style>
     /* 預約單尚未開放（body data-order="closed"）：只藏填單用的欄位，餐單、店員、包廂、帳前約定照常顯示 */
     body:not([data-order="closed"]) .order-closed-note { display: none; }
@@ -18,6 +18,7 @@
     body[data-order="closed"] #odSubmitStep > :not(.order-notice) { display: none !important; }
     body[data-order="closed"] #odStart { opacity: .6; cursor: not-allowed; transform: none; }
   </style>
+  <script src="page-scale.js"></script>
 </head>
 <!-- ★ 2026-12-27：預約單尚未開放。重新開放：刪掉 body 的 data-order="closed"，再把 #odStart 按鈕的 disabled 與文字改回（原文在按鈕旁的註解） -->
 <body class="has-bg" data-bgm="audio/RP商店BGM.m4a" data-order="closed">
@@ -63,7 +64,7 @@
     <div class="wrap reveal" style="text-align:center">
       <p class="eyebrow">幻想友人帳 · RP Shop</p>
       <!-- 舊店名（2026-07-13 更名，鐵則①備查）：角色扮演商店 -->
-      <h1 style="font-size:clamp(2.2rem,6vw,3.6rem)">茶談百緣</h1>
+      <h1 style="font-size:clamp(2.2rem,calc(6 * var(--vw, 1vw)),3.6rem)">茶談百緣</h1>
       <div style="margin:22px 0"><span class="hanko">店</span></div>
       <!-- 舊預設（2026-07-11 依新營運方向改版，鐵則①保留）：
            在白銀鄉的溫泉一隅，我們正籌備一間以故事為底的角色扮演店。<br />

@@ -67,10 +67,15 @@
 .mp-prev { left: 16px; }
 .mp-next { right: 16px; }
 
+/* 電腦：整頁像一張固定大小的紙（寬 2340，members-page.js 的 PAPER），照視窗等比縮放，每個人看到的排版和比例都一樣
+   --mp-s 是縮放倍率、--mp-h 是紙的高度，由 members-page.js 的 scalePage 算；手機、平板和很小的視窗沒有 .fixed-size（page-scale.js），維持會換行的版面 */
+.fixed-size .mp { --page-h: var(--mp-h); inset: 50% auto auto 50%; width: 2312px; height: calc(var(--mp-h) - 24px); margin: 0; translate: -50% -50%; scale: var(--mp-s); }
+.fixed-size .mp[open] { animation-name: mp-show; }
+
 /* ---------- 個人頁的內容（.mp-view 也用在編輯視窗的預覽） ---------- */
 .mp-view { flex: 1; min-height: 0; overflow: hidden auto; container-type: inline-size; overscroll-behavior: contain; }
 .mp-view > .member {
-  --under: 0px; --pw: min(32cqw, 400px, max(210px, (100dvh - 285px - var(--under)) * 0.8));      /* 照片寬度：連同泡泡和小人放得進一個畫面 */
+  --under: 0px; --pw: min(32cqw, 400px, max(210px, (var(--page-h, 100dvh) - 285px - var(--under)) * 0.8));      /* 照片寬度：連同泡泡和小人放得進一個畫面 */
   position: relative; display: grid; grid-template: auto 1fr / calc(var(--pw) + 70px) minmax(0, 1fr) auto; column-gap: 24px; align-items: start;
   min-height: 100%; box-sizing: border-box; padding: max(22px, var(--pw) * var(--rise, 0) + 6px) 88px 20px 84px;      /* --rise：貼紙高出照片的部分，見 members-photos.js */
   border: 0; border-radius: 0; transform: none; transition: none;
@@ -233,6 +238,7 @@
 .me-skillcard .skills { grid-template-columns: minmax(0, 1fr); }
 
 @keyframes mp-in { from { opacity: 0; scale: 0.97; } }
+@keyframes mp-show { from { opacity: 0; } }
 @keyframes mp-left { from { opacity: 0; translate: -50px; } }
 @keyframes mp-right { from { opacity: 0; translate: 50px; } }
 @media (prefers-reduced-motion: reduce) { .mp[open], .mp-view > .member > * { animation: none !important; } }

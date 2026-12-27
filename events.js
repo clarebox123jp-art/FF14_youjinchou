@@ -31,8 +31,8 @@
 
   // 一次移一張：往右讓下一張靠到左邊，往左反過來
   function move(dir) {
-    const side = parseFloat(getComputedStyle(list).paddingLeft), base = list.getBoundingClientRect().left - list.scrollLeft;
-    const stops = cards().map((c) => c.getBoundingClientRect().left - base - side).sort((a, b) => a - b);
+    const side = parseFloat(getComputedStyle(list).paddingLeft), zoom = window.pageZoom || 1, base = list.getBoundingClientRect().left;
+    const stops = cards().map((c) => (c.getBoundingClientRect().left - base) / zoom + list.scrollLeft - side).sort((a, b) => a - b);
     const x = at();
     go(dir > 0 ? stops.find((s) => s > x + 8) ?? max() : stops.reverse().find((s) => s < x - 8) ?? 0);
   }
@@ -79,7 +79,7 @@
   list.addEventListener("pointerdown", (e) => {
     dragged = false;
     if (e.pointerType !== "mouse" || e.button || document.body.classList.contains("yjc-editmode")) return;
-    if (e.clientY > list.getBoundingClientRect().top + list.clientHeight) return;   // 按在捲軸上
+    if (e.clientY > list.getBoundingClientRect().top + list.clientHeight * (window.pageZoom || 1)) return;   // 按在捲軸上
     goal = null;
     from = { x: e.clientX, left: list.scrollLeft, v: 0, px: e.clientX, t: e.timeStamp };
   });
@@ -90,13 +90,13 @@
     if (!dragged) document.activeElement?.blur();   // 按下時卡片會被選取，拖曳就取消選取框
     dragged = true;
     list.classList.add("is-drag");
-    list.scrollLeft = from.left - dx;
+    list.scrollLeft = from.left - dx / (window.pageZoom || 1);
     const dt = e.timeStamp - from.t;
     if (dt > 0) { from.v = from.v * 0.4 + ((from.px - e.clientX) / dt) * 0.6; from.px = e.clientX; from.t = e.timeStamp; }
   });
   function drop(e) {
     if (!from) return;
-    if (dragged && e.timeStamp - from.t < 60) go(list.scrollLeft + from.v * 220);   // 甩出去再滑一小段
+    if (dragged && e.timeStamp - from.t < 60) go(list.scrollLeft + from.v * 220 / (window.pageZoom || 1));   // 甩出去再滑一小段
     from = null;
     list.classList.remove("is-drag");
   }

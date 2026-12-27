@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261227" />
+  <link rel="stylesheet" href="style.css?v=20261227b" />
   <link rel="stylesheet" href="members.css" />
   <link rel="stylesheet" href="members-roster.css" />
   <link rel="stylesheet" href="members-edit.css" />
@@ -18,7 +18,8 @@
   <link rel="stylesheet" href="members-page.css" />
   <link rel="stylesheet" href="members-sort.css" />
   <link rel="stylesheet" href="members-dojo.css" />
-<link rel="stylesheet" href="bookmarks.css?v=3" />
+<link rel="stylesheet" href="bookmarks.css?v=4" />
+  <script src="page-scale.js"></script>
 </head>
 <body class="has-bg" data-bgm="audio/會員圖鑑BGM.m4a">
 
@@ -51,7 +52,7 @@
   <section class="section" style="padding-bottom:20px">
     <div class="wrap reveal" style="text-align:center">
       <p class="eyebrow">Members</p>
-      <h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">活躍會員列表</h1>
+      <h1 style="font-size:clamp(2.2rem,calc(6 * var(--vw, 1vw)),3.4rem)">活躍會員列表</h1>
       <p class="body" style="margin:16px auto 0">有問題或想加入公會，可以用遊戲線上密語以下活躍幹部。<!-- 原：可以於線上密下面這些夥伴。 --></p>
       <div id="memberEdit"></div>
     </div>
@@ -524,7 +525,7 @@
     <div class="wrap">
       <div class="reveal" style="text-align:center">
         <p class="eyebrow">Ranks</p>
-        <h2 style="font-size:clamp(1.7rem,4.5vw,2.4rem)">公會階級・職掌</h2>
+        <h2 style="font-size:clamp(1.7rem,calc(4.5 * var(--vw, 1vw)),2.4rem)">公會階級・職掌</h2>
         <p class="body" style="margin:14px auto 0">帳上每一枚名字，各司其緣、各安其位。</p>
       </div>
 

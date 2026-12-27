@@ -134,7 +134,7 @@
 
   function fit() {
     const w = layer.clientWidth;
-    const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
+    const dpr = Math.min((window.devicePixelRatio || 1) * (window.pageZoom || 1), phone ? 1.75 : 2);
     const cw = Math.max(1, Math.round(Math.min(w * dpr, 1400) * quality)), ch = Math.round(cw * H / W);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   }

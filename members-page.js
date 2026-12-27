@@ -15,6 +15,17 @@ const editing = () => document.body.classList.contains("yjc-editing");   // 網�
 const make = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text) e.textContent = text; return e; };
 const button = (text, className, label, onclick) => { const b = make("button", className, text); b.type = "button"; b.onclick = onclick; if (label) b.setAttribute("aria-label", label); return b; };
 
+/* 電腦的個人頁固定比例（使用者指定，照截圖量出 2340×1012）：排版永遠用同樣的寬度，再整張等比縮放到放得進視窗
+   ‧ 視窗比較高時，紙跟著加高（最多 tall），只多出下面的空白，左右的排版不變
+   ‧ 要不要固定由 page-scale.js 決定（手機、平板、小視窗不固定） */
+const PAPER = { wide: 2340, high: 1012, tall: 1300 };
+function scalePage() {
+  const root = document.documentElement, s = Math.min(innerWidth / PAPER.wide, innerHeight / PAPER.high);
+  root.style.setProperty("--mp-s", (s / (window.pageZoom || 1)).toFixed(4));
+  root.style.setProperty("--mp-h", `${Math.floor(Math.min(PAPER.tall, innerHeight / s))}px`);
+}
+scalePage(); addEventListener("resize", scalePage);
+
 /* 左右並排時，內容比畫面高就把介紹和技能的字縮小一點，盡量不用捲動；縮到 72% 還放不下就維持原本大小 */
 function fitText(room) {
   fitWalk(room);

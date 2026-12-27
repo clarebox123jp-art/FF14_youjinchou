@@ -95,7 +95,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
    ============================================================ */
 .hero {
   position: relative; overflow: hidden;
-  min-height: 92vh;
+  min-height: calc(92 * var(--vh, 1vh));
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   text-align: center;
@@ -115,7 +115,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 @keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 .hero .eyebrow { margin-bottom: 24px; animation: rise 1s ease 0.1s both; }
 .hero h1 {
-  font-size: clamp(2.8rem, 8vw, 5.2rem);
+  font-size: clamp(2.8rem, calc(8 * var(--vw, 1vw)), 5.2rem);
   letter-spacing: 0.06em;
   margin-bottom: 8px;
   text-shadow: 0 0 46px rgba(127,214,200,0.28);
@@ -124,7 +124,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .hero .star { font-size: 1.6rem; color: var(--gold); margin: 26px 0; animation: rise 1s ease 0.45s both, pulse 4s ease-in-out 1.4s infinite; }
 .hero .lead {
   color: var(--muted);
-  font-size: clamp(1rem, 2.4vw, 1.15rem);
+  font-size: clamp(1rem, calc(2.4 * var(--vw, 1vw)), 1.15rem);
   max-width: 36ch; margin: 22px auto 0;
   animation: rise 1s ease 0.6s both;
 }
@@ -139,7 +139,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
    一般區塊
    ============================================================ */
 .section { padding: 90px 0; }
-.section h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin-bottom: 18px; }
+.section h2 { font-size: clamp(1.8rem, calc(4 * var(--vw, 1vw)), 2.6rem); margin-bottom: 18px; }
 .section p.body { color: var(--muted); max-width: 62ch; }
 .divider { width: 100%; height: 1px; background: var(--line); border: 0; }
 
@@ -232,7 +232,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
     border-bottom: 1px solid var(--line);
     max-height: 0; overflow: hidden; transition: max-height 0.35s ease;
   }
-  .nav-links.open { max-height: calc(100dvh - 100%); overflow-y: auto; }
+  .nav-links.open { max-height: calc(calc(100 * var(--vh, 1dvh)) - 100%); overflow-y: auto; }
   .nav-links a { padding: 14px 24px; width: 100%; }
   .portals { grid-template-columns: 1fr; }
   .grid-members { grid-template-columns: repeat(2, 1fr); }
@@ -264,6 +264,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* 字大要舒服：基準字放大到約 18px、行距加寬 */
 html { font-size: 112.5%; }
+.fixed-size { font-size: 27px; }   /* 固定比例時（page-scale.js）：使用者瀏覽器的字級，不跟著每個人的瀏覽器字級設定變 */
 body {
   line-height: 1.95; letter-spacing: 0.03em;
   /* 和紙般的淡淡不均勻紋理（很輕微） */
@@ -275,9 +276,9 @@ body {
 }
 
 /* 字級整體放大、書法標題加字距更有味道 */
-.hero h1 { font-size: clamp(3rem, 8.5vw, 5.6rem); letter-spacing: 0.14em; text-shadow: none; }
-.hero .lead { font-size: clamp(1.08rem, 2.6vw, 1.3rem); line-height: 1.95; max-width: 34ch; }
-.section h2 { font-size: clamp(2rem, 4.4vw, 2.9rem); letter-spacing: 0.04em; }
+.hero h1 { font-size: clamp(3rem, calc(8.5 * var(--vw, 1vw)), 5.6rem); letter-spacing: 0.14em; text-shadow: none; }
+.hero .lead { font-size: clamp(1.08rem, calc(2.6 * var(--vw, 1vw)), 1.3rem); line-height: 1.95; max-width: 34ch; }
+.section h2 { font-size: clamp(2rem, calc(4.4 * var(--vw, 1vw)), 2.9rem); letter-spacing: 0.04em; }
 .section p.body { font-size: 1.06rem; line-height: 2.05; }
 .eyebrow { font-size: 0.8rem; color: var(--shu); letter-spacing: 0.3em; }
 .member h3, .portal h3, .job h3 { font-size: 1.28rem; }
@@ -398,7 +399,7 @@ body {
 }
 .lightbox.open { display: flex; }
 .lightbox .lb-img {
-  max-width: 94vw; max-height: 86vh; object-fit: contain;
+  max-width: calc(94 * var(--vw, 1vw)); max-height: calc(86 * var(--vh, 1vh)); object-fit: contain;
   border-radius: 6px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); cursor: default;
 }
 .lightbox .lb-cap {
@@ -515,7 +516,7 @@ body.home { background: transparent; }
 @media (max-width: 560px) {
   html, body { overflow-x: hidden; }   /* 保險：不出現橫向捲動 */
   .section { padding: 48px 0; }
-  .home .hero { min-height: 84vh; }     /* 首頁背景在手機也撐滿約一屏 */
+  .home .hero { min-height: calc(84 * var(--vh, 1vh)); }     /* 首頁背景在手機也撐滿約一屏 */
   .portals { margin-top: 34px; }
 }
 
@@ -566,7 +567,7 @@ body.home { background: transparent; }
    想改大小：改 width；想更淡：改 opacity；想關掉：把該頁 <div class="corner-fx"> 刪掉。 */
 .corner-fx {
   position: fixed; top: 64px; right: 0; z-index: -1; pointer-events: none;
-  width: min(300px, 42vw); aspect-ratio: 1 / 1;
+  width: min(300px, calc(42 * var(--vw, 1vw))); aspect-ratio: 1 / 1;
   background-repeat: no-repeat; background-position: top right; background-size: contain;
   opacity: 0.9;
   -webkit-mask-image: linear-gradient(to left, #000 65%, transparent 100%);
@@ -673,7 +674,7 @@ body.has-bg { background: transparent; }         /* 讓固定背景層透出來 
   display: flex; align-items: center; justify-content: center; padding: 20px;
 }
 .admin-modal-card {
-  width: min(460px, 100%); max-height: 90vh; overflow: auto;
+  width: min(460px, 100%); max-height: calc(90 * var(--vh, 1vh)); overflow: auto;
   background: var(--bg); border: 1px solid var(--line); border-radius: 16px;
   padding: 22px 22px 18px;
 }
@@ -710,8 +711,8 @@ body.has-bg { background: transparent; }         /* 讓固定背景層透出來 
   display: none;
   position: fixed; left: 20px; top: 50%; transform: translateY(-50%);
   z-index: 5;
-  width: clamp(190px, calc((100vw - var(--maxw)) / 2 - 60px), 300px);
-  height: min(74vh, 660px);
+  width: clamp(190px, calc((calc(100 * var(--vw, 1vw)) - var(--maxw)) / 2 - 60px), 300px);
+  height: min(calc(74 * var(--vh, 1vh)), 660px);
   padding: 26px 20px;
   color: #f2e9d8;
   background: rgba(30, 27, 22, 0.78);
@@ -726,6 +727,7 @@ body.has-bg { background: transparent; }         /* 讓固定背景層透出來 
           mask-composite: intersect;
 }
 @media (min-width: 1520px) { .lyrics-panel { display: flex; flex-direction: column; } }
+.fixed-size .lyrics-panel { display: flex; flex-direction: column; }
 
 .lyrics-panel .lyrics-title {
   font-family: var(--font-display);
@@ -761,12 +763,12 @@ body.bgm-on .lyrics-track { animation-play-state: running; }
    ============================================================ */
 .car-track { padding: 6px calc((100% - min(62%, 330px)) / 2) 6px; }
 .car-track .photo { flex-basis: min(62%, 330px); }
-.car-track .photo-frame img { max-height: min(46vh, 260px); }
+.car-track .photo-frame img { max-height: min(calc(46 * var(--vh, 1vh)), 260px); }
 
 @media (max-width: 560px) {
   .car-track { padding: 6px calc((100% - 70%) / 2) 6px; gap: 12px; }
   .car-track .photo { flex: 0 0 70%; }
-  .car-track .photo-frame img { max-height: 40vh; }
+  .car-track .photo-frame img { max-height: calc(40 * var(--vh, 1vh)); }
   .photo .cap { font-size: 0.82rem; padding: 9px 14px; }
 }
 
@@ -934,7 +936,7 @@ img { -webkit-user-drag: none; user-select: none; }
    ============================================================ */
 .admin-bar {
   left: 18px; right: auto; transform: none;
-  max-width: min(92vw, 720px); flex-wrap: wrap;
+  max-width: min(calc(92 * var(--vw, 1vw)), 720px); flex-wrap: wrap;
 }
 @media (max-width: 640px) {
   .admin-bar { left: 10px; right: 10px; bottom: 10px; max-width: none; }
@@ -961,7 +963,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .admin-bar.folded > span { border-bottom: none; padding-bottom: 0; }
 .admin-bar.folded > span::after { content: "　▼ 展開"; }
 @media (max-width: 640px) {
-  .admin-bar { left: 10px; right: auto; max-width: 78vw; }
+  .admin-bar { left: 10px; right: auto; max-width: calc(78 * var(--vw, 1vw)); }
 }
 
 /* ============================================================
@@ -1039,7 +1041,7 @@ img { -webkit-user-drag: none; user-select: none; }
   font-size: .8rem; font-family: monospace;
 }
 /* 覆寫原 .edit-bar（不動原規則）：允許換行，色票列才能折到第二排 */
-.edit-bar { flex-wrap: wrap; justify-content: center; max-width: min(92vw, 560px); }
+.edit-bar { flex-wrap: wrap; justify-content: center; max-width: min(calc(92 * var(--vw, 1vw)), 560px); }
 
 /* ============================================================
    ★ 2026-07-11 追加：編輯工具列字型選單＋背景濾鏡滑桿（管理功能）
@@ -1067,7 +1069,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .car-track .photo .photo-frame img {
   width: 100% !important; height: auto !important;
   aspect-ratio: 3 / 2 !important; object-fit: cover !important;
-  max-height: min(46vh, 260px) !important;
+  max-height: min(calc(46 * var(--vh, 1vh)), 260px) !important;
 }
 @media (max-width: 560px) {
   .car-track .photo {
@@ -1075,7 +1077,7 @@ img { -webkit-user-drag: none; user-select: none; }
     width: 70% !important;
     max-width: none !important;
   }
-  .car-track .photo .photo-frame img { max-height: 40vh !important; }
+  .car-track .photo .photo-frame img { max-height: calc(40 * var(--vh, 1vh)) !important; }
 }
 
 /* ============================================================
@@ -1623,7 +1625,7 @@ img { -webkit-user-drag: none; user-select: none; }
    ============================================================ */
 .corner-poem {
   position: fixed;
-  top: calc(64px + min(300px, 42vw) * 0.72);   /* 貼在茶杯 GIF 下緣 */
+  top: calc(64px + min(300px, calc(42 * var(--vw, 1vw))) * 0.72);   /* 貼在茶杯 GIF 下緣 */
   right: 18px;
   z-index: -1;                                  /* 與 corner-fx 同層，不擋操作 */
   pointer-events: none;
@@ -1632,7 +1634,7 @@ img { -webkit-user-drag: none; user-select: none; }
   gap: 10px;
   writing-mode: vertical-rl;
   font-family: var(--font-display);
-  font-size: clamp(.85rem, 1.6vw, 1.05rem);
+  font-size: clamp(.85rem, calc(1.6 * var(--vw, 1vw)), 1.05rem);
   letter-spacing: .35em;
   color: var(--ink, #2c2620);
   text-shadow: 0 0 6px rgba(253,246,234,.9), 0 0 2px rgba(253,246,234,.9);
@@ -1664,7 +1666,7 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 .corner-poem {
   font-family: "PoemKai", var(--font-display), serif;
-  font-size: clamp(.95rem, 1.8vw, 1.2rem);   /* 毛筆字稍放大更有掛軸感 */
+  font-size: clamp(.95rem, calc(1.8 * var(--vw, 1vw)), 1.2rem);   /* 毛筆字稍放大更有掛軸感 */
 }
 
 /* ============================================================
@@ -1722,7 +1724,7 @@ img { -webkit-user-drag: none; user-select: none; }
    ============================================================ */
 /* ② 管理列：高度上限＋可捲動（滾輪/拖曳） */
 .admin-bar {
-  max-height: calc(100vh - 90px);
+  max-height: calc(calc(100 * var(--vh, 1vh)) - 90px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1747,7 +1749,7 @@ img { -webkit-user-drag: none; user-select: none; }
   .od-toast { left: 10px; right: 10px; max-width: none; }
   .cover-carousel { border-radius: 10px; }
   .order-step-flag { font-size: .8rem; letter-spacing: .05em; }
-  .admin-bar { max-height: calc(100vh - 130px); }
+  .admin-bar { max-height: calc(calc(100 * var(--vh, 1vh)) - 130px); }
   .room-grid { grid-template-columns: 1fr; }
 }
 
@@ -1763,14 +1765,14 @@ img { -webkit-user-drag: none; user-select: none; }
   flex-direction: column;
   align-items: stretch;
   max-width: 240px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(calc(100 * var(--vh, 1vh)) - 120px);
   overflow-y: auto;
   gap: 8px;
 }
 .edit-bar .eb-colors { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 640px) {
   /* 手機空間不足：貼齊底部但縮窄靠右，仍不擋左側文字 */
-  .edit-bar { right: 8px; left: auto; top: auto; bottom: 10px; transform: none; max-width: 62vw; }
+  .edit-bar { right: 8px; left: auto; top: auto; bottom: 10px; transform: none; max-width: calc(62 * var(--vw, 1vw)); }
 }
 
 /* ★ 2026-07-13 檔尾疊加：逐店員可選項面板＋逐位顧客身分輸入 */
@@ -1809,7 +1811,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .myorder-btns { display: flex; gap: 6px; }
 
 .bill-card {
-  width: min(560px, 94vw); max-height: 88vh; overflow-y: auto;
+  width: min(560px, calc(94 * var(--vw, 1vw))); max-height: calc(88 * var(--vh, 1vh)); overflow-y: auto;
   background: #fdf6ea; border: 1px solid var(--gold, #b08d3f); border-radius: 12px;
   padding: 22px 24px; box-shadow: 0 16px 44px rgba(44,38,32,.4);
 }
@@ -2227,8 +2229,8 @@ img { -webkit-user-drag: none; user-select: none; }
    - ‹ ›＝切換上一位／下一位店員；手機改為直向堆疊可捲動
    ============================================================ */
 .staff-lb-panel {
-  width: min(1040px, 92vw);
-  max-height: 88vh; overflow: auto;
+  width: min(1040px, calc(92 * var(--vw, 1vw)));
+  max-height: calc(88 * var(--vh, 1vh)); overflow: auto;
   background: rgba(253, 248, 238, .97);
   border: 1px solid rgba(176, 141, 63, .55);
   border-radius: 16px;
@@ -2268,7 +2270,7 @@ img { -webkit-user-drag: none; user-select: none; }
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  .staff-lb-panel { width: min(420px, 94vw); padding: 14px 12px 16px; }
+  .staff-lb-panel { width: min(420px, calc(94 * var(--vw, 1vw))); padding: 14px 12px 16px; }
   .staff-lb-strip { flex-direction: column; align-items: center; }
   .staff-lb-strip figure { max-width: 280px; width: 100%; flex: none; }
 }
@@ -2484,13 +2486,13 @@ img { -webkit-user-drag: none; user-select: none; }
 .staff-lb-strip img {
   aspect-ratio: auto;
   height: auto;
-  max-height: 78vh;
+  max-height: calc(78 * var(--vh, 1vh));
   object-fit: contain;
   object-position: center;
 }
 .staff-lb-strip figure { max-width: 460px; }
 @media (max-width: 640px){
-  .staff-lb-strip img { max-height: 62vh; }
+  .staff-lb-strip img { max-height: calc(62 * var(--vh, 1vh)); }
 }
 
 /* ═══ ★ 2026-07-19 v15 檔尾疊加：店員放大面板再加大、接近全螢幕（承 v14 不裁切） ═══
@@ -2498,14 +2500,14 @@ img { -webkit-user-drag: none; user-select: none; }
    ‧ 面板放寬到 min(1280px,96vw)；figure 取消 460 上限並置中
    ‧ 圖片改 width:auto + max-width:100% + max-height:86vh → 依原圖等比放到最大、不裁切、不留大邊框
    ‧ 多張並排時仍由 flex 均分，不受影響；手機放大上限一併調高 */
-.staff-lb-panel { width: min(1280px, 96vw); }
+.staff-lb-panel { width: min(1280px, calc(96 * var(--vw, 1vw))); }
 .staff-lb-strip figure { max-width: none; align-items: center; }
 .staff-lb-strip img {
   width: auto; max-width: 100%;
-  height: auto; max-height: 86vh;
+  height: auto; max-height: calc(86 * var(--vh, 1vh));
 }
 @media (max-width: 640px){
-  .staff-lb-strip img { max-height: 74vh; }
+  .staff-lb-strip img { max-height: calc(74 * var(--vh, 1vh)); }
 }
 
 /* ═══ ★ 2026-07-19 v16 檔尾疊加：店員放大面板改「直向堆疊」，橫式也能放到最大 ═══
@@ -2519,7 +2521,7 @@ img { -webkit-user-drag: none; user-select: none; }
   max-width: min(1100px, 100%);
   align-items: center;
 }
-.staff-lb-strip img { width: auto; max-width: 100%; height: auto; max-height: 86vh; }
+.staff-lb-strip img { width: auto; max-width: 100%; height: auto; max-height: calc(86 * var(--vh, 1vh)); }
 
 /* ═══ ★ 2026-07-19 v17 檔尾疊加：店員放大面板「一次一張・左右切換」＋橫式與直式等高 ═══
    ‧ 反映老師需求：直式維持滿高、橫式做到與直式一樣高（於是橫式變寬）、‹ › 左右切換照片
@@ -2527,26 +2529,26 @@ img { -webkit-user-drag: none; user-select: none; }
    ‧ 關鍵＝固定圖片高度（height:74vh），寬度隨比例自動：直式窄、橫式寬，兩者等高
    ‧ 面板寬度隨圖自適（max-width 96vw）；過寬的橫式以 96vw 收邊、極窄螢幕才會略低於 74vh
    ‧ 覆蓋 v14〜v16 的相關尺寸設定 */
-.staff-lb-panel { width: auto; max-width: 96vw; max-height: 94vh; }
+.staff-lb-panel { width: auto; max-width: calc(96 * var(--vw, 1vw)); max-height: calc(94 * var(--vh, 1vh)); }
 .staff-lb-strip { flex-direction: column; align-items: center; gap: 0; }
 .staff-lb-strip figure {
   flex: 0 0 auto; width: auto;
-  max-width: 96vw; align-items: center;
+  max-width: calc(96 * var(--vw, 1vw)); align-items: center;
 }
 .staff-lb-strip img {
-  height: 74vh; width: auto;
-  max-width: 96vw; max-height: none;
+  height: calc(74 * var(--vh, 1vh)); width: auto;
+  max-width: calc(96 * var(--vw, 1vw)); max-height: none;
   object-fit: contain;
 }
 @media (max-width: 640px){
-  .staff-lb-strip img { height: 58vh; max-width: 94vw; }
+  .staff-lb-strip img { height: calc(58 * var(--vh, 1vh)); max-width: calc(94 * var(--vw, 1vw)); }
 }
 
 /* ═══ ★ 2026-07-19 v18 檔尾疊加：職掌表線上編輯器（firebase-app.js 第 22 段）═══
    ‧ 幹部卡的 ✎✕ 沿用既有 .member .admin-actions（第 660 行），此處不重複定義
    ‧ 僅補「編輯職掌表」彈窗內的每列版面：名稱＋色籤下拉＋上移/下移/刪除，下方職務說明 */
 .rank-editor-card { max-width: 720px; }
-.rank-editor-card #rkRows { max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+.rank-editor-card #rkRows { max-height: calc(52 * var(--vh, 1vh)); overflow-y: auto; padding-right: 4px; }
 .rk-edit-row {
   border: 1px solid rgba(44, 38, 32, .18);
   border-radius: 10px;
@@ -2628,7 +2630,7 @@ img { -webkit-user-drag: none; user-select: none; }
   .nav-links a {
     writing-mode: horizontal-tb; text-orientation: mixed; letter-spacing: 0;
     width: auto; height: 44px; min-height: 0; padding: 0 0.4em;
-    font-size: min(1rem, 2.05vw); line-height: 1; white-space: nowrap;
+    font-size: min(1rem, calc(2.05 * var(--vw, 1vw))); line-height: 1; white-space: nowrap;
     border: 1px solid rgba(160,120,60,0.42);
     border-radius: 9px;
     box-shadow: 0 3px 8px rgba(0,0,0,0.12);
@@ -2671,11 +2673,11 @@ body:not(.yjc-editmode) .edit-able:hover { outline: none; cursor: inherit; }
    ============================================================ */
 .home-petals { background: none; opacity: 1; }
 .corner-fx {
-  width: min(340px, 46vw); aspect-ratio: 1 / 1.25; opacity: 0.95;
+  width: min(340px, calc(46 * var(--vw, 1vw))); aspect-ratio: 1 / 1.25; opacity: 0.95;
   -webkit-mask-image: none; mask-image: none;
 }
 .corner-fx[data-corner="tea"] { width: 240px; aspect-ratio: 1 / 1; margin-top: -24px; }
 @media (max-width: 820px) {
-  .corner-fx { width: min(300px, 40vw); }
-  .corner-fx[data-corner="tea"] { width: min(200px, 27vw); margin-top: 0; }
+  .corner-fx { width: min(300px, calc(40 * var(--vw, 1vw))); }
+  .corner-fx[data-corner="tea"] { width: min(200px, calc(27 * var(--vw, 1vw))); margin-top: 0; }
 }

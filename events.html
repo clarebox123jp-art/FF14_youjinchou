@@ -9,11 +9,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261227" />
+  <link rel="stylesheet" href="style.css?v=20261227b" />
   <style>
     .ev-lock { display: inline-block; padding: 2px 10px; border-radius: 6px; background: var(--shu); color: #faf4e8; font-style: normal; font-size: 0.9rem; vertical-align: 4px; }
     /* 活動卡片排成一橫列左右捲（操作寫在 events.js）；--w 是一張卡的寬度，行事曆固定是兩倍 */
-    .ev-row { --w: clamp(290px, min((100dvh - 285px) * .92, 24vw), 560px); --side: clamp(20px, 5vw, 96px); position: relative; }
+    .ev-row { --w: clamp(290px, min((calc(100 * var(--vh, 1dvh)) - 285px) * .92, calc(24 * var(--vw, 1vw))), 560px); --side: clamp(20px, calc(5 * var(--vw, 1vw)), 96px); position: relative; }
     .ev-list { display: flex; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-behavior: auto; padding: 10px var(--side) 22px; scroll-padding: 0 var(--side); scrollbar-width: thin; scrollbar-color: var(--shu) rgba(44,38,32,0.12); }
     .ev-card { flex: 0 0 var(--w); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 16px rgba(44,38,32,0.16); transition: transform 0.25s ease; }
     .ev-card:first-child { margin-left: auto; } .ev-card:last-child { margin-right: auto; }   /* 螢幕夠寬、全部放得下時置中 */
@@ -33,7 +33,7 @@
       .ev-card[href="calendar.html"] img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; object-position: 50% 0; }
     }
     @media (max-width: 700px) {   /* 手機：一次一張、露出下一張的邊，用手指左右滑 */
-      .ev-row { --w: 82vw; }
+      .ev-row { --w: calc(82 * var(--vw, 1vw)); }
       .ev-main { padding: 14px 0; }
       .ev-card[href="calendar.html"] { order: -1; }
       .ev-list { gap: 14px; scroll-snap-type: x proximity; }
@@ -42,9 +42,9 @@
     }
     /* 電腦版：標題、卡片、頁尾收進一個畫面，不用往下捲 */
     @media (min-width: 821px) {
-      body { display: flex; flex-direction: column; min-height: 100dvh; }
+      body { display: flex; flex-direction: column; min-height: calc(100 * var(--vh, 1dvh)); }
       .ev-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; }
-      .ev-main .ev-title { font-size: clamp(1.7rem, 4.6vh, 3rem); }
+      .ev-main .ev-title { font-size: clamp(1.7rem, calc(4.6 * var(--vh, 1vh)), 3rem); }
       .ev-main .eyebrow { margin-bottom: 0; }
       .footer { padding: 8px 0 10px; }
       .footer .wrap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 18px; }
@@ -56,24 +56,25 @@
     .ev-txt { display: block; padding: 18px 22px 22px; }
     .ev-txt b { display: block; font: 700 1.5rem var(--font-display); }
     .ev-next { display: block; margin-top: 10px; color: var(--shu); font-weight: 500; }
-    @media (min-width: 821px) and (max-height: 860px) {   /* 筆電等較矮的螢幕：字和留白收小一點，還是一個畫面看完 */
-      .ev-main { padding: 4px 0; }
-      .ev-main .eyebrow { display: none; }
-      .ev-main .ev-title { font-size: 1.4rem; line-height: 1.25; }
-      .ev-list { padding-top: 5px; padding-bottom: 12px; }
-      .ev-card { box-shadow: 0 3px 9px rgba(44,38,32,0.18); }
-      .ev-txt { padding: 10px 16px 12px; font-size: 0.82rem; line-height: 1.5; }
-      .ev-txt b { font-size: 1.15rem; }
-      .ev-lock { font-size: 0.74rem; vertical-align: 2px; }
-      .ev-next { margin-top: 4px; }
-      .ev-foot { margin-top: 2px; font-size: 0.86rem; }
-      .back-home { padding: 2px 16px; font-size: 0.8rem; }
-      .back-home-wrap { padding: 0 0 4px; }
-      .footer { padding: 4px 0 6px; }
-      .footer p, .footer .copyright { font-size: 0.7rem; line-height: 1.5; }
-    }
   </style>
-<link rel="stylesheet" href="bookmarks.css?v=3" />
+  <style media="(min-width: 821px) and (max-height: 860px)" data-fixed-media="all">   /* 筆電等較矮的螢幕，和固定比例時（page-scale.js）：字和留白收小一點，還是一個畫面看完 */
+    .ev-main { padding: 4px 0; }
+    .ev-main .eyebrow { display: none; }
+    .ev-main .ev-title { font-size: 1.4rem; line-height: 1.25; }
+    .ev-list { padding-top: 5px; padding-bottom: 12px; }
+    .ev-card { box-shadow: 0 3px 9px rgba(44,38,32,0.18); }
+    .ev-txt { padding: 10px 16px 12px; font-size: 0.82rem; line-height: 1.5; }
+    .ev-txt b { font-size: 1.15rem; }
+    .ev-lock { font-size: 0.74rem; vertical-align: 2px; }
+    .ev-next { margin-top: 4px; }
+    .ev-foot { margin-top: 2px; font-size: 0.86rem; }
+    .back-home { padding: 2px 16px; font-size: 0.8rem; }
+    .back-home-wrap { padding: 0 0 4px; }
+    .footer { padding: 4px 0 6px; }
+    .footer p, .footer .copyright { font-size: 0.7rem; line-height: 1.5; }
+  </style>
+<link rel="stylesheet" href="bookmarks.css?v=4" />
+  <script src="page-scale.js"></script>
 </head>
 <body class="has-bg" data-bgm="audio/活動專區BGM.m4a">
 

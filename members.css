@@ -56,7 +56,7 @@
 }
 
 .members-head { text-align: center; margin-top: 72px; }
-.members-head h2 { font-size: clamp(1.7rem, 4.5vw, 2.4rem); }
+.members-head h2 { font-size: clamp(1.7rem, calc(4.5 * var(--vw, 1vw)), 2.4rem); }
 /* 照片輪播 */
 .member .pics { position: relative; aspect-ratio: 4 / 5; overflow: hidden; cursor: pointer; }
 .member .pics:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }

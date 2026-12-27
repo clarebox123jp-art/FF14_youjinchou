@@ -9,7 +9,7 @@
 .yjc-sorting:not(.yjc-editing) :is(#officerGrid, .grid-roster) > .member { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #sortHint { margin: 22px 0 0; text-align: center; font-size: 1rem; line-height: 1.7; }
 .sort-toast {
-  position: fixed; left: 50%; bottom: 28px; z-index: 9998; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box;
+  position: fixed; left: 50%; bottom: 28px; z-index: 9998; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(calc(100 * var(--vw, 1vw)) - 32px); box-sizing: border-box;
   padding: 10px 18px; font-size: 1rem; line-height: 1.5; color: #fffaf0; background: #2c2620; border: 1px solid #b08d3f; border-radius: 6px;
 }
 .sort-toast button { flex: none; min-height: 40px; padding: 4px 14px; font: inherit; font-weight: 700; cursor: pointer; color: #2c2620; background: #fffaf0; border: 1px solid #b08d3f; border-radius: 5px; }

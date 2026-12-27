@@ -13,7 +13,8 @@ export function dragSwap(root, { item, can = () => true, done }) {
   const find = (n) => { const e = n?.closest?.(item); return e && root.contains(e) ? e : null; };
   const scroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p; return document.scrollingElement; };
   function aim() {
-    ghost.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%) rotate(3deg)`;
+    const zoom = window.pageZoom || 1;
+    ghost.style.transform = `translate(${at.x / zoom}px, ${at.y / zoom}px) translate(-50%, -50%) rotate(3deg)`;
     const e = find(document.elementFromPoint(at.x, at.y)), next = e && e !== from && can(e) ? e : null;
     if (next !== to) { to?.classList.remove("swap-to"); (to = next)?.classList.add("swap-to"); }
   }

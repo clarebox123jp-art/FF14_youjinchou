@@ -42,7 +42,7 @@
   box-shadow:0 6px 16px #2c262033;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
 .fatcat.talk p{opacity:1;visibility:visible}
 @keyframes fatcat-hop{0%{transform:scale(1.08,.88)}35%{transform:translateY(-22%) scale(.95,1.06)}70%{transform:scale(1.07,.92)}100%{transform:none}}
-@media(max-width:820px),(max-height:520px){.fatcat{--k:.36;left:max(4px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom))}}
+@media(max-width:820px),(max-height:520px){:where(html:not(.fixed-size)) .fatcat{--k:.36;left:max(4px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom))}}
 @media(max-width:820px){html:not(.locked) body:has(#gate) .fatcat{--k:.2;left:0}}  /* 手機抽獎中：縮小，避開下方按鈕 */
 /* 答題中、作畫中、打字中把畫面讓出來 */
 body:has(header.on) .fatcat,body:has(#room:not([hidden])) .fatcat{display:none}
@@ -81,18 +81,18 @@ body:has(header.on) .fatcat,body:has(#room:not([hidden])) .fatcat{display:none}
   const place = () => {
     box.style.left = box.style.bottom = "";
     if (!panel) return;
-    const r = panel.getBoundingClientRect(), nav = document.querySelector(".nav");
+    const zoom = window.pageZoom || 1, r = panel.getBoundingClientRect(), nav = document.querySelector(".nav");
     const top = Math.max(0, nav ? nav.getBoundingClientRect().bottom : 0);
-    if (r.top - top >= box.offsetHeight + 4) {              // 坐在視窗上
-      box.style.left = r.left + "px";
-      box.style.bottom = innerHeight - r.top - 2 + "px";
+    if (r.top - top >= (box.offsetHeight + 4) * zoom) {              // 坐在視窗上
+      box.style.left = r.left / zoom + "px";
+      box.style.bottom = (innerHeight - r.top) / zoom - 2 + "px";
       return;
     }
-    box.style.left = r.right + 6 + "px";                    // 站在視窗右邊；碰到右下角音樂鈕就再往上
-    const right = r.right + 6 + box.offsetWidth;
+    box.style.left = r.right / zoom + 6 + "px";                    // 站在視窗右邊；碰到右下角音樂鈕就再往上
+    const right = r.right + (6 + box.offsetWidth) * zoom;
     const audio = [...document.querySelectorAll(".audio-btn,.vol-wrap")].map((e) => e.getBoundingClientRect())
       .filter((a) => a.width && a.left < right);
-    if (audio.length) box.style.bottom = innerHeight - Math.min(...audio.map((a) => a.top)) + 6 + "px";
+    if (audio.length) box.style.bottom = (innerHeight - Math.min(...audio.map((a) => a.top))) / zoom + 6 + "px";
   };
   const size = new ResizeObserver(place);
   const findPanel = () => {
@@ -108,8 +108,8 @@ body:has(header.on) .fatcat,body:has(#room:not([hidden])) .fatcat{display:none}
 
   // 左邊空白不夠放牠時，閱讀途中縮下去
   const peek = () => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    box.classList.toggle("peek", !panel && innerWidth < 1480 && scrollY > 80 && scrollY < max - 60);
+    const zoom = window.pageZoom || 1, max = document.documentElement.scrollHeight * zoom - innerHeight;
+    box.classList.toggle("peek", !panel && innerWidth / zoom < 1480 && scrollY > 80 && scrollY < max - 60);
   };
   addEventListener("scroll", peek, { passive: true });
   addEventListener("resize", peek);

@@ -570,7 +570,7 @@ setTimeout(() => {
     e.preventDefault();
   });
   view.addEventListener("pointermove", (e) => {
-    if (dragging) view.scrollTop = startTop - (e.clientY - startY);
+    if (dragging) view.scrollTop = startTop - (e.clientY - startY) / (window.pageZoom || 1);
   });
   ["pointerup", "pointercancel"].forEach((ev) =>
     view.addEventListener(ev, () => {

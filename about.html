@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261227" />
+  <link rel="stylesheet" href="style.css?v=20261227b" />
   <style>
     /* 大事記：左邊日期、中間墨線與朱印、右邊內容 */
     .annals { list-style: none; max-width: 42.222rem; margin: 1.889rem auto 0; }
@@ -26,7 +26,8 @@
       .annals li::before { left: 0.389rem; } .annals li::after { left: .02rem; }
     }
   </style>
-<link rel="stylesheet" href="bookmarks.css?v=3" />
+<link rel="stylesheet" href="bookmarks.css?v=4" />
+  <script src="page-scale.js"></script>
 </head>
 <body class="has-bg" data-bgm="audio/絆の帳 - 友人帳 FC Theme.mp3">
 
@@ -100,7 +101,7 @@
   <section class="section" style="padding-bottom:40px">
     <div class="wrap reveal" style="text-align:center">
       <p class="eyebrow">About</p>
-      <h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">公會介紹</h1>
+      <h1 style="font-size:clamp(2.2rem,calc(6 * var(--vw, 1vw)),3.4rem)">公會介紹</h1>
       <!-- 舊預設（2026-07-11 依線上編輯同步，鐵則①保留）：鳳凰伺服器開服公會，半休閒、重感情。 -->
       <p class="body" style="margin:16px auto 0">鳳凰伺服器開服公會，半休閒、重情誼。</p>
     </div>

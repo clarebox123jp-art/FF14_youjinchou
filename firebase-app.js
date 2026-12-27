@@ -335,7 +335,7 @@ function buildAdminBar(email) {
     barEl.addEventListener("pointermove", (e) => {
       if (dragY === null) return;
       const dy = e.clientY - dragY;
-      if (Math.abs(dy) > 6) { moved = true; barEl.scrollTop = dragTop - dy; }
+      if (Math.abs(dy) > 6) { moved = true; barEl.scrollTop = dragTop - dy / (window.pageZoom || 1); }
     });
     const endDrag = () => { dragY = null; };
     barEl.addEventListener("pointerup", endDrag);

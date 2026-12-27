@@ -138,7 +138,7 @@ export async function cropPhoto(file) {
     im.style.width = `${w / W * 100}%`; im.style.left = `${50 - x * w / W * 100}%`; im.style.top = `${50 - y * h / H * 100}%`;
     range.value = zoom;
   };
-  const move = (dx, dy) => { const w = frame.clientWidth; x -= dx * W / w / (im.naturalWidth * fit * zoom); y -= dy * W / w / (im.naturalHeight * fit * zoom); place(); };
+  const move = (dx, dy) => { const w = frame.clientWidth * (window.pageZoom || 1); x -= dx * W / w / (im.naturalWidth * fit * zoom); y -= dy * W / w / (im.naturalHeight * fit * zoom); place(); };
   const setZoom = (v) => { zoom = Math.min(4, Math.max(1, v)); place(); };
   Object.assign(range, { type: "range", min: 1, max: 4, step: 0.01, oninput: () => setZoom(+range.value) });
   range.setAttribute("aria-label", "放大縮小");

@@ -310,7 +310,7 @@ function photoField(name, cur, db, mine) {
 
   /* 滑鼠與觸控：一指拖曳、拉控制點，或兩指旋轉縮放 */
   const fingers = new Map();
-  const at = (e) => { const b = layer.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const at = (e) => { const b = layer.getBoundingClientRect(), k = window.pageZoom || 1; return { x: (e.clientX - b.left) / k, y: (e.clientY - b.top) / k }; };
   const from = (a, b) => ({ d: Math.max(8, Math.hypot(b.x - a.x, b.y - a.y)), a: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const snap = (turn) => { const near = Math.round(turn / 90) * 90; return Math.abs(turn - near) < 5 ? near : turn; };
   layer.onpointerdown = (e) => {

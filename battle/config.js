@@ -49,7 +49,7 @@ export const CFG = {
   /* 耐力（只有自己操作的人會消耗，隊友不會）：跑步和防禦是每秒，其他是每次。用完要回到 staBack 才能再跑跳翻滾 */
   sta: 100, staBack: 20, staWait: 1.5, staRun: 4, staGuard: 5, staBlock: 10, staRoll: 18, staJump: 10, staHeavy: 20,
   staMax: (s) => CFG.sta + Math.max(0, s.vit - 5) * CFG.staVit, staVit: 1, // 耐力條最大值：耐力 5 是 sta，每多 1 點加 staVit（99 點是 194）
-  staGain: (s) => 12 * (1 + 0.005 * s.spd),          // 每秒回復
+  staGain: (s) => 12 * (1 + 0.005 * s.spd) * CFG.staMax(s) / CFG.sta, // 每秒回復：跟著耐力條最大值一起變快，點多少耐力補滿的時間都一樣（使用者 2026-12-27）
   tiredMove: 0.6,                                    // 沒力時的移動倍率
   rollCd: 0.9, rollTime: 0.38, rollDist: 118, rollSafe: 0.32,
   jumpV: 330, gravity: 900, jumpLow: 0.5,   // 一般跳躍的高度倍率（太空人不套用），停在空中的時間不變

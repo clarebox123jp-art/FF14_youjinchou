@@ -1,7 +1,7 @@
 /* 專屬玩法的規則（說明文字在 data/sig.js，數值在 config.js 的 sig），由 engine.js 呼叫。
    u.sig 是這位會員的職業。畫面要用的東西都放在 b：flames 火地板、trees 小樹、herbs 草藥、items 藥瓶、papers 草稿、cakes 蛋糕、strat 陣法、dooms 宣告、night、rain。
    大多數隊友（電腦操作）也會發動；要自己抓時機的（第 4 斬、閃！、瞬移）只有自己操作時才有。 */
-import { CFG } from "./config.js";
+import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 
 export function createSig(b, api) {
@@ -220,7 +220,7 @@ export function createSig(b, api) {
       near(h.x, h.y, H1.near, foes()).forEach((e) => hit(h.src, e, (e.foe.dummy && !e.post ? 100 * CFG.foeHp(b.foeLv) : e.mh) * (e.boss ? H1.bombBoss : H1.bomb), { fixed: 1, ig: 1, exact: 1 }));
     }
     const who = pickers();
-    b.herbs = b.herbs.filter((h) => { if (h.k === "bomb") return true; const u = who.find((x) => x.z < 20 && Math.hypot(x.x - h.x, x.y - h.y) < 28); if (!u) return true; const [n, col, f] = HERB[h.k]; say(u, `採到${n}！`, col, 1); mark(h.x, h.y, 34, col, "ready"); const to = f(u); if (to && to !== u) on("orb", { a: u, b: to, col }); return false; });
+    b.herbs = b.herbs.filter((h) => { if (h.k === "bomb") return true; const u = who.find((x) => hopZ(x) < 20 && Math.hypot(x.x - h.x, x.y - h.y) < 28); if (!u) return true; const [n, col, f] = HERB[h.k]; say(u, `採到${n}！`, col, 1); mark(h.x, h.y, 34, col, "ready"); const to = f(u); if (to && to !== u) on("orb", { a: u, b: to, col }); return false; });
   }
   /* 隊友會去採的草藥：用得到的先去，放了 8 秒還在就直接採 */
   function herb(u) {
@@ -240,7 +240,7 @@ export function createSig(b, api) {
   const speed = (u) => (u.sig === "vamp" && b.night ? 1 + C.nightUp : 1);
   /* 隊友會順路去撿的東西 */
   const want = (u) => [...(u.sig === "alchem" ? b.items : []), ...b.papers].filter((p) => dist(p, u) < 150).sort((p, q) => dist(p, u) - dist(q, u))[0];
-  const pick = (L, who, f) => L.filter((p) => { const u = who.find((x) => x.z < 20 && Math.hypot(x.x - p.x, x.y - p.y) < 26); if (u) f(u, p); return !u; });
+  const pick = (L, who, f) => L.filter((p) => { const u = who.find((x) => hopZ(x) < 20 && Math.hypot(x.x - p.x, x.y - p.y) < 26); if (u) f(u, p); return !u; });
   let itemT = 4;
   function tick(dt) {
     const c = cycle(), night = c && men("vamp").length > 0, rain = c && men("tmage").length > 0;

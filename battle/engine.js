@@ -2,7 +2,7 @@
    ‧ 不碰畫面和聲音，只用 on(事件, 資料) 告訴外面發生什麼；其他活動遊戲可以直接 import createBattle() 使用。
    ‧ 雙方都是同一種「單位」，所以隊友、敵人、會員共用同一套傷害、狀態和招式。
    ‧ 數值在 config.js，敵人在 data/foes.js，招式的動作清單（ops）見最下面的 OPS。 */
-import { CFG } from "./config.js";
+import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 import { AFFIX, FOES, MAPS, TILE } from "./data/foes.js";
 import { createSig } from "./sig.js";
@@ -592,8 +592,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const d = Math.hypot(x, y) || 1; u.act = { k: "roll", t: 0, dur: CFG.rollTime, x: x / d, y: y / d }; u.iv = Math.max(u.iv, CFG.rollSafe); u.dodged = false; u.rollT = b.time + CFG.rollCd; u.guard = false; if (x) u.dir = Math.sign(x); u.face = 2;
     on("roll", { u }); sig.rolled(u); return true;
   }
-  const float = (u) => (u.sig === "astron" ? CFG.sig.float : 1);   // 太空人：高度一樣，時間變長
-  function jump(u) { if (u.z > 0) return air.jump(u) || sig.blink(u); if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.vz = CFG.jumpV / float(u); u.z = .1; on("jump", { u }); sig.cook(u, "jump"); return true; }
+  const float = (u) => (u.sig === "astron" ? CFG.sig.float : 1);   // 太空人：跳原本的高度，時間變長
+  function jump(u) { if (u.z > 0) return air.jump(u) || sig.blink(u); if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.low = u.man && u.sig !== "astron"; u.vz = CFG.jumpV / float(u) * (u.low ? CFG.jumpLow : 1); u.z = .1; on("jump", { u }); sig.cook(u, "jump"); return true; }
 
   function man(u, dt) {
     if (!u.alive) return;
@@ -612,7 +612,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (u.sta < u.sm && b.time >= u.staT) u.sta = Math.min(u.sm, u.sta + u.d.staGain * (u.st.staup ? 2 : 1) * dt);
     if (u.tired && u.sta >= CFG.staBack) u.tired = false;
     u.guard = guard && !u.tired && !u.act && !stopped(u) && u.z <= 0; if (u.guard && !u.guardT) on("guardUp", { u }); u.guardT = u.guard ? (u.guardT || 0) + dt : 0; if (u.guard) drain(u, CFG.staGuard * dt); else u.parried = false;
-    if (!air.height(u, dt) && (u.z > 0 || u.vz > 0)) { u.z += u.vz * dt; u.vz -= CFG.gravity / (float(u) * float(u)) * dt; if (u.z <= 0) { u.z = 0; u.vz = 0; } }
+    if (!air.height(u, dt) && (u.z > 0 || u.vz > 0)) { u.z += u.vz * dt; u.vz -= CFG.gravity / (float(u) * float(u)) * (u.low ? CFG.jumpLow : 1) * dt; if (u.z <= 0) { u.z = 0; u.vz = 0; } }
     const A = u.act;
     if (A) {
       A.t += dt;
@@ -691,7 +691,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const dx = u.x - k.x, dy = u.y - k.y, f = dx * Math.cos(k.a) + dy * Math.sin(k.a), s = -dx * Math.sin(k.a) + dy * Math.cos(k.a);
     return f > -10 - pad && f < k.len + 8 + pad && Math.abs(s) < k.wid / 2 + 6 + pad;
   }
-  const mans = (k) => b.units.filter((x) => x.side === k.side && x.alive && x !== k.src && !x.hidden && inside(k, x) && !(k.jump && x.z > 12));
+  const mans = (k) => b.units.filter((x) => x.side === k.side && x.alive && x !== k.src && !x.hidden && inside(k, x) && !(k.jump && hopZ(x) > 12));
   /* 預告結束時打中範圍內的人 */
   function land(u, m, k) {
     on("land", { k, m, u });
@@ -816,7 +816,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     for (const k of [...b.tele]) { if (!b.tele.includes(k)) continue; if (k.src.st.freeze || k.src.st.stun) continue; k.t -= dt; if (k.follow?.alive) { k.x = k.follow.x; k.y = k.follow.y; } if (k.t <= 0) { b.tele = b.tele.filter((x) => x !== k); k.go(k); } }
     fly(dt); air.tick(dt);
     sig.tick(dt); pets.tick(dt); dragons.tick(dt); rescueTick(dt);
-    for (const z of b.zones) { z.t -= dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 1; live(z.side).filter((u) => u.z < 10 && Math.hypot(u.x - z.x, u.y - z.y) < z.r).forEach((u) => { hit(z.src, u, z.src.d.magic * z.m.mul, { type: "m", sure: 1, kb: 0 }); putSt(u, z.m.st, z.src); }); } }
+    for (const z of b.zones) { z.t -= dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 1; live(z.side).filter((u) => hopZ(u) < 10 && Math.hypot(u.x - z.x, u.y - z.y) < z.r).forEach((u) => { hit(z.src, u, z.src.d.magic * z.m.mul, { type: "m", sure: 1, kb: 0 }); putSt(u, z.m.st, z.src); }); } }
     b.zones = b.zones.filter((z) => z.t > 0);
     if (!live("p").length && !b.units.some((u) => u.man && u.alive)) end("lose");
     else if (!b.units.some((u) => u.side === "e" && u.alive) && !b.nextT && b.waves) { sig.done(); b.nextT = b.time + 1.4; if (b.wave >= b.waves.length) end("win"); }
@@ -829,7 +829,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       p.life -= dt; if (p.t?.alive) p.a = Math.atan2(p.t.y - p.y, p.t.x - p.x);
       sig.proj(p);
       p.x += Math.cos(p.a) * p.sp * dt; p.y += Math.sin(p.a) * p.sp * dt;
-      const c = p.t ? (p.t.alive && Math.hypot(p.t.x - p.x, p.t.y - p.y) < p.t.rad + 12 ? p.t : null) : b.units.find((u) => u.side === p.side && u.alive && !u.hidden && u !== p.src && !p.had?.has(u) && (u.z < 30 || air.up(u)) && Math.hypot(u.x - p.x, u.y - p.y) < u.rad + p.r);
+      const c = p.t ? (p.t.alive && Math.hypot(p.t.x - p.x, p.t.y - p.y) < p.t.rad + 12 ? p.t : null) : b.units.find((u) => u.side === p.side && u.alive && !u.hidden && u !== p.src && !p.had?.has(u) && (hopZ(u) < 30 || air.up(u)) && Math.hypot(u.x - p.x, u.y - p.y) < u.rad + p.r);
       if (c && p.o.pierce) { // 遠程和魔法的重擊直線飛，貫穿路徑上的敵人，每個只打中一次
         (p.had ||= new Set()).add(c); hit(p.src, c, p.amt, { type: p.o.type, el: p.o.el, kb: p.o.kb, fin: 1, heavy: 1, shot: 1 }); on("pop", { x: p.x, y: p.y - p.z, el: p.el, big: 1 });
       } else if (c) { p.life = 0; if (p.o.go) p.o.go(); else { const a = hit(p.src, c, p.amt, { type: p.o.type, el: p.o.el, kb: p.o.kb, fin: p.o.fin, aim: p.src.side === "e", shot: 1 }); if (a) putSt(c, p.o.st, p.src); } on("pop", { x: p.x, y: p.y - p.z, el: p.el, big: p.big }); }

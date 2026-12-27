@@ -49,7 +49,7 @@ export const CFG = {
   staGain: (s) => 12 * (1 + 0.005 * s.spd),          // 每秒回復
   tiredMove: 0.6,                                    // 沒力時的移動倍率
   rollCd: 0.9, rollTime: 0.38, rollDist: 118, rollSafe: 0.32,
-  jumpV: 330, gravity: 900,
+  jumpV: 330, gravity: 900, jumpLow: 0.5,   // 一般跳躍的高度倍率（太空人不套用），停在空中的時間不變
   manSize: 2, // 場上會員小人的大小（1 是原圖 96 格）；只影響畫面，射程和判定不變
   /* 急救倒下的隊友（小英雄迷宮的緊急救援 RS）：讀條幾秒、救起來剩幾成 HP、虛弱幾秒、虛弱時傷害治療速度少幾成（受傷多幾成）、
      多近才能救、走動多少就中斷、電腦隊友身邊多遠沒有敵人才會去救（決定要去時、已經在路上時；場地比迷宮小，所以比迷宮的 100 近）。技能復活不會虛弱 */
@@ -135,3 +135,6 @@ export const CFG = {
 export const MIN_LV = 5;
 /* 起始（LV.5，還沒配點）的基本能力（成長系統還沒讀到時使用） */
 export const BASE = { lv: MIN_LV, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
+
+/* 閃避判定用的高度：一般跳躍畫面上只跳一半高，能不能閃過仍照原本的高度算 */
+export const hopZ = (u) => (u.low ? u.z / CFG.jumpLow : u.z);

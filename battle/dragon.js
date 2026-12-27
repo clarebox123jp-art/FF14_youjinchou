@@ -3,7 +3,7 @@
    玩家也能操作龍王（u.ai 是 false）：D.press 按鍵出招、D.drive 每格移動，用的是同一套招式；對象改由 aimAt 照滑鼠決定。
    狀態放在龍的 u.dk：en 能量 0～10、cd 每招什麼時候能再用、parts 七個部位、half 用過半血招牌技
    u.act 是 { k:"dk", anim, t, dur, … }：anim 對應動作表的列（ROWS），f 指定第幾格，fx [開始, 結束] 是光影的時間 */
-import { CFG } from "./config.js";
+import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 import { PARTS, BODY } from "./data/dragons.js";
 
@@ -26,7 +26,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
   const during = (u, k, f) => (x) => { if (u.alive && u.act === k) f(x); };
   const toward = (u, t) => { if (Math.abs(t.x - u.x) > 8) u.dir = Math.sign(t.x - u.x); return Math.atan2(t.y - u.y, t.x - u.x); };
   const dizzy = (x, t = .5) => { if (x.alive && !x.st.pure && !x.st.invinc) { x.st.stun = { t, m: 1, n: 1 }; stopAct(x, true); say(x, "失衡！", "#ffb347"); } };
-  const strike = (u, mul, o = {}) => (k) => { on("land", { k, m: { ...o, el: u.el }, u }); for (const x of men()) if (inside(k, x) && !(k.jump && x.z > 12)) { const a = hit(u, x, pow(u, mul), { type: o.phys ? "p" : "m", el: u.el, aim: 1, sure: k.shape === "all", kb: o.kb ?? 80 }); if (a && x.alive) { putSt(x, o.st, u); if (o.dizzy) dizzy(x); } } };
+  const strike = (u, mul, o = {}) => (k) => { on("land", { k, m: { ...o, el: u.el }, u }); for (const x of men()) if (inside(k, x) && !(k.jump && hopZ(x) > 12)) { const a = hit(u, x, pow(u, mul), { type: o.phys ? "p" : "m", el: u.el, aim: 1, sure: k.shape === "all", kb: o.kb ?? 80 }); if (a && x.alive) { putSt(x, o.st, u); if (o.dizzy) dizzy(x); } } };
   const deb = (u, p = .6) => [u.foe.dragon.deb, 1, p];
 
   /* ---------- 招式 ---------- */
@@ -60,14 +60,14 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
       const a = toward(u, t), A = act(u, "grab", 99, { sig, ph: "reach", wind: .8, f: 0 }), d = Math.max(0, dist(u, t) - 70);
       if (d > 10) u.dash = { x: Math.cos(a) * d / .5, y: Math.sin(a) * d / .5, t: .5 };
       tele(u, { shape: "c", x: t.x, y: t.y, r: 46, wind: .8, go: during(u, A, (k) => {
-        const T = [t, ...men()].find((x) => x.alive && !x.hidden && !x.held && !(x.iv > 0) && !x.st.invinc && x.z < 12 && inside(k, x));
+        const T = [t, ...men()].find((x) => x.alive && !x.hidden && !x.held && !(x.iv > 0) && !x.st.invinc && hopZ(x) < 12 && inside(k, x));
         if (!T) { A.dur = A.t + .7; A.f = 5; return; }
         A.ph = "hold"; A.t0 = A.t; A.T = T; A.hits = 0; A.need = C.free[Math.min(3, b.party.length - 1)]; T.held = u; T.act = null; T.guard = false; on("dragon", { u, k: "grab", t: T, need: A.need });
       }) });
       A.step = () => {
         if (A.ph !== "hold") { A.f = Math.min(2, Math.floor(A.t / .8 * 3)); return; }
         A.f = 3; const T = A.T; if (!T.alive) return release(u);
-        const s = scale(u); T.x = clamp(u.x + 80 * s * u.dir, 20, W - 20); T.y = u.y + 3; T.z = 46; T.vz = 0; T.st.stun = { t: .15, m: 1, n: 1, held: 1 };
+        const s = scale(u); T.x = clamp(u.x + 80 * s * u.dir, 20, W - 20); T.y = u.y + 3; T.z = 46; T.low = false; T.vz = 0; T.st.stun = { t: .15, m: 1, n: 1, held: 1 };
         if (T.ai && (A.wig = (A.wig || 0) + b.dt) > .6) { A.wig = 0; pull(u); }
         if (u.act === A && (A.now && A.t - A.t0 > .6 || A.t - A.t0 > (b.party.length > 1 ? C.hold : C.hold1))) { // 時間到：摔出去
           release(u); const w = Math.atan2(T.y - u.y, T.x - u.x) + (rng() - .5); T.kx = Math.cos(w) * 900; T.ky = Math.sin(w) * 900; hit(u, T, pow(u, sig ? 2.6 : 2) * few(), { type: "p", el: u.el, sure: 1, kb: 0 }); if (T.alive) { dizzy(T); if (sig) putSt(T, deb(u, .8), u); } on("dragon", { u, k: "throw", t: T });
@@ -148,7 +148,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
       if (S.sh) { if (u.sh <= 0) { S.sh = 0; release(u); stopAct(u, true); u.down = Math.max(u.down, 3); say(u, "結界破了！", "#ffd54a", 1); on("down", { u }); } else if (b.time > S.sh) { S.sh = 0; u.sh = 0; } else u.hp = Math.min(u.mh, u.hp + u.mh * .004 * dt); }
       if (!S.adds && u.hp < u.mh * .75) { S.adds = 1; on("dragon", { u, k: "adds" }); u.foe.adds.slice(0, b.party.length > 1 ? 2 : 1).forEach((c, i) => { const p = spot(W / 2 + (i ? 110 : -110), H * .5), x = addFoe(c, p.x, p.y); x.dkAdd = 1; on("spawn", { u: x }); }); }
     }
-    for (const r of b.rings) { r.r += r.sp * dt; for (const x of men()) if (!r.had.has(x) && Math.abs(Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r) < 12) { r.had.add(x); if (x.z > 12) say(x, "跳過！", "#9ff0ff"); else if (r.u.alive) hit(r.u, x, pow(r.u, r.mul), { type: "p", el: r.u.el, aim: 1, kb: 60 }); } else if (x.ai && !r.had.has(x) && !x.act && x.z <= 0) { const gap = Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r; if (gap > 0 && gap < r.sp * .22 && x.leapt !== r) { x.leapt = r; if (chance(.7)) b.hop(x); } } }
+    for (const r of b.rings) { r.r += r.sp * dt; for (const x of men()) if (!r.had.has(x) && Math.abs(Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r) < 12) { r.had.add(x); if (hopZ(x) > 12) say(x, "跳過！", "#9ff0ff"); else if (r.u.alive) hit(r.u, x, pow(r.u, r.mul), { type: "p", el: r.u.el, aim: 1, kb: 60 }); } else if (x.ai && !r.had.has(x) && !x.act && x.z <= 0) { const gap = Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r; if (gap > 0 && gap < r.sp * .22 && x.leapt !== r) { x.leapt = r; if (chance(.7)) b.hop(x); } } }
     b.rings = b.rings.filter((r) => r.r < r.max);
     for (const o of b.orbs) {
       o.life -= dt; if (!o.t.alive || o.t.hidden) o.t = any(); if (!o.t) { o.life = 0; continue; }

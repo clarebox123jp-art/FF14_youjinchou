@@ -65,7 +65,7 @@ export function createAir(b, api) {
     const t = tal(u, "fly"); if (!t || u.fly2) return false;
     if (u.flyCd > b.time) { on("hint", { u, text: `翅膀還要休息 ${Math.ceil(u.flyCd - b.time)} 秒` }); return false; }
     if (!able(u, C.flySta)) return false; drain(u, C.flySta);
-    u.fly2 = { end: b.time + (t[1] || C.fly), x: u.x, y: u.y }; u.flyCd = b.time + (t[2] || C.flyCd); u.air10 = 0; u.vz = 0; u.lob = null;
+    u.fly2 = { end: b.time + (t[1] || C.fly), x: u.x, y: u.y }; u.flyCd = b.time + (t[2] || C.flyCd); u.air10 = 0; u.vz = 0; u.lob = null; u.low = false;
     say(u, t[3] === "moon" ? "召喚月球，飛起來！" : "展開翅膀，飛起來！", "#ddaaff", 1); mark(u.x, u.y - 40, 50, t[3] === "moon" ? "#d9d2ff" : "#fff2a8", "ready"); return true;
   }
   /* 不飛了：落在障礙物上就回到起飛的地方 */
@@ -73,7 +73,7 @@ export function createAir(b, api) {
     const p = u.fly2; if (!p) return; u.fly2 = null; u.vz = Math.min(0, u.vz); u.lob = null; u.air10 = 0; say(u, "降落", "#ccffee");
     if (!api.stand(u.x, u.y)) { const q = api.stand(p.x, p.y) ? p : spot(p.x, p.y); u.x = q.x; u.y = q.y; u.z = 0; mark(u.x, u.y, 40, "#ccffee", "evade"); }
   }
-  const lob = (u, h, t, z0 = 0) => { u.lob = { t: 0, T: t, h, z0 }; u.z = Math.max(u.z, .1); u.vz = 1; };
+  const lob = (u, h, t, z0 = 0) => { u.lob = { t: 0, T: t, h: u.low ? h + z0 / 2 : h, z0 }; u.low = false; u.z = Math.max(u.z, .1); u.vz = 1; };
   /* 在空中再按一次跳 */
   function jump(u) {
     if (!(u.z > 0) || u.fly2 || !u.alive || stopped(u) || u.st.root || u.act?.k === "roll" || u.held) return false;
@@ -83,7 +83,7 @@ export function createAir(b, api) {
   /* 會員每格的高度；回傳 true 表示這裡已經算好，不用再套重力 */
   function height(u, dt) {
     const f = u.st.float, F = u.fly2;
-    if (f && !F && u.alive && !stopped(u) && u.act?.k !== "roll" && !u.held) { u.fly2 = { end: b.time + f.t, x: u.x, y: u.y, free: 1 }; u.vz = 0; u.lob = null; mark(u.x, u.y - 40, 50, "#d9d2ff"); }
+    if (f && !F && u.alive && !stopped(u) && u.act?.k !== "roll" && !u.held) { u.fly2 = { end: b.time + f.t, x: u.x, y: u.y, free: 1 }; u.vz = 0; u.lob = null; u.low = false; mark(u.x, u.y - 40, 50, "#d9d2ff"); }
     if (u.fly2) {
       if (u.fly2.free && f) u.fly2.end = b.time + f.t;
       if (!u.alive || stopped(u) || u.held || b.time >= u.fly2.end || !u.fly2.free && !(u.ai || b.auto) && u.tired) fall(u);

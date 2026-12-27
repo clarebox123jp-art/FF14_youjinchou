@@ -71,6 +71,7 @@
 ## 節奏
 - 極限爆發的能量每秒自動恢復 0.2 ÷ 3（config.js 的 energySec），主要靠普攻、挨打、完美防禦累積。龍王的能量另外算（dragon.energy）。
 - 跳起來也能普攻，重擊要站在地上。
+- 一般跳躍的高度是原本的一半（`config.js` 的 `jumpLow`），太空人維持原高度；停在空中的時間、閃避判定（`hopZ`）、飛行、二段跳、彈簧的高度都不變。
 
 ## 八隻龍王
 - 照小英雄迷宮的 muzha-test/dragon8.js 改寫。資料 data/dragons.js、規則 dragon.js、畫面 dragondraw.js 和 dragonfx.js、數值 config.js 的 dragon。

@@ -10,12 +10,21 @@ export function faceOf(name, intro) {
   const all = EYES[name] || [], hide = intro?.hide || [], list = all.filter((p) => !hide.includes(p[0]));
   return [...list.filter((p) => p[0] === intro?.cover), ...list].find((p) => p.length > 2) || null;
 }
+/* 照片要填滿左上角的三角形（畫布上 y 29～375 這一段看得到）：不夠寬的照片先把眼睛挪一點點，再放大到剛好蓋滿，才不會露出直直的切邊 */
+function place(W, H, ex, ey, s0) {
+  let best = [1e9, X, Y];
+  for (let x = 130; x <= 215; x += 5) for (let y = 110; y <= 165; y += 5) {
+    const s = Math.max(s0, x / (ex * W), (S - x) / ((1 - ex) * W), (y - 29) / (ey * H), (375 - y) / ((1 - ey) * H)), cost = s / s0 + (Math.abs(x - X) + Math.abs(y - Y)) / 400;
+    if (cost < best[0]) best = [cost, x, y, s];
+  }
+  return [best[3], best[1], best[2]];
+}
 async function paint(u, intro) {
   const cv = document.createElement("canvas"), g = cv.getContext("2d"), f = faceOf(u.name, intro); cv.width = cv.height = S;
   if (f) {
-    const [, src, ex, ey, dr] = f, im = await pic("images/" + src), W = im.naturalWidth, H = im.naturalHeight, s = D / (dr * H), k = Math.max(S / W, S / H) * 1.1;
+    const [, src, ex, ey, dr] = f, im = await pic("images/" + src), W = im.naturalWidth, H = im.naturalHeight, [s, x0, y0] = place(W, H, ex, ey, D / (dr * H)), k = Math.max(S / W, S / H) * 1.1;
     if ("filter" in g) { g.filter = "blur(18px)"; g.drawImage(im, (S - W * k) / 2, (S - H * k) / 2, W * k, H * k); g.filter = "none"; }   // 照片邊緣以外：同一張照片放大模糊墊底
-    g.drawImage(im, X - ex * W * s, Y - ey * H * s, W * s, H * s);
+    g.drawImage(im, x0 - ex * W * s, y0 - ey * H * s, W * s, H * s);
   } else {                                      // 沒有照片：用自己的小人正面放大
     const im = await pic(`battle/men/${u.code}_walk.webp`), q = im.naturalWidth / 4, r = im.naturalHeight / 3, box = document.createElement("canvas"); box.width = q; box.height = r;
     const b = box.getContext("2d", { willReadFrequently: true }); b.drawImage(im, q, 0, q, r, 0, 0, q, r);

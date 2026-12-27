@@ -64,7 +64,7 @@ export function createView(cv) {
   const helped = (u, L, one) => { if (aid?.u !== u) aid = { u, m: new Map(), one: [] }; for (const x of L) if (!aid.m.get(x)) aid.m.set(x, one); if (L.length < b.units.filter((x) => x.side === u.side && x.alive && !x.hidden).length && aid.one.every((x) => x === u)) aid.one = L; };
   /* 用滑鼠瞄準：特效放在指的敵人和他旁邊的人身上，那裡沒有人就放在那個位置 */
   const near = (u, at, mul) => { const L = b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - at.x, e.y - at.y) < 200 * mul + (e.rad || 0)).sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y)); return L.length ? L : [{ x: at.x, y: at.y, h: 60, z: 0 }]; };
-  let b, stop = 0, hold = 0, wave = 0, said = false, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
+  let near30 = null, b, stop = 0, hold = 0, wave = 0, said = false, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
   const fx = (k, x, y, w, o = {}) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: -(o.wait || 0), dur: Math.min(o.dur || 9, (META[k]?.[2] || 1000) / 1000 * .8), under: o.under, flip: o.flip }); };
@@ -120,7 +120,7 @@ export function createView(cv) {
     heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); const v = u.ai ? .4 : 1; say(u.kind === "melee" ? "blunt" : "hit", v, u); cue("heavy", v); say(u.kind === "melee" ? "wind" : u.kind === "magic" ? "magic" : "light", 1.6 * v, u); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
-    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; hold = CFG.burstHold; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", u.ai ? .6 : 1); } },
+    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { near30 = { u, t: 0 }; flash = .5; hold = CFG.burstHold; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", u.ai ? .6 : 1); } },
     art: ({ u, slot, art, full, at }) => { const got = aid?.u === u ? aid : null; aid = null; if (hasFx(art.fx)) { playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me, got && { aid: [...got.m.keys()], one: got.one }, at); if (got && !reaches(art.fx)) got.m.forEach((k, x) => k && fx(k, x.x, mid(x), 116)); } if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0, u, name: 1, el: art.el || u.el }); },
     summon: ({ u, fx: mine }) => F.area("poof", u.x, u.y - 14, { r: 34, el: u.el, life: .6 }) && hasFx(mine) || fx("T33", u.x, mid(u), 130), taunt: ({ u, r = 200 }) => { ring(u.x, u.y, r, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); if (!F.area("dust", u.x, u.y, { small: 1, life: .45 })) ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: ({ u }) => say("jump", u.ai ? .4 : 1, u), guardUp: ({ u }) => cue("def", u.ai ? .4 : 1), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "block", u.ai ? .4 : 1, u); if (!F.area("guard", u.x + u.dir * 8, mid(u), { big: perfect, life: .4 })) ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
@@ -278,19 +278,30 @@ export function createView(cv) {
   function trail(u, dt) { const p = Math.max(0, u.hp / u.mh); if (u.hpT === undefined || p >= u.hpT) { u.hpT = p; u.hpW = .15; } else if ((u.hpW -= dt) <= 0) u.hpT = Math.max(p, u.hpT - Math.max(.12, (u.hpT - p) * 3) * dt); if (p !== u.hpP) { if (p < u.hpP) u.hpW = .15; u.hpP = p; } }
 
   /* ---------- 一格畫面 ---------- */
+  const home = { x: 0, y: 0 }, ease = (p) => p * p * (3 - 2 * p);
+  function burstNear(dt) {
+    if (!near30 || still) return 0;
+    const t = near30.t += dt, H = CFG.burstHold, w = t < .2 ? ease(t / .2) : t < H ? 1 : t < H + .5 ? 1 - ease((t - H) / .5) : 0; if (t >= H + .5) near30 = null; return w;
+  }
   function camera(dt) {
     const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me.alive || b.role !== "dragon" ? b.me : b.units.find((u) => u.man && u.alive) || b.me, boss = b.me.boss && b.me.alive ? b.me : b.units.filter((u) => u.boss && !u.post && u.alive).sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0];
     // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
-    cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.w = vw / cam.z; cam.h = vh / cam.z;
+    cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); const z0 = cam.z; cam.w = vw / cam.z; cam.h = vh / cam.z;
     const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - (f.man ? f.h * .46 : 24), fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
     // 直拿手機時地圖往上放，下面留給按鈕
-    const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; cam.x += (X - cam.x) * k; cam.y += (Y - cam.y) * k;
+    const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; home.x += (X - home.x) * k; home.y += (Y - home.y) * k; cam.x = home.x; cam.y = home.y;
+    // 極限爆發：全場停的那一秒拉近，施放的人放中間（站在地圖邊邊時少露一點圖外，但最多離中心 15%），再平滑回到原位
+    const w = burstNear(dt); if (!w) return;
+    const u = near30.u, z = z0 * (1 + CFG.burstZoom), zw = vw / z, zh = vh / z, put = (t, n, W, top = 0) => Math.max(t - n * .15, Math.min(t + n * .15, n >= W ? W / 2 : Math.max(n / 2 - top, Math.min(W - n / 2, t))));
+    const dx = put(u.x, zw, b.W), dy = put(u.y - (u.z || 0) - (u.h || 48) * .46, zh, b.H, 44 / z);
+    const cx = home.x + cam.w / 2, cy = home.y + cam.h / 2, mx = cx + (dx - cx) * w, my = cy + (dy - cy) * w;
+    cam.z = z0 * (1 + CFG.burstZoom * w); cam.w = vw / cam.z; cam.h = vh / cam.z; cam.x = mx - cam.w / 2; cam.y = my - cam.h / 2;
   }
   function draw(dt) {
     T += dt; camera(dt); if (!b.over) steps(); b.units.forEach((u) => trail(u, dt)); chant.step(dt, b.units, b.me);
     const m = img(mapFile(b.map)), W = cv.width, H = cv.height;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#0e1410"; c.fillRect(0, 0, W, H);
-    if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
+    if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1 || near30)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
     const z = cam.z * dpr, q = still ? 0 : shake; shake = Math.max(0, shake - dt * 22);
     c.setTransform(z, 0, 0, z, (-cam.x + (Math.random() - .5) * q) * z, (-cam.y + (Math.random() - .5) * q) * z);
     if (ok(m)) c.drawImage(m, 0, 0, b.W, b.H);
@@ -337,5 +348,5 @@ export function createView(cv) {
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); F.clear(); hold = 0; wave = 0; said = false; sigs.clear(); airs.clear(); pets.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 爆發時全場停一秒；重擊、終極法術打中時停一下 */ pause(dt) { if (hold > 0) { hold -= dt; return true; } if (still || stop <= 0) return false; stop -= dt; return true; }, speak: F.speak, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; }, /* 畫面上的點換成地圖座標 */ world(x, y) { const r = cv.getBoundingClientRect(); return { x: cam.x + (x - r.left) / cam.z, y: cam.y + (y - r.top) / cam.z }; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; near30 = null; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); F.clear(); hold = 0; wave = 0; said = false; sigs.clear(); airs.clear(); pets.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 爆發時全場停一秒；重擊、終極法術打中時停一下 */ pause(dt) { if (hold > 0) { hold -= dt; return true; } if (still || stop <= 0) return false; stop -= dt; return true; }, speak: F.speak, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; }, /* 畫面上的點換成地圖座標 */ world(x, y) { const r = cv.getBoundingClientRect(); return { x: cam.x + (x - r.left) / cam.z, y: cam.y + (y - r.top) / cam.z }; } };
 }

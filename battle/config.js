@@ -36,6 +36,7 @@ export const CFG = {
   chantCd: 1.5, chantEnergy: -5,                     // 唸完的技能冷卻變幾倍；唸完的極限爆發放完後能量從多少開始
   breakCast: 0.1,                                    // 一次受到最大 HP 的幾成會被打斷詠唱
   mpRegen: 0.045, mpRegenMin: 0.45,                  // 每秒回復的 MP（最大 MP 的比例；至少這麼多）
+  burstZoom: 0.3,                                  // 極限爆發時鏡頭拉近幾成（以施放的人為中心，之後歸位）
   burstHold: 1, burstGap: 2.2,                     // 爆發一次一個：全場停 1 秒，再等 2.2 秒才輪到下一個（小英雄迷宮的規則）
   energyMax: 10, energyHit: 0.35, energyHurt: 0.3, energySec: 0.2 / 3, // 極限爆發的能量；energySec 是每秒自動恢復（使用者 2026-12-27 降為三分之一，靠攻擊累積為主）
   guardCut: 0.7, perfect: 0.2, guardMove: 0.4,       // 防禦減傷、完美防禦的秒數、防禦時的移動倍率

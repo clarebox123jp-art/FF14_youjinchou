@@ -8,7 +8,7 @@ const VOL = { swing: .126, blade: .19, blunt: 1.33, fire: 1, magic: .7, bolt: .4
 let ac, out, on = localStorage.getItem("battleSound") !== "off";
 const buf = {}, last = {};
 export const soundOn = () => on;
-export function setSound(v) { on = v; localStorage.setItem("battleSound", v ? "on" : "off"); if (out) out.gain.value = v ? .7 : 0; }
+export function setSound(v) { on = v; if(!on)voice53.cancel(); localStorage.setItem("battleSound", v ? "on" : "off"); if (out) out.gain.value = v ? .7 : 0; }
 export function unlock() {
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = on ? .7 : 0; out.connect(ac.destination); for (const k in FILES) fetch(`battle/snd/${FILES[k]}${FILES[k].includes(".") ? "" : ".mp3"}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((b) => (buf[k] = b)).catch(() => {}); }
   if (ac.state === "suspended") ac.resume();
@@ -19,7 +19,51 @@ function lane(p) { const k = Math.round(p / .3); if (!k || !ac.createStereoPanne
 /* 招式專屬音效（snd/x/），第一次用到才下載；fade 是幾毫秒後淡出 */
 const clips = {};
 export function loadClip(f) { return (clips[f] ||= ac ? fetch(`battle/snd/x/${f}`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null) : null); }
+// 爆發、頭目錄音共用單一播放通道（保留原檔聲道）。同音去重，舊音淡出後才放新音。
+const voice53 = {
+  serial:0, key:'', at:0, active:null,
+  cancel(key){
+    if(key && this.key!==key)return;
+    ++this.serial; this.key='';
+    const old=this.active;
+    if(!old)return;
+    const t=old.src.context.currentTime;
+    old.gain.gain.cancelScheduledValues(t);
+    old.gain.gain.setValueAtTime(old.gain.gain.value,t);
+    old.gain.gain.linearRampToValueAtTime(0,t+.012);
+    try{old.src.stop(t+.012)}catch(_){}
+    this.active=null;
+  },
+  async play(key,ctx,dest,load,level){
+    const now=performance.now();
+    if(key===this.key && now-this.at<300)return;
+    const token=++this.serial;
+    this.key=key;this.at=now;
+    try{
+      if(ctx.state==='suspended')await ctx.resume();
+      const buffer=await load();
+      if(!buffer || token!==this.serial || !level())return;
+      const t=ctx.currentTime, old=this.active;
+      const src=ctx.createBufferSource(), gain=ctx.createGain();
+      if(old){
+        old.gain.gain.cancelScheduledValues(t);
+        old.gain.gain.setValueAtTime(old.gain.gain.value,t);
+        old.gain.gain.linearRampToValueAtTime(0,t+.012);
+        try{old.src.stop(t+.012)}catch(_){}
+      }
+      src.buffer=buffer;
+      gain.gain.value=(key.includes('burst') ? .53 : .60)*level();
+      src.connect(gain);gain.connect(dest);
+      this.active={src,gain};
+      src.onended=()=>{if(this.active?.src===src)this.active=null;src.disconnect();gain.disconnect()};
+      src.start(t+(old ? .013 : 0));
+    }catch(err){if(token===this.serial)this.key='';console.warn('技能音效',key,err)}
+  }
+};
 export async function clip(f, vol = 1, fade = 0) {
+  if(ac && on && f?.startsWith('tw53/')){
+    return voice53.play(f,ac,out,()=>loadClip(f),()=>on?1/.7:0);
+  }
   if (!ac || !on || !f || ac.currentTime - (last[f] ?? -9) < .055) return; last[f] = ac.currentTime;
   const b = await loadClip(f); if (!b) return;
   const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = vol * .75; s.connect(g).connect(out); s.start();

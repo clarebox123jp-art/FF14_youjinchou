@@ -153,6 +153,8 @@ export function chantBeat(T, n, p) {
 }
 export const spark = (p) => tone(880 * 2 ** ([0, 3, 5, 7, 10, 12][Math.floor(Math.random() * 6)] / 12), .35, .05 * p);
 /* 結算的星星，一顆一個音 */
+/* 開戰前的倒數：5～1 各一聲，0 是開打 */
+export function countBeep(n) { n ? tone(n === 1 ? 660 : 520, .22, .13, "triangle") : (tone(1046, .55, .15, "triangle"), tone(1568, .5, .08, "triangle", .04)); }
 export function starChime(i, last) { const f = [660, 784, 988][i]; tone(f, .5, .14); if (last) tone(f * 1.5, .5, .14, "sine", .12); }
 let hum = null;
 /* 中、終極法術的低音嗡鳴；T 是 0 就淡出 */

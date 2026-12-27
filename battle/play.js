@@ -6,12 +6,15 @@
        live()：現在能不能操作；escape()：按 Esc；keep(e)：這個按鍵留給網頁（例如正在打字）；tick(b)：每格更新頁面自己的數字
      P.fight(設定)：開打，設定同 createBattle，on 會先交給畫面；P.go(b)：木樁或敵人放好後開始跑
      P.fight({ net })：連線對戰，net 由 online.js 給：make(on) 建立對戰、send(操作)、press(按鍵)、advance(秒) 照收到的格子往前走
+     P.fight({ ready: true })：開打前先準備確認、倒數 5 秒（ready.js）；連線一定會有，規則在 sync.js
      P.swap()：b.me 換人以後重畫按鈕和血條
      P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
 import { createView } from "./view.js";
 import { foeFile } from "./dragondraw.js";
+import { createGate } from "./ready.js";
+import { createReadyBox } from "./readybox.js";
 import { createMeter } from "./meter.js";
 import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
@@ -41,19 +44,24 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, pad: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
   let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null, using = false;   // using：正在用滑鼠瞄準（按 J、U、I、O、T 或拿手把就換回自動瞄準）
   const pushed = runner();
+  /* 開戰前的準備確認：按下後送出；連線時房主還沒開始收按鍵就會漏掉，所以沒收到之前每秒再送一次 */
+  let gate = null, said = 0; const held0 = () => !!gate && gate.ph !== "go", sure = () => (net ? net.sure() : gate.ok.has("me")), asking = () => gate?.ph === "check" && !b.watch && !said && !sure();
+  const confirm = () => { if (!live() || !asking()) return; unlock(); said = performance.now(); net ? net.press("ready") : gate.ok.add("me"); };
+  const ready = createReadyBox(stage, confirm), rows = () => (net ? net.rows() : b.units.filter((u) => u.man || u === b.me).sort((p, q) => (q === b.me) - (p === b.me)).map((u) => ({ n: u.name, s: u !== b.me ? "ai" : sure() ? "ok" : "wait" })));
+  function paintReady() { if (net && said && gate?.ph === "check" && !sure() && performance.now() - said > 1000) { said = performance.now(); net.press("ready"); } ready.paint(gate, rows, b.watch ? "watch" : asking() ? "ask" : "done"); }
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
   const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; input.pad = { x: 0, y: 0 }; };
   const sound = () => { $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
 
   /* ---------- 對戰迴圈 ---------- */
-  function fight({ on = () => {}, net: line = null, ...o }) {
+  function fight({ on = () => {}, net: line = null, ready: ask = false, ...o }) {
     stop(); release(); want = lock = point = null; paused = false; net = line;
     const tell = (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); on(t, d); };
-    return (b = net ? net.make(tell) : createBattle({ ...o, on: tell }));
+    b = net ? net.make(tell) : createBattle({ ...o, on: tell }); said = 0; gate = net ? net.gate() : ask ? createGate(() => +!gate.ok.has("me"), Infinity) : null; return b;
   }
   /* 連線：自己操作的角色換了（候補接手），操作方式和按鈕跟著換 */
-  function swap() { release(); want = lock = point = null; meter.bind(b); paintHud(); tick(); }
+  function swap() { said = 0; release(); want = lock = point = null; meter.bind(b); paintHud(); tick(); }
   function go() {
     view.resize(); view.bind(b); meter.bind(b); paintHud(); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
@@ -64,12 +72,14 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     const step = dt * view.pace(dt), K = input.keys, J = gait(input.joy, pushed(Math.hypot(input.joy.x, input.joy.y))), x = K.has("r") - K.has("l") + J.x + input.pad.x, y = K.has("d") - K.has("u") + J.y + input.pad.y;
     Object.assign(b.input, { aim: aiming(), x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
     if (net) { net.send(b.input); net.advance(real); view.draw(dt); tick(); return; }     // 連線：時間由房主的格子決定，不停格也不放慢
+    if (held0()) { gate.step(Math.min(.25, real)); view.draw(dt); tick(); return; }     // 準備確認和倒數時，雙方都不動
     // 按早一點也算數：動作忙的時候先記住 0.25 秒
     if (want && (b.press[want.k]() || (want.t -= dt) <= 0)) want = null;
     if (!view.pause(dt)) for (let left = step; left > 0; left -= 1 / 60) b.step(Math.min(left, 1 / 60));
     view.draw(step); tick();
   }
   function press(k) {
+    if (held0()) return;
     if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press)) return; b.input.aim = aiming(); if (net) return void net.press(k); if (b.press[k]()) return;
     if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
   }
@@ -116,7 +126,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     h.t = t; h.i.style.setProperty("--a", `${(1 - t / h.of) * 360}deg`); put(h.i, String(Math.ceil(t)));
   }
   function tick() {
-    meter.tick();
+    meter.tick(); paintReady();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : b.resc?.who === u ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : "倒下，等人急救"); }
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
     for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(A.mp * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${mp}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < A.mp); }
@@ -143,6 +153,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     if (e.code === "Escape") { if (escape() !== false) e.preventDefault(); return; }
     if (!live() || keep(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "KeyT") { e.preventDefault(); using = false; if (!e.repeat) e.shiftKey ? lock = null : next(); return; }   // 換鎖定的對象
+    if (e.code === "KeyF" && gate?.ph === "check") { e.preventDefault(); if (!e.repeat) confirm(); return; }
     const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
     if (!m && /^Key[JUIO]$/.test(e.code)) using = false;
     if (m) input.keys.add(m); else down(a);

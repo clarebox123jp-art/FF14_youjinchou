@@ -62,6 +62,7 @@ export function menuTick(L, { B, edge, ax, ay, rx, ry, ok, no, stage }) {
 export function hints(stage) {
   const pad = how() === "pad" && D.has, ok = D.kind === "xb" ? 0 : 1, L = pad ? layerOf(stage) : null, set = (e, t) => { if (!e) return; if (t) { if (e.dataset.pad !== t) e.dataset.pad = t; } else delete e.dataset.pad; };
   set($("#go"), pad && short(9)); set($("#pause"), pad && short(9)); set($(".dj-head #how"), pad && short(9));
+  set(stage.querySelector(".bt-rd button"), pad && !L && short(ok));
   const ls = [...stage.querySelectorAll(".bt-ls:not([hidden]) footer button")]; set(ls[0], pad && !L && short(14)); if (ls[1]) set(ls[1], pad && !L && (ls[1].classList.contains("main") ? short(ok) : short(15)));
   for (const T of document.querySelectorAll(TABS)) { const b = T.querySelectorAll("button"); set(b[0], pad && short(4)); set(b[b.length - 1], pad && short(5)); }
 }

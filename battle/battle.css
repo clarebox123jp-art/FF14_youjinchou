@@ -175,3 +175,14 @@
 @media (prefers-reduced-motion: reduce) { .bt-p > .en.full { animation: none; } }
 /* 滑鼠瞄準 */
 .bt-stage:not(.touch) #cv { cursor: crosshair; }
+
+/* 開戰前的準備確認（readybox.js）：左邊、透明背景；倒數的大數字在畫面中間 */
+.bt-rd { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); max-height: calc(100% - 20px); box-sizing: border-box; width: min(17.5em, 62vw); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border: 1px solid rgba(255,217,138,.55); border-radius: 10px; background: rgba(16,14,12,.38); text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; z-index: 1; }
+.bt-rd h2 { margin: 0; font: 700 1.35em/1.3 var(--font-display); color: #ffe9b0; } .bt-rd p { margin: 0; font-variant-numeric: tabular-nums; }
+.bt-rd ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; overflow: auto; min-height: 0; } .bt-rd li { display: grid; grid-template-columns: 1.3em minmax(0, 1fr) auto; gap: .4em; align-items: baseline; } .bt-rd :is(i, em) { font-style: normal; font-weight: 700; }
+.bt-rd li span { font-weight: 700; overflow-wrap: anywhere; } .bt-rd small { font-size: .82em; font-weight: 400; margin-left: .5em; color: #d9ccb0; } .bt-rd .ok :is(i, em) { color: #9af09a; } .bt-rd :is(.wait, .load) :is(i, em) { color: #ffd98a; } .bt-rd .ai { opacity: .8; } .bt-rd .ai em { font-weight: 400; }
+.bt-rd button { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: .6em; padding: .5em 1em; border: 2px solid #ffd98a; border-radius: 8px; background: #8a2f22; color: #fff8e6; font-size: 1.15em; text-shadow: none; } .bt-rd button:hover { background: #a63a2a; } .bt-rd kbd { font: inherit; font-weight: 700; font-size: .85em; padding: 0 .5em; border-radius: 5px; background: #ffe27a; color: #1c1814; } .touch .bt-rd kbd { display: none; } .bt-rd [data-pad] kbd { display: none; }
+@media (orientation: portrait) and (max-width: 700px) { .bt-rd { top: 12em; max-height: calc(100% - 28em); } }
+.bt-stage.ready :is(.bt-team, .bt-joy, .mt) { visibility: hidden; }
+.bt-cd { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 1; } .bt-cd b { font: 900 clamp(120px, 42vmin, 420px)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; color: #ffe27a; -webkit-text-stroke: .025em #4a1e0c; paint-order: stroke fill; text-shadow: 0 0 .12em rgba(0,0,0,.75), 0 .03em 0 #4a1e0c; animation: bt-cd .9s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes bt-cd { from { transform: scale(1.6); opacity: 0; } 25% { transform: none; opacity: 1; } 80% { opacity: 1; } to { opacity: .8; } } @media (prefers-reduced-motion: reduce) { .bt-cd b { animation: none; } }

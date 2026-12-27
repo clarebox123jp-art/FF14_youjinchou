@@ -86,6 +86,7 @@ export function createPad(g) {
     if (edge(9) || edge(16)) { allUp(); return g.start(); }
     // 教學面板：十字鍵左右換步驟，只有說明的步驟按確定也能往下
     const ls = g.stage.querySelector(".bt-ls:not([hidden]) footer"); if (ls) { const [prev, next] = ls.querySelectorAll("button"); if (edge(14)) prev.click(); else if (edge(15) || edge(cf) && next.classList.contains("main")) { D.lat = B.slice(); next.click(); return; } }
+    const rd = g.stage.querySelector(".bt-rd:not([hidden]) button:not([hidden])"); if (rd && edge(cf)) { D.lat = B.slice(); rd.click(); return; }     // 準備確認
     fight(B, P);
     if (m > .22) { const k = Math.min(1, (m - .22) / .7) / m; g.move(ax * k, ay * k, run(m)); } else { run(0); g.move(0, 0, false); }
     if (r > .6) { g.stick(rx / r, ry / r, !stick); stick = true; } else if (stick) { stick = false; g.stick(0, 0); }

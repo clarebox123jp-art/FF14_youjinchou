@@ -172,9 +172,11 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
       if (hidden || left() > 180) { S.mute = true; const t = performance.now(); while (left() > 6 && performance.now() - t < 30 && !S.b.over) one(); S.mute = false; if (left() > 180) hint("追上進度中…", 400); return; }
       const n0 = left(); acc += dt * 60 * (n0 > 24 ? 2 : n0 > 12 ? 1.2 : n0 < 4 ? .85 : 1); while (acc >= 1) { if (left() <= 0) { acc = 0; break; } acc--; one(); if (S.b.over) break; }
     }
+    /* 準備確認視窗的名單：角色、操作的玩家、確認了沒 */
+    const rows = () => SEATS.flatMap((s) => { const u = S.b.seat(s), who = own[s]; return u ? [{ n: u.name, by: u.ai ? "" : nameOf(who), s: u.ai ? "ai" : S.gate.ok.has(s) ? "ok" : r.ok[who] === n ? "wait" : "load" }] : []; });
     const L = {
-      unit: (s) => S?.b.seat(s), mine: (u) => u === (no === null ? null : S?.b.seat(no)) || isHost() && !!u.ai,
-      make: (on) => (S = createSync({ ...cfg, humans: Object.keys(cfg.human).map(seatNo) }, on)).b, start() { S.start(); S.b.me = S.b.seat(no ?? "d"); S.b.watch = no === null; },
+      gate: () => S.gate, rows, sure: () => no === null || S.gate.ok.has(no), unit: (s) => S?.b.seat(s), mine: (u) => u === (no === null ? null : S?.b.seat(no)) || isHost() && !!u.ai,
+      make: (on) => (S = createSync({ ...cfg, humans: Object.keys(cfg.human).map(seatNo), ready: true }, on)).b, start() { S.start(); S.b.me = S.b.seat(no ?? "d"); S.b.watch = no === null; },
       go() { offs.push(net.onAdd(p + "/f", 0, (k, v) => { if (+k === last + 1) { last = +k; track(v); Q.push(v); } })); setTimeout(() => L.host(), 0); },
       host() { if (hosting && !isHost()) { hosting(); hosting = null; } if (stop || !S || hosting || !isHost()) return; hosting = compose(); },
       send(i) {

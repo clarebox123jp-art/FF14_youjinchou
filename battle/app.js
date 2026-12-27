@@ -90,6 +90,7 @@ $("dkKeys").replaceChildren(...[["W A S D／方向鍵", "移動", "出招時不�
 /* ---------- 對戰 ---------- */
 const P = createPlay({ live: () => !$("stage").hidden && $("over").hidden, escape: () => ($("stage").hidden ? false : pause(line ? $("over").hidden : !P.paused)), tick: () => { paintTop(); talk.tick(); } }), { view, meter, hint } = P;
 const talk = createTalk({ stage: $("stage"), view, live: () => !$("stage").hidden && $("over").hidden, release: P.release });
+const SKIP = new URLSearchParams(location.search).get("test") === "";     // 測試程式用 ?test 直接開打；要測準備確認用 ?test=ready
 let b = null, party = [], drill = false, line = null;
 const lessons = { dragon: createLesson($("stage"), { onFight: () => { drill = false; begin(); } }), skill: createTeach($("stage"), { onEnd: () => leave() }) }, SCHOOL = { waves: [TEACH_FOES], map: "dojo" };
 let lesson = lessons.dragon, teach = false;
@@ -116,7 +117,7 @@ function begin(game) {
   line = game?.line || null; if (line) { drill = teach = false; } const D = line ? false : isD(), S = teach ? SCHOOL : STAGES[line ? [game.dk].flat()[0] : D ? dkey : stage], lv = line ? game.lv : Math.max(MIN_LV, Math.min(99, parseInt($("foeLv").value, 10) || MIN_LV)); if (!line) $("foeLv").value = lv; $("over").hidden = true; $("pause").textContent = line ? "選單" : "暫停"; $("fxSee").hidden = teach || D || !!line || stage !== "dummy"; for (const x of Object.values(lessons)) x.stop();
   cover(true); P.home();
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0, parts: 0, grabs: 0 });
-  b = P.fight({ net: line, role, map: S.map, party, foeLv: lv, on(t, d) {
+  b = P.fight({ net: line, ready: !drill && !SKIP, role, map: S.map, party, foeLv: lv, on(t, d) {
     talk.on(t, d);
     if (t === "kill") tally[d.u.man ? "falls" : "kills"]++; if (t === "guard" && d.perfect && d.u.man) tally.guards++; if (t === "dodge" && d.u.man) tally.dodges++; if (t === "wave" && d.of > 1) hint(`第 ${d.n} 波，共 ${d.of} 波`);
     if (t === "dragon") { if (d.k === "part") tally.parts++; if (d.k === "grab") tally.grabs++; } if (drill) lesson.on(t, d);

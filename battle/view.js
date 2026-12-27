@@ -21,6 +21,7 @@ import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dra
 import { createSigDraw } from "./sigdraw.js";
 import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
+import { drawStamina, drawSweat } from "./stamina.js";
 import { armFile, dress, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
 
@@ -322,7 +323,7 @@ export function createView(cv) {
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
     chant.top(); own.step(dt); F.paint(false); FE.step(dt); FE.draw(c);
-    pets.sky(b, T, dt); sigs.sky(b, cam, T, dt, still); U.forEach(bars); sigs.marks(b, T); if (b.me.man) staArc(b.me, dt); else dk.aim(b, T);
+    pets.sky(b, T, dt); sigs.sky(b, cam, T, dt, still); U.forEach(bars); U.forEach(sweat); sigs.marks(b, T); if (b.me.man) staArc(b.me, dt); else dk.aim(b, T);
     for (const t of texts) {
       t.t += dt; const life = t.name ? 1.5 : 1.05, a = t.t > life - .35 ? (life - t.t) / .35 : 1; c.globalAlpha = Math.max(0, a); if (t.name && t.u.alive) { t.x = t.u.x; t.y = t.u.y - t.u.h - (t.u.z || 0) - 36; }
       const y = t.name ? t.y : t.y - 26 * Math.min(1, t.t * 2.2); if (t.t > life || F.text(t, t.x, y, z)) continue;
@@ -335,14 +336,14 @@ export function createView(cv) {
     if (flash > 0 && !still) { c.fillStyle = `rgba(255,250,225,${flash * .4})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); } flash = Math.max(0, flash - dt * 2.4);
     if (banner) { banner.t += dt; const vw = cv.clientWidth, vh = cv.clientHeight, a = Math.min(1, banner.t * 6, (1.5 - banner.t) * 4), y = vh * (vh > vw ? .2 : .27), s = Math.min(46, vw * .075) * (banner.small ? .62 : 1); if (a <= 0) banner = null; else { c.globalAlpha = a; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, "transparent"); g.addColorStop(.5, banner.foe ? "rgba(90,10,30,.85)" : "rgba(20,24,44,.8)"); g.addColorStop(1, "transparent"); c.fillStyle = g; c.fillRect(0, y - s * 1.15, vw, s * (banner.note ? 2.6 : 2)); c.textAlign = "center"; c.fillStyle = "#e8d8b0"; c.font = `600 ${s * .36}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.who, vw / 2, y - s * .55); c.fillStyle = banner.foe ? "#ffc0b0" : "#ffe9a8"; c.font = `700 ${s}px "LXGW WenKai TC","Noto Serif TC",serif`; c.fillText(banner.text, vw / 2, y + s * .42); if (banner.note) { c.fillStyle = "#b8ffd8"; c.font = `700 ${s * .5}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.note, vw / 2, y + s * 1.12); } c.globalAlpha = 1; } }
   }
-  /* 耐力：角色右側的弧線（小英雄迷宮的畫法），消耗和恢復時才出現，回滿就淡出；快用完變紅 */
+  /* 耐力：角色右側的月牙形（畫法在 stamina.js），消耗和恢復時才出現，回滿就淡出；快用完變紅 */
   let arcA = 0, arcHold = 0;
   function staArc(u, dt) {
     const p = u.sta / u.sm, full = p >= .999; arcHold = full ? arcHold + dt : 0; arcA = Math.max(0, Math.min(1, arcA + (full && arcHold > .6 ? -dt * 2.5 : full ? 0 : dt * 6))); if (arcA <= .01 || !u.alive) return;
-    const R = u.h * .3, a0 = Math.PI * .4, x = u.x + u.h * .3 + 10, // 離身體和武器遠一點，線細一點
-      y = u.y - (u.z || 0) - u.h * .52, low = u.tired || u.sta < 25, line = (w, col, to) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, R, a0, a0 - a0 * 2 * to, true); c.stroke(); };
-    c.save(); c.globalAlpha = arcA; c.lineCap = "round"; line(3.6, "rgba(0,0,0,.6)", 1); line(1.8, "rgba(255,255,255,.2)", 1); if (p > .01) line(1.8, low ? u.tired && !still && Math.floor(T * 6) % 2 ? "#ff9a9a" : "#ff5a4a" : "#ffd84a", p); c.restore();
+    drawStamina(c, u.x + u.h * .3 + 10, u.y - (u.z || 0) - u.h * .52, Math.max(12, u.h * .3), p, u.tired || u.sta < 25, u.tired && !still && Math.floor(T * 6) % 2, arcA);
   }
+  /* 沒力（耐力用光，還沒回到 staBack）的人在噴汗，連線時隊友也看得到 */
+  const sweat = (u) => { if (u.man && u.tired && u.alive && !u.hidden) drawSweat(c, u.x, u.y - (u.z || 0) - u.h * .72, u.h * .27, T, still); };
   function drawRing(r) {
     const p = Math.max(0, Math.min(1, r.t / r.dur)); if (!r.arc && !r.spark && F.ring(r, p)) return; c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
     if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = (6 - i * 2) * (r.w || 1); c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }

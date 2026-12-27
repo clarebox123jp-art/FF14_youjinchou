@@ -12,7 +12,7 @@ export function createSig(b, api) {
   const gain = (u, v) => { u.en = Math.min(CFG.energyMax, u.en + v); };
   const small = (e) => !e.boss && !e.foe?.fix && !e.foe?.dummy && !e.foe?.heavy;
   /* 控場秒數：原作寫「BOSS 減半」，引擎對 BOSS 的倍率是 bossControl，這裡換算回一半 */
-  const hold = (e, ty, s, src) => addSt(e, ty, rounds(ty, s * (e.boss ? .5 / CFG.bossControl : 1)), { src });
+  const hold = (e, ty, s, src) => addSt(e, ty, 0, { src, sec: s * (e.boss ? .5 / CFG.bossControl : 1) });
   const point = (u) => { const p = api.pointer(u); if (p) return api.angle(u, p); const t = nearest(u, 420); return t ? Math.atan2(t.y - u.y, t.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; };
   const place = () => { const ok = api.reachable(b.units[0]); for (let i = 0; i < 90; i++) { const x = 40 + rng() * (W - 80), y = H * .3 + rng() * (H * .7 - 40); if (ok(x, y) && [...b.herbs, ...b.items, ...b.papers].every((o) => i > 60 || Math.hypot(o.x - x, o.y - y) > 60) && open(x - 12, y) && open(x + 12, y) && open(x, y - 10)) return { x, y }; } return spot(W / 2, H * .6); };
 
@@ -54,14 +54,21 @@ export function createSig(b, api) {
   }
   function lift(u, amt) {
     if (u.carry) { toss(u); return true; }
-    const L = foesOf(u).filter((x) => small(x) && !x.leap && !x.lifted && dist(x, u) - x.rad < CFG.heavyArea).sort((x, y) => dist(x, u) - dist(y, u)), p = api.pointer(u) && api.locked(u, CFG.heavyArea), e = L.includes(p) ? p : L[0];
+    const L = foesOf(u).filter((x) => small(x) && !x.leap && !x.lifted && !x.sky && dist(x, u) - x.rad < CFG.heavyArea).sort((x, y) => dist(x, u) - dist(y, u)), p = api.pointer(u) && api.locked(u, CFG.heavyArea), e = L.includes(p) ? p : L[0];
     if (!e) return false;
-    stopAct(e, true); e.act = null; e.leap = null; e.lifted = u; u.carry = { e, end: b.time + C.lift, amt }; over(u, "🏋️ 舉起來了！再重擊丟出去", "#ffd27a"); mark(u.x, u.y, 60, "#ffd27a", "charge"); return true;
+    grab(u, e, { amt }); over(u, "🏋️ 舉起來了！再重擊丟出去", "#ffd27a"); return true;
   }
+  function grab(u, e, more) { stopAct(e, true); e.act = null; e.leap = null; e.lifted = u; u.carry = { e, end: b.time + C.lift, ...more }; mark(u.x, u.y, 60, "#ffd27a", "charge"); }
+  /* 泰山壓頂：把敵人舉到頭上帶著走，5 秒後或按普攻丟出去；撞牆 v 倍、摔在地上 o.fall 倍、路上被砸到的 o.way 倍。BOSS、電腦隊友：回傳 false，用原本的打法 */
+  function raise(u, t, base, v, o) {
+    if (!self(u) || u.carry || !t?.alive || t.boss || t.foe?.fix || t.foe?.dummy || t.lifted || t.leap || dist(t, u) - t.rad > o.rng) return false;
+    grab(u, t, { amt: base * o.way, art: { wall: base * v, fall: base * o.fall, st: o.st } }); over(u, "舉起來了！按普攻丟出去", "#ffd27a"); return true;
+  }
+  const throwNow = (u) => !!u.carry?.art && (toss(u), true);
   function toss(u) {
-    const { e, amt } = u.carry; u.carry = null; if (!e.alive) return;
+    const { e, amt, art } = u.carry; u.carry = null; if (!e.alive) return;
     const o = foesOf(u).filter((x) => x !== e && dist(x, u) < 420).sort((x, y) => dist(x, u) - dist(y, u))[0], a = api.pointer(u) ? point(u) : o ? Math.atan2(o.y - u.y, o.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
-    b.thrown.push({ e, u, x: Math.cos(a) * C.toss, y: Math.sin(a) * C.toss, amt, t: 0, had: new Set([e]) }); over(u, "丟出去！", "#ffd27a"); on("swing", { u, i: 2 });
+    b.thrown.push({ e, u, x: Math.cos(a) * C.toss, y: Math.sin(a) * C.toss, amt, art, t: 0, had: new Set([e]) }); over(u, "丟出去！", "#ffd27a"); on("swing", { u, i: 2 });
   }
   function drop(e) { e.lifted = null; e.z = 0; if (!e.fly && !open(e.x, e.y)) Object.assign(e, spot(e.x, e.y)); }
   function carry(dt) {
@@ -70,8 +77,8 @@ export function createSig(b, api) {
       const { e } = p; p.t += dt; let wall = false; const n = Math.max(1, Math.ceil(Math.hypot(p.x, p.y) * dt / 10));
       for (let i = 0; i < n && !wall; i++) { const x = e.x + p.x * dt / n, y = e.y + p.y * dt / n; if (!open(x, y) || x < 16 || y < 24 || x > W - 16 || y > H - 8) wall = true; else { e.x = x; e.y = y; } }
       e.z = 40 * Math.max(0, 1 - p.t);
-      for (const x of foesOf(p.u)) if (!p.had.has(x) && dist(x, e) < x.rad + 24) { p.had.add(x); hit(p.u, x, p.amt, { type: "p", heavy: 1, fin: 1, sure: 1, kb: 200 }); }
-      if (wall || p.t > 1 || !e.alive) { p.over = true; drop(e); if (e.alive) { over(e, wall ? "撞牆！" : "摔落！", "#ffd27a"); mark(e.x, e.y, 90, "#ffd27a", "explode"); hit(p.u, e, p.amt, { type: "p", heavy: 1, fin: 1, sure: 1, kb: 0 }); } }
+      for (const x of foesOf(p.u)) if (!p.had.has(x) && dist(x, e) < x.rad + 24) { p.had.add(x); hit(p.u, x, p.amt, { type: "p", ...(p.art ? { skill: 1 } : { heavy: 1, fin: 1 }), sure: 1, kb: 200 }); }
+      if (wall || p.t > 1 || !e.alive) { p.over = true; drop(e); if (e.alive) { over(e, wall ? "撞牆！" : "摔落！", "#ffd27a"); mark(e.x, e.y, 90, "#ffd27a", "explode"); if (p.art) { hit(p.u, e, wall ? p.art.wall : p.art.fall, { type: "p", skill: 1, sure: 1, kb: 0, el: p.u.el }); if (e.alive) addSt(e, p.art.st[0], p.art.st[1], { src: p.u }); } else hit(p.u, e, p.amt, { type: "p", heavy: 1, fin: 1, sure: 1, kb: 0 }); } }
     }
     b.thrown = b.thrown.filter((p) => !p.over);
   }
@@ -95,6 +102,9 @@ export function createSig(b, api) {
   function after1(src, u, a, o) {
     if (o.dot) return;
     if (src?.man && u.side === "e" && posts()) fight();
+    /* 吸血鬼：打出的傷害有兩成變成自己的 HP；武士：被打就反擊一刀（迷宮的特殊能力） */
+    if (src?.sig === "vamp" && src.alive && src.side !== u.side) heal(src, a * C.suck, { quiet: 1, by: src });
+    if (u.sig === "samurai" && u.alive && src?.alive && src.side !== u.side && !o.fixed && !(u.ctT > b.time) && !api.stopped(u) && dist(src, u) - src.rad < C.backR) { u.ctT = b.time + C.backCd; after(.12, () => { if (!u.alive || !src.alive) return; on("counter", { u, t: src }); say(u, "反擊！", "#e0f0ff"); hit(u, src, power(u) * .9, { type: "p", fixed: 1 }); }); }
     const bell = u.st.thorn; if (bell?.src?.sig === "monk" && src && src !== u && src.side !== u.side && !bell.rung) {
       bell.bell = (bell.bell || 0) + 1; over(u, `噹！${bell.bell}`, "#ffd54a"); mark(u.x, u.y, 30 + bell.bell * 6, "#ffd54a", "parry");
       if (bell.bell >= 5) { bell.rung = true; over(u, "金鐘震波！", "#ffd54a"); mark(u.x, u.y, C.bell, "#ffd54a", "gong", { dur: .6 }); near(u.x, u.y, C.bell, foesOf(u)).filter(small).forEach((e) => { const d = dist(e, u) || 1; e.kx += (e.x - u.x) / d * 1100; e.ky += (e.y - u.y) / d * 1100; e.hurt = .3; }); }
@@ -261,5 +271,5 @@ export function createSig(b, api) {
     }
     carry(dt);
   }
-  return { begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick };
+  return { point, raise, throwNow, begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick };
 }

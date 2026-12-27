@@ -21,25 +21,30 @@ export const TEACH_FOES = ["dummy", "goblin", "slime", "fairy"];
 const flat = (ops) => ops.flatMap((x) => (x[0] === "Z" ? x[1].flatMap((z) => flat(z.slice(1))) : x[0] === "P" ? [x, ...flat(x[1])] : [x]));
 const any = (a, f) => flat(a.ops).some(([k, v, o]) => f(k, v, o || {})), has = (a, ks, f = () => true) => any(a, (k, v, o) => ks.includes(k) && f(v, o));
 const stOf = (v, o) => [Array.isArray(v) ? v : null, o.st].filter(Boolean).flatMap((s) => (Array.isArray(s[0]) ? s.map((x) => x[0]) : [s[0]]));
-const HOLD = ["stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow"], HURT = ["burn", "poison"], SOFT = ["weak", "vuln", "nobuff"], GUARD = ["dr", "invinc", "evade", "deathless", "thorn", "pure"];
+const HOLD = ["stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow"], HURT = ["burn", "poison", "bleed"], SOFT = ["weak", "vuln", "nobuff", "noheal"], GUARD = ["hide", "float", "dr", "invinc", "evade", "deathless", "thorn", "pure"];
 const gives = (a, L) => any(a, (k, v, o) => k !== "B" && stOf(v, o).some((s) => L.includes(s)));
 /* [種類, 判斷, 什麼時候用] 依重要順序 */
 export const TYPES = [
+  ["時間暫停", (a) => has(a, "J"), "敵人準備放大招，或想一口氣輸出時用。停住的時候只有你能動，走到敵人背後慢慢打。"],
+  ["舉起來丟", (a) => has(a, "L"), "先走近小怪再放，舉起來以後按普通攻擊，往牆壁或敵人堆裡丟。"],
+  ["浮空", (a) => has(a, "F"), "敵人分散在四周時用，牠們會飄起來，再撞在一起。"],
+  ["飄浮", (a) => has(a, "B", (v) => v === "float"), "想越過障礙物，或被近戰敵人包圍時用，也可以指著隊友放。"],
+  ["隱身", (a) => has(a, "B", (v) => v === "hide"), "被追著打時用，敵人會找不到你。一出手就現形。"],
   ["復活", (a) => has(a, "R") || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
   ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人；用滑鼠指著隊友再放，就補那一位。"],
   ["護盾", (a) => has(a, "S"), "敵人放大招前先開，護盾會先替血條擋傷害。"],
   ["召喚", (a) => has(a, "V") || has(a, "P", (v, o) => o.pet) || has(a, "B", (v) => v === "suzaku" || v === "seiryu"), "開打先叫出來，牠在場的時間越長越划算。"],
   ["嘲諷", (a) => has(a, "T"), "敵人追著隊友打時用，把牠們引到自己身上，再舉盾防禦。"],
   ["控場", (a) => gives(a, HOLD), "敵人準備出招時用，讓牠停下來。BOSS 被控場的時間比較短。"],
-  ["範圍傷害", (a) => has(a, "aG") || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
-  ["傷害", (a) => has(a, "hxP"), "用滑鼠指著想打的敵人再放；沒用滑鼠時打最近的。"],
+  ["範圍傷害", (a) => has(a, "aGF") || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
+  ["傷害", (a) => has(a, "hxPIL"), "用滑鼠指著想打的敵人再放；沒用滑鼠時打最近的。"],
   ["死亡宣告", (a) => has(a, "W"), "倒數結束才生效，對 HP 最多的敵人最划算。"],
   ["持續傷害", (a) => gives(a, HURT), "會慢慢扣血，早點放就多扣一點。"],
   ["弱化敵人", (a) => gives(a, SOFT) || has(a, "E"), "先放這招，再接傷害高的招式。"],
   ["防護", (a) => has(a, "B", (v) => GUARD.includes(v)), "快要被打到，或 BOSS 放大招前用。"],
   ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "U"), "開打時先放，再接傷害高的招式。"],
   ["解除異常", (a) => has(a, "C"), "自己或隊友中毒、被控場時用，會一起解掉。"],
-  ["回復資源", (a) => has(a, "MNQ"), "MP 或能量快用完、或全隊的招式都在冷卻時用。"],
+  ["回復資源", (a) => has(a, "MNQO"), "MP、耐力或能量快用完、或全隊的招式都在冷卻時用。"],
   ["種草藥", (a) => has(a, "Y"), "草藥要走過去採，先看清楚位置再放。"],
 ];
 export const typesOf = (a) => (a.p ? [["被動", null, "不用按，一直有效。"]] : TYPES.filter(([, f]) => f(a)));
@@ -53,6 +58,7 @@ export const artList = (u, tags) => el("ul", "bt-arts", ...SLOTS.map((k) => { co
 const skill = (f) => (u) => SLOTS.slice(1).some((s) => !u.arts[s].p && f(u.arts[s])), heavyHit = (b) => (t, d) => t === "hit" && d.src === b.me && d.o.heavy;
 const SIGS = {
   sword: { key: "atk", text: /第 4 斬/, x: "連按三下普通攻擊，看到「再按！」馬上補第四下。" },
+  /* 武士被打就自動反擊，練習時只看翻滾 */
   samurai: { key: "guard roll", foe: ["goblin"], text: /^⚔️ 完美閃避/, x: "站在哥布林旁邊按住防禦，看到「⚡ 閃！」馬上翻滾。" },
   monk: { late: 1, foe: ["goblin", "goblin", "goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "thorn")), lack: "金鐘罩", tick: (b) => { if (b.me.st.thorn) b.me.cd.active1 = b.me.cd.active2 = 1.5; }, text: /金鐘震波/, x: "放金鐘罩，站在哥布林中間讓牠們打，響滿 5 聲就會震開。" },
   strong: { key: "heavy", foe: ["goblin", "goblin"], text: /撞牆|摔落/, x: "走到哥布林旁邊放重擊把牠舉起來，再重擊一次丟出去。" },
@@ -123,12 +129,16 @@ function steps(b) {
   const aid = make({ t: "急救隊友", n: "急救", key: "rescue", x: "隊友倒下時，走到他旁邊按急救，站著不動 5 秒就能救起來。移動、出手、被打到都會中斷。這樣救起來只有 10% HP，還會虛弱 30 秒，傷害、治療、速度都少 30%，受到的傷害多 30%。用復活的招式就不會虛弱。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });
   const talent = make({ t: `被動　${S.passive.n}`, n: "被動", x: `${S.passive.text || "沒有額外效果"}。被動不用按，一直有效。` });
 
+  /* 浮空的被動：在空中再按一次跳；重擊放彈簧、吹風 */
+  const tal = (k) => u.tal.some((t) => t[0] === k), flight = tal("fly") || tal("j2") ? make({ t: tal("j2") ? "二段跳" : "飛起來", key: "jump jump", x: `先跳起來，在空中馬上再按一次跳。${tal("j2") ? "第二下跳得更高。" : `飛的時候可以越過障礙物，近戰敵人打不到，耐力會一直減少。${tal("dive") ? "飛著按普通攻擊是俯衝斬。" : ""}`}`, need: 1, tick: () => { u.flyCd = Math.min(u.flyCd || 0, b.time + 1.5); }, on: (t, d) => t === "text" && /^(二段跳！|.*飛起來！)$/.test(d.text) }) : null;
+  const gust = tal("gale") || tal("spring") ? make({ t: tal("gale") ? "天狗風" : "機關彈簧", key: "heavy", foe: ["goblin", "goblin"], x: tal("gale") ? "朝哥布林放重擊，把牠們吹上天。吹上天的敵人受到的傷害多 30%。" : "放一次重擊，彈簧會出現在前面，走上去就會彈飛。", need: 1, tick: () => { u.galeCd = Math.min(u.galeCd || 0, b.time + 1.5); }, on: (t, d) => t === "text" && /^(天狗風！|彈飛！.*)$/.test(d.text) }) : null;
+
   /* 主動招式和爆發 */
   const art = (slot, name) => {
     const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return make({ t: title, n: name, x: `${a.text}。這招是被動，不用按，一直有效。` });
     const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
     const cost = slot === "burst" ? "能量滿了才能放，打人和被打都會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
-    const foe = P.includes("嘲諷") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
+    const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
     return make({ t: title, n: name, key: slot, foe, x: `${a.text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
   };
   const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, x: `魔法招式可以按住唸完。「${S[long].n}」${chantText(S[long], u.d)}，範圍也會變大。頭上的符文全部亮起來才放開。快被打到時先放開，就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
@@ -148,7 +158,7 @@ function steps(b) {
     }
   }
   const after = G?.late;
-  return [...base, talent, ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []), aid,
+  return [...base, talent, ...(flight ? [flight] : []), ...(gust ? [gust] : []), ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []), aid,
     make({ t: "全部學會了", n: "自由練習", foe: ["dummy", "goblin"], x: "可以在這裡自由練習，練好再按「結束教學」。上面的清單每一格都能點，想複習哪一步就點哪一步。以後換了招式，教學內容也會跟著換。", last: 1 })];
 }
 

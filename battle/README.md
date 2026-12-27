@@ -7,6 +7,7 @@
 | `config.js` | 所有公式和倍率。調平衡只改這裡 |
 | `stats.js` | `derive(六維)`：換成攻擊、暴擊、命中、迴避、減傷、詠唱、移動、攻速、冷卻 |
 | `engine.js` | 戰鬥引擎，不碰畫面。`createBattle({ map, party, foeLv, on })`，之後 `start(waves)`、每格 `step(dt)` |
+| `air.js`、`airdraw.js` | 浮空：飛行、二段跳、升空的敵人、吹上天、彈簧、無重力；時間暫停的畫面 |
 | `read.js` | 把會員寫的技能文字讀成動作（`readArt`），再寫回白話（`describe`） |
 | `party.js` | 把職業、自創技能、六維組成上場單位（`build`） |
 | `data/arts.js` | 102 位小英雄的招式（由原始碼取出） |
@@ -27,7 +28,7 @@
 | `cutin.js`、`data/eyes.js` | 極限爆發的左上角眼部特寫；`eyes.js` 是每張代表照片的眼睛位置，網站加新照片時補一行（`tools/eyegrid.py` 印出量尺圖） |
 | `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |
 | `chant.js`、`fx/runes.webp` | 詠唱特效和蓄力圈（由小英雄的詠唱系統改寫） |
-| `skills.webp` | 38 個職業的技能圖示，一職一組三格（主動一、主動二、極限爆發），順序照 `data/classes.js`。原圖來自小英雄迷宮；被動在迷宮沒有圖，畫面用 ✨ |
+| `skills.webp` | 38 個職業和 13 位浮空英雄的技能圖示（1152×1248，一列 12 格），一職一組三格（主動一、主動二、極限爆發），順序照 `data/classes.js`。原圖來自小英雄迷宮；被動在迷宮沒有圖，畫面用 ✨ |
 | `fxplay.js`、`data/fx.js` | 每一招專屬特效的播放和對照表（301 招技能、174 招極限爆發） |
 | `fsfx.js` | 全螢幕爆發的繪製器和配方，取自小英雄 |
 | `fx/`、`snd/x/` | 特效圖（4 格一列的連續圖）和音效，用到才下載 |
@@ -50,6 +51,16 @@
 - 技能冷卻是圓餅遮罩加秒數（`play.js` 的 `pie`、battle.css 的 `.cd`）；極限爆發的能量照舊由下往上。
 - 全體招式的特效：原作把四個複製畫在同一張圖，這裡用 `tools/split.py` 拆成單一個（`fx/<名稱>_1`，中間的主圖是 `_c`），`fxplay.js` 的 `onEach` 對每個目標各放一個，目標移動時跟著走。加新的全體招式圖要先拆開再放。
 - 最低等級是 LV.5（`config.js` 的 `MIN_LV`、`BASE`）；敵人的 HP、攻擊、減傷、迴避公式從 LV.5 起算，LV.5 還沒配點也打得過。
+
+## 浮空、技能效果照迷宮（使用者 2026-12-27）
+- 38 個職業的範圍、射程、持續時間照小英雄幻境迷宮的原設定，不簡化；官網之後改過的（陰陽師、小藥童、凡人、偵探、詠唱秒數、龍王強度）以官網為準。座標和迷宮是 1:1。
+- 秒數：招式的 1 回合是 10 秒、控場 1.5 秒、無敵 3 秒（`round`、`control`、`inv`）。敵人放的狀態、元素反應、BOSS 中的控場用本站原本的秒數（`old`、engine.js 的 `secsOld`），龍王的強弱才不會變。會員自己寫的技能照寫的秒數，沒寫就用原本的。
+- 範圍寫在招式的 `rad`（範圍圈，畫多大就打多大）、`rng`（射程）、`me`（以自己為中心）。沒寫的由 `data/classes.js` 的 `area()` 補迷宮的共通值；照迷宮改寫的招式在同檔的 `FIX`。
+- `air.js` 規則、`airdraw.js` 畫面、數值 `config.js` 的 `air`：敵人升空（會飛的小怪、鹿角菁英、九尾貓）、空中落雷、累積 10 下擊落；會員飛行、二段跳、俯衝斬、天狗風、機關彈簧、重力反轉、無重力漂浮。近戰會員打不到天上的敵人，近戰敵人也打不到在飛的會員。怪物不畫拍動的翅膀（迷宮已經拿掉）。
+- 浮空招式：`data/classes.js` 的 `FLYERS`，13 位會飛、二段跳、放彈簧的英雄。只能一格一格套用，不能轉職；裝了他們的被動才會飛。加人時 `skills.webp` 也要照順序加三格，並改 `class.js` 的 `skillIcon`。
+- 時間暫停：`engine.js` 的 `halt`。`b.time` 不走，只有施放的人和他的飛行物會動；BOSS 被打掉 15% HP 就掙脫。電腦隊友改用原本的範圍暈眩（招式的 `solo`、`cdSolo`）。
+- 動作清單新增：`O` 耐力、`I` 最大 HP 的幾成、`J` 時間暫停、`L` 舉起來丟、`F` 無重力；對象 `pick` 是自己或滑鼠指的隊友。
+- 測試 `sky.mjs`（專案檔 `site/battle/tools/`）。
 
 ## 召喚獸
 - 種類、大小、顏色在 data/pets.js，圖在 pet/（4×4，每格 96，從小英雄迷宮 muzha-test/img/summons 搬來，用到才下載），規則 pets.js，畫面 petdraw.js。
@@ -79,7 +90,7 @@
 ### 連線對戰（online.js、sync.js、dmath.js）
 - 登記、連線沿用 `../draw/net.js`（`openNet("battle")`）和 `../calendar/member.js`；資料在即時資料庫的 battle/…，結構寫在 online.js 檔頭。網址加 `?demo` 是試玩版，開兩個分頁可以對玩。
 - 做法是「大家算同一場」：只傳按鍵，不傳位置和血量。房主每 0.05 秒把所有人的按鍵包成一格寫進資料庫，每台電腦照同一個亂數種子和同樣的格子自己算。
-- 因此 engine.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
+- 因此 engine.js、air.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
 - 重新整理或中途進來：從第一格快轉重算。房主離線 4 秒後由最早進來的人接手包格子。各台每隔一段時間比對一次戰況，不一樣就自動重算。
 - 離線、按「離開這一場」的人由電腦代打，回來後接回。
 - 資料庫規則由專案檔 site/battle/rules/gen.mjs 產生（含你畫我猜的部分，要一起發布）。測試在同資料夾：battle.test.mjs（規則）、net.cjs（模擬器上三台對戰）；tools/online.cjs 是試玩版流程。

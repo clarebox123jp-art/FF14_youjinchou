@@ -20,8 +20,11 @@ export const CFG = {
   critMul: 1.5, backMul: 1.2, spread: 0.1,           // 暴擊倍率、背後攻擊倍率、傷害上下浮動
   skillMul: 2.5,                                     // 招式寫 100% 時，實際是攻擊力的幾倍
   healMul: 3, shieldMul: 2.5,                        // 治療、護盾（以威力計算時）的倍率
-  round: 5,                                          // 小英雄招式的 1 回合＝幾秒
-  control: 1.4, bossControl: 0.4,                    // 控場（暈眩等）每回合秒數；對 BOSS 的倍率
+  /* 招式的 1 回合＝幾秒，照小英雄迷宮：一般 10 秒、控場 1.5 秒、無敵 3 秒。
+     敵人放的狀態、元素反應、BOSS 中的控場照本站原本調好的秒數（old），龍王的強弱才不會變 */
+  round: 10, control: 1.5, inv: 3, old: { round: 5, control: 1.4 },
+  bossControl: 0.4,                                  // 控場對 BOSS 的倍率
+  every: 10,                                         // 「每 10 秒」發動的被動
   castMagic: 0.7, castBurst: 1.1,                    // 魔法招式、魔法極限爆發的詠唱秒數
   /* 重擊和完整詠唱：倍率、秒數照小英雄迷宮原作。詠唱秒數會再乘上智力的詠唱時間倍率（上面的 cast） */
   heavyTime: 2, heavyMul: 2.5,       // 按住幾秒蓄滿、是連擊第三下的幾倍
@@ -54,11 +57,24 @@ export const CFG = {
   mend: 5,                                           // 練功場的木樁剩 1 HP 後，無敵修復幾秒才補滿
   tough: 0.22, downTime: 3, downMul: 1.5,            // BOSS：累積受到幾成 HP 傷害會倒地、倒地秒數、倒地時傷害倍率
 
+  /* ---- 浮空（air.js），數值照小英雄迷宮。敵人的三個數字依序是 BOSS、菁英、小怪；沒註明的是秒數 ---- */
+  air: {
+    stay: [5.6, 4.6, 3.5], rest: [6, 5, 4], height: [54, 42, 32], phase: [0.72, 0.32], wind: 1.25, // 升空多久、落地後隔多久再升空、多高、BOSS 剩幾成 HP 升空、空中法術的預告
+    weak: 1.5, shots: ["archer", "sheriff"], need: 10, stun: 2,       // 弓箭、槍砲、雷傷對空的倍率；累積幾下擊落、擊落暈多久
+    rise: 160, top: 56, fly: 5, flyCd: 20, flySta: 20, flyDrain: 8,   // 會員飛行：每秒升多高、多高、飛多久、冷卻、起飛和每秒花多少耐力
+    high: 60, j2: 0.62, j2Sta: 15,                                    // 二段跳
+    galeCd: 8, galeAhead: 63, galeR: 84, gale: 2, galeUp: 1.3, lift: 34, // 天狗風：冷卻、放在前面多遠、半徑、吹上天多久、這時受到傷害的倍率、多高
+    spring: 10, grav: 3, dive: 126,                                   // 機關彈簧、無重力漂浮、俯衝斬的半徑
+  },
+  stop: { t: 10, cd: 120, boss: 0.15 },                 // 時間暫停：幾秒、冷卻、BOSS 被打掉幾成 HP 就掙脫（迷宮）
+  bleed: [0.015, 0.003, 20],                           // 出血每次受傷多扣最大 HP 的幾成（BOSS）、最多幾次（迷宮）
+
   /* ---- 專屬玩法（sig.js、data/sig.js）；沒註明的是秒數，機率寫 0～1。有「迷宮」的照小英雄迷宮原作 ---- */
   sig: {
     rest: 8,                                         // 打木樁：停手幾秒算打完一場
     skyFirst: 8, skyEvery: 30, skyLast: 12, nightUp: 0.3, // 入夜、下雨：開戰後第幾秒開始、多久一次、每次多久；夜裡傷害和速度加成（迷宮）
     fourthCd: 3, ambush: 2, proxy: 0.6, float: 1.7, blink: 5, lock: 430,  // 第 4 斬、暗殺倍率、式神代擋、飄浮時間倍率、瞬移、鎖定最遠距離
+    suck: 0.2, backR: 150, backCd: 0.8,              // 吸血鬼吸血、武士反擊（多近、隔幾秒）（迷宮）
     lift: 5, toss: 880, bell: 160, tree: 10,         // 舉起、丟出的速度、金鐘震波半徑、小樹（迷宮）
     holy: 0.4, lull: 0.75, lullTime: 10, charm: 20, sing: 0.4, singTime: 3, freeze: 0.4, shot: 10, // 重擊效果和鳴槍（迷宮）
     cake: 5, cakeP: 0.4, flame: 3, flameMul: 0.3, paper: 0.4, zone: 30, zoneR: 200, charmR: 210,   // 蛋糕、火地板、草稿、陣法、詠唱緩速範圍
@@ -103,7 +119,7 @@ export const CFG = {
     shield: 0.12, cast: 2.3, hole: 7, lost: 10, lost1: 4, // 結界是最大 HP 的幾成、日輪神罰倍率、漩渦多久、被吸走多久（一個人時）
     /* 玩家操作龍王，1 對 4（倒下的人不會自己站起來，要靠隊友復活）。hp、atk、mv、cd 是龍王的 HP、攻擊力、移動速度、冷卻倍率，rest 兩招之間停多久；
        tankIn 坦克受到的傷害、cover 坦克代擋幾成、bare 沒帶坦克的隊伍受到的傷害、taunt 嘲諷龍王的時間倍率；late 第幾秒起雙方傷害慢慢提高 */
-    play: { hp: 1.2, atk: 1.4, mv: 1.7, rest: 0.25, cd: 0.8, tankIn: 0.75, cover: 0.15, bare: 0.6, taunt: 0.5, late: 120 },
+    play: { hp: 1.3, atk: 1.45, mv: 1.7, rest: 0.25, cd: 0.8, tankIn: 0.75, cover: 0.15, bare: 0.6, taunt: 0.5, late: 120 },
   },
 
   /* ---- 會員自創招式：沒寫清楚時用的預設值與上限 ---- */

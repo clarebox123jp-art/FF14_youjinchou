@@ -7,9 +7,10 @@
    ‧ sigOf(職業代號)、sigBox(職業代號) 專屬玩法的說明、畫好的元素
    ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
    ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
+   選單最後一類「浮空招式」（data/classes.js 的 FLYERS）是會飛、二段跳、機關彈簧的 13 位英雄：只能一招一招套用，不能轉職。
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
 import { sayKeys } from "./keyname.js";
-import { CLASSES, FILTERS, GROUPS } from "./data/classes.js";
+import { CLASSES, FILTERS, FLYERS, GROUPS, moveSource } from "./data/classes.js";
 import { classArt, firstClass, build, SLOTS } from "./party.js";
 import { SIG } from "./data/sig.js";
 import { readSkills } from "../members-skills.js";
@@ -58,16 +59,19 @@ const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMe
 /* ---------- 畫面 ---------- */
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const btn = (cls, ...kids) => { const b = el("button", cls, ...kids); b.type = "button"; return b; };
-export function classIcon(c) { const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 3}%`; i.setAttribute("aria-hidden", "true"); return i; }
+/* 浮空招式的英雄沒有職業小圖，用他的爆發技圖示 */
+export function classIcon(c) { if (c.air) { const i = skillIcon({ icon: c.at * 3 + 2 }); i.classList.add("cls-air"); return i; } const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 3}%`; i.setAttribute("aria-hidden", "true"); return i; }
 /* 技能圖示（迷宮原圖，skills.webp 每格 96、一列 12 格）。被動天賦在原作沒有圖，畫成 ✨。大小由 --sk 決定，自己寫的招式用職業同一格的圖 */
 export function skillIcon(a) {
   const i = el("span", "sk-i", ...(a.icon >= 0 ? [] : [el("span", "", "✨")])); i.setAttribute("aria-hidden", "true");
   i.style.cssText = "display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--sk,48px);height:var(--sk,48px);border-radius:50%;";
-  if (a.icon >= 0) { i.style.background = `url(${new URL("skills.webp", import.meta.url)}) ${(a.icon % 12) * 100 / 11}% ${Math.floor(a.icon / 12) * 100 / 9}% / 1200% 1000%`; } else { i.style.cssText += "background:#e2f8f1;box-shadow:inset 0 0 0 2px #1f9c86;"; i.firstChild.style.cssText = "font-size:calc(var(--sk,48px)*.5);line-height:1;"; }
+  if (a.icon >= 0) { i.style.background = `url(${new URL("skills.webp", import.meta.url)}) ${(a.icon % 12) * 100 / 11}% ${Math.floor(a.icon / 12) * 100 / 12}% / 1200% 1300%`; } else { i.style.cssText += "background:#e2f8f1;box-shadow:inset 0 0 0 2px #1f9c86;"; i.firstChild.style.cssText = "font-size:calc(var(--sk,48px)*.5);line-height:1;"; }
   return i;
 }
 function css() { if (document.getElementById("clsCss")) return; const l = el("link"); l.id = "clsCss"; l.rel = "stylesheet"; l.href = new URL("class.css", import.meta.url); document.head.append(l); }
 
+const AIRS = { id: "air", name: "浮空招式", ids: [...FLYERS.keys()] };
+const AIR_TIP = { 飛行: "想要飛，請套用「被動」那一招：跳起來在空中再按一次空白鍵就會飛。", 二段跳: "想要二段跳，請套用「被動」那一招：跳起來在空中再按一次空白鍵。", 機關彈簧: "想要放彈簧，請套用「被動」那一招：重擊時放在前面，踩上去就彈飛。" };
 export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
   css();
   const jobs = intro?.jobs, hasOwn = Object.keys(readSkills(intro?.skills)).length;
@@ -75,18 +79,18 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
   const d = el("dialog", "cls"), chips = el("div", "cls-chips"), list = el("div", "cls-list"), info = el("section", "cls-info"), say = el("p", "cls-say"), sel = el("select"), tabs = el("div", "cls-tabs"), body = el("div", "cls-pane");
   d.setAttribute("aria-labelledby", "clsT"); say.setAttribute("role", "status"); for (const [x, t] of [[chips, "類型"], [tabs, "顯示內容"]]) { x.setAttribute("role", "group"); x.setAttribute("aria-label", t); }
   const h = el("h2", "", `${name}的職業與招式`); h.id = "clsT"; const x = btn("cls-x", "關閉");
-  sel.append(new Option("全部職業", ""), ...GROUPS.map((g) => { const o = el("optgroup"); o.label = g.title; o.append(...g.ids.map((id) => new Option(CLASSES.get(id).n, id))); return o; }));
+  sel.append(new Option("全部職業", ""), ...GROUPS.map((g) => { const o = el("optgroup"); o.label = g.title; o.append(...g.ids.map((id) => new Option(CLASSES.get(id).n, id))); return o; }), (() => { const o = el("optgroup"); o.label = "浮空招式"; o.append(...[...FLYERS.values()].map((c) => new Option(c.n, c.id))); return o; })());
   info.append(tabs, body); d.append(el("header", "", h, x), el("div", "cls-find", chips, el("label", "", "職業 ", sel)), el("div", "cls-body", info, list), say);
 
   const where = () => (mine(M, name) ? "" : "這裡選的只存在這台裝置。用本人的遊戲 ID 登記過的裝置，才會存到會員資料。");
   const pressed = (b, on) => { b.setAttribute("aria-pressed", on); return b; };
   function paintChips() {
-    chips.replaceChildren(...[{ id: "all", name: "全部", ids: [...CLASSES.keys()] }, ...FILTERS].map((f) => { const b = pressed(btn("", f.name, el("small", "", String(f.ids.length))), f.id === tag); b.onclick = () => { tag = f.id; sel.value = ""; paintChips(); paintList(); chips.querySelector("[aria-pressed=true]").focus(); }; return b; }));
+    chips.replaceChildren(...[{ id: "all", name: "全部", ids: [...CLASSES.keys()] }, ...FILTERS, AIRS].map((f) => { const b = pressed(btn("", f.name, el("small", "", String(f.ids.length))), f.id === tag); b.onclick = () => { tag = f.id; sel.value = ""; paintChips(); paintList(); chips.querySelector("[aria-pressed=true]").focus(); }; return b; }));
   }
   function paintList() {
-    const ids = sel.value ? [sel.value] : tag === "all" ? GROUPS.flatMap((g) => g.ids) : FILTERS.find((f) => f.id === tag).ids, now = classOf(name, jobs).id;
+    const ids = sel.value ? [sel.value] : tag === "all" ? GROUPS.flatMap((g) => g.ids) : [...FILTERS, AIRS].find((f) => f.id === tag).ids, now = classOf(name, jobs).id;
     if (!ids.includes(see)) see = ids[0];
-    list.replaceChildren(...ids.map((id) => { const c = CLASSES.get(id), b = pressed(btn("", classIcon(c), el("b", "", c.n), el("span", "", c.tags.join("、"))), id === see); if (id === now) b.append(el("em", "", "使用中")); b.dataset.id = id; return b; }));
+    list.replaceChildren(...ids.map((id) => { const c = moveSource(id), b = pressed(btn("", classIcon(c), el("b", "", c.n), el("span", "", c.tags.join("、"))), id === see); if (id === now) b.append(el("em", "", "使用中")); b.dataset.id = id; return b; }));
     paintInfo();
   }
   const row = (slot, kind, ...kids) => el("li", slot, el("i", "", kind), el("div", "", ...kids));
@@ -95,13 +99,13 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     tab === "class" ? paintClass() : paintMine();
   }
   function paintClass() {
-    const c = CLASSES.get(see), P = pickOf(name), now = classOf(name, jobs).id, moves = SLOTS.map((s) => [s, classArt(c, s)]), allSet = SLOTS.every((s) => P[s]?.split("|")[0] === `${see}.${s}`);
+    const c = moveSource(see), P = pickOf(name), now = classOf(name, jobs).id, moves = SLOTS.map((s) => [s, classArt(c, s)]), allSet = SLOTS.every((s) => P[s]?.split("|")[0] === `${see}.${s}`);
     const go = btn("cal-b main", see === now ? "目前的職業" : `轉職成${c.n}`), all = btn("cal-b", allSet ? "四招都套用了" : "四招都換成這個職業的");
-    go.disabled = see === now; all.disabled = allSet; all.hidden = !hasOwn && !SLOTS.some((s) => P[s]);
+    go.disabled = see === now; go.hidden = !!c.air; all.disabled = allSet; if (c.air && !allSet) all.textContent = "四招都套用"; all.hidden = !c.air && !hasOwn && !SLOTS.some((s) => P[s]);
     go.onclick = () => { const p = { ...P, cls: see }; for (const s of SLOTS) if (p[s]?.startsWith(now + ".")) delete p[s]; set(p, `已轉職成${c.n}。`); };
-    all.onclick = () => set({ cls: see, ...Object.fromEntries(SLOTS.map((s) => [s, `${see}.${s}|`])) }, `四招都換成${c.n}的了。`);
+    all.onclick = () => set({ ...(c.air ? P.cls && { cls: P.cls } : { cls: see }), ...Object.fromEntries(SLOTS.map((s) => [s, `${see}.${s}|`])) }, `四招都換成${c.n}的了。`);
     body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))), sigBox(see),
-      ...(hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
+      ...(c.air ? [el("p", "cls-tip", `浮空招式只能套用，不會改變職業。${AIR_TIP[c.tags[0]]}`)] : hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
         const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => set({ ...P, [t]: `${see}.${s}|` }, `${KIND[t]}換成「${a.n}」了，名稱可以自己取。`, t); return b; });
         return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${a.mp}，冷卻 ${a.cd} 秒`)] : []), el("p", "", a.text), el("div", "cls-uses", ...use));

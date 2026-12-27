@@ -10,6 +10,7 @@
 .cls-list { order: -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(8rem, 128px), 1fr)); gap: 8px; align-content: start; border-right: 1px solid var(--line); }
 .cls-list button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 6px 9px; border: 2px solid transparent; border-radius: 8px; background: #f3ead8; color: var(--ink); text-align: center; line-height: 1.35; } .cls-list button:hover { border-color: #c9a45c; } .cls-list [aria-pressed=true] { border-color: var(--shu); background: #fffaf0; } .cls-list span { font-size: .8rem; color: #54483a; } .cls-list em { position: absolute; top: 4px; left: 4px; padding: 0 .5em; border-radius: 4px; background: var(--aether); color: #fff; font-style: normal; font-size: .75rem; line-height: 1.6; }
 .cls-i { display: block; flex: none; width: 96px; height: 84px; background-repeat: no-repeat; background-size: 960px 384px; image-rendering: pixelated; }
+.cls-air { --sk: 84px; }
 .cls-top { display: flex; align-items: center; gap: 12px; } .cls-top p { margin: 0; color: #54483a; }
 .cls-info ul { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; } .cls-info li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 2px 12px; }
 .cls-info li > i { font-style: normal; align-self: start; text-align: center; border-radius: 5px; padding: .1em 0; background: var(--aether); color: #fff; font-size: .85rem; } .cls-info .passive > i { background: #80621f; } .cls-info .burst > i { background: #a8481a; }

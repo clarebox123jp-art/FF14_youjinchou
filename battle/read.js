@@ -51,7 +51,7 @@ export function readArt(name, effect, slot, job) {
   // 寫到召喚的招式：場上會出現一隻召喚獸，由牠去打；沒有攻擊的就陪在旁邊 8 秒
   if (!passive && /召喚|召來|喚出/.test(full)) { const k = petOf(full, el || job.el), p = ops.filter((x) => x[0] === "P"); p.forEach((x) => { x[2].pet = k; }); if (!p.length) ops.unshift(["V", k, { sec: 8 }]); }
   // 只有名稱有寫屬性時，也會套用；沒寫就用職業的屬性
-  return { n: name, d: effect || "", ops, mp: burst || passive ? 0 : cap(mp ?? D.mp, 0, A.maxMp), cd: burst || passive ? 0 : cap(cd ?? D.cd, A.minCd, A.maxCd), el: el || job.el || "", magic: !passive && magic, ...(cast ? { cast } : {}), guess };
+  return { n: name, d: effect || "", ops, mp: burst || passive ? 0 : cap(mp ?? D.mp, 0, A.maxMp), cd: burst || passive ? 0 : cap(cd ?? D.cd, A.minCd, A.maxCd) * CFG.cdMul, el: el || job.el || "", magic: !passive && magic, ...(cast ? { cast } : {}), guess };
 }
 
 function readActive(text, D, maxM, job, sm) {
@@ -164,8 +164,9 @@ const DT = CFG.sig2.dart, P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `
 const BUFF = { blood: (v) => `，造成傷害的 ${P(v)} 變成自己的 HP，HP 越少傷害越高`, suzaku: (v) => `，受傷時恢復 HP（治療威力 ${P(v)}）`, seiryu: (v) => `，普通攻擊追加魔法威力 ${P(v)} 的傷害`, fortune: () => "，每次受傷能量多 1 點", quick: () => "，冷卻快 3 倍，招式不用 MP", hide: () => "，敵人找不到，出手就現形", float: () => "，可以越過障礙物，近戰敵人打不到", tireless: () => "", boost: () => "，耐力少耗一半", staup: () => "", idle: () => "，暫時不能出手", thorn: (v) => ` ${P(v ?? .5)}` };
 const stText = (st, join = "、") => (Array.isArray(st[0]) ? st : [st]).map(([k, r, p, v]) => `${p != null && p < 1 ? P(p) + " 機率" : ""}${ST[k] || k}${v != null ? " " + P(v) : ""} ${S(k, r)}`).join(join);
 const big = (o) => (o.rad >= 380 ? "大範圍" : "範圍");
+const ROB = () => `（偷來的最多同時 ${CFG.loot.max} 個，BOSS 沒有就偷攻擊力）`;
 function one([k, v, o = {}]) {
-  const kind = o.el && EL[o.el] ? EL[o.el] + "屬性" : "", x = `${o.ig ? "（無視護盾）" : ""}${o.st ? `，${o.last ? "最後一下" : ""}附加` + stText(o.st) : ""}${o.lif ? `，傷害的 ${P(o.lif)} 變成${o.own ? "自己的 HP" : "治療"}` : ""}${o.strip ? "，拆掉有利狀態" : ""}${o.kb ? "，擊退" : ""}${o.exec ? `，小怪 HP 低於 ${P(o.exec)} 直接打倒` : ""}${o.spill ? "，打倒後多出的傷害轉給最近的敵人" : ""}${o.boss ? `，對 BOSS 傷害 ×${o.boss}` : ""}${o.lag ? `，讓牠晚 ${o.lag} 秒才出手` : ""}${o.echo ? "，用掉累積的魔皇鬥氣" : ""}`, n = o.n > 1 ? ` ${o.n} 下` : "", w = WHO[o.t] || "全隊";
+  const kind = o.el && EL[o.el] ? EL[o.el] + "屬性" : "", x = `${o.ig ? "（無視護盾）" : ""}${o.st ? `，${o.last ? "最後一下" : ""}附加` + stText(o.st) : ""}${o.lif ? `，傷害的 ${P(o.lif)} 變成${o.own ? "自己的 HP" : "治療"}` : ""}${o.strip ? "，拆掉有利狀態" : ""}${o.loot ? `，奪取 1 個有利狀態給自己，持續時間重新計算${ROB()}` : ""}${o.kb ? "，擊退" : ""}${o.exec ? `，小怪 HP 低於 ${P(o.exec)} 直接打倒` : ""}${o.spill ? "，打倒後多出的傷害轉給最近的敵人" : ""}${o.boss ? `，對 BOSS 傷害 ×${o.boss}` : ""}${o.lag ? `，讓牠晚 ${o.lag} 秒才出手` : ""}${o.echo ? "，用掉累積的魔皇鬥氣" : ""}`, n = o.n > 1 ? ` ${o.n} 下` : "", w = WHO[o.t] || "全隊";
   if (k === "h") return `打 1 名敵人${n} ${P(v)} ${kind}傷害${x}`;
   if (k === "a") return `打${big(o)}內敵人${n} ${P(v)} ${kind}傷害${o.split ? "（人多會分攤）" : ""}${x}`;
   if (k === "x") return `${o.hop ? "在敵人之間彈跳" : "隨機打附近敵人"}${n} ${P(v)} ${kind}傷害${x}`;
@@ -183,6 +184,7 @@ function one([k, v, o = {}]) {
   if (k === "E") return "拆掉敵人的有利狀態";
   if (k === "K") return `自己先扣${o.of ? "最大" : "目前"} HP 的 ${P(v)}${o.of ? "（不夠就不能用）" : ""}`;
   if (k === "N") return `${o.p ? P(o.p) + " 機率讓" : ""}${w}能量 +${v}`;
+  if (k === "nab") return `奪取全畫面敵人各 1 個有利狀態給自己，持續時間重新計算${ROB()}`;
   if (k === "Q") return "全隊技能冷卻立刻歸零";
   if (k === "U") return `${w} HP 上限 +${P(v)}（一場一次）`;
   if (k === "Z") return "隨機抽 1 張牌：" + v.map(([n, ...x]) => `${n}（${x.map(one).join("、")}）`).join("、");
@@ -206,7 +208,7 @@ const TAL = {
   double: ([, p]) => `普通攻擊 ${P(p)} 機率多打一下`, ampAll: ([, m]) => `全隊造成傷害 +${P(m - 1)}`, out: ([, m, c]) => `造成傷害 +${P(m - 1)}${c === "low" ? "（自己 HP 低於一半時）" : c === "burn" ? "（對燃燒中的敵人）" : c === "boss" ? "（對 BOSS）" : ""}`, teamCleanse: () => "每 10 秒幫全隊解除 1 個不利狀態", selfCleanse: () => "每 10 秒解除自己 1 個不利狀態",
   splash: ([, v]) => `打中時旁邊的敵人也受到 ${P(v)} 傷害`, stack: ([, v, m]) => `每 10 秒造成傷害 +${P(v)}（最多 ${P(m)}）`, castHeal: ([, p, v, c]) => `隊友放招時 ${P(p)} 機率幫血最少的人補血${c ? `（治療威力 ${P(v)}，每 ${c} 秒最多一次）` : ""}`,
   boon: ([, p]) => `每 10 秒讓狀態最少的隊友得到 1 種隨機強化（攻擊、加速、持續恢復、減傷或護盾）20 秒，另外 ${P(p)} 機率自己能量 +1`, darts: () => `身上最多 ${DT.max} 枚星鏢，每 ${DT.regen} 秒補 1 枚。普通攻擊用掉 1 枚；用完時，普通攻擊變成撿鏢，拿回 ${DT.pick} 枚，並且 ${DT.evT} 秒內 ${P(DT.ev)} 閃避攻擊。鏢匣全滿時移動速度 +${P(DT.haste - 1)}`, again: ([, p]) => `放招後 ${P(p)} 機率追加一擊`, quickcd: ([, p, s, c]) => `招式或連擊最後一下打中後 ${P(p)} 機率讓冷卻少 ${s} 秒（每 ${c} 秒最多一次）`, lowHeal: ([, p, v, c]) => `普通攻擊 ${P(p)} 機率讓血最少的隊友恢復 ${P(v)} HP（每 ${c} 秒最多一次）`, share: ([, v]) => `替隊友分擔 ${P(v)} 傷害`, hitStrip: ([, p]) => `普通攻擊 ${P(p)} 機率拆掉敵人 1 個有利狀態`, nova: ([, p, v]) => `普通攻擊 ${P(p)} 機率對附近敵人全部造成 ${P(v)} 傷害`,
-  loot: ([, p]) => `普通攻擊 ${P(p)} 機率奪取敵人 1 個有利狀態給自己，持續時間重新計算；一次只能有 1 個偷來的，再偷到就換掉舊的`,
+  loot: ([, p]) => `普通攻擊 ${P(p)} 機率奪取敵人 1 個有利狀態給自己，持續時間重新計算；這招偷來的只留 1 個，再偷到就換掉舊的。BOSS 沒有有利狀態時，偷走 ${P(CFG.loot.boss)} 攻擊力 ${CFG.loot.t} 秒`,
   trap: ([, p, c]) => `普通攻擊 ${P(p)} 機率佈下陷阱，擋掉敵人下一次攻擊（大招除外，每 ${c} 秒最多一次）`, drain: ([, v]) => `普通攻擊吸回傷害的 ${P(v)}`, counter: ([, p, v]) => `被打時 ${P(p)} 機率閃開，並用 ${P(v)} 傷害反擊`, pursue: ([, p, v]) => `隊友普通攻擊時 ${P(p)} 機率一起追擊，造成 ${P(v)} 傷害`, proxy: ([, p]) => `有朱雀或青龍時，${P(p)} 機率由式神代替承受攻擊`, legacy: ([, v]) => `自己倒下時，對附近敵人造成自己最大 HP ${P(v)} 的傷害，並分給血最少的隊友（倒下的也能站起來）`, ward: ([, p, v]) => `隊友中了不利狀態時 ${P(p)} 機率立刻解除並恢復 HP（治療威力 ${P(v)}）`,
   revenge: ([, mp, c]) => `受傷或中了不利狀態時，花 ${mp} MP，讓對方承受同樣的傷害或狀態（每 ${c} 秒最多一次）`, noRepeat: () => "自己站著時，敵人不能連續用同一招，沒有別招可用就會停一輪",
   herbs: ([, t, n]) => `開場和每 ${t} 秒，場上隨機長出一株草藥（最多 ${n} 株），走過去採就發動：療傷草、魔力草、破防草、清風草；爆破草不用採，5 秒後自己爆炸`,

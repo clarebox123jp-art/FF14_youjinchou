@@ -153,7 +153,7 @@ function steps(b) {
   const art = (slot, name) => {
     const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return make({ t: title, n: name, x: `${a.text}。這招是被動，不用按，一直有效。` });
     const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
-    const cost = slot === "burst" ? "能量滿了才能放，打人和被打都會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
+    const cost = slot === "burst" ? "能量滿了才能放，每秒自動回 1%，打人和被打也會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
     const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
     return make({ t: title, n: name, key: slot, foe, x: `${a.text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
   };

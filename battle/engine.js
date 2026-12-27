@@ -180,29 +180,34 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     return true;
   }
   const strip = (u, n) => { let c = 0; for (const k of GOOD) if (c < n && u.st[k]) { delete u.st[k]; c++; } if (c) say(u, "拆掉有利", "#9cf"); };
-  /* 順手（神偷）：把敵人的一個有利狀態搶過來，時間從頭算；身上只留一個偷來的，再偷到就換掉舊的。
-     菁英的能力一直都在，算 2 回合：狂暴（發作後）、迅捷、再生、護盾；分裂和龍王的結界是招式，不能偷。 */
+  /* 神偷：把敵人的一個有利狀態搶過來，時間從頭算。身上最多 CFG.loot.max 個偷來的，其中被動「順手」偷的只留一個（how 是 "tal"），超過就丟最舊的；同一種狀態只算一個。
+     菁英的能力一直都在，算 2 回合：狂暴（發作後）、迅捷、再生、護盾；分裂和龍王的結界是招式，不能偷。BOSS 沒有東西可偷就偷攻擊力，同一隻不疊加。 */
   const NAB = { rage: ["atkup", () => TM.rage], swift: ["haste"], regen: ["regen", () => .025], shield: ["sh"] };
-  function dropLoot(u) {
-    const L = u.loot; u.loot = null; if (!L) return;
-    if (L.k === "sh") { u.sh = Math.max(0, u.sh - L.v); return; }
-    if (u.st[L.k] !== L.s) return;                                                // 已經過期，或自己又放了一次
-    if (L.own && L.own.end > b.time) u.st[L.k] = { ...L.own.s, t: L.own.end - b.time }; else delete u.st[L.k];
+  const kept = (u, L) => (L.k === "sh" ? u.sh > 0 : u.st[L.k] === L.s);   // 過期了，或自己又放了一次，就不算偷來的
+  function dropLoot(u, L) {
+    u.loots = u.loots.filter((x) => x !== L);
+    if (L.k === "sh") u.sh = Math.max(0, u.sh - L.v); else if (L.own && L.own.end > b.time) u.st[L.k] = { ...L.own.s, t: L.own.end - b.time }; else delete u.st[L.k];
   }
-  function loot(src, u) {
+  function loot(src, u, how) {
     if (src.side === u.side || !u.alive || src.st.nobuff) return;
-    const k = GOOD.find((x) => u.st[x]), A = !k && !u.nabbed && (u.afx !== "rage" || u.raged) && (u.afx !== "shield" || u.sh > 0) && NAB[u.afx]; if (!k && !A) return;
-    const s = k ? u.st[k] : null, ty = k || A[0], sec = s ? s.len || s.t : secs(ty, 2); dropLoot(src);
-    if (ty === "sh") { const v = Math.min(u.sh, src.mh * TM.shield); u.sh = 0; src.loot = { k: ty, v: shield(src, v, src) }; }
+    src.loots = (src.loots || []).filter((L) => kept(src, L)); const mine = src.loots.find((L) => L.how === "tal"), B = CFG.loot;
+    const k = GOOD.find((x) => u.st[x]), A = !k && !u.nabbed && (u.afx !== "rage" || u.raged) && (u.afx !== "shield" || u.sh > 0) && NAB[u.afx];
+    const atk = !k && !A && u.boss && !(u.robT > b.time) && !(how === "tal" && mine); if (!k && !A && !atk) return;
+    const s = k ? u.st[k] : null, ty = k || (atk ? "atkup" : A[0]), sec = s ? s.len || s.t : atk ? B.t : secs(ty, 2); if (how === "tal" && mine) dropLoot(src, mine);
+    const same = src.loots.find((L) => L.k === ty); let L;
+    if (ty === "sh") { const v = Math.min(u.sh, src.mh * TM.shield); u.sh = 0; L = { k: ty, how, v: shield(src, v, src) + (same?.v || 0) }; }
     else {
-      const o = src.st[ty], own = o && { s: o, end: b.time + o.t };
-      if (!addSt(src, ty, 0, { sec, v: s ? s.v : A[1]?.(), m: s?.m, src, cap: s?.cap })) return;
-      src.loot = { k: ty, s: src.st[ty], own };
+      const o = src.st[ty], own = same ? same.own : o && { s: o, end: b.time + o.t }, v = s ? s.v : atk ? B.boss : A[1]?.();
+      if (!addSt(src, ty, 0, { sec, v: o?.v > v ? o.v : v, m: s?.m, src, cap: s?.cap })) return;
+      L = { k: ty, how, s: src.st[ty], own };
     }
-    if (k) delete u.st[k]; else { u.nabbed = 1; if (u.afx === "rage") u.raged = 0; if (u.afx === "swift") u.mv /= TM.swift; }
-    say(src, `奪取「${ty === "sh" ? "護盾" : ST[ty] || ty}」！`, "#e0c0ff", 1); say(u, "被偷走了", "#b8a0d0"); on("orb", { a: u, b: src, col: "#e0c0ff" });
+    src.loots = [...src.loots.filter((x) => x !== same), L]; while (src.loots.length > B.max) dropLoot(src, src.loots[0]);
+    if (k) delete u.st[k]; else if (atk) u.robT = b.time + B.t; else { u.nabbed = 1; if (u.afx === "rage") u.raged = 0; if (u.afx === "swift") u.mv /= TM.swift; }
+    say(src, `奪取「${atk ? "攻擊力" : ty === "sh" ? "護盾" : ST[ty] || ty}」！`, "#e0c0ff", 1); say(u, "被偷走了", "#b8a0d0"); on("orb", { a: u, b: src, col: "#e0c0ff" });
   }
-  const pickpocket = (src, u) => { for (const t of src.tal) if (t[0] === "loot" && chance(t[1])) loot(src, u); };
+  /* 爆發能量：造成傷害、受到傷害各自每 energyGap 秒最多算一次 */
+  const charge = (u, k, v) => { if (u[k] > b.time) return; u[k] = b.time + CFG.energyGap; u.en = Math.min(CFG.energyMax, u.en + v); };
+  const pickpocket = (src, u) => { for (const t of src.tal) if (t[0] === "loot" && chance(t[1])) loot(src, u, "tal"); };
   const cleanse = (u, n) => { let c = 0; for (const k of BAD) if (c < n && u.st[k]) { delete u.st[k]; c++; } if (c) on("fx", { k: "T30", x: u.x, y: u.y - u.h / 2, w: 110 }); return c; };
   function putSt(u, st, src, m) { if (st && u.alive) for (const [ty, r, p, v, abs] of Array.isArray(st[0]) ? st : [st]) if (p == null || chance(p)) addSt(u, ty, r, { v, src, m, abs }); }
   const stopped = (u) => u.down > 0 || HARD.some((k) => u.st[k]);
@@ -299,6 +304,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       back = !u.boss && u.dir && Math.sign(u.x - src.x) === u.dir && u.face === 2 && u.act === null && src.side === "p";
       if (back) a *= CFG.backMul;
       if (src.raged) a *= 1 + TM.rage;
+      if (src.robT > b.time) a *= 1 - CFG.loot.boss;
       a *= 1 - CFG.spread + rng() * CFG.spread * 2;
       a *= 1 - (o.type === "m" ? u.d.mdef : u.d.pdef);
       if (u.foe?.front && !stopped(u) && Math.sign(src.x - u.x) === u.dir && o.type !== "m") { a *= 1 - u.foe.front; say(u, "硬殼", "#cfd8e8"); }
@@ -358,8 +364,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     sig.hurt(src, u, a, o);
     if (u.foe?.dragon && u.hp > 0) dragons.hurt(src, u, a);
     if (!o.dot && src && src.side !== u.side) revenge(u, src, () => hit(u, src, a, { fixed: 1 }));
-    if (src?.man && !o.dot && !o.fixed && o.slot !== "burst") src.en = Math.min(CFG.energyMax, src.en + CFG.energyHit);
-    if (u.man) u.en = Math.min(CFG.energyMax, u.en + CFG.energyHurt);
+    if (src?.man && !o.dot && !o.fixed && o.slot !== "burst") charge(src, "enHitT", CFG.energyHit);
+    if (u.man) charge(u, "enHurtT", CFG.energyHurt);
     if (u.act?.k === "cast" && a >= u.mh * CFG.breakCast) stopAct(u);
     if (!o.dot && !u.boss) {
       const rock = u.foe?.fix || u.foe?.dummy || u.foe?.heavy && !o.heavy;      // 重擊推得動大塊頭，但只有四成
@@ -444,7 +450,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const was = t.hp, a = hit(u, t, amt, { type: typeOf(u, o), skill: 1, el, ig: o.ig, kb: o.kb, slot, ...(o.crit ? { crit: true } : {}) });
     if (!a) return;
     if (o.spill && !t.alive && a > was) { const e = nearest(u, 330); if (e) after(.2, () => { if (e.alive) { on("strike", { u, t: e, el, wide: 0 }); hit(u, e, a - was, { skill: 1, fixed: 1, ig: 1, slot }); } }); }
-    if (o.strip) strip(t, o.strip);
+    if (o.strip) strip(t, o.strip); if (o.loot) loot(u, t, "art");
     if (o.echo) u.echo = 0;
     if (o.lag && !t.boss && !t.act) t.rest = Math.max(t.rest || 0, o.lag);
     putSt(t, !(o.elite && (t.boss || t.afx)) && o.st, u, m);
@@ -499,6 +505,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       else if (k === "E") (o.all ? o.rad ? zone(o, 330) : near(u.x, u.y, 330, foesOf(u)) : [t]).forEach((e) => strip(e, v));
       else if (k === "K") u.hp = Math.max(1, Math.round(o.of ? u.hp - u.mh * v : u.hp * (1 - v)));
       else if (k === "N") who(u, o.t).forEach((x) => { if (x.man && chance(o.p ?? 1)) { x.en = Math.min(CFG.energyMax, x.en + v); say(x, "能量 +" + v, "#ffcf8a"); } });
+      else if (k === "nab") foesOf(u).filter((e) => !e.hidden).forEach((e) => loot(u, e, "art"));
       else if (k === "Q") { const L = alliesOf(u); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { x.cd = {}; }); say(u, "冷卻歸零", "#c9a2ff", 1); }
       else if (k === "Z") { const L = v.filter(([, x]) => t || !"hax".includes(x[0])), z = L[Math.floor(rng() * L.length)]; say(u, "抽到「" + z[0] + "」", "#c9a2ff", 1); run(u, z.slice(1), { slot, target: t, at, quiet: 1, el: E, m, wide, fx }); }
       else if (k === "U") who(u, o.t).forEach((x) => { if (!x.grown && !x.post) { x.grown = 1; x.mh = Math.round(x.mh * (1 + v)); say(x, "HP 上限提高", "#8fe07a"); } });
@@ -628,7 +635,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function man(u, dt) {
     if (!u.alive) return;
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * (u.st.haste ? 1.25 : 1) * (u.st.quick ? 3 : 1);
-    u.mp = Math.min(u.mm, u.mp + Math.max(CFG.mpRegenMin, u.mm * CFG.mpRegen) * dt);
+    u.restT = (u.restT || 0) + dt; if (u.restT >= CFG.regen.every) { u.restT -= CFG.regen.every; u.mp = Math.min(u.mm, u.mp + u.mm * CFG.regen.mp); if (u.hp < u.mh) heal(u, u.mh * CFG.regen.hp, { quiet: 1 }); }
     u.en = Math.min(CFG.energyMax, u.en + CFG.energySec * dt);
     const self = human(u), I = input(u);
     let [x, y, guard, atk] = self ? [I.x, I.y, I.guard, I.atk] : think(u, dt);

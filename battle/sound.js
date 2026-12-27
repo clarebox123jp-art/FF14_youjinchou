@@ -1,9 +1,9 @@
 /* 戰鬥音效：短音用檔案，其他用 lxsfx2.js 即時合成 */
 const FILES = { swing: "mz_swing", blade: "mz_blade", blunt: "mz_hblunt", fire: "mz_hfire", magic: "mz_hmagic", light: "mz_light", dark: "mz_dark", wind: "mz_wind", roll: "mz_roll", Bfire: "b_fire", Bdark: "b_dark", Bholy: "b_holy", Bbolt: "b_bolt", Bslash: "b_slash", Bwind: "b_wind", Bpunch: "b_punch", Bsanct: "b_sanct", Bhell: "b_hell", iron: "b_iron", dodge: "b_dodge", explode: "c_explode", ready: "c_ready", gong: "c_gong.m4a", charge: "c_charge", up: "c_up",
-  bolt: "mz_fire", gun: "gun", crit: "x/crit", kill: "x/ko", hurt: "x/punch", parry: "x/reflect", evade: "evade", enter: "enter", full: "full", hit: "x/attack", revive: "x/revive", jump: "jump", block: "block", sel: "sel", burst: "burst", roar: "roar" };
+  bolt: "mz_fire", gun: "gun", crit: "x/crit", kill: "x/ko", hurt: "x/punch", parry: "x/reflect", evade: "evade", enter: "enter", full: "full", hit: "x/attack", revive: "x/revive", jump: "jump", block: "block", sel: "sel", coin: "x/coin", burst: "burst", roar: "roar" };
 /* 音量照小英雄迷宮（game.html 的 ADVK、SF2V），全部同乘一個倍率，所以大小聲的比例和迷宮一樣：檔案音效 ×.91，武器音效 ×.74 */
 const VOL = { swing: .126, blade: .19, blunt: 1.33, fire: 1, magic: .7, bolt: .43, light: .3, dark: .66, wind: .12, roll: .21, gun: .49, dodge: .4,
-  hit: .5, crit: .73, kill: .64, hurt: .55, explode: .59, parry: .77, block: .64, evade: .64, enter: .64, full: .68, charge: .55, up: .64, gong: .82, sel: .32, jump: .5, burst: .9, revive: .77, roar: .8,
+  hit: .5, crit: .73, kill: .64, hurt: .55, explode: .59, parry: .77, block: .64, evade: .64, enter: .64, full: .68, charge: .55, up: .64, gong: .82, sel: .32, coin: .5, jump: .5, burst: .9, revive: .77, roar: .8,
   mz_hblade: .89, mz_harrow: .74, mz_bow3: 1.04, mz_bolt3: .61, mz_throw: .155, mz_water: .43, mz_note: .33, mz_swingH: .17, mz_eswing: .11 };
 /* 很長的檔案只放前面，幾毫秒後淡出，才不會蓋住後面的招式（吼叫整段 6.7 秒） */
 const CUT = { roar: 1900 };

@@ -104,6 +104,9 @@ export const CFG = {
   },
 
   /* ---- 煉丹小藥童的草藥（會長訂的數值；near 爆炸半徑、go 隊友會走多遠去採是另外訂的）---- */
+  /* 戰場光球（使用者 2026-12-27）：every 每幾秒各降落一顆、last 落地後留幾秒；hp、mp、sta 是會員恢復最大值的幾成；
+     龍王吃：dr 減傷、cd 剩餘冷卻乘以多少、haste 移動和攻擊速度加多少，time 秒。以下是 Claude 訂的：fall 降落秒數、r 多近算吃到、go 電腦會去吃的距離、need 電腦隊友低於幾成才去 */
+  drop: { every: 30, last: 10, hp: 0.25, mp: 0.5, sta: 0.5, dr: 0.25, cd: 0.5, haste: 0.5, time: 10, fall: 1, r: 30, go: 360, need: { hp: 0.7, mp: 0.5, sta: 0 } },
   herb: { heal: 0.5, mana: 0.5, weak: 0.2, weakTime: 10, wind: 0.2, bomb: 0.2, bombBoss: 0.05, bombMax: 3, fuse: 5, near: 110, go: 360 },
 
   /* ---- 敵人隨等級變強 ---- */

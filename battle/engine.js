@@ -6,6 +6,7 @@ import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 import { AFFIX, FOES, MAPS, TILE } from "./data/foes.js";
 import { createSig } from "./sig.js";
+import { createDrops } from "./drops.js";
 import { createPets } from "./pets.js";
 import { BEAST, PETS } from "./data/pets.js";
 import { createDragons } from "./dragon.js";
@@ -709,6 +710,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (!t) return lead && lead !== u && dist(u, lead) > 80 ? towards(u, lead) : [0, 0];
     const d = dist(u, t) - t.rad, want = range(u) * (u.kind === "melee" ? .8 : .7);
     // 走過去的路上有時會蓄力；蓄滿而且打得到才放開
+    const drop = !u.chg && !busy(u) && drops.want(u); if (drop) return towards(u, drop);
     const go = d > want ? towards(u, t) : u.kind !== "melee" && d < 90 ? [u.x - t.x, u.y - t.y] : [0, 0];
     if (u.chg) return [...go, false, !u.chg.full || d > want + 20];
     const herb = sig.herb(u); if (herb && !busy(u)) return towards(u, herb);
@@ -761,6 +763,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const T = L.filter((x) => x.tank); if (T.length && chance(TM.pick)) return nearest(u, 9999, T);
     return L.reduce((m, x) => { const d = dist(u, x) - (x.kind === "melee" ? TM.melee : 0); return !m || d < m[1] ? [x, d] : m; }, null)[0];
   }
+  const pep = (u) => (u.foe?.dragon && u.st.haste ? 1 + (u.st.haste.v ?? .25) : 1);   // 龍王吃了耐力光球：移動、出招、預告都變快（抓著人的時間不變）
   function foe(u, dt) {
     if (u.down > 0) { u.down -= dt; return; }
     if (u.leap) { const l = u.leap; l.t += dt; const p = clamp((l.t / l.dur - .35) / .65, 0, 1); u.x = l.x0 + (l.x - l.x0) * p; u.y = l.y0 + (l.y - l.y0) * p; u.z = Math.sin(p * Math.PI) * 90; if (l.t >= l.dur) { u.leap = null; if (!u.sky) u.z = 0; } }
@@ -768,12 +771,12 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     u.moving = false;
     if (stopped(u) || !u.foe.moves.length || sig.foe(u, dt)) return;
     const lag = sig.slow(u);
-    if (u.act) { u.act.t += dt; if (u.act.t >= u.act.dur) { u.act = null; u.leap = null; } return; }
+    if (u.act) { u.act.t += dt * (u.act.ph === "hold" ? 1 : pep(u)); if (u.act.t >= u.act.dur) { u.act = null; u.leap = null; } return; }
     if (u.hurt > .1 && !u.boss) return;
     if (u.afx === "regen" && !u.nabbed) u.hp = Math.min(u.mh, u.hp + u.mh * TM.regen * dt);
     if (u.afx === "rage" && !u.raged && !u.nabbed && u.hp < u.mh * .3) { u.raged = 1; say(u, "狂暴！攻擊 +50%", "#ff5a4a", 1); }
     u.big -= dt;
-    u.rest -= dt * (u.st.haste ? 1.3 : 1) * lag;
+    u.rest -= dt * (u.foe.dragon ? pep(u) : u.st.haste ? 1.3 : 1) * lag;
     if (u.foe.dragon && human(u)) return dragons.drive(u, dt);
     const tau = u.st.taunt?.src, t = tau?.alive ? tau : u.keep?.alive && !u.keep.hidden && b.time < u.keepT && foesOf(u).includes(u.keep) ? u.keep : (u.keepT = b.time + (team() ? 1.5 + rng() : 3), u.keep = pick(u));
     if (!t) return;
@@ -784,14 +787,14 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const go = (m) => { u.last = m; u.rest = (m.cd || 2) * (.85 + rng() * .4) * (u.boss && u.hp < u.mh * .5 ? .8 : 1); const wind = m.wind || (m.k === "smash" ? TM.smashWind : TM.raidWind), dur = wind + (m.k === "rain" ? (m.n - 1) * .12 : 0) + (m.k === "roots" ? (m.n - 1) * .15 : 0) + (m.k === "burrow" ? .55 : 0) + .3; u.act = { k: m.k, t: 0, wind: wind + (m.k === "burrow" ? .55 : 0), dur }; MOVES[m.k](u, m, t); };
     if (u.ults.length && u.hp <= u.mh * u.ults[0] && b.time >= b.burstT && !b.line.length) { b.burstT = b.time + CFG.burstGap; u.ults.shift(); u.st = {}; return go(u.foe.ult); }
     if (u.foe.team && u.big <= 0 && team() && (u.boss || u.afx) && !u.st.magic) { u.big = u.boss ? TM.every : TM.eliteEvery; return go(u.foe.team[u.bigN++ % u.foe.team.length]); }
-    if (u.foe.dragon) { if (dragons.ai(u, dt, t, d)) return; } else if (u.rest <= 0) {
+    if (u.foe.dragon) { if (dragons.ai(u, dt, t, d)) return; const o = !u.st.root && drops.want(u); if (o) { const [x, y] = towards(u, o), v = u.mv * lag * pep(u) * (u.st.slow ? .55 : 1); move(u, x * v * dt, y * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt; return; } } else if (u.rest <= 0) {
       let L = u.foe.moves.filter((m) => d <= REACH[m.k](m, u) && !(m.k === "heal" && !live(u.side).some((x) => x.hp < x.mh * .7)) && !(m.k === "nap" && u.hp > u.mh * .8) && !(u.st.magic && m.k !== "bite") && !(m.k === "summon" && live("e").filter((x) => x.code === m.who).length >= m.max));
       // 察覺蛛絲馬跡（noRepeat）：敵人不能連續用同一招，沒有別招可用就停一輪
       if (L.includes(u.last) && live(other(u)).some((x) => x.tal.some((t) => t[0] === "noRepeat"))) { L = L.filter((m) => m !== u.last); if (!L.length) { u.last = null; u.rest = CFG.sig.seen; say(u, "被看穿了", "#ffe9a8"); } }
       if (L.length) { let r = rng() * L.reduce((s, m) => s + m.w, 0); return go(L.find((m) => (r -= m.w) <= 0) || L[0]); }
     }
     if (!u.mv || u.st.root) return;
-    const want = u.foe.rng || u.rad + 22, v = u.mv * lag * (u.st.slow ? .55 : 1) * (u.rest > 0 && d < want + 60 ? .55 : 1);
+    const want = u.foe.rng || u.rad + 22, v = u.mv * lag * pep(u) * (u.st.slow ? .55 : 1) * (u.rest > 0 && d < want + 60 ? .55 : 1);
     let x = 0, y = 0;
     if (d > want) [x, y] = towards(u, t); else if (u.foe.rng && d < want * .55) { [x, y] = towards(u, t); x = -x; y = -y; }
     if (x || y) { move(u, x * v * dt, y * v * dt); u.moving = "walk"; u.walk += v * dt; }
@@ -851,9 +854,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const E = live("e"); for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { const p = E[i], q = E[j], d = dist(p, q) || 1, m = p.rad + q.rad + 6; if (d < m && !p.leap && !q.leap) { const k = (m - d) * .1, x = (p.x - q.x) / d * k, y = (p.y - q.y) / d * k; if (!p.foe.fix) move(p, x, y); if (!q.foe.fix) move(q, -x, -y); } }
     // 隊友不要疊在一起
     const A = live("p"); for (const p of A) for (const q of A) { const d = dist(p, q); if (p !== q && p.ai && d < 24 && b.resc?.by !== p) move(p, ((p.x - q.x) / (d || 1) || .5) * 40 * dt, ((p.y - q.y) / (d || 1) || .3) * 40 * dt); }
-    for (const k of [...b.tele]) { if (!b.tele.includes(k)) continue; if (k.src.st.freeze || k.src.st.stun) continue; k.t -= dt; if (k.follow?.alive) { k.x = k.follow.x; k.y = k.follow.y; } if (k.t <= 0) { b.tele = b.tele.filter((x) => x !== k); k.go(k); } }
+    for (const k of [...b.tele]) { if (!b.tele.includes(k)) continue; if (k.src.st.freeze || k.src.st.stun) continue; k.t -= dt * pep(k.src); if (k.follow?.alive) { k.x = k.follow.x; k.y = k.follow.y; } if (k.t <= 0) { b.tele = b.tele.filter((x) => x !== k); k.go(k); } }
     fly(dt); air.tick(dt);
-    sig.tick(dt); pets.tick(dt); dragons.tick(dt); rescueTick(dt);
+    sig.tick(dt); pets.tick(dt); dragons.tick(dt); drops.tick(dt); rescueTick(dt);
     for (const z of b.zones) { z.t -= dt; z.tick -= dt; if (z.tick <= 0) { z.tick = 1; live(z.side).filter((u) => hopZ(u) < 10 && Math.hypot(u.x - z.x, u.y - z.y) < z.r).forEach((u) => { hit(z.src, u, z.src.d.magic * z.m.mul, { type: "m", sure: 1, kb: 0 }); putSt(u, z.m.st, z.src); }); } }
     b.zones = b.zones.filter((z) => z.t > 0);
     if (!live("p").length && !b.units.some((u) => u.man && u.alive)) end("lose");
@@ -876,7 +879,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     }
     b.proj = b.proj.filter((p) => p.life > 0);
   }
-  function end(r) { b.over = r; b.halt = null; b.wells = []; b.springs = []; b.tele = []; b.proj = []; b.zones = []; b.units.forEach((u) => { u.act = null; u.moving = false; u.guard = false; }); on("over", { r, time: b.time }); }
+  function end(r) { b.over = r; b.halt = null; b.wells = []; b.springs = []; b.drops = []; b.tele = []; b.proj = []; b.zones = []; b.units.forEach((u) => { u.act = null; u.moving = false; u.guard = false; }); on("over", { r, time: b.time }); }
   function spawnWave() {
     const w = b.waves[b.wave++]; b.units = b.units.filter((u) => u.man || u.alive);
     b.lords = w.filter((c) => FOES[c.replace(/\*/g, "")].dragon).length;
@@ -890,6 +893,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const air = createAir(b, { say, live, foesOf, alliesOf, dist, hit, heal, addSt, on, power, open, spot, stopAct, stopped, near, tele, inside, point: (u) => sig.point(u), able, drain, human, held, land, nearest, near1st: (e) => nearest(e, 9999, foesOf(e)), stand: (x, y) => fits({}, x, y), typeOf });
   const sig = createSig(b, { shield, pets, input, rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, fits, stopAct, stopped, inside, reachable, aim, pointer, angle, locked, near, move, towards, typeOf, water: (x, y) => grid[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === "~" });
   const dragons = createDragons(b, { rng, chance, say, live, hit, on, tele, land, inside, putSt, addFoe, spot, stopAct, move, team, few, fits, busy, input, W, H }); b.hop = jump; b.dragons = dragons;
+  const drops = createDrops(b, { rng, on, say, live, heal, addSt, spot, stand: (x, y) => fits({}, x, y), reachable, dragons, W, H });
   b.party = party; party.forEach((p, i) => addMan(p, i, party.length));
   b.me = b.units[0];
   /* 按一下：b.press.xxx() 是自己，b.act(單位, 按鍵) 是任何一個人操作的單位 */
@@ -901,6 +905,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"，第二隻是 "e"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const lords = () => b.units.filter((u) => u.foe?.dragon), seat = (k) => (k === "d" ? lords()[0] : k === "e" ? lords()[1] : b.units[k]?.man ? b.units[k] : undefined);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
-  Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
+  Object.assign(b, { seat, drive, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

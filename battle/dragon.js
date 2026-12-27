@@ -98,11 +98,15 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     if (!u.act?.sig) { u.hidden = false; release(u); stopAct(u, true); u.down = Math.max(u.down, 1.4); }
   }
 
+  /* 光球：放招牌技會清掉身上的狀態，吃到的減傷和加速留著；hurry 讓所有招式剩下的冷卻乘以 k */
+  const keep = (u) => Object.fromEntries(["dr", "haste"].filter((k) => u.st[k]).map((k) => [k, u.st[k]]));
+  function hurry(u, k) { const S = setup(u); for (const m in S.cd) if (S.cd[m] > b.time) S.cd[m] = b.time + (S.cd[m] - b.time) * k; }
+
   /* ---------- 挑招 ---------- */
   function ai(u, dt, t, d) {
     const S = setup(u), K = u.foe.dragon, go = (m, ...o) => { u.last = MOVES[m]; u.rest = (o[1] ? 1.4 : C.rest) * (u.hp < u.mh * .5 ? .85 : 1); MOVES[m](u, ...o); return true; };
     if (u.rest > 0) return false;
-    if ((S.en >= 10 || !S.half && u.hp <= u.mh * .5) && b.time >= b.burstT && !b.line.length) { b.burstT = b.time + CFG.burstGap; S.en = 0; S.half = true; u.st = {}; on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
+    if ((S.en >= 10 || !S.half && u.hp <= u.mh * .5) && b.time >= b.burstT && !b.line.length) { b.burstT = b.time + CFG.burstGap; S.en = 0; S.half = true; u.st = keep(u); on("ult", { u, name: K.title, note: K.how }); return go(K.sig, t, 1); }
     const L = [], ok = (m) => !S.parts.some((p) => p.br && p.seal === m) && (S.cd[m] || 0) <= b.time, mute = u.st.magic, add = (m, w, yes = true) => { if (yes && ok(m)) L.push([m, w]); };
     add("claw", 5, d < 110); add("tail", 3, d < 110); add("breath", 3, d < 210 && !mute); add("roar", 1, !mute); add("homing", 2, !mute); add("grab", 2, d < 170); add("flight", 1.6, u.hp < u.mh * .92); add("ripple", 2, d < 230); add("dash", 2, d > 90);
     if (!L.length) return false;
@@ -119,7 +123,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
       if (S.en < 10) return hint(u, "能量還沒滿");
       if (b.time < b.burstT || b.line.length && b.line[0] !== u) { if (!b.line.includes(u)) { b.line.push(u); on("hint", { u, text: "招牌技排隊中" }); } return false; }
       if (busy(u)) return false;
-      b.burstT = b.time + CFG.burstGap; S.en = 0; u.st = {}; u.rest = O.rest; on("ult", { u, name: K.title, note: "招牌技發動！" }); on("move", { u, m, sig: 1 }); MOVES[K.sig](u, aimAt(u), 1); return true;
+      b.burstT = b.time + CFG.burstGap; S.en = 0; u.st = keep(u); u.rest = O.rest; on("ult", { u, name: K.title, note: "招牌技發動！" }); on("move", { u, m, sig: 1 }); MOVES[K.sig](u, aimAt(u), 1); return true;
     }
     if (!MOVES[m]) return false;
     const br = sealed(u, m); if (br) return hint(u, `${br.n}被打壞，${br.sn}不能用了`);
@@ -133,7 +137,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     const i = input(u); let { x, y } = i; if (u.st.confuse) { x = -x; y = -y; }
     if (u.rest <= 0) { const S = setup(u), can = (m) => (S.cd[m] || 0) <= b.time && !sealed(u, m); if (i.atk && can("claw") && press(u, "claw") || i.guard && can("breath") && !u.st.magic && press(u, "breath")) return; }
     const l = Math.hypot(x, y); if (l < .15 || u.st.root) return;
-    const v = Math.min(1, l) * u.mv * O.mv * (u.st.haste ? 1.25 : 1) * (u.st.slow ? .6 : 1); move(u, x / l * v * dt, y / l * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt;
+    const v = Math.min(1, l) * u.mv * O.mv * (u.st.haste ? 1 + (u.st.haste.v ?? .25) : 1) * (u.st.slow ? .6 : 1); move(u, x / l * v * dt, y / l * v * dt); if (Math.abs(x) > .2) u.dir = Math.sign(x); u.moving = "walk"; u.walk += v * dt;
   }
 
   /* ---------- 每格 ---------- */
@@ -164,5 +168,5 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     for (const x of b.units) if (x.lost) { if (b.time >= x.lost) back(x); else { x.st.stun = { t: .2, m: 1, n: 1, held: 1 }; x.iv = Math.max(x.iv, .2); } }
   }
   function back(x) { if (!x.lost) return; x.lost = 0; x.hidden = false; delete x.st.stun; x.iv = 1; on("dragon", { u: x, k: "back", t: x }); }
-  return { ai, tick, hurt, press, drive, aimAt, ready: (u) => u.alive && setup(u).en >= 10, busy: (u) => busy(u) || u.rest > 0, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
+  return { ai, tick, hurt, hurry, press, drive, aimAt, ready: (u) => u.alive && setup(u).en >= 10, busy: (u) => busy(u) || u.rest > 0, /* 測試用：指定出哪一招 */ force: (u, m, sig) => MOVES[m](u, any() || b.me, sig), struggle: (u) => { if (!u.held) return false; pull(u.held); on("dragon", { u: u.held, k: "wiggle", t: u }); return true; } };
 }

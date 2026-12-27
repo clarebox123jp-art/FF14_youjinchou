@@ -19,6 +19,7 @@ import { createChant } from "./chant.js";
 import { createPetDraw, petFile } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
+import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
 import { armFile, dress, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
@@ -136,6 +137,7 @@ export function createView(cv) {
     down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; if (!F.area("mdie", u.x, mid(u), { r: u.boss ? 65 : 34, el: u.el, life: .7 })) ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, rescue: ({ k }) => { if (k === "start") play("sel"); }, revive: ({ u }) => { fx("T31", u.x, mid(u), 120); say("revive", 1, u, .3); },
     mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
     /* 專屬玩法：一圈光加一個音效；光球 */
+    drop: () => play("up", .5),
     mark: ({ x, y, r, col, el, snd, dur = .4 }) => { ring(x, y, r, col || COL[el], { ground: 1, dur }); if (snd) say(snd, .8, { x }); }, orb: (d) => { sigs.orb(d); if (d.flash) play("ready", .7); },
     dragon: (d) => dk.on(d), late: () => { banner = { text: "決戰時刻", who: "", t: 0, foe: 1, note: "雙方傷害會越來越高", small: 1 }; play("roar", .6); },
     spawn: ({ u }) => { if (BOSS20[u.code]) F.boss("arrival", u.x, u.y, { ty: u.code, r: 51 }); else if (u.code === "sapling") F.boss("seed", u.x, u.y, { ty: "tree", r: 15 }); else ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }); if (u.boss && !u.post) play("gong", 1, 1); },
@@ -154,7 +156,7 @@ export function createView(cv) {
   const flora = createFlora(c, img, still);
   const pets = createPetDraw(c, { img, ring, text: (d) => EV.text(d), say, mid, still }); Object.assign(EV, pets.on);
   const dk = createDragonDraw(c, { img, label: (...a) => label(...a), ring, text: EV.text, mid, kick: (s, f) => { shake = Math.max(shake, s); flash = Math.max(flash, f); }, dust: (x, y) => F.area("dust", x, y, { small: 1, life: .5 }) });
-  const sigs = createSigDraw(c, (...a) => label(...a));
+  const sigs = createSigDraw(c, (...a) => label(...a)), dropped = createDropDraw(c, (...a) => label(...a));
   const airs = createAirDraw(c, { img, ring, say, play, mid, still, label: (...a) => label(...a), kick: (v) => { shake = Math.max(shake, v); }, chain: (L) => FE.chain(L, { w: 5 }) }); Object.assign(EV, airs.on);
   /* ---------- 小人與敵人 ---------- */
   function manPose(u) {
@@ -310,7 +312,7 @@ export function createView(cv) {
     sigs.ground(b, T); airs.ground(b, T); dk.ground(b, T); F.step(dt); b.tele.forEach(tele); F.paint(true);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
-    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
+    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...dropped(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); const k = (u.man ? CFG.manSize * .85 : 1) * (u.foe?.dragon ? 1 : Math.max(.55, 1 - (u.z || 0) / 160)); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15) * k, u.rad * (u.boss ? .5 : .42) * k, 0, 0, 7); c.fill(); }
     if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * CFG.manSize : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); const now = T; T = airs.clock(b, u, now); airs.back(u, T); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); T = now; if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }

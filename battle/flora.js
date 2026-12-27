@@ -1,14 +1,14 @@
 /* 地圖的草木和遮擋（照小英雄迷宮 scene9/grove.js、dzsway.js 和草葉互動的做法）
    ‧ 樹葉、小株植物隨風搖；有人走過，小株植物往兩邊撥開，腳邊長出同色的草葉蓋住腳
    ‧ 站在樹、石頭、牆後面時，用 62% 的濃度蓋上去，看得出被擋住，也看得到自己
-   ‧ 每片的位置在 data/flora.js，圖在 map/fl_<地圖>.webp，都由 tools/flora.py 產生；座標是地圖原圖像素（世界座標的 2 倍） */
+   ‧ 每片的位置在 data/flora.js，圖在 map/fl_<地圖>.webp，都由 tools/flora.py 產生；座標是地圖原圖像素，K 是原圖和世界座標的倍數（副本 2、練功場 1.6） */
 import { FLORA } from "./data/flora.js";
 
-const K = 2, HIDE = .62, CELL = 3;
+const HIDE = .62, CELL = 3;
 export const floraFile = (map) => (FLORA[map] ? `map/fl_${map}.webp` : null);
 
 export function createFlora(c, img, still) {
-  let lag = 0, calm = still;                              // 電腦太慢（平均每格超過 1/25 秒）就讓草木停下來，只留遮擋和草葉
+  let K = 2, lag = 0, calm = still;                              // 電腦太慢（平均每格超過 1/25 秒）就讓草木停下來，只留遮擋和草葉
   let map = "", items = [], st = [], colors = null, cw = 0, field = null, last = -1, acts = [], blades = [], px = new Map();
   const ok = (i) => i?.complete && i.naturalWidth;
   function use(b) {
@@ -42,7 +42,7 @@ export function createFlora(c, img, still) {
   return {
     /* 底圖畫好後呼叫：先補小株植物底下的地面，再畫會動的草木 */
     ground(b, m, cam, T, dt) {
-      use(b); if (!colors && ok(m) && (!floraFile(map) || ok(img(floraFile(map))))) read(m, b.W, b.H); step(b, T, dt);
+      use(b); if (ok(m)) K = m.naturalWidth / b.W; if (!colors && ok(m) && (!floraFile(map) || ok(img(floraFile(map))))) read(m, b.W, b.H); step(b, T, dt);
       const a = floraFile(map) && img(floraFile(map)); if (!a || !ok(a)) return; const l = cam.x * K - 40, t = cam.y * K - 40, r = l + cam.w * K + 80, d = t + cam.h * K + 80;
       const seen = (p) => p.x < r && p.x + p.w > l && p.y < d && p.y + p.h > t;
       if (!calm) world(() => { for (const p of items) if (p.k === "b" && seen(p)) piece(a, p, 0); items.forEach((p, j) => { if ((p.k === "c" || p.k === "g") && seen(p)) piece(a, p, st[j].rot); }); });

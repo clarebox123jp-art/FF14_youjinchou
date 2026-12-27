@@ -26,13 +26,13 @@ const gives = (a, L) => any(a, (k, v, o) => k !== "B" && stOf(v, o).some((s) => 
 /* [種類, 判斷, 什麼時候用] 依重要順序 */
 export const TYPES = [
   ["復活", (a) => has(a, "R") || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
-  ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人，不用瞄準。"],
+  ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人；用滑鼠指著隊友再放，就補那一位。"],
   ["護盾", (a) => has(a, "S"), "敵人放大招前先開，護盾會先替血條擋傷害。"],
   ["召喚", (a) => has(a, "V") || has(a, "P", (v, o) => o.pet) || has(a, "B", (v) => v === "suzaku" || v === "seiryu"), "開打先叫出來，牠在場的時間越長越划算。"],
   ["嘲諷", (a) => has(a, "T"), "敵人追著隊友打時用，把牠們引到自己身上，再舉盾防禦。"],
   ["控場", (a) => gives(a, HOLD), "敵人準備出招時用，讓牠停下來。BOSS 被控場的時間比較短。"],
   ["範圍傷害", (a) => has(a, "aG") || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
-  ["傷害", (a) => has(a, "hxP"), "會自動打最近的敵人，先走到想打的那一隻旁邊。"],
+  ["傷害", (a) => has(a, "hxP"), "用滑鼠指著想打的敵人再放；沒用滑鼠時打最近的。"],
   ["死亡宣告", (a) => has(a, "W"), "倒數結束才生效，對 HP 最多的敵人最划算。"],
   ["持續傷害", (a) => gives(a, HURT), "會慢慢扣血，早點放就多扣一點。"],
   ["弱化敵人", (a) => gives(a, SOFT) || has(a, "E"), "先放這招，再接傷害高的招式。"],
@@ -95,18 +95,18 @@ const SIGS = {
 /* ---------- 步驟 ---------- */
 function steps(b) {
   const u = b.me, mate = b.units[1], C = CLASSES.get(u.sig), S = b.party[0].arts;
-  let far = 0, x0 = u.x, y0 = u.y, foes = [], redo = 0;
+  let far = 0, x0 = u.x, y0 = u.y, foes = [], redo = 0, seen = new Set();
   const clean = () => { b.units = b.units.filter((x) => x.man); b.tele = []; b.proj = b.proj.filter((p) => p.src.man); };
   /* 放敵人：木樁站前面，會動的從兩邊過來 */
   function put(L) { clean(); foes = L; L.forEach((c, i) => { const n = L.length, e = b.addFoe(c, b.W / 2 + (i - (n - 1) / 2) * 150, 300); if (u.x === undefined) return; if (Math.hypot(e.x - u.x, e.y - u.y) < 60) u.y = Math.min(b.H - 120, u.y + 90); }); }
-  const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = CFG.sta; u.tired = false; u.once = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
+  const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = u.sm; u.tired = false; u.once = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
   const hurt = () => { if (mate.alive) mate.hp = Math.round(mate.mh * .3); u.hp = Math.min(u.hp, Math.round(u.mh * .7)); };
   const down = () => Object.assign(mate, { alive: false, deadT: b.time, hp: 0, act: null, up: 0, st: {}, sh: 0 });
   /* 每一步共用：進來時換敵人、補滿 MP 和耐力、清冷卻；沒過關前一直維持 */
   const make = ({ foe = ["dummy"], go, tick, off, on, ...s }) => ({
     ...s, off, go() { if (foe.join() !== foes.join() || foe[0] !== "dummy") put(foe); ready(); redo = b.time + 5; go?.(); },
     on: on && ((t, d) => {
-      if (t === "tick") { /* 敵人不會倒，都來找玩家，隊友不搶 */ if (!b.units.some((x) => x.side === "e" && x.alive)) put(foe); for (const e of b.units) if (e.side === "e") { e.hp = e.mh; e.keep = u; e.keepT = b.time + 9; } u.mp = Math.max(u.mp, u.mm * .8); if (u.sta < 30) u.sta = CFG.sta; for (const k in u.cd) u.cd[k] = Math.min(u.cd[k], 1.5); tick?.(b); if (b.time > redo) { redo = b.time + 5; s.again?.(); } }
+      if (t === "tick") { /* 敵人不會倒，都來找玩家，隊友不搶 */ if (!b.units.some((x) => x.side === "e" && x.alive)) put(foe); for (const e of b.units) if (e.side === "e") { e.hp = e.mh; e.keep = u; e.keepT = b.time + 9; } u.mp = Math.max(u.mp, u.mm * .8); if (u.sta < 30) u.sta = u.sm; for (const k in u.cd) u.cd[k] = Math.min(u.cd[k], 1.5); tick?.(b); if (b.time > redo) { redo = b.time + 5; s.again?.(); } }
       return on(t, d);
     }),
   });
@@ -115,7 +115,7 @@ function steps(b) {
     make({ t: "移動", key: "move", x: "先走走看。跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
     make({ t: "普通攻擊", n: "普攻", key: "atk", x: `${close}，打中 3 下。連續打時，第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
     make({ t: "重擊", key: "heavy", x: `蓄滿時身上會發光，這時放開。${u.kind === "melee" ? "近戰的重擊會把身邊一圈的敵人都震開。" : "遠程和魔法的重擊會直線貫穿一整排敵人。"}蓄力時還可以走路。`, need: 1, on: heavyHit(b) }),
-    ...(how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。想打特定的那一個，就換鎖定的對象，被鎖定的頭上有紅色準星。手把也可以把右類比往他的方向撥一下。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
+    ...(how() === "key" ? [make({ t: "滑鼠瞄準", n: "瞄準", key: "aim", foe: ["dummy", "dummy", "dummy"], x: "滑鼠指哪裡，普通攻擊和招式就往那裡打。指著敵人就打他，指著空地就往那個方向，範圍招式以那裡為中心，太遠就落在打得到的最遠處。用滑鼠點兩個不同的木樁，各打中一次。不用滑鼠時，按 T 可以換鎖定的對象。", need: 2, go: () => { seen = new Set(); }, on: (t, d) => t === "hit" && d.src === u && !d.o.dot && !!b.input.aim && !seen.has(d.u) && !!seen.add(d.u) })] : how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。想打特定的那一個，就換鎖定的對象，被鎖定的頭上有紅色準星。手把也可以把右類比往他的方向撥一下。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
     make({ t: "防禦", key: "guard", foe: ["goblin"], x: "地上的紅色範圍填滿時就會被打。站在裡面按住防禦，擋下 1 次。剛要被打到時才按下去是「完美防禦」，不會受傷，還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
     make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻的時候打不到你，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
     make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),

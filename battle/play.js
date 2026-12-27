@@ -38,7 +38,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const dragonKeys = (u) => keys.replaceChildren(...DRAGON_KEYS.map(({ k, n, key, row }) => { const sig = k === "sig", r = ROWS[row || ({ stomp: "ripple" })[u.foe.dragon.sig] || u.foe.dragon.sig], i = el("i", "dk-i"), x = el("button", sig ? "k-b" : "k-d", i, el("b", "", sig ? u.foe.dragon.title : n), el("small"), el("kbd", "", key), el("i")); i.style.cssText = `background-image:url(battle/${foeFile(u.code)});background-position:${3 / 5 * 100}% ${r / 15 * 100}%`; x.type = "button"; x.dataset.k = k; return x; }));
   manKeys();
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, pad: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
-  let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null;
+  let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null, using = false;   // using：正在用滑鼠瞄準（按 J、U、I、O、T 或拿手把就換回自動瞄準）
   const pushed = runner();
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
@@ -67,7 +67,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     view.draw(step); tick();
   }
   function press(k) {
-    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press)) return; if (net) return void net.press(k); if (b.press[k]()) return;
+    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press)) return; b.input.aim = aiming(); if (net) return void net.press(k); if (b.press[k]()) return;
     if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
   }
 
@@ -80,8 +80,11 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   function next() { if (!b || b.over || b.watch) return; const L = targets().sort((p, q) => Math.hypot(p.x - b.me.x, p.y - b.me.y) - Math.hypot(q.x - b.me.x, q.y - b.me.y)), i = L.indexOf(held()); if (L.length) grab(L[(i + 1) % L.length]); }
   /* 往這個方向找，從現在鎖定的對象算起；那邊沒有人就不換 */
   function turn(dx, dy) { if (!b || b.over || b.watch) return; const c = held(), o = c && !dragon ? c : b.me; let t = null, s = 1e9; for (const e of targets()) { if (e === c && !dragon) continue; const x = e.x - o.x, y = e.y - o.y, d = Math.hypot(x, y) || 1, k = (x * dx + y * dy) / d; if (k < .35) continue; const v = d * (3 - 2 * k); if (v < s) { s = v; t = e; } } if (t) grab(t); }
+  /* 滑鼠指到誰：看身體的範圍，敵人優先，重疊時選前面的；倒下的隊友也算（復活招式用） */
+  const over = (w) => b.units.filter((u) => !u.hidden && !u.lifted && (u.alive || u.man) && Math.abs(w.x - u.x) < Math.max(u.rad + 8, u.h * .36) && w.y < u.y + 14 && w.y > u.y - (u.z || 0) - Math.max(24, u.h * (u.alive ? 1.05 : .5)) - (u.fly ? 14 : 0)).sort((p, q) => (q.side !== b.me.side) - (p.side !== b.me.side) || q.y - p.y)[0];
   function aiming() {
     const l = held(); b.aimed = dragon ? null : l; if (point && dragon) return { x: Math.max(0, Math.min(b.W, b.me.x + point.x * 220)), y: Math.max(0, Math.min(b.H, b.me.y + point.y * 220)) };
+    if (!dragon && !l && using && mouse && how() !== "pad") { const w = view.world(mouse.x, mouse.y), f = over(w); if (f && f.side !== b.me.side) b.aimed = f; const p = f || w; return { x: Math.round(Math.max(0, Math.min(b.W, p.x)) / 8) * 8, y: Math.round(Math.max(0, Math.min(b.H, p.y)) / 8) * 8, free: true }; }
     return l ? { x: Math.round(l.x / 8) * 8, y: Math.round(l.y / 8) * 8 } : dragon && mouse && how() !== "pad" ? view.world(mouse.x, mouse.y) : null;
   }
   /* 按下、放開一個動作；鍵盤、按鈕、手把都走這裡 */
@@ -96,8 +99,9 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const bar = (cls) => el("i", cls, el("i"));
   function paintHud() {
     dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
-    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), bar("en")); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
-    $("team").replaceChildren(...hud.p.map((x) => x.box));
+    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+    hud.lb = null; if (dragon) { const en = bar("en"); en.append(el("em", "", "Limit Break !")); hud.lb = { en, box: el("div", "bt-p", el("b", "", `招牌技「${b.me.foe.dragon.title}」`), el("span"), en) }; }
+    $("team").replaceChildren(...(hud.lb ? [hud.lb.box] : []), ...hud.p.map((x) => x.box));
     if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild, of: -1 };
     else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; }
     sound(); labels();
@@ -121,7 +125,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   function dragonTick(m) {
     const S = m.dk; if (!S) return; const mode = m.act?.ph === "gone" ? "落下" : m.act?.ph === "hold" ? "摔出去" : "爪擊"; put(hud.claw.x.querySelector("b"), mode);
     for (const { k } of DRAGON_KEYS) if (k !== "sig") { const cd = Math.max(0, (S.cd[k] || 0) - b.time), br = S.parts.find((p) => p.br && p.seal === k); pie(hud[k], br ? 0 : cd); hud[k].i.style.transform = br ? "scaleY(1)" : ""; put(hud[k].s, br ? `${br.n}壞了` : ""); hud[k].x.classList.toggle("seal", !!br); }
-    const full = S.en >= 10; hud.sig.i.style.transform = `scaleY(${1 - S.en / 10})`; put(hud.sig.s, full ? "可以放了" : `${Math.floor(S.en * 10)}%`); hud.sig.x.classList.toggle("full", full); if (full && !hud.sig.was) play("full"); hud.sig.was = full;
+    const full = S.en >= 10; hud.lb.en.firstChild.style.transform = `scaleX(${Math.min(1, S.en / 10)})`; hud.lb.en.classList.toggle("full", full); hud.sig.i.style.transform = `scaleY(${1 - S.en / 10})`; put(hud.sig.s, full ? "可以放了" : `${Math.floor(S.en * 10)}%`); hud.sig.x.classList.toggle("full", full); if (full && !hud.sig.was) play("full"); hud.sig.was = full;
   }
 
   /* 可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */
@@ -135,8 +139,9 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   addEventListener("keydown", (e) => {
     if (e.code === "Escape") { if (escape() !== false) e.preventDefault(); return; }
     if (!live() || keep(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === "KeyT") { e.preventDefault(); if (!e.repeat) e.shiftKey ? lock = null : next(); return; }   // 換鎖定的對象
+    if (e.code === "KeyT") { e.preventDefault(); using = false; if (!e.repeat) e.shiftKey ? lock = null : next(); return; }   // 換鎖定的對象
     const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
+    if (!m && /^Key[JUIO]$/.test(e.code)) using = false;
     if (m) input.keys.add(m); else down(a);
   });
   addEventListener("keyup", (e) => { const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (m) input.keys.delete(m); if (a) up(a); });
@@ -147,7 +152,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   addEventListener("resize", () => { if (!stage.hidden) { view.resize(); home(); } });
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault(); unlock(); document.activeElement?.blur();
-    if (e.pointerType === "mouse") return;
+    if (e.pointerType === "mouse") { using = true; mouse = { x: e.clientX, y: e.clientY }; if (e.button === 0) lock = null; return; }
     stage.classList.add("touch"); if (joyId !== null || e.clientX > innerWidth * .6) return;
     joyId = e.pointerId; cv.setPointerCapture(joyId); jx = e.clientX; jy = e.clientY; joy.style.left = jx + "px"; joy.style.top = jy - stage.getBoundingClientRect().top + "px"; joy.classList.add("on");
   });
@@ -155,7 +160,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const lift = (e) => { if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
   addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
   bindMouse(cv, input, press);
-  stage.addEventListener("pointermove", (e) => { mouse = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null; }); stage.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") mouse = null; });   // 操作龍王時用滑鼠瞄準
+  stage.addEventListener("pointermove", (e) => { mouse = e.pointerType === "mouse" ? { x: e.clientX, y: e.clientY } : null; using = !!mouse && (e.target === cv || dragon); }); stage.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") mouse = null; });   // 操作龍王時用滑鼠瞄準
   stage.addEventListener("contextmenu", (e) => e.preventDefault());
   keys.addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") stage.classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); down(k); });
   for (const t of ["pointerup", "pointercancel"]) keys.addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); up(x.dataset.k); });

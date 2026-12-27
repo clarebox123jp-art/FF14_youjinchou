@@ -28,9 +28,9 @@ function dot(col) {
 
 export function createChant(c) {
   let P = [], done = [], T = 0, dim = 0, white = 0;
-  const size = (u) => u.h / 78, prog = (A) => Math.min(1, A.t / (A.need || 1)), inner = (t, p) => (t === 3 ? Math.min(1, p * 2) : p);
+  const size = (u) => u.h / 78 * (u.man ? .72 : 1), top = (u) => (u.man ? u.h * 1.02 : u.h), prog = (A) => Math.min(1, A.t / (A.need || 1)), inner = (t, p) => (t === 3 ? Math.min(1, p * 2) : p);
   const of = (u) => (u.act?.k === "cast" && u.act.T && u.act.hold && u.act.t > .18 ? u.act : null);
-  const geo = (t, u, s) => { const R = 58 * s * [0, 1, 1.3, 1.55][t]; return { R, ry: R * .3, cx: u.x, cy: u.y - (u.z || 0) - 78 * s - (16 + 14 * (t - 1)) * s - 3 * s * Math.sin(T * 2), spin: T * .55 * (t === 3 ? .7 : 1) }; };
+  const geo = (t, u, s) => { const R = 58 * s * [0, 1, 1.3, 1.55][t]; return { R, ry: R * .3, cx: u.x, cy: u.y - (u.z || 0) - top(u) - (16 + 14 * (t - 1)) * s - 3 * s * Math.sin(T * 2), spin: T * .55 * (t === 3 ? .7 : 1) }; };
   const COUNT = [0, 18, 24, 24];
 
   /* 正在填滿的那個符文的位置 */
@@ -159,7 +159,7 @@ export function createChant(c) {
       dim += (deep - dim) * Math.min(1, dt * 5); white = Math.max(0, white - dt * 1.1);
       P.forEach((q) => drift(q, dt)); P = P.filter((q) => q.t < q.l); done.forEach((d) => (d.t += dt)); done = done.filter((d) => d.t < .8);
     },
-    done({ u, T: t, el, n }) { const s = size(u); done.push({ u, T: t, el: el || "light", n, x: u.x, y: u.y, t: 0 }); for (let i = 0; i < [0, 16, 24, 40][t]; i++) add(el || "light", u.x, u.y - 94 * s, s * [0, 1, 1.05, 1.15][t], "burst", u.x); if (t === 3) white = .55; chantBoom(t); },
+    done({ u, T: t, el, n }) { const s = size(u); done.push({ u, T: t, el: el || "light", n, x: u.x, y: u.y, t: 0 }); for (let i = 0; i < [0, 16, 24, 40][t]; i++) add(el || "light", u.x, u.y - top(u) - 16 * s, s * [0, 1, 1.05, 1.15][t], "burst", u.x); if (t === 3) white = .55; chantBoom(t); },
     broken() { chantBreak(); },
     full() { play("charge", 1); },
     clear() { P = []; done = []; dim = white = 0; drone(0, 0); },

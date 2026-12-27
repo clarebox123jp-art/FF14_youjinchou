@@ -10,7 +10,7 @@ export const MIN_LV = BASE.lv, MAX_LV = 99;   // 所有會員從 5 級開始，�
 export const POINTS = 3;               // 每一級的點數；5 級一開始就有 4 級份，共 12 點
 /* 從 5 級升到 lv 級，總共需要的經驗值：5→6 級 80，之後每級多 10，滿級 51,230 */
 export const need = (lv) => { const k = lv - MIN_LV; return 5 * k * k + 75 * k; };
-export const HP_PER_VIT = 5, MP_PER_MND = 1; // 耐力、精神每多 1 點，HP、MP 最大值加多少
+export const HP_PER_VIT = 5, MP_PER_MND = 1; // 耐力、精神每多 1 點，HP、MP 最大值加多少；耐力條的上限在 battle/config.js 的 staVit
 
 /* ---------- 計算 ---------- */
 export const levelOf = (xp) => { let lv = MIN_LV; while (lv < MAX_LV && xp >= need(lv + 1)) lv++; return lv; };

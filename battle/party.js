@@ -38,7 +38,7 @@ const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, 
 /* SR 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p;
-  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), icon: iconOf(c, slot) };
+  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.cd || x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), icon: iconOf(c, slot) };
   a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */

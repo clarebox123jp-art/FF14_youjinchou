@@ -1,7 +1,7 @@
 /* 連線對戰的同步（不碰資料庫和畫面，node 也能跑）。
    做法：每台電腦用同樣的種子各自算同一場戰鬥，只交換按鍵。房主每 1/20 秒把大家這段時間的按鍵包成一「格」（3 個 1/60 秒），
    大家照順序播放每一格，所以畫面一定一樣，傳的資料也很少；晚進來或斷線回來的人從第一格快轉就追得上。
-   一格的寫法：「座位:x,y,防禦,攻擊,按住的招式,瞄準x,瞄準y:這格按下的鍵」用分號隔開；「座位+」換人操作、「座位-」換電腦操作、「#刻=檢查碼」用來確認大家算的一樣。
+   一格的寫法：「座位:x,y,防禦,攻擊,按住的招式（用滑鼠瞄準就加 4）,瞄準x,瞄準y:這格按下的鍵」用分號隔開；「座位+」換人操作、「座位-」換電腦操作、「#刻=檢查碼」用來確認大家算的一樣。
    座位：d 是龍王，0～3 是四位勇者。亂數和數學函式都要用固定的（dmath.js），引擎裡不可以用 Math.random */
 import { createBattle } from "./engine.js";
 import { DRAGON_KEYS } from "./data/dragons.js";
@@ -12,9 +12,9 @@ const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>
 const int = (v, a, z) => Math.max(a, Math.min(z, Math.round(+v) || 0));
 
 /* 這台電腦的按鍵 → 字串；press 是這段時間按下的鍵 */
-export const encode = (i, press) => `${int(i.x * 8, -8, 8)},${int(i.y * 8, -8, 8)},${+!!i.guard},${+!!i.atk},${ART.indexOf(i.hold) + 1},${i.aim ? `${int(i.aim.x, 0, 999)},${int(i.aim.y, 0, 999)}` : ","}:${press.map((k) => KEYS.indexOf(k)).filter((k) => k >= 0).join(".")}`;
+export const encode = (i, press) => `${int(i.x * 8, -8, 8)},${int(i.y * 8, -8, 8)},${+!!i.guard},${+!!i.atk},${ART.indexOf(i.hold) + 1 + (i.aim?.free ? 4 : 0)},${i.aim ? `${int(i.aim.x, 0, 999)},${int(i.aim.y, 0, 999)}` : ","}:${press.map((k) => KEYS.indexOf(k)).filter((k) => k >= 0).join(".")}`;
 /* 別人送來的字串格式不對就不收 */
-export const valid = (s) => typeof s === "string" && /^-?\d,-?\d,[01],[01],[0-3],\d{0,3},\d{0,3}:(\d{1,2}(\.\d{1,2}){0,7})?$/.test(s);
+export const valid = (s) => typeof s === "string" && /^-?\d,-?\d,[01],[01],[0-7],\d{0,3},\d{0,3}:(\d{1,2}(\.\d{1,2}){0,7})?$/.test(s);
 
 /* cfg：{ seed, dk 龍王, lv, party 四個人, humans 由人操作的座位 } */
 export function createSync({ seed, dk, lv, party, humans }, on = () => {}) {
@@ -27,7 +27,7 @@ export function createSync({ seed, dk, lv, party, humans }, on = () => {}) {
       if (s[1] === "+" || s[1] === "-") { b.drive(k, s[1] === "+"); delete want[k]; continue; }
       if (s[1] !== ":" || u.ai || !valid(s.slice(2))) continue;
       const [a, p] = s.slice(2).split(":"), [x, y, g, atk, h, ax, ay] = a.split(",");
-      Object.assign(u.input, { x: x / 8, y: y / 8, guard: g === "1", atk: atk === "1", hold: ART[h - 1] || null, aim: ax ? { x: +ax, y: +ay } : null });
+      Object.assign(u.input, { x: x / 8, y: y / 8, guard: g === "1", atk: atk === "1", hold: ART[h % 4 - 1] || null, aim: ax ? { x: +ax, y: +ay, free: h > 3 } : null });
       if (p) for (const q of p.split(".")) if (KEYS[q]) press(k, KEYS[q]);
     }
   }

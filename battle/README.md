@@ -54,6 +54,11 @@
 - 種類、大小、顏色在 data/pets.js，圖在 pet/（4×4，每格 96，從小英雄迷宮 muzha-test/img/summons 搬來，用到才下載），規則 pets.js，畫面 petdraw.js。
 - 本體跟在召喚者旁邊，效果由 engine.js 計算並給全隊：朱雀受傷補血、青龍普攻追加、四聖降臨的玄武減傷和白虎加攻。身上有效果的隊友旁邊會繞著小式神。
 - 招式要叫出召喚獸：ops 的 P（定時攻擊）加 pet: "代號"，或加一個 ["V", "代號", { sec: 秒數 }]。會員自己寫的技能有「召喚」就自動挑一隻（petOf）。
+- 陰陽師（使用者 2026-12-27）：朱雀、青龍冷卻 30 秒、在場 15 秒，各算各的可以輪流；四聖在場也是 15 秒；登場傷害 50%，四聖 115%。招式的 cd 欄可以直接指定冷卻秒數，不寫就是 c × 3.5。
+
+## 節奏
+- 極限爆發的能量每秒自動恢復 0.2 ÷ 3（config.js 的 energySec），主要靠普攻、挨打、完美防禦累積。龍王的能量另外算（dragon.energy）。
+- 跳起來也能普攻，重擊要站在地上。
 
 ## 八隻龍王
 - 照小英雄迷宮的 muzha-test/dragon8.js 改寫。資料 data/dragons.js、規則 dragon.js、畫面 dragondraw.js 和 dragonfx.js、數值 config.js 的 dragon。
@@ -94,6 +99,13 @@
 - 招式的種類和「什麼時候用」在 TYPES；38 個職業的專屬玩法在 SIGS。加職業時要在 SIGS 補一筆，沒補只會顯示說明。
 - 教學中：HP 不會歸零、MP 和耐力自動補、冷卻最多 1.5 秒、敵人不會倒。需要受傷或倒下的隊友時會自動準備。
 - 測試：專案檔 `site/battle/tools/teach.cjs`（機器人把每個職業走一遍，第二個參數是混搭幾格）、`teachpage.cjs`（版面）。
+
+## 滑鼠瞄準
+- `play.js` 的 `aiming` 把滑鼠指的位置放進 `input.aim`（`free: true`）；指到敵人或隊友的身體就換成他的位置。`engine.js` 的 `pointer`、`aim`、`run` 的 `at`、`P` 照這個位置算方向和範圍中心，特效用同一個點（`view.js` 的 `near`）。
+- 只有用滑鼠時才這樣。按 J、U、I、O、T，用滑鼠按畫面上的按鈕、手機、手把，都維持自動瞄準或鎖定。電腦隊友不受影響。
+- 連線時按住的招式代號加 4 代表用滑鼠瞄準（`sync.js`）。測試 `tools/mouse.mjs`。
+- 小人大小是 `config.js` 的 `manSize`，射程和判定不跟著變。練功場的草木也由 `flora.js` 畫，重做：`python3 flora.py dojo`。
+- 耐力條最大值是 `staMax`：耐力 5 是 100，每多 1 點加 `staVit`。
 
 ## 急救倒下的隊友
 - 規則在 `engine.js` 的 `rescue`、`rescueTick`，數值在 `config.js` 的 `rescue`：倒下的人旁邊 `r` 內按急救，站著不動 `t` 秒救起來，剩 `hp`，虛弱 `weak` 秒（傷害、治療、速度少 `cut`，受到的傷害多 `cut`）。移動、出手、被打到、被控制都會中斷。一隊一次只能救一個。用招式復活沒有虛弱。

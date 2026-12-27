@@ -55,9 +55,11 @@ export async function preload(party, waves, map, onp, more = []) {
 export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const F = createFx20(c, { still }), chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all, on) => { if (sheets.length > 40) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all, on, dx: on ? x - on.x : 0, dy: on ? y - on.y : 0 }); } });
-  const playOwn = (key, u, el, mul = 1, quiet, got) => own.play(key, { u, el, quiet, ...got, pals: () => b.units.filter((e) => e.side === u.side && e.alive && !e.hidden), foes: () => b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
+  const playOwn = (key, u, el, mul = 1, quiet, got, at) => own.play(key, { u, el, quiet, ...got, pals: () => b.units.filter((e) => e.side === u.side && e.alive && !e.hidden), foes: () => at ? near(u, at, mul) : b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
   let aid = null;                                                                // 這一招幫到了誰：自己的特效要放在他們身上
   const helped = (u, L, one) => { if (aid?.u !== u) aid = { u, m: new Map(), one: [] }; for (const x of L) if (!aid.m.get(x)) aid.m.set(x, one); if (L.length < b.units.filter((x) => x.side === u.side && x.alive && !x.hidden).length && aid.one.every((x) => x === u)) aid.one = L; };
+  /* 用滑鼠瞄準：特效放在指的敵人和他旁邊的人身上，那裡沒有人就放在那個位置 */
+  const near = (u, at, mul) => { const L = b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - at.x, e.y - at.y) < 200 * mul + (e.rad || 0)).sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y)); return L.length ? L : [{ x: at.x, y: at.y, h: 60, z: 0 }]; };
   let b, stop = 0, hold = 0, wave = 0, said = false, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
@@ -94,7 +96,7 @@ export function createView(cv) {
       if (s) say("hurt", u === b.me ? 1 : .4, u); else { const v = src?.ai ? .4 : 1, big = crit || o.fin || o.heavy; if (o.heavy) cue("atk", v); else if (crit) say("crit", v, u, .055); else if (o.fin) say("hit", v, u, .055); say(src?.snd ? src.snd[1] : "mz_hblade", big ? .82 * v : v, u); if (o.skill && src?.man) skillHit(src.snd?.[0], src.kind === "melee", o.el || src.el, v); }
       if (s && src && !src.man || o.skill && crit) shake = Math.max(shake, Math.min(7, 2 + a / u.mh * 14));
     },
-    swing: ({ u, i, heavy }) => { const v = u.ai ? .4 : 1; if (heavy || i === 2) say("mz_swingH", v, u); if (!(heavy || i === 2) || u.snd?.[0] === "blade") say(u.snd?.[0] || "swing", v, u); if (heavy) ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; if (heavy ? F.swing(u.x, u.y - u.h * .3, 0, CFG.heavyArea, u.el, 1) : F.swing(u.x, u.y - u.h * .42, i % 2 ? a - .3 : a + .3, 30 + i * 4, u.el)) return; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); if (heavy) rings.push({ ...rings[rings.length - 1], a: a + Math.PI }); },
+    swing: ({ u, i, heavy, a: way }) => { const v = u.ai ? .4 : 1; if (heavy || i === 2) say("mz_swingH", v, u); if (!(heavy || i === 2) || u.snd?.[0] === "blade") say(u.snd?.[0] || "swing", v, u); if (heavy) ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); const a = way ?? (u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2); if (heavy ? F.swing(u.x, u.y - u.h * .3, 0, CFG.heavyArea, u.el, 1) : F.swing(u.x, u.y - u.h * .42, i % 2 ? a - .3 : a + .3, 30 + i * 4, u.el)) return; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); if (heavy) rings.push({ ...rings[rings.length - 1], a: a + Math.PI }); },
     shoot: ({ u, foe }) => say(foe ? "mz_throw" : u.snd?.[0] || "mz_bolt3", foe ? .8 : u.ai ? .4 : 1, u),
     counter: ({ t }) => { if (!F.swing(t.x, mid(t), -.55, 32, "ice")) rings.push({ arc: 1, x: t.x, y: mid(t), a: -.55, r: 30, col: "#b2f6ff", t: 0, w: 1.4, dur: .22, s: 1 }); say("mz_hblade", .7, t); },
     dodge: ({ u }) => { ring(u.x, u.y - 8, 56, "#83eaff", { dur: .3 }); say("evade", 1, u); if (u === b.me) slow = [.235, .42]; }, tired: ({ u }) => { if (u === b.me) say("evade", .5, u); },
@@ -113,7 +115,7 @@ export function createView(cv) {
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
     cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; hold = CFG.burstHold; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", u.ai ? .6 : 1); } },
-    art: ({ u, slot, art, full }) => { const got = aid?.u === u ? aid : null; aid = null; if (hasFx(art.fx)) { playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me, got && { aid: [...got.m.keys()], one: got.one }); if (got && !reaches(art.fx)) got.m.forEach((k, x) => k && fx(k, x.x, mid(x), 116)); } if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0, u, name: 1, el: art.el || u.el }); },
+    art: ({ u, slot, art, full, at }) => { const got = aid?.u === u ? aid : null; aid = null; if (hasFx(art.fx)) { playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me, got && { aid: [...got.m.keys()], one: got.one }, at); if (got && !reaches(art.fx)) got.m.forEach((k, x) => k && fx(k, x.x, mid(x), 116)); } if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0, u, name: 1, el: art.el || u.el }); },
     summon: ({ u, fx: mine }) => F.area("poof", u.x, u.y - 14, { r: 34, el: u.el, life: .6 }) && hasFx(mine) || fx("T33", u.x, mid(u), 130), taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); if (!F.area("dust", u.x, u.y, { small: 1, life: .45 })) ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: ({ u }) => say("jump", u.ai ? .4 : 1, u), guardUp: ({ u }) => cue("def", u.ai ? .4 : 1), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "block", u.ai ? .4 : 1, u); if (!F.area("guard", u.x + u.dir * 8, mid(u), { big: perfect, life: .4 })) ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
@@ -155,7 +157,7 @@ export function createView(cv) {
     if (u.st.freeze) return ["hit", 1, 0, u.dir];
     if (u.st.stun || u.st.sleep) return ["hit", 1, loop(4, u.st.sleep ? 2 : 6), u.dir];
     if (A?.k === "roll") return ["roll", 2, Math.min(3, Math.floor(A.t / A.dur * 4)), u.dir];
-    if (u.z > 0) return ["jump", f, u.vz > 160 ? 1 : u.vz > -160 ? 2 : 3, u.dir];
+    if (u.z > 0 && A?.k !== "atk") return ["jump", f, u.vz > 160 ? 1 : u.vz > -160 ? 2 : 3, u.dir];
     if (A?.k === "atk") return ["atk", A.i === 3 ? 2 : A.i === 2 ? 1 : 0, Math.min(3, Math.floor(A.t / A.dur * 4)), u.dir];
     if (A?.k === "cast" || A?.k === "ready") return ["chant", f, loop(4, 8), u.dir];
     if (A?.k === "skill") return ["atk", A.slot === "burst" || u.kind !== "melee" ? 2 : 1, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), u.dir];
@@ -174,7 +176,8 @@ export function createView(cv) {
     if (u.iv > 0 && u.act?.k !== "roll" && Math.floor(T * 16) % 2) c.globalAlpha = .55;
     if (!u.alive) c.globalAlpha = .75;
     if (u.st.evade) c.globalAlpha *= .75;
-    c.drawImage(i, col * 96, row * 96, 96, 96, -48, -91, 96, 96); c.restore();
+    if (u !== b.me && b.me.man && b.me.alive && u.alive && u.y > b.me.y && u.y - b.me.y < u.h * .8 && Math.abs(u.x - b.me.x) < u.h * .4) c.globalAlpha *= .5;   // 隊友擋在自己前面時變淡
+    const m = CFG.manSize; c.drawImage(i, col * 96, row * 96, 96, 96, -48 * m, -91 * m, 96 * m, 96 * m); c.restore();
   }
   function drawFoe(u) {
     if (u.foe.dragon) return dk.draw(u, T, b);
@@ -231,7 +234,7 @@ export function createView(cv) {
   function label(t, x, y, col, size = 12) { c.font = `700 ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = "rgba(20,12,8,.85)"; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
   /* 倒下的隊友：綠色光圈、「倒下了」；急救時頭上是讀條（迷宮的 rsDraw） */
   function fallen(u) {
-    const r = b.resc?.who === u ? b.resc : null, k = still ? .5 : .5 + .5 * Math.sin(T * 5), y = u.y + 28; c.save(); c.strokeStyle = r ? "#fff0a8" : "#7fe27a"; c.globalAlpha = r ? .95 : .55 + .4 * k; c.lineWidth = 2.5; c.beginPath(); c.ellipse(u.x, u.y - 2, 28 + 3 * k, 11 + k, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
+    const r = b.resc?.who === u ? b.resc : null, k = still ? .5 : .5 + .5 * Math.sin(T * 5), y = u.y + 34; c.save(); c.strokeStyle = r ? "#fff0a8" : "#7fe27a"; c.globalAlpha = r ? .95 : .55 + .4 * k; c.lineWidth = 2.5; c.beginPath(); c.ellipse(u.x, u.y - 2, 44 + 3 * k, 17 + k, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
     c.font = "700 13px 'Noto Sans TC', sans-serif"; c.textAlign = "center"; c.lineWidth = 3.5; c.strokeStyle = "rgba(0,0,0,.85)"; const t = r ? `急救中 ${Math.max(0, CFG.rescue.t - r.t).toFixed(1)} 秒` : `${u.name} 倒下了`; c.strokeText(t, u.x, y); c.fillStyle = r ? "#d8ffd0" : "#ffd9d9"; c.fillText(t, u.x, y);
     if (r) { c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(u.x - 30, y + 5, 60, 7); c.fillStyle = "#7fe27a"; c.fillRect(u.x - 29, y + 6, 58 * Math.min(1, r.t / CFG.rescue.t), 5); }
     c.restore();
@@ -241,7 +244,7 @@ export function createView(cv) {
     if (u.alive && chant.busy(u)) return tags(u, u.x, u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive && u.man && !u.hidden && !b.over) return fallen(u);
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
-    const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
+    const w = u.man ? 56 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
     if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
     if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
@@ -267,7 +270,7 @@ export function createView(cv) {
     const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me.alive || b.role !== "dragon" ? b.me : b.units.find((u) => u.man && u.alive) || b.me, boss = b.me.boss ? b.me : b.units.find((u) => u.boss && !u.post && u.alive);
     // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
     cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.w = vw / cam.z; cam.h = vh / cam.z;
-    const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - 24, fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
+    const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - (f.man ? f.h * .46 : 24), fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
     // 直拿手機時地圖往上放，下面留給按鈕
     const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; cam.x += (X - cam.x) * k; cam.y += (Y - cam.y) * k;
   }
@@ -285,8 +288,8 @@ export function createView(cv) {
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
     const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...pets.things(b, T), ...flora.things(b)].sort((p, q) => p.y - q.y);
-    c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15), u.rad * (u.boss ? .5 : .42), 0, 0, 7); c.fill(); }
-    if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 15 : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
+    c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); const k = u.man ? CFG.manSize * .85 : 1; c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15) * k, u.rad * (u.boss ? .5 : .42) * k, 0, 0, 7); c.fill(); }
+    if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * CFG.manSize : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
     things.forEach((o) => o.draw()); dk.front(b); dk.sky(b, T);
     for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
@@ -310,9 +313,10 @@ export function createView(cv) {
   /* 耐力：角色右側的弧線（小英雄迷宮的畫法），消耗和恢復時才出現，回滿就淡出；快用完變紅 */
   let arcA = 0, arcHold = 0;
   function staArc(u, dt) {
-    const p = u.sta / CFG.sta, full = p >= .999; arcHold = full ? arcHold + dt : 0; arcA = Math.max(0, Math.min(1, arcA + (full && arcHold > .6 ? -dt * 2.5 : full ? 0 : dt * 6))); if (arcA <= .01 || !u.alive) return;
-    const R = u.h * .36, a0 = Math.PI * .42, x = u.x + u.h * .3, y = u.y - (u.z || 0) - u.h * .52, low = u.tired || p < .25, line = (w, col, to) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, R, a0, a0 - a0 * 2 * to, true); c.stroke(); };
-    c.save(); c.globalAlpha = arcA; c.lineCap = "round"; line(6, "rgba(0,0,0,.6)", 1); line(3.5, "rgba(255,255,255,.2)", 1); if (p > .01) line(3.5, low ? u.tired && !still && Math.floor(T * 6) % 2 ? "#ff9a9a" : "#ff5a4a" : "#ffd84a", p); c.restore();
+    const p = u.sta / u.sm, full = p >= .999; arcHold = full ? arcHold + dt : 0; arcA = Math.max(0, Math.min(1, arcA + (full && arcHold > .6 ? -dt * 2.5 : full ? 0 : dt * 6))); if (arcA <= .01 || !u.alive) return;
+    const R = u.h * .3, a0 = Math.PI * .4, x = u.x + u.h * .3 + 10, // 離身體和武器遠一點，線細一點
+      y = u.y - (u.z || 0) - u.h * .52, low = u.tired || u.sta < 25, line = (w, col, to) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, R, a0, a0 - a0 * 2 * to, true); c.stroke(); };
+    c.save(); c.globalAlpha = arcA; c.lineCap = "round"; line(3.6, "rgba(0,0,0,.6)", 1); line(1.8, "rgba(255,255,255,.2)", 1); if (p > .01) line(1.8, low ? u.tired && !still && Math.floor(T * 6) % 2 ? "#ff9a9a" : "#ff5a4a" : "#ffd84a", p); c.restore();
   }
   function drawRing(r) {
     const p = Math.max(0, Math.min(1, r.t / r.dur)); if (!r.arc && !r.spark && F.ring(r, p)) return; c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;

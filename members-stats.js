@@ -5,7 +5,7 @@
 export const BASE = { lv: 5, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
 export const MAX = 99;                   // 單項能力的上限
 export const STATS = [
-  { id: "vit", name: "耐力", note: "影響物理防禦力、HP最大值" },
+  { id: "vit", name: "耐力", note: "影響物理防禦力、HP最大值、耐力條最大值" },
   { id: "str", name: "力量", note: "影響近戰物理攻擊力和物理暴擊率" },
   { id: "dex", name: "靈巧", note: "影響遠程物理攻擊力和命中率及迴避率" },
   { id: "spd", name: "速度", note: "影響移動速度、攻擊速度、冷卻時間" },

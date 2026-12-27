@@ -66,7 +66,7 @@ export const TILE = 48;
 export const MAPS = {
   ...DRAGON_MAPS,
   s01: ["######.######", "#####.p######", "###.fpf.#####", "#..f#p#.ff..#", ".pppppp.#f...", "pp....ffppfpp", "..ffff.#ppp..", "#.###fppp.pp.", "#f..#.p....f#", "##ff..p.ffff#", "#####.p.#####"],
-  dojo: ["#".repeat(20), "#".repeat(20), "#".repeat(20), ...Array(8).fill("##................##"), "#".repeat(20), "#".repeat(20)],
+  dojo: ["#".repeat(20), "#".repeat(20), "#".repeat(20), ...Array(9).fill("##................##"), "#".repeat(20)],
   s05: ["#####.pp#####", "#####pp######", "###ppp#^##^##", "###ppp###.###", "pppppp..pppp.", "p.fffpppppppp", ".##f##.p.###.", "####..p.#^^^#", "#..#.pp.##+##", "#....pp...+.#", "#####pp######"],
   s07: ["######p######", "######p######", "##ff##p.#^^^#", "##f.##p.#+###", "###.pppp..###", "ppppppppppppp", "ffppppppp...f", "##...ppp..###", "###f.ppp..~~#", "#####ppp.~~~#", "#####.p.#####"],
 };

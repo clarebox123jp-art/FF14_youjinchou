@@ -5,7 +5,8 @@ import { DMath as Math } from "./dmath.js";
 const SPOT = { suzaku: [-46, -26], seiryu: [46, -26], genbu: [-46, 20], byakko: [46, 20] }, DUR = .5;
 export function createPets(b, { on, open }) {
   b.pets = []; const at = (u, k) => b.pets.find((p) => p.u === u && p.k === k);
-  const place = (p) => { const [x, y] = SPOT[p.k] || [-44 * p.u.dir, -14];     for (const k of [1, -1, .5, -.5]) if (free(p.u.x + x * k, p.u.y + y)) return { x: p.u.x + x * k, y: p.u.y + y }; // 旁邊是樹或牆就換邊、靠近一點
+  const place = (p) => { const [x, y] = SPOT[p.k] ? [SPOT[p.k][0] * 1.4, SPOT[p.k][1]] : [-62 * p.u.dir, -14]; // 小人放大以後站開一點
+        for (const k of [1, -1, .5, -.5]) if (free(p.u.x + x * k, p.u.y + y)) return { x: p.u.x + x * k, y: p.u.y + y }; // 旁邊是樹或牆就換邊、靠近一點
     return { x: p.u.x, y: p.u.y - 6 }; };
   const free = (x, y) => open(x - 12, y) && open(x + 12, y);
   return {

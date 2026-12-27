@@ -13,7 +13,7 @@ export function createSig(b, api) {
   const small = (e) => !e.boss && !e.foe?.fix && !e.foe?.dummy && !e.foe?.heavy;
   /* 控場秒數：原作寫「BOSS 減半」，引擎對 BOSS 的倍率是 bossControl，這裡換算回一半 */
   const hold = (e, ty, s, src) => addSt(e, ty, rounds(ty, s * (e.boss ? .5 / CFG.bossControl : 1)), { src });
-  const point = (u) => { const t = nearest(u, 420); return t ? Math.atan2(t.y - u.y, t.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; };
+  const point = (u) => { const p = api.pointer(u); if (p) return api.angle(u, p); const t = nearest(u, 420); return t ? Math.atan2(t.y - u.y, t.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; };
   const place = () => { const ok = api.reachable(b.units[0]); for (let i = 0; i < 90; i++) { const x = 40 + rng() * (W - 80), y = H * .3 + rng() * (H * .7 - 40); if (ok(x, y) && [...b.herbs, ...b.items, ...b.papers].every((o) => i > 60 || Math.hypot(o.x - x, o.y - y) > 60) && open(x - 12, y) && open(x + 12, y) && open(x, y - 10)) return { x, y }; } return spot(W / 2, H * .6); };
 
   /* ---------- 一場戰鬥的開始和結束 ---------- */
@@ -54,13 +54,13 @@ export function createSig(b, api) {
   }
   function lift(u, amt) {
     if (u.carry) { toss(u); return true; }
-    const e = foesOf(u).filter((x) => small(x) && !x.leap && !x.lifted && dist(x, u) - x.rad < CFG.heavyArea).sort((x, y) => dist(x, u) - dist(y, u))[0];
+    const L = foesOf(u).filter((x) => small(x) && !x.leap && !x.lifted && dist(x, u) - x.rad < CFG.heavyArea).sort((x, y) => dist(x, u) - dist(y, u)), p = api.pointer(u) && api.locked(u, CFG.heavyArea), e = L.includes(p) ? p : L[0];
     if (!e) return false;
     stopAct(e, true); e.act = null; e.leap = null; e.lifted = u; u.carry = { e, end: b.time + C.lift, amt }; over(u, "🏋️ 舉起來了！再重擊丟出去", "#ffd27a"); mark(u.x, u.y, 60, "#ffd27a", "charge"); return true;
   }
   function toss(u) {
     const { e, amt } = u.carry; u.carry = null; if (!e.alive) return;
-    const o = foesOf(u).filter((x) => x !== e && dist(x, u) < 420).sort((x, y) => dist(x, u) - dist(y, u))[0], a = o ? Math.atan2(o.y - u.y, o.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
+    const o = foesOf(u).filter((x) => x !== e && dist(x, u) < 420).sort((x, y) => dist(x, u) - dist(y, u))[0], a = api.pointer(u) ? point(u) : o ? Math.atan2(o.y - u.y, o.x - u.x) : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
     b.thrown.push({ e, u, x: Math.cos(a) * C.toss, y: Math.sin(a) * C.toss, amt, t: 0, had: new Set([e]) }); over(u, "丟出去！", "#ffd27a"); on("swing", { u, i: 2 });
   }
   function drop(e) { e.lifted = null; e.z = 0; if (!e.fly && !open(e.x, e.y)) Object.assign(e, spot(e.x, e.y)); }
@@ -168,7 +168,8 @@ export function createSig(b, api) {
   const spear = (u, e, i) => u.sig === "guard" && small(e) ? C.spear[i] : 0, reach = (u) => u.sig === "guard" ? C.spearReach : 0;
   /* 神射手：往別的敵人方向走再射，就換目標 */
   function lockOn(u, r) {
-    const l = u.lock; if (u.sig !== "archer" || !l || u.man && self(u) && api.input(u).aim) return null; if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
+    const l = u.lock; if (u.sig !== "archer" || !l || u.man && self(u) && api.input(u).aim && !api.input(u).aim.free) return null; const p = api.pointer(u), at = p && api.locked(u, r); if (at) return (u.lock = at); if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
+    if (p) { const a = api.angle(u, p), w = Math.atan2(l.y - u.y, l.x - u.x) - a; return l.hidden || Math.cos(w) < .7 ? null : l; }   // 滑鼠指別的方向就不追
     if (self(u) && Math.hypot(api.input(u).x, api.input(u).y) > .3) { const a = Math.atan2(api.input(u).y, api.input(u).x), off = (e) => Math.abs(Math.atan2(Math.sin(Math.atan2(e.y - u.y, e.x - u.x) - a), Math.cos(Math.atan2(e.y - u.y, e.x - u.x) - a))), t = foesOf(u).filter((e) => dist(e, u) - e.rad < r && off(e) < .7).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (t && off(l) > .7) return (u.lock = t); }
     return l.hidden ? null : l;
   }

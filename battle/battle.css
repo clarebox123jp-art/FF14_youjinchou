@@ -162,3 +162,11 @@
 
 /* 急救：旁邊有倒下的隊友才出現 */
 .bt-keys .k-r { position: absolute; right: 0; bottom: calc(100% + 8px); width: calc(var(--k) * 2 + 8px); height: calc(var(--k) * .62); grid-area: auto; border-color: #7fe27a; background: rgba(24,70,32,.92); } .bt-keys .k-r[hidden] { display: none; } .bt-stage:not(.touch) .bt-keys .k-r { padding-top: 3px; } .bt-keys .k-r b { -webkit-line-clamp: 1; font-size: 1.15em; }
+
+/* 爆發能量：集滿時整條發光、慢慢明暗，寫上 Limit Break !；放掉就恢復 */
+.bt-p > .en { height: 1.35em; margin-top: 2px; } .bt-p > .en em { position: absolute; inset: 0; display: none; place-content: center; font: italic 900 1.02em/1 "Noto Sans TC", "Microsoft JhengHei", sans-serif; letter-spacing: .06em; color: #4a1a00; white-space: nowrap; }
+.bt-p > .en.full { overflow: visible; box-shadow: 0 0 6px 1px #ffd84a, 0 0 18px 4px rgba(255,190,50,.75); animation: bt-lb 1.3s ease-in-out infinite alternate; } .bt-p > .en.full > i { border-radius: 3px; background: linear-gradient(#fffbd6, #ffd23a 55%, #ffb21e); } .bt-p > .en.full em { display: grid; }
+@keyframes bt-lb { from { filter: brightness(.82); box-shadow: 0 0 4px 0 #ffd84a, 0 0 9px 1px rgba(255,190,50,.45); } to { filter: brightness(1.14); box-shadow: 0 0 8px 2px #ffe88a, 0 0 26px 8px rgba(255,200,60,.95); } }
+@media (prefers-reduced-motion: reduce) { .bt-p > .en.full { animation: none; } }
+/* 滑鼠瞄準 */
+.bt-stage:not(.touch) #cv { cursor: crosshair; }

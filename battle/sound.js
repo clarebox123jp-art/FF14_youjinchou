@@ -5,6 +5,8 @@ const FILES = { swing: "mz_swing", blade: "mz_blade", blunt: "mz_hblunt", fire: 
 const VOL = { swing: .126, blade: .19, blunt: 1.33, fire: 1, magic: .7, bolt: .43, light: .3, dark: .66, wind: .12, roll: .21, gun: .49, dodge: .4,
   hit: .5, crit: .73, kill: .64, hurt: .55, explode: .59, parry: .77, block: .64, evade: .64, enter: .64, full: .68, charge: .55, up: .64, gong: .82, sel: .32, jump: .5, burst: .9, revive: .77, roar: .8,
   mz_hblade: .89, mz_harrow: .74, mz_bow3: 1.04, mz_bolt3: .61, mz_throw: .155, mz_water: .43, mz_note: .33, mz_swingH: .17, mz_eswing: .11 };
+/* 很長的檔案只放前面，幾毫秒後淡出，才不會蓋住後面的招式（吼叫整段 6.7 秒） */
+const CUT = { roar: 1900 };
 let ac, out, on = localStorage.getItem("battleSound") !== "off";
 const buf = {}, last = {};
 export const soundOn = () => on;
@@ -66,16 +68,17 @@ export async function clip(f, vol = 1, fade = 0) {
   }
   if (!ac || !on || !f || ac.currentTime - (last[f] ?? -9) < .055) return; last[f] = ac.currentTime;
   const b = await loadClip(f); if (!b) return;
-  const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = vol * .75; s.connect(g).connect(out); s.start();
-  if (fade) { g.gain.setValueAtTime(vol * .75, t + fade / 1000); g.gain.linearRampToValueAtTime(0, t + fade / 1000 + .35); s.stop(t + fade / 1000 + .4); }
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol * .75; s.connect(g).connect(out); s.start();
+  if (fade) fadeOut(s, g, vol * .75, fade);
 }
+function fadeOut(s, g, v, ms) { const t = ac.currentTime + ms / 1000; g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + .35); s.stop(t + .4); }
 /* pan：-0.6 左～0.6 右 */
 export function play(id, vol = 1, gap = .06, pan = 0) {
   if (!ac || !on || ac.currentTime - (last[id] ?? -9) < gap) return;
   last[id] = ac.currentTime;
   if (id.startsWith("mz_")) { try { window.LXSFX2?.fire(ac, lane(pan), id, { vol: vol * (VOL[id] ?? 1) }); } catch { /* 合成失敗就安靜 */ } return; }
   const b = buf[id]; if (!b) return;
-  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol * (VOL[id] ?? .55); s.connect(g).connect(lane(pan)); s.start();
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol * (VOL[id] ?? .55); s.connect(g).connect(lane(pan)); s.start(); if (CUT[id]) fadeOut(s, g, vol * (VOL[id] ?? .55), CUT[id]);
 }
 
 /* 動作切換的短提示音（迷宮的 actionCue）：舉盾上揚、重擊往下沉 */

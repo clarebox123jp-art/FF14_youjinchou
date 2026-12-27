@@ -43,6 +43,7 @@
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
 - 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。
 - 動作音效照小英雄迷宮（`sound.js` 的 `FILES`、`VOL`、`CUE`、`SKILL`）：跳、走路、舉盾、擋下、完美防禦、翻滾、完美閃避、重擊、蓄滿、詠唱、爆發、受傷、爆擊、打倒、復活、BOSS 登場和大招、按鈕。幻想副本挑戰和練功場共用。
+- 龍王的龍息只放一聲自己屬性的聲音（`dragondraw.js` 的 `BREATH`），落地的拳擊聲不放。很長的檔案要淡出，不然會蓋住後面的招式：吼叫 1.9 秒（`sound.js` 的 `CUT`）、招牌技的地震 1.6 秒。檢查用 `tools/dksnd.cjs`。
 - 音樂：小怪戰 `mz_b1`～`mz_b5` 輪流、BOSS `mz_boss`／`mz_boss2`、血剩 35% `mz_rage`、勝敗 `mz_win`／`mz_lose`，曲目對照在 `app.js` 的 `TUNES`、`BOSS`。
 - 組隊難度：`config.js` 的 `team`。兩人以上才生效：敵人 HP 和攻擊隨人數增加、菁英（`foes.js` 關卡代號後面的 `*`）、`smash` 重擊點名、`raid` 全隊衝擊、坦克減傷和代擋、治療提早補血。調完用 `tools/party.mjs 關卡 場數 等級` 看各種隊伍的勝率；目標是純輸出三人約四到八成、有坦有補接近全勝，一個人的數字不能變。
 - 治療、護盾、強化、救人的特效一律放在真正受益的人身上：`engine.js` 用 `buff`、`aid` 事件說這招幫到誰，`view.js` 的 `helped` 收集起來，`fxplay.js` 照名單放（`a1`、`s` 不再固定放在施放者身上）；只有整個畫面的爆發，每個受益者另外補一個通用的。

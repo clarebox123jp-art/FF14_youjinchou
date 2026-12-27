@@ -3,7 +3,7 @@
 import { CFG } from "./config.js";
 import { BODY, ROWS } from "./data/dragons.js";
 import { dragonFX } from "./dragonfx.js";
-import { play } from "./sound.js";
+import { clip, loadClip, play } from "./sound.js";
 
 const CELL = 112, FX = 56, FY = 101, key = (code) => code.slice(3);
 export const isDragon = (code) => code.startsWith("dk_");
@@ -13,7 +13,10 @@ export const dragonFiles = (map) => (isDragon(map) ? [`dk8/fg_${key(map)}.webp`]
 /* 和魔物同一類的動作借用龍的列：全隊機制的重擊、龍威 */
 const SAME = { smash: "claw", raid: "roar" };
 /* 出招和打中的聲音 */
-const SND = { roar: ["roar", 1], breath: ["mz_fire", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], dash: ["Bwind", 1], gone: ["Bwind", 1], fall: ["explode", .9], grab: ["Bdark", 1], wiggle: ["swing", .6], throw: ["Bpunch", 1.2], freed: ["ready", 1], shield: ["iron", 1], cast: ["Bsanct", 1.2], portal: ["Bdark", 1], lost: ["Bhell", .8], back: ["light", .8], part: ["crit", 1.3], adds: ["roar", .6] };
+const SND = { roar: ["roar", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], dash: ["Bwind", 1], gone: ["Bwind", 1], fall: ["explode", .9], grab: ["Bdark", 1], wiggle: ["swing", .6], throw: ["Bpunch", 1.2], freed: ["ready", 1], shield: ["iron", 1], cast: ["Bsanct", 1.2], portal: ["Bdark", 1], lost: ["Bhell", .8], back: ["light", .8], part: ["crit", 1.3], adds: ["roar", .6] };
+
+/* 龍息：每隻龍王只放一聲自己屬性的，噴完就淡出（吐息的畫面約 1.1 秒） */
+const BREATH = { fire: ["Bfire", 1.8], water: ["tw53/tw21_s1.mp3", 1], grass: ["Bwind", 1.6], thunder: ["Bbolt", 1.8], earth: ["explode", .5], light: ["Bholy", 1.7], dark: ["darkorb-burst.m4a", .8], star: ["Bsanct", 1.7] };
 
 export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
   const ok = (i) => i?.complete && i.naturalWidth, TAU = Math.PI * 2;
@@ -41,7 +44,7 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
     if (A.aim) o = { tx: (A.aim.x - u.x) / (s * -u.dir), ty: (A.aim.y - u.y) / s };
     if (p > 0 && p < 1) dragonFX(c, { x: u.x, y: u.y, scale: s, face: -u.dir, p, t: T, action: a, color: d.col, layer, ...o });
   };
-  function draw(u, T, b) {
+  function draw(u, T, b) { if (u.act?.anim === "breath") { const f = BREATH[key(u.code)]?.[0]; if (f?.includes(".")) loadClip(f); } // 蓄力時先下載
     const i = img(foeFile(u.code)); if (u.hidden || !ok(i)) return;
     const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - 1.6) / .8); if (!gone) return;
     const [k, f] = pose(u, T, b), s = u.h / BODY * 2, w = CELL * s; light(u, T, 0);
@@ -73,6 +76,7 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
   function front(b) { const f = dragonFiles(b.map)[0], i = f && img(f); if (ok(i)) { c.save(); c.imageSmoothingEnabled = false; c.drawImage(i, 0, 0, b.W, b.H); c.restore(); } }
   function on({ u, k, t, p }) {
     const s = SND[k], d = u.foe?.dragon; if (s) play(s[0], s[1], .05);
+    if (k === "breath") { const [f, v] = BREATH[key(u.code)] || BREATH.fire; f.includes(".") ? clip(f, v, 1100) : play(f, v, .05); }
     if (k === "roar" || k === "fall" || k === "cast") kick(k === "roar" ? 8 : 12, k === "cast" ? .9 : 0);
     if (k === "ripple") kick(4, 0); if (k === "dash" || k === "throw") kick(9, 0);
     if (k === "fall") ring(u.x, u.y, 120, d.col, { ground: 1, dur: .5 });

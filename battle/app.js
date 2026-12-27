@@ -18,7 +18,8 @@ import { createTeach, artList, KIND, TEACH_FOES } from "./skilllesson.js";
 import { openPadSet } from "./padset.js";
 import { how as using, keyOf, onHow, sayKeys } from "./keyname.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
-import { loadPicks, pickOf, classOf, classIcon, openPicker, signIn, fromText, skillIcon, sigBox } from "./class.js";
+import { loadPicks, pickOf, classOf, classIcon, openPicker, signIn, fromText, skillIcon, sigBox, roleOf } from "./class.js";
+import { rolesOf, roleTags } from "./role.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
@@ -34,14 +35,14 @@ function paintMen() {
   $("pickMe").setAttribute("aria-pressed", mode === "me"); $("pickAlly").setAttribute("aria-pressed", mode === "ally");
   $("pickTip").textContent = isD() ? `點四位對手，現在 ${rivals.length} 位。沒選滿的開打時隨機補上。` : mode === "me" ? "點一位當自己。" : `點隊友，最多 3 位，現在 ${allies.length} 位。隊友會自己打、自己放招。`;
   $("men").replaceChildren(...MEN.map(([n, code]) => {
-    const isMe = !isD() && n === me, k = (isD() ? rivals : allies).indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code, classOf(n, intros.get(n)?.jobs).id), el("span", "", n), el("small", "", classOf(n, intros.get(n)?.jobs).n)); b.type = "button"; b.dataset.n = n;
+    const isMe = !isD() && n === me, k = (isD() ? rivals : allies).indexOf(n), b = el("button", isMe ? "me" : k >= 0 ? "ally" : "", spr(code, classOf(n, intros.get(n)?.jobs).id), el("span", "", n), el("small", "", classOf(n, intros.get(n)?.jobs).n), roleTags(roleOf(n, intros.get(n)), 1)); b.type = "button"; b.dataset.n = n;
     if (isMe || k >= 0) b.append(el("em", "", isMe ? "自己" : isD() ? "對手" : "隊友")); b.setAttribute("aria-pressed", isMe || k >= 0);
     const q = el("button", "q", "?"); q.type = "button"; q.dataset.q = n; q.setAttribute("aria-label", `看${n}的四招`); q.title = "看四招"; return el("div", "bt-man", b, q);
   }));
 }
 function showArts(n) {
   const u = unit(n), c = classOf(n, intros.get(n)?.jobs), d = el("dialog", "bt-dlg"), x = el("button", "bt-x", "關閉"), h = el("h2", "", n); h.id = "artsT"; x.type = "button"; x.onclick = () => d.close(); d.setAttribute("aria-labelledby", "artsT");
-  d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`)), x), sigBox(c.id), artList(u));
+  d.append(el("header", "", classIcon(c), el("div", "", h, el("p", "", "幻想職業：", el("b", "", c.n), `　${KIND[u.kind]}`), roleTags(rolesOf(u.arts))), x), sigBox(c.id), artList(u));
   d.onclick = (e) => { if (e.target === d) d.close(); }; d.addEventListener("close", () => d.remove()); document.body.append(d); d.showModal(); x.focus({ preventScroll: true });
 }
 function paintCard() {
@@ -51,7 +52,7 @@ function paintCard() {
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
   change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
   const talks = el("button", "cal-b", "戰鬥對白"); talks.type = "button"; talks.onclick = () => openLines({ name: me, intro: intros.get(me), unit: unit(me), member: signIn() }).addEventListener("close", () => talks.focus({ preventScroll: true }));
-  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), el("div", "bt-cls2", change, talks));
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), " ", roleTags(rolesOf(u.arts)), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), el("div", "bt-cls2", change, talks));
   box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), artList(u), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }

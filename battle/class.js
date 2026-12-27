@@ -3,6 +3,7 @@
    ‧ pickOf(名字)                     { cls, passive, active1, active2, burst }，沒選的欄位不存在。每格寫成「職業.招式欄位|自己取的名字」，例如 "priest.active1|天使的撫慰"
    ‧ classOf(名字, jobs)              實際使用的職業（沒選就用預設分配的職業），內容見 data/classes.js
    ‧ movesOf(名字, intro)             實際上場的四招 [{ slot, kind, n, text, by, p, from, orig }]。by：own 自己寫、move 套用現成招式、class 職業預設；own 時 text 是會員自己寫的原文
+   ‧ roleOf(名字, intro)              目前四招的職能分數，用 role.js 的 roleTags() 畫成圖示；classRoles(職業) 是職業原本四招的
    ‧ skillIcon(招式)                技能圖示的元素，大小用 --sk 調
    ‧ sigOf(職業代號)、sigBox(職業代號) 專屬玩法的說明、畫好的元素
    ‧ fromText(招式)                   「效果來自祭司「救贖神光」」
@@ -13,6 +14,7 @@ import { sayKeys } from "./keyname.js";
 import { bondNames, bondOf, dropMove, halves, putMove, sigLost } from "./data/bonds.js";
 import { CLASSES, FILTERS, FLYERS, GROUPS, moveSource } from "./data/classes.js";
 import { classArt, firstClass, build, SLOTS } from "./party.js";
+import { rolesOf, roleTags } from "./role.js";
 import { SIG } from "./data/sig.js";
 import { readSkills } from "../members-skills.js";
 
@@ -44,6 +46,10 @@ export function movesOf(name, intro) {
   const u = build(name, intro, undefined, pickOf(name)), own = readSkills(intro?.skills);
   return SLOTS.map((slot) => { const a = u.arts[slot]; return { slot, kind: KIND[slot], n: a.n, text: a.by === "own" ? own[slot].effect : a.text, by: a.by, p: !!a.p, from: a.from, orig: a.orig, icon: a.icon }; });
 }
+
+export const roleOf = (name, intro) => rolesOf(build(name, intro, undefined, pickOf(name)).arts);
+export const classRoles = (c) => rolesOf(Object.fromEntries(SLOTS.map((s) => [s, classArt(c, s)])));
+export const roleBox = (name, intro) => roleTags(roleOf(name, intro));
 
 /* 存檔：回傳 true 表示存進資料庫，false 表示只存在這台裝置 */
 async function savePick(name, pick, M) {
@@ -115,7 +121,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     go.disabled = see === now; go.hidden = !!c.air; all.disabled = allSet; if (c.air && !allSet) all.textContent = "四招都套用"; all.hidden = !c.air && !hasOwn && !SLOTS.some((s) => P[s]);
     go.onclick = () => { const p = { ...P, cls: see }; for (const s of SLOTS) if (p[s]?.startsWith(now + ".")) delete p[s]; set(p, `已轉職成${c.n}。`); };
     all.onclick = () => set({ ...(c.air ? P.cls && { cls: P.cls } : { cls: see }), ...Object.fromEntries(SLOTS.map((s) => [s, `${see}.${s}|`])) }, `四招都換成${c.n}的了。`);
-    body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")))), sigBox(see),
+    body.replaceChildren(el("div", "cls-top", classIcon(c), el("div", "", el("h3", "", c.n), el("p", "", c.tags.join("、")), roleTags(classRoles(c)))), sigBox(see),
       ...(c.air ? [el("p", "cls-tip", `浮空招式只能套用，不會改變職業。${AIR_TIP[c.tags[0]]}`)] : hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
         const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => put(t, see, s); if (bondOf(see, s) && !on) b.prepend("整組"); return b; });
@@ -137,7 +143,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
     const miss = halves(P, own, c.id).map((g) => { const b = btn("cls-use", "補齊整組"); b.onclick = () => put(g.at, g.id, g.src); return el("div", "cls-half", el("p", "", `⚠ ${moveSource(g.id).n}的招式只裝了一部分，還缺${g.miss.map((s) => `「${moveSource(g.id).arts[s].n}」`).join("、")}。${g.why}。`), b); });
     const lost = sigLost(c.id, build(name, intro, undefined, P).arts), back1 = btn("cls-use", "換回來"); back1.onclick = () => { let p = { ...P }; for (const s of lost.slots) p[s] = `${c.id}.${s}|`; set(p, "換回來了，專屬玩法可以用了。"); };
     if (lost) miss.push(el("div", "cls-half", el("p", "", `⚠ ${c.n}的專屬玩法要靠${lost.text}才會發動，目前的四招裡沒有。`), back1));
-    body.replaceChildren(...miss, el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), sigBox(c.id), el("ul", "", ...items), el("div", "cls-act", back));
+    body.replaceChildren(...miss, el("p", "cls-tip", `職業：${c.n}。招式名稱可以自己取，最多 ${NAME} 個字，效果和特效不變。`), el("p", "cls-role", "目前四招的職能：", roleTags(roleOf(name, intro))), sigBox(c.id), el("ul", "", ...items), el("div", "cls-act", back));
   }
   async function set(pick, text, focus) {
     if (busy) return; busy = true;

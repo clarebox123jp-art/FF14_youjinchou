@@ -55,7 +55,7 @@ async function savePick(name, pick, M) {
 }
 const mine = (M, name) => !!M?.user && (M.user.admin || M.user.name === name);
 let opening = null;
-const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMember }) => openMember()).then((M) => new Promise((ok) => { M.api.onUser(() => ok(M)); setTimeout(() => ok(M), 6000); })).catch(() => (opening = null)));
+export const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMember }) => openMember()).then((M) => new Promise((ok) => { M.api.onUser(() => ok(M)); setTimeout(() => ok(M), 6000); })).catch(() => (opening = null)));
 
 /* ---------- 畫面 ---------- */
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };

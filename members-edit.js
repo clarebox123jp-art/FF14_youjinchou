@@ -637,6 +637,11 @@ async function editor(db, name) {
   const line = h("input", { type: "text", autocomplete: "off", value: cur?.line || o.line }), intro = h("textarea", { rows: 4, value: cur?.intro || o.intro }), jobs = jobField(jobsOf(name, cur));
   const shape = o.hasCard && shapeField(isShape(cur?.shape) ? cur.shape : o.shape, line), shots = o.hasCard && photoField(name, cur, db, mine), play = playField(name, cur), look = o.hasCard && lookField(name, cur?.look), skills = o.hasCard && OPEN && skillField(cur?.skills, asked);
   const lookNow = () => { skills && skills.preview(); look.preview({ line: clean(line.value), intro: clean(intro.value), jobs: jobs.value, shape: shape.value, ...shots.value, photo: shots.photo, ...play.value, look: look.value, skills: skills ? skills.value : cur?.skills }); };
+  const talk = h("div", { className: "me-f" }, h("span", {}, "戰鬥對白"), h("p", { className: "me-hint" }, "幻想副本挑戰裡，你的角色在開戰、受傷、倒下、勝利等情境說的話。每個情境都有預設，可以自己改，借用你角色的人也會看到。"),
+    btn("編輯戰鬥對白", (e) => work(e.currentTarget, msg, async () => {
+      const [{ openLines }, { build }, { loadPicks, pickOf }] = await Promise.all([import("./battle/lines.js"), import("./battle/party.js"), import("./battle/class.js")]), info = { jobs: cur?.jobs, skills: cur?.skills, line: cur?.line || "", likes: cur?.likes || "" };
+      if (!moves) await loadPicks(); openLines({ name, intro: info, unit: build(name, info, undefined, pickOf(name)), member: member || { user } });
+    })));
   const save = async (d, ask) => {
     const next = { line: d.line, intro: d.intro, ...extras(d), locked: d.locked, by: user.admin && user.name !== name ? user.name.slice(0, 24) : name, rev: (cur?.rev || 0) + 1 };
     try { await db.put(name, next, ask); }
@@ -655,7 +660,7 @@ async function editor(db, name) {
       shape && shape.el, shots && shots.el, look && look.el,
       counted("自我介紹", intro, INTRO, "所有訪客都看得到，請不要寫電話、地址等個人資料。留空會恢復原本的內容。"),
       jobs.el, play.el,
-      skills && skills.el,
+      skills && skills.el, talk,
       msg, h("div", { className: "me-bs" }, b)),
     !user.admin && gmLink(name, msg),
     user.admin && await adminPart(db, name, cur, save, done));

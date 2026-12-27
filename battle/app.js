@@ -5,6 +5,7 @@ import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE, MIN_LV } from "./p
 import { preload } from "./view.js";
 import { createPlay } from "./play.js";
 import { createTalk } from "./talk.js";
+import { loadLines, openLines } from "./lines.js";
 import { prepare } from "./cutin.js";
 import { loadGame } from "./load.js";
 import { wear } from "./arms.js";
@@ -17,7 +18,7 @@ import { createTeach, artList, KIND, TEACH_FOES } from "./skilllesson.js";
 import { openPadSet } from "./padset.js";
 import { how as using, keyOf, onHow, sayKeys } from "./keyname.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
-import { loadPicks, pickOf, classOf, classIcon, openPicker, fromText, skillIcon, sigBox } from "./class.js";
+import { loadPicks, pickOf, classOf, classIcon, openPicker, signIn, fromText, skillIcon, sigBox } from "./class.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const save = (() => { try { return JSON.parse(localStorage.getItem("battlePick")) || {}; } catch { return {}; } })();
@@ -49,7 +50,8 @@ function paintCard() {
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
   change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
-  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), change);
+  const talks = el("button", "cal-b", "戰鬥對白"); talks.type = "button"; talks.onclick = () => openLines({ name: me, intro: intros.get(me), unit: unit(me), member: signIn() }).addEventListener("close", () => talks.focus({ preventScroll: true }));
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), el("div", "bt-cls2", change, talks));
   box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), artList(u), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
@@ -110,7 +112,7 @@ async function start(practice) {
   let team = teach ? [me, lesson.buddy(me)] : [me, ...allies];
   if (isD()) { const rest = MEN.map((m) => m[0]).filter((n) => !rivals.includes(n)); team = [...rivals]; while (team.length < 4) team.push(...rest.splice(Math.floor(Math.random() * rest.length), 1)); }
   const lead = team[0], S = teach ? SCHOOL : STAGES[isD() ? dkey : stage];
-  const ok = await loadGame({ title: ["幻想友人帳", "幻想副本挑戰"], code: MEN.find((m) => m[0] === lead)[1], cls: classOf(lead, intros.get(lead)?.jobs)?.id, wait: readStats(), stage: (p) => { party = team.map(unit); prepare(party, intros); return preload(party, S.waves, S.map, p); } });
+  const ok = await loadGame({ title: ["幻想友人帳", "幻想副本挑戰"], code: MEN.find((m) => m[0] === lead)[1], cls: classOf(lead, intros.get(lead)?.jobs)?.id, wait: ready(), stage: (p) => { party = team.map(unit); prepare(party, intros); return preload(party, S.waves, S.map, p); } });
   go.disabled = false; if (ok) begin(); else (teach ? $("teach") : go).focus({ preventScroll: true });
 }
 function begin(game) {
@@ -170,10 +172,12 @@ function gutter() { const s = document.documentElement.style, nav = document.que
   const W = innerWidth, side = Math.max(0, ...[...document.querySelectorAll(".audio-btn,.vol-wrap,.fatcat")].map((e) => { const r = e.getBoundingClientRect(); return r.width ? Math.min(r.right, W - r.left) : 0; })); s.setProperty("--side", W >= 1100 ? Math.ceil(side + 8) + "px" : "0px"); }
 gutter(); addEventListener("resize", gutter); document.fonts?.ready.then(gutter); addEventListener("load", () => setTimeout(gutter, 300));
 /* 連線對戰：房間在 online.js，畫面和單機共用 */
-const online = createOnline({ box: $("boxNet"), names: MEN.map((m) => m[0]), unit, lvOf: (n) => statOf(n).lv, talk, hint, swap: () => P.swap(), ready: readStats,
+const online = createOnline({ box: $("boxNet"), names: MEN.map((m) => m[0]), unit, lvOf: (n) => statOf(n).lv, talk, hint, swap: () => P.swap(), ready,
   face: (n) => spr(MEN.find((m) => m[0] === n)[1], classOf(n, intros.get(n)?.jobs).id), dragon: (k) => { const i = el("i", "on-dk"); i.style.backgroundImage = `url(battle/dk8/icon_${k.slice(3)}.webp)`; i.setAttribute("aria-hidden", "true"); return i; },
-  async play(game, net) { unlock(); const dks = [game.dk].flat(), S = STAGES[dks[0]], u = game.party[0]; const ok = await loadGame({ title: ["幻想友人帳", "連線對戰"], code: u.code, cls: u.cls, stage: (p) => { party = game.party; prepare(party, intros); return preload(party, [dks], S.map, p); } }); if (ok) begin({ ...game, line: net }); return ok; }, close: () => { if (!$("stage").hidden) leave(); } });
+  async play(game, net) { unlock(); const dks = [game.dk].flat(), S = STAGES[dks[0]], u = game.party[0]; const ok = await loadGame({ title: ["幻想友人帳", "連線對戰"], code: u.code, cls: u.cls, wait: loadLines(), stage: (p) => { party = game.party; prepare(party, intros); return preload(party, [dks], S.map, p); } }); if (ok) begin({ ...game, line: net }); return ok; }, close: () => { if (!$("stage").hidden) leave(); } });
 paintRole();
 loadIntros().then((m) => { intros = m; paintMen(); paintCard(); }); loadPicks().then(() => { paintMen(); paintCard(); });
+/* 每次開打前重讀：等級、會員最新的對白 */
+function ready() { return Promise.all([readStats(), loadLines()]); }
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
 readStats().then(() => { if (isD()) rivalLv(); else if (me) $("foeLv").value = statOf(me).lv; });

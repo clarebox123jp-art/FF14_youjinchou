@@ -35,7 +35,7 @@ export const chantText = (a, d) => (a.chant ? `按住唸 ${+(CFG.chantTime[a.cha
 
 /* 技能圖示在 skills.webp 的第幾格（一列 12 格，每個職業三格）；原作的天賦沒有圖，用 -1 */
 const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, active2: 1, burst: 2 }[slot]);
-/* SR 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
+/* 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p;
   const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? x.cd || x.c * 3.5 : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo } : {}), icon: iconOf(c, slot) };
@@ -46,7 +46,7 @@ export const mainJob = (name, jobs) => fightJobs(cleanJobs(jobs?.length ? jobs :
 export const firstClass = (name, jobs) => defaultClass(name, mainJob(name, jobs), MEN.findIndex((m) => m[0] === name));
 
 /* pick：會員在轉職選單的選擇 { cls: 職業, passive／active1／active2／burst: "職業.招式欄位|自己取的名字" }（見 class.js）
-   每一格的順位：套用的現成招式 → 自己寫的技能 → SR 職業的招式。by 是 move／own／class */
+   每一格的順位：套用的現成招式 → 自己寫的技能 → 職業的招式。by 是 move／own／class */
 export function slotArt(slot, pick, own, c, job) {
   const [code, nick] = String(pick?.[slot] || "").split("|"), [id, src] = code.split("."), from = moveSource(id);
   if (from && src?.slice(0, 6) === slot.slice(0, 6) && from.arts[src]) { const a = classArt(from, src); return { ...a, n: nick || a.n, orig: a.n, by: "move" }; }

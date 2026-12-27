@@ -1,11 +1,11 @@
-/* 13 位 SSR 職業的專屬玩法、隨機強化（A）和飛鏢（X）的規則，照小英雄幻境迷宮的 SG 和 N4C 改寫；數值在 config.js 的 ssr，說明文字在 data/sig.js，畫面在 ssrdraw.js。
+/* 後來加的 13 位職業的專屬玩法、隨機強化（A）和飛鏢（X）的規則，照小英雄幻境迷宮的 SG 和 N4C 改寫；數值在 config.js 的 sig2，說明文字在 data/sig.js，畫面在 sig2draw.js。
    由 sig.js 建立並轉呼叫。放在 b 給畫面用的：ghosts 亡魂、bombs 定時炸彈、boxes 驚喜盒、cars 發明小車、wards 結界符、booms 回力星鏢、tail 順風；
    單位身上：bunny 變成兔子到什麼時候、darts 手上幾枚星鏢（有「七星鏢匣」的人才有）、dartSky 丟上天的星鏢。 */
 import { CFG } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 
-export function createSsr(b, api) {
-  const { rng, chance, say, foesOf, alliesOf, dist, hit, heal, shield, addSt, after, on, power, typeOf, open, spot, stopped, near, men, foes, mark, over, gain, small, hold, point, fighting } = api, C = CFG.ssr, D = C.dart;
+export function createMore(b, api) {
+  const { rng, chance, say, foesOf, alliesOf, dist, hit, heal, shield, addSt, after, on, power, typeOf, open, spot, stopped, near, men, foes, mark, over, gain, small, hold, point, fighting } = api, C = CFG.sig2, D = C.dart;
   Object.assign(b, { ghosts: [], bombs: [], boxes: [], cars: [], wards: [], booms: [], tail: null });
   /* 專屬玩法的冷卻，和招式分開算 */
   const ready = (u, k) => !((u.sg ||= {})[k] > b.time), wait = (u, k, sec) => { u.sg[k] = b.time + sec; };

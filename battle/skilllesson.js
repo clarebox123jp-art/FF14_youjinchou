@@ -98,7 +98,7 @@ const SIGS = {
   manga: { key: "move", go: (b) => { b.papers = [{ x: b.me.x + 110, y: b.me.y }, { x: b.me.x - 110, y: b.me.y }]; }, text: /撿回草稿/, x: "你旁邊有兩張草稿，走過去撿。" },
   detect: { stay: 1, begin: 1, text: /看出弱點/, x: "剛剛幫你重新開場，頭上有 🔍 的就是弱點。" },
   astron: { key: "jump move", air: 1, x: "跳起來，在空中往旁邊飄。" },
-  /* SSR：重擊的冷卻在練習時很快好（cool）；迴旋斬當作已經打滿 30 秒 */
+  /* 後來加的 13 位：重擊的冷卻在練習時很快好（cool）；迴旋斬當作已經打滿 30 秒 */
   blade: { key: "heavy", foe: ["dummy", "dummy"], tick: (b) => { b.me.bladeT = b.time - 60; cool(b, "spin"); }, text: /大刀迴旋斬/, x: "現在當作已經打了 30 秒，走到木樁中間放重擊。" },
   viking: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "anchor"), text: /船錨/, x: "跟哥布林保持距離再放重擊，把遠的那隻拉過來。" },
   puppet: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "doll"), text: /被操控了/, x: "靠近哥布林放重擊，看牠去打另一隻。" },

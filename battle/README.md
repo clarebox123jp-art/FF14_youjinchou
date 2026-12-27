@@ -13,7 +13,7 @@
 | `data/arts.js` | 102 位小英雄的招式（由原始碼取出） |
 | `data/foes.js` | 敵人、練習關、地圖 |
 | `data/jobs.js` | FF14 職業對應的攻擊方式、屬性 |
-| `data/classes.js` | 51 個職業（38 個 SR、13 個 SSR）：分組、類型標籤、FF14 職業的預設對應、會員的指定預設職業（ASSIGN） |
+| `data/classes.js` | 51 個職業（不分稀有度）：分組、類型標籤、FF14 職業的預設對應、會員的指定預設職業（ASSIGN） |
 | `data/sr.js` | 其中 13 位的招式（原本寫死在小英雄程式裡，手動改寫） |
 | `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
@@ -134,10 +134,10 @@
 - 沒有推到底 1 秒不會跑，畫面上的觸控搖桿也一樣（迷宮的規則）。
 - 測試：`tools/pad.cjs ps|sw|xb`、`paddojo.cjs`（模擬手把）。
 
-## SSR 職業（2026-12-27 加的 13 位）
+## 後來加的 13 位職業（2026-12-27）
+- 使用者 2026-12-27：「官網職業移除稀有度設定」。不要出現 SR、SSR 等字樣或分類，數值也不依稀有度區分。
 - 大刀勇士、海盜船長、操偶師、神槍手、炸彈客、飛鏢客、巫女、發明家、死靈法師、風術士、魔術師、駭客、小丑。名單、分組在 `data/classes.js` 的 `LIST` 最後四組，招式在 `data/arts.js`；巫女、飛鏢客在 `data/sr.js`。
-- 專屬玩法的規則在 `ssr.js`（由 `sig.js` 轉呼叫），畫面在 `ssrdraw.js`，數值在 `config.js` 的 `ssr`。數值、範圍照小英雄幻境迷宮（1 格＝42）。
+- 專屬玩法的規則在 `sig2.js`（由 `sig.js` 轉呼叫），畫面在 `sig2draw.js`，數值在 `config.js` 的 `sig2`。數值、範圍照小英雄幻境迷宮（1 格＝42）。
 - 和迷宮不同的：海盜船長「打倒小怪拿 2 枚幻境幣」改成 1 格能量（官網沒有幻境幣）；「遠程攻擊」只算射出來的東西和會魔法的小怪，龍王的近身招、龍息、大招不算；隨機強化的護盾照治療威力換算。
-- 龍王要最強：隊伍裡每多一位 SSR（套用 SSR 招式一招算 1/4 位），龍王的 HP、攻擊力就提高（`config.js` 的 `ssr.dragon`；玩家當龍王時用 `ssr.dragonPlay`）。改了要用 `tools/ssrwin.mjs`、`vsn.mjs` 重跑勝率。
 - 新的招式動作：`A` 隨機強化、`X` 星鏢（throw、sky、laser）；新的天賦：`boon` 祝禱、`darts` 七星鏢匣。從別的職業套用飛鏢招式的人沒有鏢匣，不看星鏢數量。
 - 加職業要一起補的：`LIST`、`TAGS`、`classes.webp`、`skills.webp`（插在浮空英雄前面）、`class.js` 的列數和網址後面的版本號、`class.css` 的圖高、`data/sig.js`、`skilllesson.js` 的 SIGS、`arms.js` 的 ARMS、`data/sounds.js`。

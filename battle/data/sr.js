@@ -74,7 +74,7 @@ export const SR = {
     bu: { n: "神樹恩澤", ops: [["B", "deathless", { r: 2 }], ["B", "regen", { r: 2, v: .025 }]] },
     tal: { d: "淨化", ops: [["ward", .6, .5]] } },
 };
-/* SSR 的巫女、飛鏢客。A 隨機強化 [幾種, { strong 強效 }]，X 飛鏢 throw／sky／laser，規則在 ssr.js，數值在 config.js 的 ssr */
+/* 巫女、飛鏢客。A 隨機強化 [幾種, { strong 強效 }]，X 飛鏢 throw／sky／laser，規則在 sig2.js，數值在 config.js 的 sig2 */
 Object.assign(SR, {
   miko: { n: "巫女", el: "light",
     s1: { n: "神籤", c: 5, ops: [["A", 2, { r: 2, t: "low2" }], ["H", 1, { s: 1, t: "low2" }]] },

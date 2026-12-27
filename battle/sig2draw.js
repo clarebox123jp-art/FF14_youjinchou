@@ -1,9 +1,9 @@
-/* 13 位 SSR 職業專屬玩法的畫面：亡魂、炸彈、驚喜盒、小車、結界符、星鏢、兔耳朵、順風。規則在 ssr.js，由 sigdraw.js 呼叫 */
+/* 後來加的 13 位職業專屬玩法的畫面：亡魂、炸彈、驚喜盒、小車、結界符、星鏢、兔耳朵、順風。規則在 sig2.js，由 sigdraw.js 呼叫 */
 import { CFG } from "./config.js";
 
-export const SSR_PAL = { a: "#a8b8ff", A: "#e6ecff", n: "#33334a", N: "#5a5a78", o: "#ff8a2c", i: "#3fa9f5", I: "#a8dcff", q: "#f4c84a", Q: "#fff0a8", u: "#c0283c", U: "#ff6a7a", v: "#8a3cc8" };
+export const MORE_PAL = { a: "#a8b8ff", A: "#e6ecff", n: "#33334a", N: "#5a5a78", o: "#ff8a2c", i: "#3fa9f5", I: "#a8dcff", q: "#f4c84a", Q: "#fff0a8", u: "#c0283c", U: "#ff6a7a", v: "#8a3cc8" };
 /* 像素小圖：一個字母一格，顏色在 sigdraw.js 的 PAL 和上面 */
-export const SSR_ART = {
+export const MORE_ART = {
   ghost: ["....kkkkk....", "...kAAAAAk...", "..kAAAAAAAk..", ".kAAnAAAnAAk.", ".kAAnAAAnAAk.", ".kAAAAAAAAAk.", ".kAaAAnAAaAk.", "kAAAAAAAAAAAk", "kaAAAAAAAAAak", ".kkaAAAAAakk.", "..kaaaaaaak..", "..kak.kak.k..", "...k...k....."],
   timebomb: ["........oY..", ".......bYo..", "......bk....", "...kkkkk....", "..knnnnnk...", ".knNNnnnnk..", ".knNwnnnnk..", ".knNnnnnnk..", ".knnnnnnnk..", "..knnnnnk...", "...kkkkk...."],
   box: ["kkkkkkkkkkkk", "kUuuuqquuuUk", "kkkkkkkkkkkk", ".kvvvqqvvvk.", ".kvqvqqvqvk.", ".kvvvqqvvvk.", ".kvqvqqvqvk.", ".kvvvqqvvvk.", ".kkkkkkkkkk."],
@@ -16,8 +16,8 @@ export const SSR_ART = {
   ofuda: [".rrrrrr.", "rccccccr", "rcrrrrcr", "rccrrccr", "rcrrrrcr", "rcrccrcr", "rccrrccr", "rcrccrcr", "rccccccr", ".rrrrrr."],
   ears: ["..kk....kk..", ".kwwk..kwwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", "..kwk..kwk..", "...kkkkkk..."],
 };
-export function createSsrDraw(c, put, label, fade, top) {
-  const C = CFG.ssr;
+export function createMoreDraw(c, put, label, fade, top) {
+  const C = CFG.sig2;
   const turn = (k, x, y, s, a, r) => { c.save(); c.translate(x, y); c.rotate(r); put(k, 0, s * 5.5, s, a); c.restore(); };
   const flip = (k, x, y, s, a, d) => { c.save(); c.translate(x, y); c.scale(d < 0 ? 1 : -1, 1); put(k, 0, 0, s, a); c.restore(); };
   const ring = (x, y, r, fill, line, dash = 0) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 2; c.setLineDash([9, 7]); c.lineDashOffset = dash; c.stroke(); c.setLineDash([]); };

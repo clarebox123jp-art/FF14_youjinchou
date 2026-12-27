@@ -1,5 +1,5 @@
 /* 職業英雄：還沒寫自創技能的會員，先用這裡的職業招式，可以自由轉職。
-   名單＝小英雄的 38 位 SR，加上使用者 2026-12-27 指定的 13 位 SSR；這裡的順序就是 classes.webp 小圖的順序（每格 96，一列 10 個），新職業加在最後。
+   名單＝小英雄的 51 位（最後四行是使用者 2026-12-27 加的 13 位，和其他職業一視同仁，不分稀有度，選單上併進同名的分組）；這裡的順序就是 classes.webp 小圖的順序（每格 96，一列 10 個），新職業加在最後。
    kind：melee 近戰、ranged 遠程物理、magic 魔法；healer＝自創招式沒寫對象時，補血給隊友。 */
 import { ARTS } from "./arts.js";
 import { AIR, PASSIVE, SR, WINGS } from "./sr.js";
@@ -9,10 +9,10 @@ const LIST = [
   ["遠程物理", "ranged", "archer mech bard dancer sheriff"],
   ["治療輔助", "magic", "priest lmage alchem wood astro pastry beauty idol strat", 1],
   ["魔法", "magic", "fmage image tmage dmage onmyo timemage scholar mgirl manga detect astron"],
-  ["SSR 近戰", "melee", "blade viking puppet"],
-  ["SSR 遠程物理", "ranged", "gunner bomber dartman"],
-  ["SSR 治療輔助", "magic", "miko inventor necro windmage", 1],
-  ["SSR 魔法", "magic", "magician hacker clown"],
+  ["近戰", "melee", "blade viking puppet"],
+  ["遠程物理", "ranged", "gunner bomber dartman"],
+  ["治療輔助", "magic", "miko inventor necro windmage", 1],
+  ["魔法", "magic", "magician hacker clown"],
 ];
 /* arts.js 是工具產生的，浮空等照迷宮補回來的寫在這裡（說明見 sr.js 最上面和 read.js） */
 const FIX = {
@@ -48,12 +48,13 @@ const area = (ops, kind) => ops.map((op) => {
 const burn = (ops) => ops.map((op) => { const [k, v, o] = op, f = (s) => (s && Array.isArray(s[0]) ? s.map(f) : s && s[0] === "burn" && s[1] > 1 ? ["burn", 1, ...s.slice(2)] : s); return k === "D" ? [k, f(v), o || {}] : o?.st ? [k, v, { ...o, st: f(o.st) }] : op; });
 const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
 export const CLASSES = new Map();
-export const GROUPS = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
+const ALL = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
   const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: FIX[id]?.tal || h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };
   for (const [s, k] of [["active1", "s1"], ["active2", "s2"]]) if (PASSIVE[id]?.[k]) a[s] = { ...a[s], p: 1, ops: PASSIVE[id][k] };
   CLASSES.set(id, { id, n: h.n, title, kind, el: h.el || "", healer: !!healer, arts: a, at: CLASSES.size });
   return id;
 }) }));
+export const GROUPS = [...new Set(ALL.map((g) => g.title))].map((title) => ({ title, ids: ALL.filter((g) => g.title === title).flatMap((g) => g.ids) }));
 
 /* 浮空招式：會飛、二段跳、機關彈簧的 13 位英雄。只能套用招式，不能轉職；at 接在職業後面，圖示在 skills.webp 同樣的位置 */
 export const FLYERS = new Map([...Object.entries(AIR), ...Object.keys(WINGS).map((id) => [id, ARTS[id]])].map(([id, h], i) => {
@@ -76,7 +77,7 @@ const TAGS = [
 export const FILTERS = TAGS.map((t) => ({ id: t.id, name: t.name, ids: [...CLASSES.values()].filter(t.has).map((c) => c.id) })).filter((t) => t.ids.length);
 for (const c of CLASSES.values()) c.tags = TAGS.filter((t) => t.has(c)).map((t) => t.name);
 
-/* FF14 最常玩的職業 → 預設的 SR 職業（攻擊方式相同） */
+/* FF14 最常玩的職業 → 預設的職業（攻擊方式相同） */
 const FROM = {
   pld: "paladin", war: "strong", drk: "guard", gnb: "smith", whm: "priest", sch: "alchem", ast: "astro", sge: "wood",
   mnk: "monk", drg: "sword", nin: "thief", sam: "samurai", rpr: "vamp", vpr: "assn", brd: "bard", mch: "mech", dnc: "dancer",
@@ -99,6 +100,3 @@ export function defaultClass(name, job, order = -1) {
   const k = order >= 0 ? order : [...String(name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
   return REST[k % REST.length];
 }
-/* SSR 職業，和他們招式的來源名稱：隊伍裡有他們時龍王會變強（config.js 的 ssr.dragon） */
-export const SSR = new Set(LIST.filter(([t]) => t.startsWith("SSR")).flatMap(([, , ids]) => ids.split(" ")));
-export const SSR_ARTS = new Set([...SSR].map((id) => CLASSES.get(id).n));

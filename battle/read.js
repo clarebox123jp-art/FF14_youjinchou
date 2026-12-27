@@ -160,7 +160,7 @@ function fallback(full, slot, D, job, sm) {
 }
 
 /* ---------- 白話 ---------- */
-const DT = CFG.ssr.dart, P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", selflow: "自己和血最少的隊友", all: "全隊", rand: "隨機 1 位隊友", pick: "自己（或滑鼠指的隊友）" };
+const DT = CFG.sig2.dart, P = (v) => Math.round(v * 100) + "%", S = (ty, r) => `${+secs(ty, r).toFixed(1)} 秒`, WHO = { self: "自己", low: "血最少的隊友", low2: "血最少的兩位隊友", selflow: "自己和血最少的隊友", all: "全隊", rand: "隨機 1 位隊友", pick: "自己（或滑鼠指的隊友）" };
 const BUFF = { blood: (v) => `，造成傷害的 ${P(v)} 變成自己的 HP，HP 越少傷害越高`, suzaku: (v) => `，受傷時恢復 HP（治療威力 ${P(v)}）`, seiryu: (v) => `，普通攻擊追加魔法威力 ${P(v)} 的傷害`, fortune: () => "，每次受傷能量多 1 點", quick: () => "，冷卻快 3 倍，招式不用 MP", hide: () => "，敵人找不到，出手就現形", float: () => "，可以越過障礙物，近戰敵人打不到", tireless: () => "", boost: () => "，耐力少耗一半", staup: () => "", idle: () => "，暫時不能出手", thorn: (v) => ` ${P(v ?? .5)}` };
 const stText = (st, join = "、") => (Array.isArray(st[0]) ? st : [st]).map(([k, r, p, v]) => `${p != null && p < 1 ? P(p) + " 機率" : ""}${ST[k] || k}${v != null ? " " + P(v) : ""} ${S(k, r)}`).join(join);
 const big = (o) => (o.rad >= 380 ? "大範圍" : "範圍");

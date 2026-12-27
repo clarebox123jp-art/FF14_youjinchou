@@ -95,7 +95,7 @@ $("exit").onclick = close; $("snd").onclick = () => { unlock(); setSound(!soundO
 $("zero").onclick = () => { from = [0, b.dealt, b.healed]; log = []; back(); };
 if (outer) { $("bgm").hidden = false; music(false); $("bgm").onclick = () => { music(true); back(); }; }
 
-/* ---------- 操作（按鍵和修練場相同） ---------- */
+/* ---------- 操作（按鍵和副本挑戰相同） ---------- */
 const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
 const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
 addEventListener("keydown", (e) => {
@@ -129,3 +129,5 @@ if (matchMedia("(pointer: coarse)").matches) stage.classList.add("touch");
 
 home(); sound(); setHp(hp);
 begin().catch((e) => { console.error(e); $("load").textContent = "打不開練功場，請重新整理再試一次。"; });
+/* 按按鈕的聲音（迷宮的「選擇中」）；攻擊和招式鍵有自己的聲音 */
+document.addEventListener("pointerdown", (e) => { const x = e.target.closest?.("button"); if (x && !x.closest("#keys")) play("sel"); }, true);

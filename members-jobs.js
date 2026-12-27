@@ -40,7 +40,7 @@ const FIRST = {
 };
 export const firstJobs = (name) => (FIRST[name] || "").split(" ").filter(Boolean);
 
-/* 只留戰鬥職業（修練場 battle/party.js 使用） */
+/* 只留戰鬥職業（副本挑戰 battle/party.js 使用） */
 const CRAFT = new Set(GROUPS.filter((g) => ["製作", "採集"].includes(g.title)).flatMap((g) => g.jobs));
 export const fightJobs = (ids) => ids.filter((id) => !CRAFT.has(id));
 

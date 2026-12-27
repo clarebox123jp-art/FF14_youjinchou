@@ -1,4 +1,4 @@
-"""從修練場的像素地圖切出會搖的草木和會擋住人的石頭、牆、樹。
+"""從副本挑戰的像素地圖切出會搖的草木和會擋住人的石頭、牆、樹。
 輸出 battle/map/fl_<圖>.webp（圖集）、battle/data/flora.js（每片的位置），sc_<圖>.webp 不動；草木底下補好的地面也放在圖集。"""
 import sys,json,math
 sys.path.insert(0,'/tmp/w/cvlib')
@@ -90,4 +90,4 @@ for m,L in Z.items():
     for (k,base,ms) in pieces:
         e=ms-cv2.erode(ms,np.ones((3,3),np.uint8)); pv[e>0]=col[k]
     Image.fromarray(pv).save(f'/tmp/w/fl/pv_{m}.png'); print(m,len(items),A.shape)
-open(S+'data/flora.js','w').write('/* 修練場地圖的草木和遮擋物（tools/flora.py 從像素地圖切出來的，座標是地圖原圖像素）\n   每項：種類, 圖集 x, y, 寬, 高, 地圖 x, y, 腳底線。o 會擋人的樹、石頭、牆；c 搖曳的樹葉；g 小株植物；b 小株植物底下補好的地面 */\nexport const FLORA = {\n'+''.join(f'  {m}: {json.dumps(v,separators=(",",":"))},\n' for m,v in out.items())+'};\n')
+open(S+'data/flora.js','w').write('/* 副本挑戰地圖的草木和遮擋物（tools/flora.py 從像素地圖切出來的，座標是地圖原圖像素）\n   每項：種類, 圖集 x, y, 寬, 高, 地圖 x, y, 腳底線。o 會擋人的樹、石頭、牆；c 搖曳的樹葉；g 小株植物；b 小株植物底下補好的地面 */\nexport const FLORA = {\n'+''.join(f'  {m}: {json.dumps(v,separators=(",",":"))},\n' for m,v in out.items())+'};\n')

@@ -3,7 +3,7 @@ import { createFlora, floraFile } from "./flora.js";
 import { cutIn } from "./cutin.js";
 import { MAPS, TILE } from "./data/foes.js";
 import { CFG } from "./config.js";
-import { play, step as footstep } from "./sound.js";
+import { cue, skillHit, play, step as footstep } from "./sound.js";
 import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
 import { createSigDraw } from "./sigdraw.js";
@@ -68,7 +68,7 @@ export function createView(cv) {
       EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (crit ? "爆擊 " : bk ? "背後 " : "") + a, color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : adv > 0 ? COL[o.el] : adv < 0 ? "#b8c0cc" : "#ffffff", big: crit || o.skill ? 1 : 0 });
       if (o.dot) return;
       if (!FE.hit(o.el, u.x, y, { big: crit || o.skill, dir, foot: u.h * .5 })) { ring(u.x, y, crit ? 26 : 18, "#fff3c0", { spark: 1, dur: .2 }); }
-      if (s) say("hurt", u === b.me ? 1 : .4, u); else { const v = src?.ai ? .4 : 1; say(o.skill || !src?.snd ? (o.el === "fire" ? "fire" : o.type === "m" ? "magic" : "mz_hblade") : src.snd[1], v, u); if (crit) say("crit", v, u, .15); }
+      if (s) say("hurt", u === b.me ? 1 : .4, u); else { const v = src?.ai ? .4 : 1, big = crit || o.fin || o.heavy; if (o.heavy) cue("atk", v); else if (crit) say("crit", v, u, .055); else if (o.fin) say("hit", v, u, .055); say(src?.snd ? src.snd[1] : "mz_hblade", big ? .82 * v : v, u); if (o.skill && src?.man) skillHit(src.snd?.[0], src.kind === "melee", o.el || src.el, v); }
       if (s && src && !src.man || o.skill && crit) shake = Math.max(shake, Math.min(7, 2 + a / u.mh * 14));
     },
     swing: ({ u, i, heavy }) => { const v = u.ai ? .4 : 1; if (heavy || i === 2) say("mz_swingH", v, u); if (!(heavy || i === 2) || u.snd?.[0] === "blade") say(u.snd?.[0] || "swing", v, u); if (heavy) { ring(u.x, u.y, CFG.heavyArea, "#ffb347", { ground: 1, dur: .4 }); } const a = u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2; rings.push({ arc: 1, x: u.x, y: u.y - u.h * .42, a, r: heavy ? 84 : 34 + i * 4, col: heavy ? "#ffb347" : "#fff", t: 0, w: heavy ? 2 : 1, dur: heavy ? .3 : .18, s: i % 2 ? -1 : 1 }); if (heavy) rings.push({ ...rings[rings.length - 1], a: a + Math.PI }); },
@@ -85,23 +85,23 @@ export function createView(cv) {
     elem: ({ el, u }) => FE.hit(el, u.x, mid(u), { big: 1, foot: u.h * .5 }),
     chain: ({ a, b: d }) => { FE.chain([{ x: a.x, y: mid(a) }, { x: d.x, y: mid(d) }], { w: 5 }); play("Bbolt", .6); },
     charged: ({ u }) => { ring(u.x, mid(u), 46, "#ffe066", { dur: .4 }); if (u === b.me) { chant.full(); EV.text({ x: u.x, y: u.y - u.h - 22, text: "蓄力完成！放開", color: "#ffe066", big: 0 }); } },
-    heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); play("explode", u.ai ? .4 : .7); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
+    heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); const v = u.ai ? .4 : 1; say(u.kind === "melee" ? "blunt" : "hit", v, u); cue("heavy", v); say(u.kind === "melee" ? "wind" : u.kind === "magic" ? "magic" : "light", 1.6 * v, u); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
-    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("Bsanct", .7); } },
+    cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6); } if (slot === "burst") { flash = .5; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); play("burst", u.ai ? .6 : 1, .3); play("explode", u.ai ? .4 : 1, .3); } },
     art: ({ u, slot, art, full }) => { if (hasFx(art.fx)) playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me); if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0 }); },
     summon: ({ u, fx: mine }) => hasFx(mine) || fx("T33", u.x, mid(u), 130), pet: () => {}, taunt: ({ u }) => { ring(u.x, u.y, 200, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
-    roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: () => play("swing", .6), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "iron", u.ai ? .4 : perfect ? 1 : .6, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
+    roll: ({ u }) => { play("roll"); ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: ({ u }) => say("jump", u.ai ? .4 : 1, u), guardUp: ({ u }) => cue("def", u.ai ? .4 : 1), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "block", u.ai ? .4 : 1, u); ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
     land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.raid) { ring(k.src.x, k.src.y, 300, COL[m.el] || "#ffb080", { ground: 1 }); flash = .3; shake = 7; } else if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
-    big: ({ u, m, t }) => { EV.text({ x: u.x, y: Math.max(cam.y + 70, u.y - u.h * (u.foe.head || 1) - 10), text: m.n, color: "#ff9a7a", big: 1 }); play("Bdark", .5);
+    big: ({ u, m, t }) => { EV.text({ x: u.x, y: Math.max(cam.y + 70, u.y - u.h * (u.foe.head || 1) - 10), text: m.n, color: "#ff9a7a", big: 1 }); play(u.boss ? "roar" : "Bdark", .5);
       if (t === b.me) EV.text({ x: t.x, y: t.y - t.h - 26, text: "重擊瞄準你！舉盾或翻滾", color: "#ffe27a", big: 1 }); else if (!t) EV.text({ x: b.me.x, y: b.me.y - b.me.h - 26, text: b.units.some((x) => x.man && x.tank && x.alive && x !== b.me) ? "躲不掉！舉盾、靠到坦克身邊" : "躲不掉！舉盾", color: "#ffe27a", big: 1 }); },
-    ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
-    down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
+    ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); play("roar"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
+    down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => { fx("T31", u.x, mid(u), 120); say("revive", 1, u, .3); },
     mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
     /* 專屬玩法：一圈光加一個音效；光球 */
     mark: ({ x, y, r, col, snd, dur = .4 }) => { ring(x, y, r, col, { ground: 1, dur }); if (snd) say(snd, .8, { x }); }, orb: (d) => { sigs.orb(d); if (d.flash) play("ready", .7); },
-    spawn: ({ u }) => ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }),
+    spawn: ({ u }) => { ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }); if (u.boss && !u.post) play("gong", 1, 1); },
   };
 
   const flora = createFlora(c, img, still);
@@ -166,7 +166,7 @@ export function createView(cv) {
     label(u.name, u.x, y + 34, u.side === "p" ? "#c8ffd0" : "#ffe0c8", 11);
     tags(u, u.x, u.y - u.h - 6);
   }
-  /* 修練場的木樁：用練功場的像素木樁 */
+  /* 副本挑戰的木樁：用練功場的像素木樁 */
   function drawDummy(u) {
     const i = img("dojo/post_man.webp"); if (!ok(i)) return;
     const w = i.naturalWidth / 2, h = i.naturalHeight;

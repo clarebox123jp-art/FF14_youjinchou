@@ -492,7 +492,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     } else if (u.chg && (!u.chg.full || (u.chg.late = (u.chg.late || 0) + dt) > .5 || !able(u, CFG.staHeavy) || attack(u, true) && (drain(u, CFG.staHeavy), true))) u.chg = null;
     if (u.sta < CFG.sta && b.time >= u.staT) u.sta = Math.min(CFG.sta, u.sta + u.d.staGain * dt);
     if (u.tired && u.sta >= CFG.staBack) u.tired = false;
-    u.guard = guard && !u.tired && !u.act && !stopped(u) && u.z <= 0; u.guardT = u.guard ? (u.guardT || 0) + dt : 0; if (u.guard) drain(u, CFG.staGuard * dt); else u.parried = false;
+    u.guard = guard && !u.tired && !u.act && !stopped(u) && u.z <= 0; if (u.guard && !u.guardT) on("guardUp", { u }); u.guardT = u.guard ? (u.guardT || 0) + dt : 0; if (u.guard) drain(u, CFG.staGuard * dt); else u.parried = false;
     if (u.z > 0 || u.vz > 0) { u.z += u.vz * dt; u.vz -= CFG.gravity / float(u) ** 2 * dt; if (u.z <= 0) { u.z = 0; u.vz = 0; } }
     const A = u.act;
     if (A) {

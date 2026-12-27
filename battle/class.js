@@ -1,4 +1,4 @@
-/* 轉職與套用招式：每位會員用哪一個 SR 職業、哪幾格套用現成招式。修練場和會員圖鑑共用。
+/* 轉職與套用招式：每位會員用哪一個 SR 職業、哪幾格套用現成招式。副本挑戰和會員圖鑑共用。
    ‧ await loadPicks()                讀大家的選擇（不用登入）
    ‧ pickOf(名字)                     { cls, passive, active1, active2, burst }，沒選的欄位不存在。每格寫成「職業.招式欄位|自己取的名字」，例如 "priest.active1|天使的撫慰"
    ‧ classOf(名字, jobs)              實際使用的職業（沒選就照最常玩的職業），內容見 data/classes.js

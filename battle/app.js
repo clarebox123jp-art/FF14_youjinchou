@@ -1,4 +1,4 @@
-/* 修練場：選人、選關、操作、對戰迴圈 */
+/* 副本挑戰：選人、選關、操作、對戰迴圈 */
 import { createBattle, ELN } from "./engine.js";
 import { STAGES } from "./data/foes.js";
 import { loadIntros, build, chantText, MEN, SLOTS, CFG, BASE } from "./party.js";
@@ -78,7 +78,7 @@ async function start() {
   if (!me) { mode = "me"; paintMen(); $("pickTip").textContent = "先點一位當自己，才能開始。"; $("men").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   unlock(); const go = $("go"); go.disabled = true;
   // 等級讀太久（2.5 秒）就用上次讀到的
-  const ok = await loadGame({ title: ["幻想友人帳", "修練場・動作練習"], code: MEN.find((m) => m[0] === me)[1], wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); prepare(party, intros); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
+  const ok = await loadGame({ title: ["幻想友人帳", "副本挑戰・動作練習"], code: MEN.find((m) => m[0] === me)[1], wait: readStats(), stage: (p) => { party = [me, ...allies].map(unit); prepare(party, intros); return preload(party, STAGES[stage].waves, STAGES[stage].map, p); } });
   go.disabled = false; if (ok) begin(); else go.focus({ preventScroll: true });
 }
 /* 木樁關可以挑任何一招小英雄的招式看特效（只看畫面，沒有傷害） */
@@ -193,3 +193,5 @@ home(); paintMen(); paintCard(); paintStages();
 loadIntros().then((m) => { intros = m; paintMen(); paintCard(); }); loadPicks().then(() => { paintMen(); paintCard(); });
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
 readStats().then(() => { if (me) $("foeLv").value = statOf(me).lv; });
+/* 按按鈕的聲音（迷宮的「選擇中」）；攻擊和招式鍵有自己的聲音 */
+document.addEventListener("pointerdown", (e) => { const x = e.target.closest?.("button"); if (x && !x.closest("#keys")) play("sel"); }, true);

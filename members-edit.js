@@ -2,7 +2,7 @@
    ‧ 登記和裝置持有 ID 的規則沿用 calendar/member.js，行事曆、投票專區登記過的裝置不用再登記
    ‧ 資料在 Firestore：memberIntros/<完整 ID>（所有人可讀），每次修改另存一筆 memberIntroLog（只有管理者可讀）
    ‧ 自創技能要審核：送審的內容在 memberSkillReview/<完整 ID>（只有本人和管理者可讀），管理者通過後才寫進 memberIntros 的 skills。
-     通過前個人頁和修練場用已通過的版本；沒有的話用套用的招式或職業招式（battle/class.js）
+     通過前個人頁和副本挑戰用已通過的版本；沒有的話用套用的招式或職業招式（battle/class.js）
    ‧ 只有持有這個 ID 的裝置能改；換裝置在 calendar.html?gm 放行。locked 是 true 時只有管理者能改
    ‧ 欄位留空就顯示 members.html／members.js／後台原本的內容
    網址加 ?demo 是試玩版，資料只存在自己的瀏覽器。 */
@@ -538,7 +538,7 @@ function skillField(have, ask) {
     get value() { return read(); },
     preview: () => paintSkills(show, read()),
     check() { const r = rows.find((x) => !clean(x.name.value) && clean(x.effect.value)); if (r) { r.name.focus(); throw fail(`「${r.title}」寫了效果但沒有名稱，取個名字再儲存。`); } },
-    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自己寫的技能要等管理者審核通過，大家才看得到。通過之前，個人頁和修練場會先用現在的招式。只想換現成招式或改名字，按個人頁的「換職業和招式」，不用審核。"),
+    el: h("div", { className: "me-f" }, h("span", {}, "四招技能"), h("small", {}, "自己寫的技能要等管理者審核通過，大家才看得到。通過之前，個人頁和副本挑戰會先用現在的招式。只想換現成招式或改名字，按個人頁的「換職業和招式」，不用審核。"),
       ask?.state === "no" && h("p", { className: "me-state no" }, `上次送審沒有通過${ask.reason ? `：${ask.reason}` : ""}。改好再儲存就會重新送審。`), rows.map((r) => r.el), show)
   };
 }
@@ -726,7 +726,7 @@ async function review() {
   } catch { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
 }
 
-/* 管理者：待審技能清單。左邊是送審的內容，下面附上修練場會怎麼讀、目前公開的是什麼 */
+/* 管理者：待審技能清單。左邊是送審的內容，下面附上副本挑戰會怎麼讀、目前公開的是什麼 */
 async function reviewSkills() {
   const msg = message(), list = h("div", { className: "me-queue me-askqueue" });
   show("審核技能", msg, list); msg.textContent = "讀取中…";
@@ -738,7 +738,7 @@ async function reviewSkills() {
       const arts = party?.build(p.name, { jobs: now?.jobs, skills }, undefined, {}).arts;
       const card = h("article", {}, h("div", {}, h("h3", {}, p.name), h("p", {}, `${when(p.at)} 送出`),
         SLOTS.filter(([id]) => skills[id]).map(([id, , icon]) => h("div", { className: `me-skill me-skill-${id}` }, h("b", {}, `${icon} ${{ passive: "被動", active1: "主動 1", active2: "主動 2", burst: "極限爆發" }[id]}　${skills[id].name}`), h("p", {}, skills[id].effect || "（沒有寫效果）"),
-          arts?.[id]?.text && h("small", {}, `修練場讀成：${arts[id].text}`), old[id] && h("small", {}, `目前公開：${old[id].name}${old[id].effect && "：" + old[id].effect}`))),
+          arts?.[id]?.text && h("small", {}, `副本挑戰讀成：${arts[id].text}`), old[id] && h("small", {}, `目前公開：${old[id].name}${old[id].effect && "：" + old[id].effect}`))),
         h("div", { className: "me-bs" }, btn("全部通過，公開", (e) => done(e, true), "main")), h("label", { className: "me-f" }, h("span", {}, "不適合時"), why), h("div", { className: "me-bs" }, btn("退回", (e) => done(e, false))), m));
       const done = (e, yes) => work(e.currentTarget, m, async () => {
         if (yes) { intros.set(p.name, await db.accept(p)); await moves?.loadPicks(); applyAll(); } else await db.refuse(p, clean(why.value));

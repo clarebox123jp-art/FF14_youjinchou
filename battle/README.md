@@ -1,4 +1,4 @@
-# 修練場／戰鬥系統
+# 副本挑戰／戰鬥系統
 
 由「小英雄大對抗」幻境迷宮的戰鬥系統改寫，給公會網站各種活動遊戲共用。
 
@@ -16,7 +16,7 @@
 | `data/sr.js` | 其中 13 位的招式（原本寫死在小英雄程式裡，手動改寫） |
 | `class.js`、`class.css`、`classes.webp` | 轉職：讀寫大家選的職業、選單視窗、小圖。會員圖鑑可直接 import |
 | `data/men.js` | 會員小人 |
-| `mouse.js` | 滑鼠左鍵攻擊、右鍵防禦，修練場和練功場共用 |
+| `mouse.js` | 滑鼠左鍵攻擊、右鍵防禦，副本挑戰和練功場共用 |
 | `sig.js`、`data/sig.js`、`sigdraw.js` | 每個職業的專屬玩法和小藥童的草藥：規則、說明文字、畫面。數值在 `config.js` 的 `sig`、`herb`。`engine.js` 在各個時機呼叫 `sig.…`，職業代號是單位的 `u.sig`（上場資料的 `cls`） |
 | `meter.js`、`meter.css` | 右上角的統計面板：傷害、治療、承傷、控場。數字來自 `engine.js` 記在每位會員身上的 `u.log` |
 | `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
@@ -39,5 +39,6 @@
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
 - 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
 - 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。
+- 動作音效照小英雄迷宮（`sound.js` 的 `FILES`、`VOL`、`CUE`、`SKILL`）：跳、走路、舉盾、擋下、完美防禦、翻滾、完美閃避、重擊、蓄滿、詠唱、爆發、受傷、爆擊、打倒、復活、BOSS 登場和大招、按鈕。副本挑戰和練功場共用。
 - 音樂：小怪戰 `mz_b1`～`mz_b5` 輪流、BOSS `mz_boss`／`mz_boss2`、血剩 35% `mz_rage`、勝敗 `mz_win`／`mz_lose`，曲目對照在 `app.js` 的 `TUNES`、`BOSS`。
 - 組隊難度：`config.js` 的 `team`。兩人以上才生效：敵人 HP 和攻擊隨人數增加、菁英（`foes.js` 關卡代號後面的 `*`）、`smash` 重擊點名、`raid` 全隊衝擊、坦克減傷和代擋、治療提早補血。調完用 `tools/party.mjs 關卡 場數 等級` 看各種隊伍的勝率；目標是純輸出三人約四到八成、有坦有補接近全勝，一個人的數字不能變。

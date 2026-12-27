@@ -5,7 +5,6 @@
 .bt button, .bt input, .bt-stage button { font: inherit; letter-spacing: 0; } .bt button, .bt-stage button { cursor: pointer; }
 .bt :focus-visible, .bt-stage :focus-visible { outline: 3px solid var(--aether); outline-offset: 2px; } .bt [hidden], .bt-stage[hidden], .bt-stage [hidden] { display: none !important; }
 .bt-box { background: var(--bg-2); border-radius: 10px; padding: 20px clamp(14px, 3vw, 26px); box-shadow: 0 8px 24px rgba(44,38,32,.12); min-width: 0; }
-.bt-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .bt-seg { display: flex; border: 1px solid rgba(44,38,32,.35); border-radius: 8px; overflow: hidden; } .bt-seg button { border: 0; background: #fffaf0; color: var(--ink); padding: .4em 1em; white-space: nowrap; } .bt-seg [aria-pressed=true] { background: var(--ink); color: var(--bg-2); }
 .bt-tip { margin: .4em 0 .8em; color: #54483a; }
 .bt-men { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.4rem, 92px), 1fr)); gap: 8px; }
@@ -41,7 +40,7 @@
 .bt-dlg { width: min(94vw, max(760px, 46rem)); max-height: 90dvh; margin: auto; padding: 18px clamp(14px, 3vw, 26px) 22px; border: 0; border-radius: 12px; background: var(--bg-2); color: var(--ink); overflow: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px rgba(20,14,8,.5); } .bt-dlg::backdrop { background: rgba(20,14,8,.62); }
 .bt-dlg header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; margin-bottom: 12px; } .bt-dlg h2 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; } .bt-dlg header p { margin: 0; } .bt-dlg header b { color: #24466e; } .bt-dlg .cls-sig { margin-bottom: 14px; }
 .bt-x { font: inherit; cursor: pointer; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fffaf0; color: var(--ink); padding: .3em .9em; }
-@media (max-width: 640px) { .bt-go .cal-b, .bt-go .main { padding-inline: 1.2em; } .bt-how :is(th, td) { padding: .4em .5em; } .bt-how tbody th { white-space: normal; } .bt { padding: 22px 12px 50px; } .bt-card { grid-template-columns: minmax(0, 1fr); } .bt-arts li { grid-template-columns: minmax(0, 1fr); } .bt-arts i { justify-self: start; padding: .1em .8em; } .bt-cls { grid-template-columns: auto minmax(0, 1fr); padding: 8px; } .bt-cls .cal-b { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .bt-go { gap: 6px; padding: 8px; } .bt-go button, .bt-go .cal-b { font-size: 1rem; } .bt-go .bt-seg button { padding-inline: .35em; } .bt-go .cal-b, .bt-go .main { padding-inline: .35em; } .bt-how :is(th, td) { padding: .4em .5em; } .bt-how tbody th { white-space: normal; } .bt { padding: 22px 12px 50px; } .bt-card { grid-template-columns: minmax(0, 1fr); } .bt-arts li { grid-template-columns: minmax(0, 1fr); } .bt-arts i { justify-self: start; padding: .1em .8em; } .bt-cls { grid-template-columns: auto minmax(0, 1fr); padding: 8px; } .bt-cls .cal-b { grid-column: 1 / -1; } }
 
 /* 對戰畫面：蓋滿整個視窗；尺寸看視窗短邊，不受字級設定影響 */
 .bt-stage { --u: clamp(10px, 1.9vmin, 21px); position: fixed; inset: 0; z-index: 1000; background: #0e1410; color: #fbf3e0; font-size: calc(var(--u) * 1.15); line-height: 1.4; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }

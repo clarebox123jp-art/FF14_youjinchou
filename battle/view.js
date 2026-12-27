@@ -23,7 +23,7 @@ export async function preload(party, waves, map, onp, more = []) {
   META = await fetch("battle/fx/meta.json").then((r) => r.json());
   const need = [img(`map/sc_${map}.webp`), ...more.map(img)];
   for (const p of party) for (const a of ["walk", "run", "jump", "roll", "atk", "hit", "chant", "win"]) need.push(img(`men/${p.code}_${a}.webp`));
-  for (const c of new Set(waves.flat())) if (c !== "dummy") need.push(img(`foe/${c}.webp`));
+  for (const c of new Set(waves.flat())) need.push(img(c === "dummy" ? "dojo/post_man.webp" : `foe/${c}.webp`));
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(WIDE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
@@ -136,7 +136,7 @@ export function createView(cv) {
     else if (u.moving) f = Math.floor(u.walk / 14) % 4; else f = Math.floor(T * 2.4) % 2;
     const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - .8) / .6); if (!gone) return;
     const s = u.h * 1.12 / 112, w = 128 * s, sx = u.dir * (u.foe.left ? -1 : 1), y = u.y - (u.z || 0) - (u.fly && u.alive ? 14 + Math.sin(T * 5 + u.x) * 3 : 0), breath = u.foe.fix || !u.moving ? 1 + Math.sin(T * 3) * .012 : 1;
-    c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
+    c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = false; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
   }
   /* 練功場的木樁：dojo/<代號>.webp，左格完好、右格壞掉，腳底在最下面一列 */
   function drawPost(u) {
@@ -155,11 +155,11 @@ export function createView(cv) {
     label(u.name, u.x, y + 34, u.side === "p" ? "#c8ffd0" : "#ffe0c8", 11);
     tags(u, u.x, u.y - u.h - 6);
   }
+  /* 修練場的木樁：用練功場的像素木樁 */
   function drawDummy(u) {
-    c.save(); c.translate(u.x, u.y); c.rotate(u.hurt > 0 ? Math.sin(T * 60) * .09 : 0); c.lineJoin = c.lineCap = "round"; c.strokeStyle = "#3a2414"; c.lineWidth = 2.5;
-    const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); c.stroke(); };
-    box(-5, -30, 10, 30, 2, "#8a5a30"); box(-26, -50, 52, 8, 4, "#a06a3a"); box(-13, -56, 26, 32, 8, "#d9b56a"); c.beginPath(); for (const y of [-48, -40, -32]) { c.moveTo(-13, y); c.lineTo(13, y); } c.lineWidth = 2; c.stroke(); c.lineWidth = 2.5;
-    c.fillStyle = "#e4c47c"; c.beginPath(); c.arc(0, -66, 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#c0433a"; c.beginPath(); c.arc(0, -40, 6, 0, 7); c.fill(); c.fillStyle = "#fff3e0"; c.beginPath(); c.arc(0, -40, 2.5, 0, 7); c.fill(); c.restore();
+    const i = img("dojo/post_man.webp"); if (!ok(i)) return;
+    const w = i.naturalWidth / 2, h = i.naturalHeight;
+    c.save(); c.translate(u.x, u.y); c.rotate(u.hurt > 0 && !still ? Math.sin(T * 60) * .07 : 0); c.imageSmoothingEnabled = false; c.drawImage(i, 0, 0, w, h, -w / 2, -h, w, h); c.restore();
   }
   function tele(k) {
     const p = 1 - Math.max(0, k.t) / k.dur, col = k.side === "e" ? "120,200,255" : k.jump ? "255,190,40" : "255,60,40";

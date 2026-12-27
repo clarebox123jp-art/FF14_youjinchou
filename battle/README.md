@@ -30,7 +30,7 @@
 | `growth.js` | 接成長系統的等級和六維 |
 
 - 練功場：`dojo.html`、`dojo.js`、`dojo.css`，由會員圖鑑個人頁的木樁人（`../members-dojo.js`）用視窗打開，網址帶 `?m=會員ID`。木樁種類、失血速度、位置在 `data/foes.js` 的 `post_…` 和 `POSTS`，圖在 `dojo/`（左格完好、右格壞掉），修復秒數是 `config.js` 的 `mend`，規則在 `engine.js` 的 `addPost`。
-- 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
+- 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格，像素風：每格實際畫 64×64 再放大兩倍，腳底在第 123 列），在 `data/foes.js` 加一筆。
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。

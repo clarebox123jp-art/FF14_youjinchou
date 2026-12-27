@@ -58,9 +58,9 @@ export const SR = {
     tal: { d: "追擊", ops: [["pursue", .3, 1]] } },
   // 召喚登場那一下的傷害調低（主遊戲 .7、四聖 1.6）；冷卻 30 秒、在場 15 秒，兩隻各算各的可以輪流；補血、追擊照原本（使用者 2026-12-27）
   onmyo: { n: "陰陽師", el: "fire",
-    s1: { n: "朱雀召喚", c: 7, cd: 30, ops: [["a", .5, { s: 1, rad: 300, st: ["burn", .5] }], ["B", "suzaku", { r: 1.5, v: .5 }]] },
-    s2: { n: "青龍召喚", c: 7, cd: 30, ops: [["a", .5, { s: 1, el: "wind", rad: 300, st: ["vuln", 1, null, .25] }], ["B", "seiryu", { r: 1.5, v: .5 }]] },
-    bu: { n: "四聖降臨", ops: [["B", "suzaku", { r: 1.5, v: .5 }], ["B", "seiryu", { r: 1.5, v: .5 }], ["B", "dr", { r: 1.5, v: .3 }], ["B", "atkup", { r: 1.5, v: .3 }], ["a", 1.15, { s: 1, n: 4, split: 1, rad: 400, st: [["burn", .5], ["slow", .5], ["vuln", 1, null, .25]] }]] },
+    s1: { n: "朱雀召喚", c: 7, cd: 30, ops: [["a", .25, { s: 1, rad: 300, st: ["burn", .5] }], ["B", "suzaku", { r: 1.5, v: .5 }]] },
+    s2: { n: "青龍召喚", c: 7, cd: 30, ops: [["a", .25, { s: 1, el: "wind", rad: 300, st: ["vuln", 1, null, .25] }], ["B", "seiryu", { r: 1.5, v: .05 }]] },
+    bu: { n: "四聖降臨", ops: [["B", "suzaku", { r: 1.5, v: .5 }], ["B", "seiryu", { r: 1.5, v: .05 }], ["B", "dr", { r: 1.5, v: .3 }], ["B", "atkup", { r: 1.5, v: .3 }], ["a", .15, { s: 1, n: 4, split: 1, rad: 400, st: [["burn", .5], ["slow", .5], ["vuln", 1, null, .25]] }]] },
     tal: { d: "替身", ops: [["proxy", .4]] } },
   /* 會長 2026-12-27 重寫的官網版，和主遊戲、迷宮原作不同。草藥的規則在 sig.js，數值在 config.js 的 herb */
   alchboy: { n: "煉丹小藥童", el: "grass",

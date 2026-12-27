@@ -533,7 +533,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * .45 };
     if (heavy) { u.chg = null; on("heavy", { u }); }
     u.act.go = () => {
-      const m = heavy ? .9 * CFG.heavyMul : [.5, .5, .9][i], type = u.kind === "magic" ? "m" : "p", amt = power(u) * m, el = heavy || i === 2 ? u.el : "";
+      const m = heavy ? .9 * CFG.heavyMul : [.5, .5, .9][i], type = u.kind === "magic" ? "m" : "p", amt = power(u) * m * (CFG.basic[u.sig] || 1), el = heavy || i === 2 ? u.el : "";
       if (heavy) { air.heavy(u); if (sig.heavy(u, amt)) return; } else if (i === 2) sig.third(u);
       if (u.kind === "melee") {
         const L = foesOf(u).filter((e) => { const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) - e.rad; return heavy ? d < CFG.heavyArea : d < 46 + sig.reach(u) && (e === t || (pa !== null ? d < 0 || dx * Math.cos(pa) + dy * Math.sin(pa) > 0 : d < 10 || (u.face === 2 ? dx * u.dir > 0 : u.face === 1 ? dy < 0 : dy > 0))); });

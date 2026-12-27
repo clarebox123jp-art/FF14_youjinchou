@@ -3,8 +3,10 @@
 import { CFG } from "./config.js";
 import { BODY, ROWS } from "./data/dragons.js";
 import { dragonFX } from "./dragonfx.js";
-import { clip, loadClip, play } from "./sound.js";
+import { clip, giantStep, loadClip, play } from "./sound.js";
 
+/* 走路：每走 STRIDE 換一格，和動作表上踩地那隻腳往後退的距離一樣，腳才不會滑。第 0 格左腳落地、第 3 格右腳落地（tools/dragonwalk.py） */
+const STRIDE = 16, FEET = [-65, 6];
 const CELL = 112, FX = 56, FY = 101, key = (code) => code.slice(3);
 export const isDragon = (code) => code.startsWith("dk_");
 export const mapFile = (map) => (isDragon(map) ? `dk8/room_${key(map)}.webp` : `map/sc_${map}.webp`);
@@ -18,7 +20,7 @@ const SND = { roar: ["roar", 1], orb: ["mz_bolt3", .7], ripple: ["Bpunch", .8], 
 /* 龍息：每隻龍王只放一聲自己屬性的，噴完就淡出（吐息的畫面約 1.1 秒） */
 const BREATH = { fire: ["Bfire", 1.8], water: ["tw53/tw21_s1.mp3", 1], grass: ["Bwind", 1.6], thunder: ["Bbolt", 1.8], earth: ["explode", .5], light: ["Bholy", 1.7], dark: ["darkorb-burst.m4a", .8], star: ["Bsanct", 1.7] };
 
-export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
+export function createDragonDraw(c, { img, label, ring, text, mid, kick, dust }) {
   const ok = (i) => i?.complete && i.naturalWidth, TAU = Math.PI * 2;
   const pose = (u, T, b) => {
     const A = u.act; let k = "idle", f = Math.floor(T * 5) % 6;
@@ -31,7 +33,7 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
       return [k, A.t < A.wind ? Math.min(2, Math.floor(A.t / A.wind * 3)) : Math.min(5, 3 + Math.floor((A.t - A.wind) / Math.max(.2, A.dur - A.wind) * 3))];
     }
     if (u.hurt > .02) return ["hit", 1];
-    if (u.moving) return ["move", Math.floor(u.walk / 16) % 6];
+    if (u.moving) return ["move", Math.floor(u.walk / STRIDE) % 6];
     return [k, f];
   };
   /* 光影畫兩層：0 在龍腳下、1 在龍身上 */
@@ -84,5 +86,15 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick }) {
     if (k === "grab" || k === "lost" || k === "back") ring(t.x, t.y - 20, 44, d?.col || "#fa8dde", { dur: .4 });
     if (k === "adds") text({ x: u.x, y: u.y - u.h, text: "手下來幫忙了！", color: "#ffb0a0", big: 1 });
   }
-  return { draw, ground, sky, front, on, aim };
+  /* 巨人踏地：不管誰操作，龍王每次落腳都有聲音、小震動和塵土 */
+  const gait = new Map();
+  function steps(b) {
+    for (const u of b.units) {
+      if (!u.foe?.dragon) continue;
+      const g = u.alive && !u.hidden && u.moving && !u.act && !(u.down > 0) ? Math.floor(u.walk / STRIDE / 3) : -1, was = gait.get(u) ?? -1; gait.set(u, g);
+      if (g < 0 || was < 0 || g === was) continue;
+      giantStep(u === b.me ? 1 : .85, Math.max(-.6, Math.min(.6, (u.x / b.W - .5) * 1.2))); kick(3, 0); dust(u.x + FEET[g % 2] * u.h / BODY * -u.dir, u.y);
+    }
+  }
+  return { draw, ground, sky, front, on, aim, steps };
 }

@@ -78,6 +78,7 @@
 - 照小英雄迷宮的 muzha-test/dragon8.js 改寫。資料 data/dragons.js、規則 dragon.js、畫面 dragondraw.js 和 dragonfx.js、數值 config.js 的 dragon。
 - 圖和音樂在 dk8/，選了那一隻才下載，不列入 pack-list.js。圖由 tools/dragonpx.py 縮成像素風。
 - 每隻九種共同招式加一個招牌技；七個部位各有耐久，破壞後封住對應的招式並讓牠倒地；血剩 75% 叫手下，能量滿或血剩一半放招牌技。
+- 走路列由 tools/dragonwalk.py 重做（原圖只抬同一隻腳）：左右腳交替，第 0、3 格落地；重跑 dragonpx.py 之後一定要再跑一次。落腳的聲音是 sound.js 的 giantStep（即時合成），由 dragondraw.js 的 steps 觸發。
 - 關卡代號就是 dk_<龍>，關卡、地圖由 data/foes.js 自動加入。
 - 強度測試：RAW=1 node tools/party.mjs dk_fire 3 5（沒點數的 LV.5）。一個人挑戰時 HP 八成、攻擊七成二。
 

@@ -121,6 +121,28 @@ export function step(kind, vol) {
   s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = (foot ? 1.05 : .95) * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g).connect(out); s.start();
 }
 
+/* 龍王的腳步：巨人踏地。低頻往下沉的重擊＋中頻的悶響（小喇叭也聽得到）＋地面碎石滾落 */
+let giant = null, heel = 0;
+function giantBuffers() {
+  const sr = ac.sampleRate, n = Math.floor(sr * .85);
+  return [0, 1, 2].map((v) => {
+    const b = ac.createBuffer(1, n, sr), o = b.getChannelData(0), k = [1, .94, 1.05][v]; let p1 = 0, p2 = 0, a = 0, c = 0, d = 0, grit = 0, m = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, w = Math.random() * 2 - 1;
+      p1 += 2 * Math.PI * k * (36 + 62 * Math.exp(-t / .055)) / sr; p2 += 2 * Math.PI * k * (78 + 120 * Math.exp(-t / .03)) / sr;
+      a += (w - a) * .055; c += (w - c) * .2; d += (c - d) * .05;                             // a 悶的撞擊、c-d 碎石的中頻
+      if (Math.random() < 90 / sr * Math.exp(-t / .22)) grit = .5 + Math.random() * .5; grit *= Math.exp(-1 / (sr * .012));
+      const x = Math.sin(p1) * Math.exp(-t / .24) * .85 + Math.sin(p2) * Math.exp(-t / .11) * 1.15 + a * 3.4 * Math.exp(-t / .075) + (c - d) * (1.1 * Math.exp(-t / .03) + (t > .03 ? grit * 1.3 * Math.exp(-t / .3) : 0));
+      o[i] = Math.tanh(x * 1.5) * Math.min(1, t / .002) * Math.min(1, (n - i) / (sr * .06)); m = Math.max(m, Math.abs(o[i]));
+    }
+    for (let i = 0; i < n; i++) o[i] /= m; return b;
+  });
+}
+export function giantStep(vol = 1, pan = 0) {
+  if (!ac || !on) return; giant ||= giantBuffers(); heel = (heel + 1) % 2;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = giant[Math.floor(Math.random() * 3)]; s.playbackRate.value = (heel ? 1.03 : .95) * (.98 + Math.random() * .04); g.gain.value = .62 * vol; s.connect(g).connect(lane(pan)); s.start();
+}
+
 /* ---------- 詠唱的聲音（小英雄迷宮原作的合成方式）---------- */
 const ready = () => ac && on;
 function tone(f, dur, v, type = "sine", wait = 0) { if (!ready()) return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + .05); }

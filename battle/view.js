@@ -153,7 +153,7 @@ export function createView(cv) {
 
   const flora = createFlora(c, img, still);
   const pets = createPetDraw(c, { img, ring, text: (d) => EV.text(d), say, mid, still }); Object.assign(EV, pets.on);
-  const dk = createDragonDraw(c, { img, label: (...a) => label(...a), ring, text: EV.text, mid, kick: (s, f) => { shake = Math.max(shake, s); flash = Math.max(flash, f); } });
+  const dk = createDragonDraw(c, { img, label: (...a) => label(...a), ring, text: EV.text, mid, kick: (s, f) => { shake = Math.max(shake, s); flash = Math.max(flash, f); }, dust: (x, y) => F.area("dust", x, y, { small: 1, life: .5 }) });
   const sigs = createSigDraw(c, (...a) => label(...a));
   const airs = createAirDraw(c, { img, ring, say, play, mid, still, label: (...a) => label(...a), kick: (v) => { shake = Math.max(shake, v); }, chain: (L) => FE.chain(L, { w: 5 }) }); Object.assign(EV, airs.on);
   /* ---------- 小人與敵人 ---------- */
@@ -268,6 +268,7 @@ export function createView(cv) {
   /* 自己的腳步聲跟著走路動畫，一輪四格踩兩步；聲音照腳下的地面 */
   const GROUND = { p: "dirt", "+": "stone" }; // s05 的路是石板
   function steps() {
+    dk.steps(b); if (b.me.foe?.dragon) return; // 龍王有自己的踏地聲
     const u = b.me, ground = () => { const k = MAPS[b.map]?.[Math.floor(u.y / TILE)]?.[Math.floor(u.x / TILE)]; return k === "p" && b.map === "s05" ? "stone" : GROUND[k] || "grass"; };
     if (high > 0 && u.z <= 0 && u.alive) footstep(ground(), .24); high = u.z;
     const g = u.alive && u.moving && u.z <= 0 && !u.act ? Math.floor(u.walk / (u.moving === "run" ? 34 : 26)) : -1; if (g !== gait && g >= 0 && gait >= 0) footstep(ground(), u.moving === "run" ? .16 : .11); gait = g;

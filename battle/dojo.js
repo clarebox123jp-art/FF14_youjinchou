@@ -6,6 +6,7 @@ import { POSTS, FOES } from "./data/foes.js";
 import { loadIntros, build, MEN, CFG, BASE } from "./party.js";
 import { createView, preload } from "./view.js";
 import { loadGame } from "./load.js";
+import { bindMouse } from "./mouse.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { memberStats } from "./growth.js";
 import { loadPicks, pickOf, skillIcon } from "./class.js";
@@ -63,14 +64,14 @@ const ART = ["active1", "active2", "burst"];
 const press = (k) => { if (ART.includes(k)) input.hold = k; if (!b || !(k in b.press) || b.press[k]()) return; if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 }; };
 
 function paintHud() {
-  const m = b.me, bar = (cls) => el("i", cls, el("i")), num = el("span"), mp = bar("mp"), en = bar("en"), sta = bar("sta");
-  $("team").replaceChildren(el("div", "bt-p", el("b", "", m.name), num, mp, en, sta));
-  Object.assign(hud, { num, mp: mp.firstChild, en, sta: sta.firstChild });
+  const m = b.me, bar = (cls) => el("i", cls, el("i")), num = el("span"), mp = bar("mp"), en = bar("en");
+  $("team").replaceChildren(el("div", "bt-p", el("b", "", m.name), num, mp, en));
+  Object.assign(hud, { num, mp: mp.firstChild, en });
   for (const k of ART) { const x = $("keys").querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = m.arts[k].n; x.prepend(skillIcon(m.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child") }; }
 }
 function tick() {
   const m = b.me;
-  put(hud.num, `MP ${Math.floor(m.mp)}/${m.mm}`); hud.mp.style.transform = `scaleX(${m.mp / m.mm})`; hud.en.firstChild.style.transform = `scaleX(${Math.max(0, m.en / CFG.energyMax)})`; hud.en.classList.toggle("full", m.en >= CFG.energyMax); hud.sta.style.transform = `scaleX(${m.sta / CFG.sta})`; hud.sta.classList.toggle("tired", m.tired);
+  put(hud.num, `MP ${Math.floor(m.mp)}/${m.mm}`); hud.mp.style.transform = `scaleX(${m.mp / m.mm})`; hud.en.firstChild.style.transform = `scaleX(${Math.max(0, m.en / CFG.energyMax)})`; hud.en.classList.toggle("full", m.en >= CFG.energyMax);
   for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0); hud[k].i.style.transform = `scaleY(${cd ? Math.min(1, cd / Math.max(.1, A.cd * m.d.cdr)) : 0})`; put(hud[k].s, A.p ? "自動" : cd > 0 ? Math.ceil(cd) + " 秒" : `MP ${A.mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < A.mp); }
   const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
   /* 每秒：最近 10 秒的平均 */
@@ -110,13 +111,14 @@ const joy = $("joy"), knob = joy.firstElementChild, stage = $("stage"); let joyI
 function home() { joy.style.left = "92px"; joy.style.top = `${stage.clientHeight - 100}px`; knob.style.transform = ""; joy.classList.remove("on"); }
 $("cv").addEventListener("pointerdown", (e) => {
   e.preventDefault(); unlock(); back();
-  if (e.pointerType === "mouse") { if (e.button === 2) input.guard = 1; else if (e.button === 0) { input.atk = 1; press("atk"); } return; }
+  if (e.pointerType === "mouse") return;
   stage.classList.add("touch"); if (joyId !== null || e.clientX > innerWidth * .6) return;
   joyId = e.pointerId; $("cv").setPointerCapture(joyId); jx = e.clientX; jy = e.clientY; joy.style.left = jx + "px"; joy.style.top = jy - stage.offsetTop + "px"; joy.classList.add("on");
 });
 $("cv").addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; let x = e.clientX - jx, y = e.clientY - jy; const d = Math.hypot(x, y), k = Math.min(1, d / 46); if (d) { x /= d; y /= d; } input.joy = d < 8 ? { x: 0, y: 0 } : { x: x * k, y: y * k }; knob.style.transform = `translate(${x * k * 42}px,${y * k * 42}px)`; });
-const lift = (e) => { if (e.pointerType === "mouse") { if (e.button === 2) input.guard = 0; else input.atk = 0; } if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
+const lift = (e) => { if (e.pointerId === joyId) { joyId = null; input.joy = { x: 0, y: 0 }; home(); } };
 $("cv").addEventListener("pointercancel", lift); addEventListener("pointerup", lift);
+bindMouse($("cv"), input, press);
 stage.addEventListener("contextmenu", (e) => e.preventDefault());
 $("keys").addEventListener("pointerdown", (e) => { const x = e.target.closest("button"), k = x?.dataset.k; if (!k) return; e.preventDefault(); unlock(); if (e.pointerType !== "mouse") stage.classList.add("touch"); x.setPointerCapture(e.pointerId); x.classList.add("down"); if (k === "guard") input.guard = 1; else { if (k === "atk") input.atk = 1; press(k); } });
 for (const t of ["pointerup", "pointercancel"]) $("keys").addEventListener(t, (e) => { const x = e.target.closest("button"); if (!x) return; x.classList.remove("down"); if (x.dataset.k === "guard") input.guard = 0; if (x.dataset.k === "atk") input.atk = 0; if (x.dataset.k === input.hold) input.hold = null; });

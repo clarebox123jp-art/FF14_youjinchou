@@ -177,7 +177,6 @@ export function createView(cv) {
     const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
     if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
-    if (u === b.me && u.sta < CFG.sta) { const Y = u.y - (u.z || 0) + 7; c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, Y - 1, w + 2, 5); r(u.sta / CFG.sta, u.tired ? "#ff7a5a" : "#c8ec62", Y, 3); }
     if (u.act?.k === "cast") { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y + 6, w + 2, 5); r(u.act.t / u.act.dur, "#ffd86a", y + 7, 3); }
     if (u.man) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
     tags(u, u.x, y - (u.man ? 14 : 3));
@@ -225,18 +224,25 @@ export function createView(cv) {
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);
     chant.top(); own.step(dt); FE.step(dt); FE.draw(c);
-    U.forEach(bars);
+    U.forEach(bars); staArc(b.me, dt);
     for (const t of texts) { t.t += dt; const a = t.t > .7 ? 1 - (t.t - .7) / .35 : 1; c.globalAlpha = Math.max(0, a); label(t.text, t.x, t.y - 26 * Math.min(1, t.t * 2.2), t.color, (t.big ? 15 : 11) * (t.t < .08 ? 1.35 : 1)); } c.globalAlpha = 1; texts = texts.filter((t) => t.t < 1.05);
     c.setTransform(dpr, 0, 0, dpr, 0, 0); chant.screen(cv.clientWidth, cv.clientHeight, still);
     if (flash > 0 && !still) { c.fillStyle = `rgba(255,250,225,${flash * .4})`; c.fillRect(0, 0, cv.clientWidth, cv.clientHeight); } flash = Math.max(0, flash - dt * 2.4);
     if (banner) { banner.t += dt; const vw = cv.clientWidth, vh = cv.clientHeight, a = Math.min(1, banner.t * 6, (1.5 - banner.t) * 4), y = vh * (vh > vw ? .2 : .27), s = Math.min(46, vw * .075); if (a <= 0) banner = null; else { c.globalAlpha = a; const g = c.createLinearGradient(0, 0, vw, 0); g.addColorStop(0, "transparent"); g.addColorStop(.5, banner.foe ? "rgba(90,10,30,.85)" : "rgba(20,24,44,.8)"); g.addColorStop(1, "transparent"); c.fillStyle = g; c.fillRect(0, y - s * 1.15, vw, s * (banner.note ? 2.6 : 2)); c.textAlign = "center"; c.fillStyle = "#e8d8b0"; c.font = `600 ${s * .36}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.who, vw / 2, y - s * .55); c.fillStyle = banner.foe ? "#ffc0b0" : "#ffe9a8"; c.font = `700 ${s}px "LXGW WenKai TC","Noto Serif TC",serif`; c.fillText(banner.text, vw / 2, y + s * .42); if (banner.note) { c.fillStyle = "#b8ffd8"; c.font = `700 ${s * .5}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.fillText(banner.note, vw / 2, y + s * 1.12); } c.globalAlpha = 1; } }
   }
+  /* 耐力：角色右側的弧線（小英雄迷宮的畫法），消耗和恢復時才出現，回滿就淡出；快用完變紅 */
+  let arcA = 0, arcHold = 0;
+  function staArc(u, dt) {
+    const p = u.sta / CFG.sta, full = p >= .999; arcHold = full ? arcHold + dt : 0; arcA = Math.max(0, Math.min(1, arcA + (full && arcHold > .6 ? -dt * 2.5 : full ? 0 : dt * 6))); if (arcA <= .01 || !u.alive) return;
+    const R = u.h * .36, a0 = Math.PI * .42, x = u.x + u.h * .3, y = u.y - (u.z || 0) - u.h * .52, low = u.tired || p < .25, line = (w, col, to) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, R, a0, a0 - a0 * 2 * to, true); c.stroke(); };
+    c.save(); c.globalAlpha = arcA; c.lineCap = "round"; line(6, "rgba(0,0,0,.6)", 1); line(3.5, "rgba(255,255,255,.2)", 1); if (p > .01) line(3.5, low ? u.tired && !still && Math.floor(T * 6) % 2 ? "#ff9a9a" : "#ff5a4a" : "#ffd84a", p); c.restore();
+  }
   function drawRing(r) {
-    const p = Math.min(1, r.t / r.dur); c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
+    const p = Math.max(0, Math.min(1, r.t / r.dur)); c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
     if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = (6 - i * 2) * (r.w || 1); c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }
     else if (r.spark) { c.translate(r.x, r.y); for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(r.r * p * .7, 0); c.lineTo(r.r * (.35 + p * .7), 0); c.stroke(); } }
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }
-  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
+  return { resize, draw, on: (t, d) => EV[t]?.(d), bind(x) { b = x; back = null; cam.on = 0; sheets = []; texts = []; rings = []; banner = null; arcA = 0; stop = 0; slow = [0, 1]; gait = -1; high = 0; ready = false; own.clear(); chant.clear(); FE.clear(); }, clear() { own.clear(); chant.clear(); }, playOwn, own, loading: () => own.loading || sheets.some((s) => !ok(s.i)), /* 重擊、終極法術打中時停一下 */ pause(dt) { if (still || stop <= 0) return false; stop -= dt; return true; }, /* 完美閃避、BOSS 倒下的慢動作：回傳這一格的時間倍率 */ pace(dt) { if (still || slow[0] <= 0) return 1; slow[0] -= dt; return slow[1]; }, get cam() { return cam; } };
 }

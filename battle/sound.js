@@ -67,6 +67,8 @@ export function chantBeat(T, n, p) {
   say(vol, n, [0, 0, -3, -7][T]); if (T >= 2 && n % 2 === 0) say(vol * .6, n + 2, [0, 0, 9, 5][T]);
 }
 export const spark = (p) => tone(880 * 2 ** ([0, 3, 5, 7, 10, 12][Math.floor(Math.random() * 6)] / 12), .35, .05 * p);
+/* 結算的星星，一顆一個音 */
+export function starChime(i, last) { const f = [660, 784, 988][i]; tone(f, .5, .14); if (last) tone(f * 1.5, .5, .14, "sine", .12); }
 let hum = null;
 /* 中、終極法術的低音嗡鳴；T 是 0 就淡出 */
 export function drone(T, p) {

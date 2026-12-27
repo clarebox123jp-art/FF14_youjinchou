@@ -46,6 +46,7 @@ export const CFG = {
   rollCd: 0.9, rollTime: 0.38, rollDist: 118, rollSafe: 0.32,
   jumpV: 330, gravity: 900,
   standUp: 8, standHp: 0.4,                          // 練習關倒下幾秒後站起來、剩多少 HP
+  mend: 5,                                           // 練功場的木樁剩 1 HP 後，無敵修復幾秒才補滿
   tough: 0.22, downTime: 3, downMul: 1.5,            // BOSS：累積受到幾成 HP 傷害會倒地、倒地秒數、倒地時傷害倍率
 
   /* ---- 敵人隨等級變強 ---- */

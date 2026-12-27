@@ -1,0 +1,31 @@
+/* 練功場的視窗（dojo.html）；戰鬥畫面沿用 battle.css */
+.dojo { --head: 56px; margin: 0; height: 100dvh; overflow: hidden; background: #0e1410; }
+.dojo button, .dojo input { font: inherit; letter-spacing: 0; }
+.dojo button { cursor: pointer; }
+.dojo :focus-visible { outline: 3px solid #ffe27a; outline-offset: 1px; }
+.dojo [hidden] { display: none !important; }
+.dj-head { position: relative; z-index: 1001; box-sizing: border-box; height: var(--head); display: flex; align-items: center; gap: 8px 16px; padding: 0 12px; background: linear-gradient(#fffaf0, #f6ecd8); border-bottom: 1px solid #b08d3f; color: #2c2620; font-size: 16px; }
+.dj-head h1 { margin: 0; font: 700 22px/1.2 var(--font-display); letter-spacing: .12em; white-space: nowrap; color: inherit; }
+.dj-head button { min-height: 40px; padding: 2px 14px; border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; color: #2c2620; font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
+.dj-head button:hover { color: #fff; background: #a8362e; border-color: #a8362e; }
+.dj-head :focus-visible { outline-color: #2f4b6e; }
+.dj-head form { display: flex; align-items: center; gap: 6px; margin: 0; } .dj-head label { white-space: nowrap; }
+.dj-head input { box-sizing: border-box; width: 4.6em; min-height: 40px; padding: 2px 6px; border: 1px solid rgba(44,38,32,.45); border-radius: 6px; background: #fff; color: #2c2620; font-variant-numeric: tabular-nums; }
+.dj-r { margin-left: auto; display: flex; gap: 6px; }
+.dojo .bt-stage { inset: var(--head) 0 0; }
+.dj-stat { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 8px; display: grid; gap: 5px; justify-items: end; }
+.dj-stat table { border-collapse: collapse; border-radius: 6px; background: rgba(16,14,12,.76); pointer-events: none; } .dj-stat :is(td, th) { padding: .1em .65em; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; } .dj-stat tbody td { min-width: 3em; font-weight: 700; font-size: 1.15em; } .dj-stat thead { color: #e8d8b0; font-size: .85em; }
+.dj-stat .dmg th { color: #ffb8a8; } .dj-stat .cure th { color: #a8f0a8; }
+.dj-stat button { border: 1px solid rgba(251,243,224,.5); border-radius: 6px; background: rgba(16,14,12,.76); color: inherit; padding: .3em .8em; min-height: 36px; }
+.dj-help { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(34em, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto; padding: 18px 24px; border-radius: 8px; background: var(--bg-2); color: var(--ink); font-size: 16px; line-height: 1.6; box-shadow: inset 0 0 0 1px #b08d3f, 0 14px 40px rgba(0,0,0,.5); touch-action: auto; }
+.dj-help h2 { margin: 0 0 .3em; font-size: 1.4em; } .dj-help p, .dj-help ul { margin: .5em 0; } .dj-help ul { padding-left: 1.3em; }
+.dj-help button { display: block; margin: 12px auto 0; min-height: 44px; padding: 4px 26px; border: 0; border-radius: 6px; background: var(--shu); color: #fff8ec; }
+.touch .dj-pc, .bt-stage:not(.touch) .dj-touch { display: none; }
+.dj-load { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: #0e1410; font-size: 18px; }
+@media (max-width: 760px) {
+  .dojo { --head: 96px; }
+  .dj-head { flex-wrap: wrap; align-content: center; gap: 6px 10px; padding: 0 8px; } .dj-head h1 { font-size: 19px; } .dj-head button { padding: 2px 10px; }
+  .dj-head form { order: 3; } .dj-r { order: 3; } .dj-head h1 { margin-right: auto; }
+  #how { order: -1; }
+}
+@media (max-height: 460px) { .dojo { --head: 46px; } .dj-head { flex-wrap: nowrap; font-size: 14px; } .dj-head button, .dj-head input { min-height: 36px; padding: 2px 8px; } .dj-head h1 { font-size: 17px; } }

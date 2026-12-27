@@ -18,6 +18,13 @@ export const FOES = {
   stag:    { n: "鍬形蟲武士", hp: 110, atk: 12, mv: 90, h: 70, el: "earth", heavy: 1, moves: [{ k: "dash", w: 2, len: 210, wid: 42, wind: .85, mul: 1.5, cd: 2.8 }, { k: "bite", w: 2, r: 46, wind: .55, cd: 1.7 }] },
   sapling: { n: "樹苗", hp: 40, atk: 0, mv: 0, h: 42, el: "grass", fix: 1, grow: ["vine", 10], moves: [] },
   dummy:   { n: "木樁", hp: 99999, atk: 0, mv: 0, h: 74, fix: 1, dummy: 1, moves: [] },
+  /* 練功場（dojo.html）的木樁：post 不會壞，like 防禦和迴避跟上場的人一樣，drain 每秒流失幾成 HP（友方，測治療用） */
+  post_boss: { n: "BOSS 木樁", hp: 100, atk: 0, mv: 0, h: 96, rad: 30, fix: 1, dummy: 1, post: 1, boss: 1, moves: [] },
+  post_man:  { n: "玩家木樁", hp: 100, atk: 0, mv: 0, h: 66, fix: 1, dummy: 1, post: 1, like: 1, moves: [] },
+  post_mob:  { n: "小怪木樁", hp: 100, atk: 0, mv: 0, h: 44, fix: 1, dummy: 1, post: 1, moves: [] },
+  post_slow: { n: "慢速失血", hp: 100, atk: 0, mv: 0, h: 60, fix: 1, dummy: 1, post: 1, drain: .02, moves: [] },
+  post_mid:  { n: "中速失血", hp: 100, atk: 0, mv: 0, h: 60, fix: 1, dummy: 1, post: 1, drain: .05, moves: [] },
+  post_fast: { n: "快速失血", hp: 100, atk: 0, mv: 0, h: 60, fix: 1, dummy: 1, post: 1, drain: .1, moves: [] },
   cat: { n: "九尾空貓怪", hp: 500, atk: 12, mv: 120, h: 176, head: .66, el: "dark", boss: 1, left: 1, heavy: 1, rad: 44, moves: [
     { k: "bite", w: 3, r: 74, wind: .7, mul: 1.1, cd: 1.5 },
     { k: "leap", w: 3, r: 84, wind: 1, mul: 1.5, cd: 2.2, st: ["slow", 1, .4] },
@@ -42,10 +49,14 @@ export const STAGES = {
   tree:  { n: "絞殺巨木靈", d: "BOSS。樹根貼著地面來，跳起來可以躲；樹苗不管它會長成藤蔓。", map: "s07", waves: [["tree"]] },
 };
 
-/* 地圖：圖在 map/sc_<代號>.webp；13×11 格，# ~ ^ 不能走 */
+/* 練功場的木樁站哪裡：[代號, x, y]。左邊三個補血，右邊三個打 */
+export const POSTS = [["post_slow", 170, 340], ["post_mid", 285, 295], ["post_fast", 400, 340], ["post_man", 560, 340], ["post_boss", 690, 300], ["post_mob", 815, 340]];
+
+/* 地圖：圖在 map/sc_<代號>.webp；一格 48，# ~ ^ 不能走 */
 export const TILE = 48;
 export const MAPS = {
   s01: ["######.######", "#####.p######", "###.fpf.#####", "#..f#p#.ff..#", ".pppppp.#f...", "pp....ffppfpp", "..ffff.#ppp..", "#.###fppp.pp.", "#f..#.p....f#", "##ff..p.ffff#", "#####.p.#####"],
+  dojo: ["#".repeat(20), "#".repeat(20), "#".repeat(20), ...Array(8).fill("##................##"), "#".repeat(20), "#".repeat(20)],
   s05: ["#####.pp#####", "#####pp######", "###ppp#^##^##", "###ppp###.###", "pppppp..pppp.", "p.fffpppppppp", ".##f##.p.###.", "####..p.#^^^#", "#..#.pp.##+##", "#....pp...+.#", "#####pp######"],
   s07: ["######p######", "######p######", "##ff##p.#^^^#", "##f.##p.#+###", "###.pppp..###", "ppppppppppppp", "ffppppppp...f", "##...ppp..###", "###f.ppp..~~#", "#####ppp.~~~#", "#####.p.#####"],
 };

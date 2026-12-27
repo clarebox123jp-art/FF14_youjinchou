@@ -3,6 +3,7 @@
    ‧ 列表和個人頁各顯示哪些東西由 members-page.css 決定
    ‧ 網址 #member=ID 會直接打開那一位；返回鍵、Esc、「← 返回」都會回到列表原來的位置 */
 import { playFight, stopFight } from "./members-fight.js";
+import { placeDojo } from "./members-dojo.js";
 import { paintShown } from "./members-photos.js";
 import { paintStats, statsFor } from "./members-stats.js";
 
@@ -25,12 +26,12 @@ function fitText(room) {
   if (over()) set(1);
 }
 
-/* 小人站在照片和對話泡泡下面，空白越高放得越大；倍率大家相同（只有特別高的會小一點），身高比例才會對 */
+/* 小人站在照片和對話泡泡下面，空白越高放得越大；倍率大家相同（只有特別高的會小一點），身高比例才會對。高度至少留 44 格，旁邊的木樁人才不會被泡泡蓋住 */
 function fitWalk(room) {
   const c = room.querySelector(":scope > .member"), say = c?.querySelector(":scope > .say"), lane = c?.querySelector(":scope > .walk-lane");
   if (!say || !lane) return;
   const top = say.offsetTop + say.offsetHeight, floor = room.clientWidth > 760 ? room.clientHeight - 20 : 0;
-  const rows = +lane.style.getPropertyValue("--rows") + 5, u = Math.min(4.5, Math.max(2.5, Math.floor((floor - top) / Math.max(rows, 53) * 4) / 4)), tall = Math.round(rows * u);
+  const rows = Math.max(+lane.style.getPropertyValue("--rows"), 44) + 5, u = Math.min(4.5, Math.max(2.5, Math.floor((floor - top) / Math.max(rows, 53) * 4) / 4)), tall = Math.round(rows * u);
   c.style.setProperty("--u", u); c.style.setProperty("--stand", tall + "px");
   c.style.setProperty("--foot", Math.max(top + tall, floor) - lane.offsetHeight + "px");
 }
@@ -70,7 +71,7 @@ function open(name, dir = 0) {
     for (const a of ["role", "tabindex", "aria-label"]) card.removeAttribute(a);
     const pics = card.querySelector(".pics"); if (pics) pics.tabIndex = 0;
     paintStats(card, statsFor(name));
-    view.replaceChildren(card); view.scrollTop = 0; paintShown(card); playFight(card, name);
+    view.replaceChildren(card); view.scrollTop = 0; paintShown(card); playFight(card, name); placeDojo(card, name);
     pics?.dispatchEvent(new CustomEvent("yjc-open", { detail: photo }));
     view.classList.remove("from-left", "from-right"); void view.offsetWidth;
     if (dir) view.classList.add(dir < 0 ? "from-left" : "from-right");

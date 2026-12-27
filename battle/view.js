@@ -86,6 +86,7 @@ export function createView(cv) {
     land: ({ k, m, u }) => { if (k.shape === "c") { ring(k.x, k.y, k.r, COL[m.el] || "#ffb080", { ground: 1 }); if (m.el) { fx(ONE[m.el], k.x, k.y - 20, k.r * 2.4, { dur: .7 }); } else if (k.r > 60) FE.hit("earth", k.x, k.y - 10, { big: 1, foot: 10 }); } if (k.roots) for (let i = 1; i < 6; i++) FE.hit("grass", k.x + Math.cos(k.a) * k.len * i / 6, k.y + Math.sin(k.a) * k.len * i / 6, {}); if (k.shape === "all") { fx("B_" + m.el, b.W / 2, b.H * .55, 620, { dur: 1.3 }); flash = .8; shake = 12; play("Bhell"); } else say(u.boss ? "Bpunch" : "mz_eswing", .7, u); if (u.boss) shake = Math.max(shake, 4); },
     ult: ({ name, u }) => { banner = { text: name, who: u.name, t: 0, foe: 1, note: "站進亮圈！" }; play("Bdark"); }, zone: () => play("mz_water", .5), burrow: ({ u }) => FE.hit("earth", u.x, u.y - 8, { foot: 8 }), nap: ({ u }) => EV.text({ x: u.x, y: u.y - u.h, text: "Zzz", color: "#c8d8ff", big: 1 }),
     down: ({ u }) => { fx("T19", u.x, u.y - u.h, 150); shake = 6; play("Bpunch"); }, kill: ({ u }) => { if (!u.man) { say("kill", u.boss ? 1.3 : .8, u, .12); if (u.boss) slow = [2, .3]; ring(u.x, u.y, u.rad * 3, "#fff3c0", { ground: 1 }); if (u.boss) { shake = 12; flash = .7; fx("B_star", u.x, mid(u), 320); } } }, revive: ({ u }) => fx("T31", u.x, mid(u), 120),
+    mend: ({ u }) => { play("iron", .7); ring(u.x, u.y, u.rad * 2.4, "#ffe27a", { ground: 1 }); }, mended: ({ u }) => { play("light", .8); ring(u.x, u.y, u.rad * 3, "#a8ff9f", { ground: 1, dur: .5 }); },
     spawn: ({ u }) => ring(u.x, u.y, 40, "#d8b0ff", { ground: 1 }),
   };
 
@@ -118,6 +119,7 @@ export function createView(cv) {
   }
   function drawFoe(u) {
     if (u.hidden) { c.fillStyle = "#6a4a2a"; c.beginPath(); c.ellipse(u.x, u.y, 18, 8, 0, 0, 7); c.fill(); return; }
+    if (u.post) return drawPost(u);
     if (u.foe.dummy) return drawDummy(u);
     const i = img(`foe/${u.code}.webp`); if (!ok(i)) return;
     let f = 0; const A = u.act;
@@ -129,6 +131,23 @@ export function createView(cv) {
     const gone = u.alive ? 1 : Math.max(0, 1 - (b.time - u.deadT - .8) / .6); if (!gone) return;
     const s = u.h * 1.12 / 112, w = 128 * s, sx = u.dir * (u.foe.left ? -1 : 1), y = u.y - (u.z || 0) - (u.fly && u.alive ? 14 + Math.sin(T * 5 + u.x) * 3 : 0), breath = u.foe.fix || !u.moving ? 1 + Math.sin(T * 3) * .012 : 1;
     c.save(); c.globalAlpha = gone; c.translate(u.x + (u.hurt > .1 ? Math.sin(T * 90) * 2 : 0), y); c.scale(sx, breath); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(i, f % 4 * 128, Math.floor(f / 4) * 128, 128, 128, -w / 2, -124 * s, w, w); c.restore();
+  }
+  /* 練功場的木樁：dojo/<代號>.webp，左格完好、右格壞掉，腳底在最下面一列 */
+  function drawPost(u) {
+    const i = img(`dojo/${u.code}.webp`); if (!ok(i)) return drawDummy(u);
+    const w = i.naturalWidth / 2, h = i.naturalHeight, mend = u.mend > 0;
+    c.save(); c.translate(u.x, u.y); c.rotate(u.hurt > 0 && !mend && !still ? Math.sin(T * 60) * .07 : 0); c.imageSmoothingEnabled = false;
+    c.drawImage(i, mend ? w : 0, 0, w, h, -w / 2, -h, w, h); c.restore();
+  }
+  /* 名字、血條、數字：練功場要看得到確切 HP */
+  function postBar(u) {
+    const w = 78, y = u.y + 8, mend = u.mend > 0, p = mend ? 1 - u.mend / CFG.mend : u.hp / u.mh;
+    c.fillStyle = "rgba(20,12,8,.85)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 9);
+    c.fillStyle = mend ? "#e8c65a" : u.side === "p" ? "#62cf62" : "#e2574a"; c.fillRect(u.x - w / 2, y, w * p, 7);
+    if (u.sh > 0) { c.fillStyle = "rgba(200,235,255,.95)"; c.fillRect(u.x - w / 2, y, w * Math.min(1, u.sh / u.mh), 2.5); }
+    label(mend ? `修復中 ${Math.ceil(u.mend)}` : `${Math.ceil(u.hp)}／${u.mh}`, u.x, y + 20, mend ? "#ffe27a" : "#ffffff", 11);
+    label(u.name, u.x, y + 34, u.side === "p" ? "#c8ffd0" : "#ffe0c8", 11);
+    tags(u, u.x, u.y - u.h - 6);
   }
   function drawDummy(u) {
     c.save(); c.translate(u.x, u.y); c.rotate(u.hurt > 0 ? Math.sin(T * 60) * .09 : 0); c.lineJoin = c.lineCap = "round"; c.strokeStyle = "#3a2414"; c.lineWidth = 2.5;
@@ -146,6 +165,7 @@ export function createView(cv) {
   }
   function label(t, x, y, col, size = 12) { c.font = `700 ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = "rgba(20,12,8,.85)"; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
   function bars(u) {
+    if (u.post) return postBar(u);
     if (u.alive && chant.busy(u)) return tags(u, u.x, u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
     const w = u.man ? 40 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
@@ -171,7 +191,7 @@ export function createView(cv) {
 
   /* ---------- 一格畫面 ---------- */
   function camera(dt) {
-    const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me, boss = b.units.find((u) => u.boss && u.alive);
+    const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me, boss = b.units.find((u) => u.boss && !u.post && u.alive);
     // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
     cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.w = vw / cam.z; cam.h = vh / cam.z;
     const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - 24, fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));

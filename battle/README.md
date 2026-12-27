@@ -25,6 +25,7 @@
 | `data/sounds.js` | 每個職業普通攻擊的出手聲和打中聲 |
 | `growth.js` | 接成長系統的等級和六維 |
 
+- 練功場：`dojo.html`、`dojo.js`、`dojo.css`，由會員圖鑑個人頁的木樁人（`../members-dojo.js`）用視窗打開，網址帶 `?m=會員ID`。木樁種類、失血速度、位置在 `data/foes.js` 的 `post_…` 和 `POSTS`，圖在 `dojo/`（左格完好、右格壞掉），修復秒數是 `config.js` 的 `mend`，規則在 `engine.js` 的 `addPost`。
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格），在 `data/foes.js` 加一筆。
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。

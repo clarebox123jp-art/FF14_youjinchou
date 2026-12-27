@@ -23,7 +23,7 @@
 | `meter.js`、`meter.css` | 右上角的統計面板：傷害、治療、承傷、控場。數字來自 `engine.js` 記在每位會員身上的 `u.log` |
 | `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
 | `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |
-| `arms.js`、`data/hands.js` | 小人手上的武器，跟著職業換。51 種武器的形狀、每個動作的角度在 `arms.js`；`hands.js` 是每一格左右手的位置（程式產生）。拿武器的攻擊圖是 `men/<代號>_w_<招式>.webp`，左半面向右、右半面向左。武器一律右手，盾、弓、書左手 |
+| `arms.js`、`data/hands.js` | 小人手上的武器，跟著職業換。51 種武器的形狀、每個動作的角度在 `arms.js`；`hands.js` 是每一格左右手的位置（程式產生）。小人圖 768×576（每格 192，遊戲大小的兩倍），拿武器的攻擊圖是 `men/<代號>_w_<招式>.webp`。武器一律右手，盾、書左手；面向左是整張鏡像 |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `cutin.js`、`data/eyes.js` | 極限爆發的左上角眼部特寫；`eyes.js` 是每張代表照片的眼睛位置，網站加新照片時補一行（`tools/eyegrid.py` 印出量尺圖） |
 | `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |
@@ -37,7 +37,7 @@
 
 - 練功場：`dojo.html`、`dojo.js`、`dojo.css`，由會員圖鑑個人頁的木樁人（`../members-dojo.js`）用視窗打開，網址帶 `?m=會員ID`。木樁種類、失血速度、位置在 `data/foes.js` 的 `post_…` 和 `POSTS`，圖在 `dojo/`（左格完好、右格壞掉），修復秒數是 `config.js` 的 `mend`，規則在 `engine.js` 的 `addPost`。
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格，像素風：每格實際畫 64×64 再放大兩倍，腳底在第 123 列），在 `data/foes.js` 加一筆。
-- 加會員：小人圖放 `men/`，在 `data/men.js` 加一行；再用專案檔 `site/pixel-weapons/tools/hands.py` 產生手的位置和拿武器的攻擊圖，不然會空手。
+- 加會員：小人圖放 `men/`，在 `data/men.js` 加一行；作法和工具在專案檔 `site/pixel-q/`（`act.py`、`hands.py`、`compose.py`），手的位置和拿武器的攻擊圖一起產生。
 - 加職業：`arms.js` 的 `ARMS` 加一筆武器。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
 - 蓄力：按住攻擊 `heavyShow` 秒後停在舉武器、拉弓的姿勢（`arms.js` 的 `windup`），移動速度乘 `heavyMove`（減半），隊友也一樣。

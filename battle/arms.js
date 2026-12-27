@@ -1,13 +1,14 @@
 /* 小人手上的武器：武器用形狀記錄，照每格的角度直接畫成像素，再套進小人的動作圖。
-   ‧ 武器一律拿右手，盾、弓、書拿左手。面向左的圖是鏡像，所以左右各做一套：面向右時右手是近的那隻手（畫在身體前面），面向左時是遠的那隻（畫在身體後面）。
+   ‧ 武器一律拿右手，盾、書拿左手；弓平常提在右手，射箭時換左手、右手拉弦。側面圖都朝右，右手是近的那隻手（畫在身體前面）；面向左就是整張鏡像，和「小英雄大對抗」相同。
    ‧ 手的位置在 data/hands.js；每個動作的角度在下面的 HOLD、FAM。角度：0 向前、90 向上、-90 向下。
-   ‧ 拿武器的攻擊圖是 men/<代號>_w_<招式>.webp（左半面向右、右半面向左，都畫成朝右）；武鬥家用原本的拳腳圖。
-   armFile(代號, 職業) 要多載入的攻擊圖；dress(圖, 代號, 動作, 職業, 面向左) 回傳畫好武器的 384×288 畫布（有快取）；
+   ‧ 小人圖 768×576（4×3 格，每格 192，腳底第 181 列），是遊戲裡大小的兩倍；武器形狀仍用遊戲的大小寫，畫的時候放大兩倍。
+   ‧ 拿武器的攻擊圖是 men/<代號>_w_<招式>.webp；武鬥家用原本的拳腳圖。
+   armFile(代號, 職業) 要多載入的攻擊圖；dress(圖, 代號, 動作, 職業) 回傳畫好武器的 768×576 畫布（有快取）；
    armedUrl(…) 同一張圖的網址，給用背景圖顯示小人的地方；wear(元素, 代號, 動作, 職業) 直接幫元素換上。
    加新職業：ARMS 加一筆。改形狀或角度後用專案檔 site/pixel-weapons/tools/ 的 sheet.mjs 看圖、audit.mjs 檢查全部。 */
 import { HANDS } from "./data/hands.js";
 
-const N = 96, FOOT = 90, SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "ernula"]);     // 拉拉菲爾的武器按身高縮小
+const N = 192, FOOT = 181, WIDE = N * 4, HIGH = N * 3, SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "ernula"]);     // 拉拉菲爾的武器按身高縮小
 const l = (c, a, b, x, y, w = .8) => ["l", c, a, b, x, y, w], p = (c, ...v) => ["p", c, v], o = (c, x, y, r) => ["c", c, x, y, r], r = (c, x, y, R, w = .7) => ["r", c, x, y, R, w];
 const W = "#f6fbff", S = "#c9d6e4", D = "#8496ac", G = "#f4c84a", g = "#b9822a", B = "#8a5a34", b = "#5f3b22";
 const pole = (c, d, top = 17, end = -12) => [l(c, end, -.3, top, -.3, .9), l(d, end, .7, top, .7, .5)];
@@ -87,16 +88,11 @@ const HOLD = {
   pole: { walk: { s: [114, 118, 122, 118], f: [106, 104, 102, 104] }, run: { s: [30, 35, 42, 35], f: [116, 112, 108, 112] }, jump: { s: [50, 50, 42, 45], f: [112, 105, 108, 110] }, hit: [135, 86, 40, 42], dizzy: [108, 106, 108, 110], down: [135, 48, 0, 180], chant: { s: 46, f: 116 }, wave: [104, 104, 112, 104], cheer: [108, 102, 101, 104], fist: [56, 42, 58, 118] },
   gun: { walk: { s: [-25, -30, -25, -30], f: [222, 225, 222, 225] }, run: { s: [15, 10, 20, 10], f: [212, 216, 220, 216] }, jump: { s: [0, 45, 20, 0], f: [210, 115, 130, 210] }, hit: [40, 60, -15, 30], dizzy: [215, 220, 215, 212], down: [40, -10, 0, 180], chant: { s: 45, f: 140 }, wave: [225, 225, 200, 222], cheer: [215, 106, 103, 225], fist: [60, 30, 62, -30] },
 };
-/* 面向左時右手在身體後面：往後扛會整枝被擋住，改成往前斜 */
-HOLD.pole.far = { walk: [52, 45, 22, 45], hit: [45, 72, 40, 42], down: [45, 48, 0, 180], fist: [56, 42, 58, 52] };
 /* 托在手上的瓶子、沙漏：盡量直立 */
 HOLD.cup = { walk: { s: [80, 80, 80, 80], f: [100, 100, 100, 100] }, run: { s: [70, 75, 70, 75], f: [100, 95, 100, 95] }, jump: { s: [75, 75, 80, 75], f: [105, 95, 95, 105] }, hit: [100, 85, 60, 75], dizzy: [110, 100, 110, 120], down: [100, 60, 0, 180], chant: { s: 80, f: 100 }, wave: [100, 100, 95, 100], cheer: [100, 90, 90, 100], fist: [80, 75, 85, 80] };
-HOLD.cup.far = { walk: [60, 60, 60, 60], hit: [60, 80, 50, 60], down: [60, 50, 0, 180], fist: [60, 60, 65, 60] };
-HOLD.blade.far = { walk: [35, 38, 10, 38], hit: [45, 62, 15, 38] }; HOLD.wand.far = { walk: [45, 42, 10, 42], hit: [48, 60, 30, 42], fist: [58, 45, 58, 45] };
-HOLD.gun.far = { jump: [25, 45, 20, 25], hit: [30, 45, 5, 30], fist: [35, 30, 40, 10] }; HOLD.cup.far.jump = [45, 60, 55, 45];
 HOLD.ring = HOLD.blade; HOLD.fist = HOLD.blade;
 HOLD.bow = { walk: { s: [0, 0, 0, 0], f: [180, 180, 180, 180] }, run: { s: [-10, -10, -10, -10], f: [180, 180, 180, 180] }, jump: { s: [40, 25, 25, 40], f: [180, 180, 180, 180] }, hit: [15, 0, -10, 0], dizzy: [200, 200, 200, 200], down: [10, -10, 90, 90], chant: { s: 10, f: 180 }, wave: [180, 180, 180, 180], cheer: [190, 170, 170, 180], fist: [40, 10, 40, 40] };   // 數字＝弓背朝的方向
-HOLD.lute = { ...HOLD.blade, walk: { s: [100, 105, 110, 105], f: [104, 100, 96, 100] }, run: { s: [105, 110, 118, 110], f: [110, 106, 100, 106] }, chant: { s: 28, f: 28 }, fist: [80, 28, 85, 105], far: { walk: [58, 55, 52, 55], run: [50, 50, 46, 50], hit: [50, 62, 40, 45], down: [50, 40, 0, 180], fist: [60, 28, 62, 50] } };
+HOLD.lute = { ...HOLD.blade, walk: { s: [100, 105, 110, 105], f: [104, 100, 96, 100] }, run: { s: [105, 110, 118, 110], f: [110, 106, 100, 106] }, chant: { s: 28, f: 28 }, fist: [80, 28, 85, 105] };
 /* 拿武器攻擊圖的角度，三列四格，照 data/hands.js 的招式；null＝那格不畫 */
 const FAM = {
   slash: { a: [[140, 112, -5, 38], [165, 118, -18, 38], [190, 42, 105, 38]] },
@@ -135,73 +131,72 @@ function weapon(key, shapes, deg, k, side) {
 const lute = ([c, d, e]) => [o(d, 0, 0, 5.2), o(c, 0, 0, 4.4), o(c, 4, 0, 3.2), o(e, 1.4, -1.6, 1.4), o("#3a2010", 1.6, .4, 1.5), l(d, 5, 0, 15, 0, 1), l("#3a2010", 14.6, -1, 17, -1.8, 1.1), l("#fff0c8", -2.6, .3, 13, .3, .3)];
 const bow = ([c, d, e], pull) => { const w = 10.5, x = pull ? -4.6 : -3.4, q = pull ? 9 : w; return [l(c, 1.4, 0, .6, -5, 1), l(c, .6, -5, x, -q, .8), l(c, 1.4, 0, .6, 5, 1), l(c, .6, 5, x, q, .8), l(d, 1.8, -3, 1.8, 3, .7), l(e, x, -q, x - .6, -q - 1, .7), l(e, x, q, x - .6, q + 1, .7)]; };
 
-/* 純像素運算：src 是 384×288 的 RGBA，回傳新的一份。測試也用這個函式 */
-export function dressPixels(src, code, act, cls, left, note) {
+/* 純像素運算：src 是 768×576 的 RGBA，回傳新的一份。測試也用這個函式 */
+export function dressPixels(src, code, act, cls, note) {
   const H = HANDS[code], A = ARMS[cls]; if (!H || !A) return null;
-  const fam = act === "atk" && A.fam, str = H[fam || act], k = SMALL.has(code) ? .72 : 1, half = (H.w - 1) / 2, fist = rgb("#" + H.col), out = new Uint8ClampedArray(src), T = HOLD[A.hold];
+  const fam = act === "atk" && A.fam, str = H[fam || act], k = SMALL.has(code) ? 1.44 : 2, half = (H.w - 1) / 2, out = new Uint8ClampedArray(src), T = HOLD[A.hold];
   for (let i = 0; i < 12; i++) {
-    const row = i >> 2, col = i & 3, at = (i + (fam && left ? 12 : 0)) * 8, n = (j) => parseInt(str.slice(at + j * 2, at + j * 2 + 2), 36);
+    const row = i >> 2, col = i & 3, at = i * 8, n = (j) => parseInt(str.slice(at + j * 2, at + j * 2 + 2), 36);
     // 正面、背面的格子不分左右；其他是側面
     const front = fam ? ["slash", "thrust", "aim", "cast"].includes(fam) && row === 2 && col === 2 : act === "atk" ? row === 2 && col === 2 : act === "hit" ? row === 1 : act === "win" ? row < 2 : row < 2;
-    const back = !fam && row === 1 && !["atk", "hit", "win"].includes(act), turn = front && fam && left;         // turn：這格先左右翻好，遊戲鏡像後右手才是右手
-    let RH = [n(0) + half, n(1) + half], LH = [n(2) + half, n(3) + half]; if (!front && !fam && left) [RH, LH] = [LH, RH];
+    const back = !fam && row === 1 && !["atk", "hit", "win"].includes(act);
+    const RH = [n(0) + half, n(1) + half], LH = [n(2) + half, n(3) + half];
     let deg, spin = 0;
-    if (fam) deg = !front && left && col === 1 && row < 2 + (fam === "cast") && (fam === "slash" || fam === "cast") ? 68 : A.hold === "cup" && left && !front && col !== 2 ? 48 : (A.hold === "cup" ? FAM.cup.a : A.hold === "pole" && FAM[fam].pole || FAM[fam].a)[row][col];
+    if (fam) deg = (A.hold === "cup" ? FAM.cup.a : A.hold === "pole" && FAM[fam].pole || FAM[fam].a)[row][col];
     else if (act === "roll") { if (front) { const f = T.jump.f; deg = col === 1 || col === 2 ? -T.walk.f[1] : f[col ? 3 : 0]; } else { spin = [0, 270, 180, 90][col]; deg = 60 + spin; } }
-    else if (!front && left && act === "chant" && A.hold === "cup") deg = 55;
-    else if (!front && left && T.far?.[act === "win" ? "fist" : act]) deg = (act === "hit" && row === 2 ? T.far.down || T.down : T.far[act === "win" ? "fist" : act])[col];
     else if (act === "hit") deg = row === 0 ? T.hit[col] : row === 1 ? T.dizzy[col] : T.down[col];
     else if (act === "win") deg = [T.wave, T.cheer, T.fist][row][col];
     else if (act === "chant") deg = front ? T.chant.f : T.chant.s + (col & 1 ? 3 : 0);
     else if (act === "atk") deg = 0;
     else deg = T[act][front ? "f" : "s"][col];
-    if (back) deg = 180 - deg; if (turn) deg = 180 - deg;
+    if (back) deg = 180 - deg;
     // 角度取 5 度一格，正面的刀刃朝外
     deg = Math.round(deg / 5) * 5; const edge = Math.cos(deg * rad) < -.05 && front ? -1 : 1;
     const X0 = col * N, Y0 = row * N;
+    /* 手蓋回武器上面：把原圖的手（握點周圍的圓）放回來 */
+    const R2 = (H.w / 2 + .6) ** 2, grip = (h) => { for (let y = Math.floor(h[1] - half - 1); y <= h[1] + half + 1; y++) for (let x = Math.floor(h[0] - half - 1); x <= h[0] + half + 1; x++) { if ((x - h[0]) ** 2 + (y - h[1]) ** 2 > R2 || x < 0 || x >= N || y < 0 || y >= N) continue; const q = ((Y0 + y) * WIDE + X0 + x) * 4; if (src[q + 3]) for (let j = 0; j < 4; j++) out[q + j] = src[q + j]; } };
     const paint = (map, x, y, over, hand) => {
-      const px = Math.round(x), py = Math.round(y), set = (a, b2, c) => { if (a < 0 || a >= N || b2 < 0 || b2 > FOOT) { if (note) note.clip = (note.clip || 0) + 1; return; } const q = ((Y0 + b2) * 384 + X0 + a) * 4; if (!over && src[q + 3]) return; out[q] = c[0]; out[q + 1] = c[1]; out[q + 2] = c[2]; out[q + 3] = 255; if (note) (note.seen ||= {})[i] = (note.seen[i] || 0) + 1; };
+      const px = Math.round(x), py = Math.round(y), set = (a, b2, c) => { if (a < 0 || a >= N || b2 < 0 || b2 > FOOT) { if (note) note.clip = (note.clip || 0) + 1; return; } const q = ((Y0 + b2) * WIDE + X0 + a) * 4; if (!over && src[q + 3]) return; out[q] = c[0]; out[q + 1] = c[1]; out[q + 2] = c[2]; out[q + 3] = 255; if (note) (note.seen ||= {})[i] = (note.seen[i] || 0) + 1; };
       const edgePx = new Set(); for (const q of map.keys()) for (const d of [1, -1, 256, -256]) if (!map.has(q + d)) edgePx.add(q + d);
       const xy = (q) => { const yy = Math.round(q / 256), xx = q - yy * 256; return [px + xx, py + yy]; };
       for (const q of edgePx) { const [a, b2] = xy(q); if (b2 <= FOOT) set(a, b2, [6, 6, 8]); }
       for (const [q, c] of map) set(...xy(q), rgb(c));
-      if (over && hand) for (let a = 0; a < H.w; a++) for (let b2 = 0; b2 < H.w; b2++) set(Math.round(hand[0] - half) + a, Math.round(hand[1] - half) + b2, fist);
+      if (over && hand) grip(hand);
       if (note) (note.at ||= []).push({ act, i, x: px, y: py, hand, deg, over });
     };
-    const near = (h) => front ? !back : act === "hit" && row === 2 && col > 1 || (h === "R" ? !left : left);                                                 // 這隻手在身體前面還是後面
+    const near = (h) => front ? !back : act === "hit" && row === 2 && col > 1 || h === "R";                                                 // 這隻手在身體前面還是後面
     /* 武器不能插進地面：倒地時刀刃朝上；長柄直著拿就往下握一點，其他的稍微抬高角度 */
     const lay = act === "hit" && row === 2 && col > 1, low = (map) => { let v = 0; for (const q of map.keys()) v = Math.max(v, Math.round(q / 256)); return v; };
     const far = (map) => { let v = 0; for (const q of map.keys()) v = Math.max(v, q - Math.round(q / 256) * 256); return v; };
     const fit = (key, shapes, dg, side, h, grow = k) => {
       let best = null;
       for (const t of [0, 5, -5, 10, -10, 15, -15, 20, -20, 25, -25, 30, -30, 40, -40, 50, -50, 60, -60, 75, -75]) for (const e of lay ? [side, -side] : [side]) {
-        const a = dg + t, map = weapon(key, shapes, a, grow, e), up = Math.max(0, Math.round(h[1]) + low(map) + 1 - FOOT); if (!up) return [map, h[0] - (A.hold === "pole" ? Math.max(0, Math.round(h[0]) + far(map) + 1 - 95) : 0), h[1], a];   // 長槍刺太遠會超出格子：手往前握一點
-        const sin = Math.sin(a * rad), d = up / sin; if (A.hold === "pole" && !lay && sin > .45 && d <= 8) return [map, h[0] + d * Math.cos(a * rad), h[1] - up, a];
-        if (up <= (lay ? 2 : 1)) return [map, h[0], h[1] - up, a];
+        const a = dg + t, map = weapon(key, shapes, a, grow, e), up = Math.max(0, Math.round(h[1]) + low(map) + 1 - FOOT); if (!up) return [map, h[0] - (A.hold === "pole" ? Math.max(0, Math.round(h[0]) + far(map) + 2 - N) : 0), h[1], a];   // 長槍刺太遠會超出格子：手往前握一點
+        const sin = Math.sin(a * rad), d = up / sin; if (A.hold === "pole" && !lay && sin > .45 && d <= 16) return [map, h[0] + d * Math.cos(a * rad), h[1] - up, a];
+        if (up <= (lay ? 4 : 2)) return [map, h[0], h[1] - up, a];
         if (!best || up < best[4]) best = [map, h[0], h[1] - up, a, up];
       }
       return best;
     };
     const drawR = () => {
       if (A.hold === "bow") return;
-      if (A.hold === "fist") { for (const [h, s] of left ? [[RH, "R"], [LH, "L"]] : [[LH, "L"], [RH, "R"]]) paint(weapon(cls, A.s, front ? 90 : deg, k, 1), ...h, near(s)); return; }
+      if (A.hold === "fist") { for (const [h, s] of [[LH, "L"], [RH, "R"]]) paint(weapon(cls, A.s, front ? 90 : deg, k, 1), ...h, near(s)); return; }
       if (A.hold === "lute") {
-        const play = fam || act === "chant", S2 = lute(A.col), dg = play ? (back || turn ? 180 - (back ? T.chant.f : 28) : deg) : deg;
-        if (play) { const c = front ? [(RH[0] + LH[0]) / 2 - 2, (RH[1] + LH[1]) / 2] : [(RH[0] * 2 + LH[0]) / 3, (RH[1] * 2 + LH[1]) / 3 + 1]; paint(weapon("lute", S2, dg, k, 1), ...c, !back); if (!back) for (const h of front ? [RH, LH] : [left ? LH : RH]) grip(h); if (note) note.at.at(-1).hand = c; }
+        const play = fam || act === "chant", S2 = lute(A.col), dg = play ? (back ? 180 - T.chant.f : deg) : deg;
+        if (play) { const c = front ? [(RH[0] + LH[0]) / 2 - 4, (RH[1] + LH[1]) / 2] : [(RH[0] * 2 + LH[0]) / 3, (RH[1] * 2 + LH[1]) / 3 + 2]; paint(weapon("lute", S2, dg, k, 1), ...c, !back); if (!back) for (const h of front ? [RH, LH] : [RH]) grip(h); if (note) note.at.at(-1).hand = c; }
         else { const [map, x, y] = fit("lute-", S2.map((s) => s[0] === "l" ? [s[0], s[1], 13 - s[2], s[3], 13 - s[4], s[5], s[6]] : [s[0], s[1], 13 - s[2], ...s.slice(3)]), dg, 1, RH); paint(map, x, y, near("R"), RH); }
         return;
       }
       if (A.dual) { const [map, x, y] = fit(cls, A.s, front ? 180 - deg : fam ? [140, 112, 20, 60][col] : deg, 1, LH); paint(map, x, y, near("L"), LH); }
       const [map, x, y] = fit(cls, A.s, deg, edge, RH); paint(map, x, y, near("R"), RH);
     };
-    const grip = (h) => { for (let a = 0; a < H.w; a++) for (let b2 = 0; b2 < H.w; b2++) { const q = ((Y0 + Math.round(h[1] - half) + b2) * 384 + X0 + Math.round(h[0] - half) + a) * 4; out[q] = fist[0]; out[q + 1] = fist[1]; out[q + 2] = fist[2]; out[q + 3] = 255; } };
     const drawL = () => {
       if (A.hold === "bow") {
-        const pull = fam ? FAM.bow.pull[row][col] : 0, K = k < 1 ? .78 : k, S0 = bow(A.col, pull === 2), at0 = fit("bow" + (pull === 2), S0, front ? 180 - deg : deg, 1, LH, K), a = at0[3] * rad, cos = Math.cos(a), sin = Math.sin(a), S2 = [...S0], C = [at0[1], at0[2]];
+        const pull = fam ? FAM.bow.pull[row][col] : 0, hold = fam ? LH : RH, K = SMALL.has(code) ? 1.56 : k, S0 = bow(A.col, pull === 2), at0 = fit("bow" + (pull === 2), S0, deg, 1, hold, K), a = at0[3] * rad, cos = Math.cos(a), sin = Math.sin(a), S2 = [...S0], C = [at0[1], at0[2]];
         // 弦：沒拉時是直的，拉的時候接到右手；箭從右手指到弓外面
         const inv = (h) => { const x = h[0] - C[0], y = h[1] - C[1]; return [(x * cos - y * sin) / K, (x * sin + y * cos) / K]; }, [tx, ty] = pull === 2 ? [-4.6, 9] : [-3.4, 10.5], str = "#f0ead8";
         if (pull) { const [hu, hv] = inv(RH); S2.unshift(l(str, tx, -ty, hu, hv, .3), l(str, tx, ty, hu, hv, .3)); S2.push(l("#e8d0a0", hu, hv, 9, 0, .5), p("#dfe8f2", 9, -1.6, 13, 0, 9, 1.6)); } else S2.unshift(l(str, tx, -ty, tx, ty, .3));
-        const map = raster(S2, cos, sin, K); paint(map, ...C, near("L"), LH); if (pull && near("R")) grip(RH); return;
+        const map = raster(S2, cos, sin, K); paint(map, ...C, fam || near("R"), hold); if (pull) grip(RH); return;
       }
       if (A.off) { const map = weapon(A.off, OFF[A.off], 0, k, -1); paint(map, LH[0], LH[1] - Math.max(0, Math.round(LH[1]) + low(map) + 1 - FOOT), near("L"), A.off[0] === "s" ? null : LH); }
     };
@@ -217,20 +212,20 @@ const done = new Map();
 export const windup = (cls) => +["bow", "aim"].includes(ARMS[cls]?.fam);
 
 /* im：要套武器的圖（act 是 atk 而且職業有自己的攻擊圖時，傳 armFile 那張）；圖還沒載入或沒有這個職業就回傳 null */
-export function dress(im, code, act, cls, left = false) {
+export function dress(im, code, act, cls) {
   if (!im?.complete || !im.naturalWidth || !HANDS[code] || !ARMS[cls]) return null;
-  const id = `${code}|${act}|${cls}|${left ? 1 : 0}`; if (done.has(id)) return done.get(id);
-  const cv = document.createElement("canvas"); cv.width = 384; cv.height = 288; const c = cv.getContext("2d", { willReadFrequently: true });
-  c.drawImage(im, act === "atk" && ARMS[cls].fam && left ? -384 : 0, 0); const d = c.getImageData(0, 0, 384, 288);
-  c.putImageData(new ImageData(dressPixels(d.data, code, act, cls, left), 384, 288), 0, 0);
-  if (done.size > 90) done.delete(done.keys().next().value);
+  const id = `${code}|${act}|${cls}`; if (done.has(id)) return done.get(id);
+  const cv = document.createElement("canvas"); cv.width = WIDE; cv.height = HIGH; const c = cv.getContext("2d", { willReadFrequently: true });
+  c.drawImage(im, 0, 0, WIDE, HIGH); const d = c.getImageData(0, 0, WIDE, HIGH);
+  c.putImageData(new ImageData(dressPixels(d.data, code, act, cls), WIDE, HIGH), 0, 0);
+  if (done.size > 60) done.delete(done.keys().next().value);
   done.set(id, cv); return cv;
 }
 const urls = new Map();
 export function armedUrl(im, code, act, cls) {
   const id = `${code}|${act}|${cls}`; if (urls.has(id)) return urls.get(id);
   const cv = dress(im, code, act, cls); if (!cv) return null;
-  done.delete(id + "|0"); const u = cv.toDataURL(); urls.set(id, u); return u;
+  done.delete(id); const u = cv.toDataURL(); urls.set(id, u); return u;
 }
 export function wear(box, code, act, cls) {
   const src = new URL(`men/${code}_${act}.webp`, import.meta.url).href, put = (u) => { box.style.backgroundImage = `url("${u}")`; }, have = urls.get(`${code}|${act}|${cls}`); put(have || src); if (have) return;

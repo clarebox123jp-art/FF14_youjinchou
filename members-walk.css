@@ -19,14 +19,14 @@
 .walk-turn { width: var(--cell); height: var(--cell); animation: walk-turn var(--trip) step-end var(--delay) infinite; }
 .walk-hero {
   width: 100%; height: 100%;
-  background-repeat: no-repeat; background-size: 400% 100%; image-rendering: pixelated;
+  background-repeat: no-repeat; background-size: 400% 100%;
   animation: walk-step 0.72s steps(4) infinite;
 }
 .walk-lane:not(.on) * { animation-play-state: paused; }
-/* 個人頁：站在原地輪播戰鬥動作（members-fight.js）；一格 96 像素，腳底在第 90 列 */
+/* 個人頁：站在原地輪播戰鬥動作（members-fight.js）；一格是遊戲的 96 點（圖是 192 像素），腳底在第 90 點 */
 .walk-lane.fight { overflow: visible; height: calc((var(--rows) + 10) * 1px * var(--u)); }
 .walk-lane.fight .walk-path { display: none; }
-.walk-fight { position: absolute; left: 50%; bottom: calc(-5px * var(--u)); width: calc(96px * var(--u)); aspect-ratio: 1; margin-left: calc(-48px * var(--u)); background: 0 0 / 400% 300% no-repeat; image-rendering: pixelated; }
+.walk-fight { position: absolute; left: 50%; bottom: calc(-5px * var(--u)); width: calc(96px * var(--u)); aspect-ratio: 1; margin-left: calc(-48px * var(--u)); background: 0 0 / 400% 300% no-repeat; }
 .look-dark .walk-fight { filter: drop-shadow(1px 0 #fbf5e9) drop-shadow(-1px 0 #fbf5e9) drop-shadow(0 1px #fbf5e9) drop-shadow(0 -1px #fbf5e9); }
 /* 原圖面向左，往右走時翻面 */
 @keyframes walk-path { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(100%); } }

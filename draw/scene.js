@@ -16,7 +16,7 @@ export class Scene {
     this.cv = cv; this.layer = layer; this.g = cv.getContext("2d"); this.men = new Map(); this.desk = pic(new URL("draw/art/desk.webp", root)); this.desk.onload = () => this.wake();
     this.sit = false; this.still = matchMedia("(prefers-reduced-motion: reduce)"); this.layout("wide");
   }
-  layout(k) { if (this.k === k) return; this.k = k; this.L = LAY[k]; this.cv.width = this.L.w; this.cv.height = this.L.h; this.men.forEach((m) => { m.x = m.y = null; }); this.place(); }
+  layout(k) { if (this.k === k) return; this.k = k; this.L = LAY[k]; this.cv.width = this.L.w * 2; this.cv.height = this.L.h * 2; this.men.forEach((m) => { m.x = m.y = null; }); this.place(); }
   /* 0～1 的位置換成場景座標，讓電腦版和手機版看到的相對位置一樣 */
   spot(x, y) { const [a, b, c, d] = this.L.area; return [a + x * (b - a), c + y * (d - c)]; }
   unspot(x, y) { const [a, b, c, d] = this.L.area, f = (v, p, q) => Math.max(0, Math.min(1, (v - p) / (q - p))); return [f(x, a, b), f(y, c, d)]; }
@@ -74,7 +74,7 @@ export class Scene {
     this.draw(); if (busy) requestAnimationFrame((x) => this.tick(x)); else this.on = false;
   }
   draw() {
-    const g = this.g, L = this.L, w = this.plan().dx; g.clearRect(0, 0, L.w, L.h);
+    const g = this.g, L = this.L, w = this.plan().dx; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, L.w, L.h);     // 畫布是場景的兩倍，小人的圖也是
     const seated = (m) => this.sit && !m.stage && !m.walk, items = [...this.men.values()].map((m) => ({ y: seated(m) ? this.seat(m.seat)[1] - 1 : m.y, m }));
     if (this.sit) for (const m of this.men.values()) { const [x, y] = this.seat(m.seat); items.push({ y, desk: x }); }
     items.sort((a, b) => a.y - b.y);
@@ -82,7 +82,7 @@ export class Scene {
       if (desk) { if (this.desk.complete) g.drawImage(this.desk, 32 - w / 2, 0, w, 24, Math.round(desk - w / 2), at, w, 24); continue; }
       const up = Math.sin(m.hop * Math.PI) * 13, x = Math.round(m.x), y = Math.round(m.y - up), f = m.walk ? Math.floor(m.t) % 4 : 1;
       if (!seated(m)) { g.fillStyle = "rgba(30,14,8,.28)"; g.beginPath(); g.ellipse(x, Math.round(m.y), 11, 3, 0, 0, 7); g.fill(); }
-      if (m.img?.complete && m.img.naturalWidth) { g.save(); g.globalAlpha = m.on ? 1 : .45; g.translate(x, y - 62); if (m.face > 0) g.scale(-1, 1); g.drawImage(m.img, f * 64, 0, 64, 64, -32, 0, 64, 64); g.restore(); }
+      if (m.img?.complete && m.img.naturalWidth) { g.save(); g.globalAlpha = m.on ? 1 : .45; g.translate(x, y - 62); if (m.face > 0) g.scale(-1, 1); const s = m.img.naturalWidth / 4; g.drawImage(m.img, f * s, 0, s, s, -32, 0, 64, 64); g.restore(); }
       const top = y - (m.look?.rows || 42); m.el.style.left = x / L.w * 100 + "%"; m.el.style.top = Math.max(16, top) / L.h * 100 + "%";
       const low = this.sit && !m.stage ? this.seat(m.seat) : null; m.tag.style.top = `calc(${((low ? low[1] + 7 : y + 3) - Math.max(16, top)) / L.h} * var(--sh))`; m.tag.style.left = low ? `calc(${(low[0] - x) / L.w} * var(--sw))` : "0";
     }

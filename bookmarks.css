@@ -16,7 +16,7 @@
     padding: 0 calc(var(--w) * .13) 0 calc(var(--w) * .25);
     font-size: calc(var(--w) * .135); line-height: 1; letter-spacing: 0; white-space: nowrap;
     color: #2c2620; border: 0; border-radius: 0; box-shadow: none;
-    background: url("images/bookmarks/tabs.webp?v=1") calc(var(--i) * 20%) 0 / 600% 200% no-repeat;
+    background: url("images/bookmarks/tabs.webp?v=2") calc(var(--i) * 20%) 0 / 600% 200% no-repeat;
     filter: drop-shadow(0 2px 3px rgba(44, 38, 32, .26));
     transition: transform .22s ease, filter .22s ease;
   }
@@ -33,7 +33,7 @@
   .nav .nav-links a.active::after {
     content: ""; position: absolute; left: 89.7%; top: 50%; width: calc(var(--w) * .16); aspect-ratio: 80 / 220;
     margin-left: calc(var(--w) * -.08); pointer-events: none;
-    background: url("images/bookmarks/tassels.webp?v=1") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
+    background: url("images/bookmarks/tassels.webp?v=2") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
     transform-origin: 50% 0; animation: bm-sway 5s ease-in-out infinite;
   }
   .nav .nav-links a[href$="events.html"].active::after { left: 84.8%; }
@@ -57,11 +57,11 @@
   filter: drop-shadow(0 6px 9px rgba(44, 38, 32, .28));
   transition: transform .32s cubic-bezier(.2, .8, .3, 1), filter .32s ease;
 }
-.portal[href="about.html"] { --i: 1; background-image: url("images/bookmarks/about.webp?v=1"); }
-.portal[href="members.html"] { --i: 2; background-image: url("images/bookmarks/members.webp?v=1"); }
-.portal[href="gallery.html"] { --i: 3; background-image: url("images/bookmarks/gallery.webp?v=1"); }
-.portal[href="events.html"] { --i: 4; --hole: 89.7%; background-image: url("images/bookmarks/events.webp?v=1"); }
-.portal[href="shop.html"] { --i: 5; background-image: url("images/bookmarks/shop.webp?v=1"); }
+.portal[href="about.html"] { --i: 1; background-image: url("images/bookmarks/about.webp?v=2"); }
+.portal[href="members.html"] { --i: 2; background-image: url("images/bookmarks/members.webp?v=2"); }
+.portal[href="gallery.html"] { --i: 3; background-image: url("images/bookmarks/gallery.webp?v=2"); }
+.portal[href="events.html"] { --i: 4; --hole: 89.7%; background-image: url("images/bookmarks/events.webp?v=2"); }
+.portal[href="shop.html"] { --i: 5; background-image: url("images/bookmarks/shop.webp?v=2"); }
 .portal .eyebrow { margin: 0 0 .3em; font-size: .76em; letter-spacing: .16em; white-space: nowrap; }
 .portal h3 { margin: 0 0 .35em; font-size: 1.42em; line-height: 1.3; white-space: nowrap; }
 .portal p:not(.eyebrow) { margin: 0; font-size: 1em; line-height: 1.52; color: #51473a; text-align: left; }
@@ -70,7 +70,7 @@
 .portal::after {
   content: ""; position: absolute; left: 50%; top: var(--hole); width: calc(var(--bw) * .19); aspect-ratio: 80 / 220;
   margin-left: calc(var(--bw) * -.095); pointer-events: none;
-  background: url("images/bookmarks/tassels.webp?v=1") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
+  background: url("images/bookmarks/tassels.webp?v=2") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
   transform-origin: 50% 0; transition: transform .5s ease;
 }
 .portal:hover, .portal:focus-visible {

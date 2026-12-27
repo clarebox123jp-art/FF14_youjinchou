@@ -159,8 +159,9 @@ function finishXp() {
   const r = R, ev = r.ev; if (r.xpBox || !r.played) return; r.played = false; r.ev = null;
   if (!ev) return void (r.xpBox = DEMO ? null : badge(null));
   r.xpBox = resultBox(grow, user.name, ev.id); if (!user.admin) return;
-  const did = new Set((r.state.log || []).concat(Object.values(r.turns).flatMap((t) => Object.keys(t.ok || {})))), names = G.order(r.players).filter((p) => p.on || did.has(p.uid)).map((p) => p.name);
-  grow.award(ev.id, names).then((got) => { if (R === r) toast(`經驗值發給 ${got.length} 人了。`); }, (e) => { console.error(e); toast("經驗值沒有發成功，請到「會員成長」頁補發。"); })
+  const did = new Set((r.state.log || []).concat(Object.values(r.turns).flatMap((t) => Object.keys(t.ok || {})))), seats = G.order(r.players).filter((p) => p.on || did.has(p.uid));
+  /* 房間裡的名字是各自的瀏覽器寫的，發之前先核對那台裝置真的持有這個 ID */
+  net.holders(seats).then((real) => { if (real.length < seats.length && R === r) toast(`有 ${seats.length - real.length} 人的名字和登記的裝置不符，沒有發經驗值。`); return grow.award(ev.id, real.map((p) => p.name)); }).then((got) => { if (R === r) toast(`經驗值發給 ${got.length} 人了。`); }, (e) => { console.error(e); toast("經驗值沒有發成功，請到「會員成長」頁補發。"); })
     .then(() => R === r && grow.openEvent({ game: "draw", key: "draw_" + r.id, title: ev.title, xp: ev.xp }).then((id) => { spare = id; })).catch((e) => console.error(e));     // 同一間房的下一場也是主辦場
 }
 

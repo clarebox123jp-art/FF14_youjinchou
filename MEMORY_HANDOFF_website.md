@@ -36,10 +36,10 @@ https://firestore.googleapis.com/v1/projects/ff14-youjinchou/databases/(default)
 
 **老師的實際外部連結（已接線、勿弄丟）**：
 - 表單送出 https://docs.google.com/forms/d/e/1FAIpQLScYGPV20mk0MWyjsTQWzyNLXiWvI_CR6y-NTU3u6BSbDXLJ0Q/formResponse ＋ entry.1052623286
-- 訂單回應 CSV https://docs.google.com/spreadsheets/d/e/2PACX-1vR7Q5RKmzagiizkqHK_W8DcDw67kjGBWgDAbKImfsznfHVyriooCrRcu-Rv9xdI8S80RwROWPSQPRxM/pub?output=csv
-- 訂單回應試算表 ID＝1MLDvseouEc61FL6bfRzODTr-TVjItqZU6C-wStMCHzE（分頁「表單回應 1」）
-- 營運管理試算表 ID＝1FCsOUqbWcpeyd-Ea65fDxX4DizHQp28D（六分頁：職務手冊/排班登記表/預約總表/收支帳本/營運總覽/訂單核對）
-- 料理材料表 https://docs.google.com/spreadsheets/d/1YVMvU6qcXleH7rgMKyfq2ffrB60f28Ca/edit?gid=557173134
+- 訂單回應 CSV （不寫在公開檔案，原文存在 FF14 專案的檔案庫）
+- 訂單回應試算表 ID＝（不寫在公開檔案，原文存在 FF14 專案的檔案庫）（分頁「表單回應 1」）
+- 營運管理試算表 ID＝（不寫在公開檔案，原文存在 FF14 專案的檔案庫）（六分頁：職務手冊/排班登記表/預約總表/收支帳本/營運總覽/訂單核對）
+- 料理材料表 （不寫在公開檔案，原文存在 FF14 專案的檔案庫）
 
 ## 三、預約系統 v3（第 18 段）現況
 

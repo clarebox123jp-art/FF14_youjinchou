@@ -13,6 +13,9 @@ const ADMIN = "clarebox123@gmail.com";
 const denied = (e) => /permission/i.test(e?.code || "");
 const show = (text) => Object.assign(new Error(text), { show: text });
 
+/* 登記的名字不能看起來和別人一模一樣（隱形字、多餘空白），也不能取管理者的稱呼。和 Firestore 規則的 calNameOk 相同，改了要兩邊一起改 */
+const nameOk = (n) => !/[\p{C}<>\u3164\u115f\u1160\uffa0]|[^\S ]| {2}|^ | $/u.test(n) && !["gm", "admin", "管理者", "管理員", "會長", "副會長", "系統"].includes(n.toLowerCase());
+
 /* 管理者看登記的裝置、放行、移除。行事曆的「GM 管理」和管理選單的「待審核」（admin-review.js）共用 */
 export function deviceTools(F, db) {
   const col = (n) => F.collection(db, n), idRef = (name) => F.doc(db, "idHolders", name), list = (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -67,7 +70,8 @@ export async function openMember() {
   /* 登記或改名：同時放掉舊 ID、持有新 ID。新 ID 已經有人持有時，只登記名字，等管理者放行 */
   async function take(name, code) {
     if (/\//.test(name) || /^(\.{1,2}|__.*__)$/.test(name)) throw show("遊戲 ID 不能有斜線等特殊符號。");
-    const u = auth.currentUser, admin = isAdmin(u), old = await F.getDoc(memRef(u.uid)), was = old.exists() ? old.data().name : name;
+    const u = auth.currentUser, admin = isAdmin(u), old = await F.getDoc(memRef(u.uid)), was0 = old.exists() ? old.data().name : null, was = was0 ?? name;
+    if (!admin && name !== was0 && !nameOk(name)) throw show("這個名字不能用。請填遊戲裡的完整 ID，不要有多餘的空白或特殊符號。");
     const go = async () => {
       const uids = await uidsOf(name), b = F.writeBatch(db), at = F.serverTimestamp(), mine = uids?.includes(u.uid);
       if (code == null) b.update(memRef(u.uid), { name }); else b.set(memRef(u.uid), { name, code, at });
@@ -89,6 +93,8 @@ export async function openMember() {
       await refresh();
     },
     async rename(name) { await take(name, null); await refresh(); },
+    /* 挑出冒用名字的裝置：list 是 [{ uid, name }]，回傳名字真的由那台裝置持有的 */
+    async holders(list) { const ok = await Promise.all(list.map(async (p) => !!(await uidsOf(p.name))?.includes(p.uid))); return list.filter((_, i) => ok[i]); },
     /* 這個 ID 是不是已經由別的裝置持有 */
     async taken(name) { const uids = await uidsOf(name); return !!uids?.length && !uids.includes(auth.currentUser?.uid); },
     async gmLogin() {
@@ -106,7 +112,7 @@ export async function openMember() {
     ...deviceTools(F, db)
   } };
 }
-export const demoMember = { wait: null, taken: async () => false, devices: async () => [], admit: async () => {}, kick: async () => {} };
+export const demoMember = { wait: null, taken: async () => false, holders: async (l) => l, devices: async () => [], admit: async () => {}, kick: async () => {} };
 
 /* 登記前先和會員名冊比對，避免少打字變成另一個人。回傳 { full, text }：沒問題就回傳 null */
 let roster = null;

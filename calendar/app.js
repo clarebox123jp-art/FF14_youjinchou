@@ -494,11 +494,11 @@ async function gm() {
   }
   detail = null;
   const code = h("input", { type: "text", maxLength: 40, value: "讀取中" }), queue = h("ul", { className: "cal-mem" }, h("li", {}, "讀取中")), list = h("ul", { className: "cal-mem" });
-  const b = btn("儲存通行碼", () => work(b, msg, async () => { if (code.value.trim().length < 6) { const e = new Error(); e.show = "通行碼至少要 6 個字。"; throw e; } await store.setCode(code.value.trim()); toast("通行碼已更新。"); }), "main");
+  const b = btn("儲存通行碼", () => work(b, msg, async () => { if (code.value.trim().length < 10) { const e = new Error(); e.show = "通行碼至少要 10 個字，中文、英文、數字混用最安全，不要用公會名稱或生日。"; throw e; } await store.setCode(code.value.trim()); toast("通行碼已更新。"); }), "main");
   const qh = h("h3", {}, "等你放行");
   openDlg("GM 管理", qh, queue, h("p", { className: "cal-hint" }, "先在 Discord 向本人確認末四碼，再按「放行」。如果持有的是冒用的人，按「換成這台」，原本的裝置會失效並回到這個清單，再按「拒絕」移除。"), msg,
     h("h3", {}, "已持有 ID 的裝置"), list, h("p", { className: "cal-hint" }, "移除某個 ID 唯一的裝置後，下一台用這個 ID 登記的裝置會直接持有。"),
-    field("公會通行碼", code, "換掉後，已登記的裝置不受影響。"), h("div", { className: "cal-bs" }, b));
+    field("公會通行碼", code, "至少 10 個字。換掉後，已登記的裝置不受影響。移除過人之後請順便換一組，對方才不能再用舊的登記。"), h("div", { className: "cal-bs" }, b));
   const act = (label, f, ok, cls) => { const x = btn(label, () => work(x, msg, async () => { await f(); toast(ok); await load(); }), cls); return x; };
   const act2 = (label, again, f, ok) => sure(label, again, (x) => work(x, msg, async () => { await f(); toast(ok); await load(); }));
   const who = (m, note) => h("span", {}, h("b", {}, m.name), h("small", {}, `末四碼 ${m.id.slice(-4)}　${devWhen(m.at)} 登記`), note && h("small", {}, note));

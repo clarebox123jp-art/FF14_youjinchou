@@ -1,7 +1,7 @@
 /* 把「近 7 天公會活動」寫進 Discord：第一次發新訊息，之後每次改寫同一則。
    資料來源和網站行事曆相同（Firestore calendarEvents，公開可讀）。 */
 import { readFile, writeFile } from "node:fs/promises";
-import { today, add, expand, nice } from "../calendar/dates.js";
+import { today, add, expand, nice, safeEvent } from "../calendar/dates.js";
 
 const PAGE = "https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html";
 const DB = "https://firestore.googleapis.com/v1/projects/ff14-youjinchou/databases/(default)/documents:runQuery";
@@ -9,14 +9,14 @@ const ID_FILE = new URL("message-id.txt", import.meta.url);
 const DAYS = 7;
 const ICON = { raid: "⚔️", map: "🗺️", rp: "🍵", meet: "🍻", game: "🏆", help: "🤝", wed: "💒", birth: "🎂", other: "📌" };
 
-const plain = (v) => "integerValue" in v ? Number(v.integerValue) : "arrayValue" in v ? (v.arrayValue.values || []).map(plain) : Object.values(v)[0];
+const plain = (v) => "integerValue" in v ? Number(v.integerValue) : "arrayValue" in v ? (v.arrayValue.values || []).map(plain) : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)])) : Object.values(v)[0];
 /* 會員填的文字：去掉換行、跳脫 Markdown 符號、限制長度 */
 const safe = (s, n) => { const t = [...String(s || "").replace(/\s+/g, " ").trim()]; return (t.length > n ? t.slice(0, n - 1).join("") + "…" : t.join("")).replace(/[\\*_~`|>#[\]()<@:-]/g, "\\$&"); };
 
 async function events(from) {
   const r = await fetch(DB, { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "calendarEvents" }], where: { fieldFilter: { field: { fieldPath: "last" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: from } } }, limit: 500 } }) });
   if (!r.ok) throw new Error("讀不到行事曆資料：HTTP " + r.status);
-  return (await r.json()).filter((x) => x.document).map((x) => Object.fromEntries(Object.entries(x.document.fields).map(([k, v]) => [k, plain(v)])));
+  return (await r.json()).filter((x) => x.document).map((x) => safeEvent({ ...Object.fromEntries(Object.entries(x.document.fields).map(([k, v]) => [k, plain(v)])), id: x.document.name.split("/").pop() })).filter(Boolean);
 }
 
 export function build(list, from) {

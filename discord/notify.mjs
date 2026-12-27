@@ -2,7 +2,7 @@
    分兩步執行，兩步之間把記錄推回 repo：plan 先登記要發的場次，send 才真的發。
    這樣就算中途出錯，也只會少發，不會重複 @here。 */
 import { readFile, writeFile } from "node:fs/promises";
-import { today, add, expand, stamp, nice } from "../calendar/dates.js";
+import { today, add, expand, stamp, nice, safeEvent } from "../calendar/dates.js";
 
 const PAGE = "https://clarebox123jp-art.github.io/FF14_youjinchou/calendar.html";
 const DB = "https://firestore.googleapis.com/v1/projects/ff14-youjinchou/databases/(default)/documents:runQuery";
@@ -50,7 +50,7 @@ export function message(ev, s, ping, state = "") {
 async function events(from) {
   const r = await fetch(DB, { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "calendarEvents" }], where: { fieldFilter: { field: { fieldPath: "last" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: from } } }, limit: 500 } }) });
   if (!r.ok) throw new Error("讀不到行事曆資料：HTTP " + r.status);
-  return (await r.json()).filter((x) => x.document).map((x) => ({ ...Object.fromEntries(Object.entries(x.document.fields).map(([k, v]) => [k, plain(v)])), id: x.document.name.split("/").pop() }));
+  return (await r.json()).filter((x) => x.document).map((x) => safeEvent({ ...Object.fromEntries(Object.entries(x.document.fields).map(([k, v]) => [k, plain(v)])), id: x.document.name.split("/").pop() })).filter(Boolean);
 }
 
 /* Secret 裡每行一個 webhook 網址，順序不限：問 Discord 每個網址屬於哪個頻道 */

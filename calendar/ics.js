@@ -13,7 +13,7 @@ export const rrule = (ev) => RR[ev.repeat] ? "RRULE:" + RR[ev.repeat] + (every(e
 /* updatedAt：網頁拿到的是 Firestore Timestamp，訂閱檔拿到的是 ISO 字串。用它當時間戳，內容沒變時檔案就完全一樣 */
 const when = (ev) => new Date(ev.updatedAt?.toMillis?.() ?? (typeof ev.updatedAt === "string" ? ev.updatedAt : stamp(ev.start))).toISOString().replace(/[-:]|\.\d+/g, "");
 export function icsText(list) {
-  const q = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+  const q = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\r\n?|\n/g, "\\n").replace(/([,;])/g, "\\$1");
   const body = list.flatMap((ev) => {
     const [ed, et] = endOf(ev, ev.start), z = ev.allDay ? ";VALUE=DATE:" : ";TZID=Asia/Taipei:", at = (d, t) => cd(d) + (ev.allDay ? "" : "T" + ct(t));
     return ["BEGIN:VEVENT", `UID:${ev.id}@youjinchou`, "DTSTAMP:" + when(ev), "LAST-MODIFIED:" + when(ev), "DTSTART" + z + at(ev.start, ev.time), "DTEND" + z + at(ed, et), rrule(ev),

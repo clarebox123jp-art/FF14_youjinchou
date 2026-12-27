@@ -12,6 +12,15 @@ export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year
 export const stamp = (d, t) => Date.parse(`${d}T${t || "00:00"}:00+08:00`);
 export const nice = (s) => { const [y, m, d] = parts(s); return `${y}/${m}/${d}（${WD[dow(s)]}）`; };
 
+/* 資料庫讀來的活動先過這一關：日期不存在、欄位型別不對的整筆略過，免得有人塞一筆壞資料就讓所有人的行事曆打不開。
+   網頁、訂閱檔、Discord 更新和通知都用這一份 */
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, HM = /^([01]\d|2[0-3]):[0-5]\d$/, isDay = (s) => typeof s === "string" && DAY.test(s) && !isNaN(toD(s));
+export function safeEvent(ev) {
+  if (!ev || !/^[\w-]{1,40}$/.test(ev.id) || typeof ev.title !== "string" || !isDay(ev.start) || !isDay(ev.end) || ev.end < ev.start) return null;
+  if (!ev.allDay && !HM.test(ev.time) || ev.endTime && !HM.test(ev.endTime) || ev.until && !isDay(ev.until)) return null;
+  return { ...ev, ex: Array.isArray(ev.ex) ? ev.ex.filter(isDay) : [], roster: Array.isArray(ev.roster) ? ev.roster.filter((m) => m && typeof m.n === "string" && m.n.length <= 30).map((m) => ({ n: m.n, j: String(m.j || "").slice(0, 2) })) : [] };
+}
+
 /* 每幾日／週／月／年一次；舊資料的 biweekly 等於每 2 週 */
 export const every = (ev) => ev.repeat === "biweekly" ? 2 : Math.max(1, ev.every || 1);
 /* 展開重複活動：回傳 from～to 之間每一次的 {ev, s, e} */

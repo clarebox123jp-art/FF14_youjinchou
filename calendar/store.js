@@ -2,6 +2,7 @@
    網址加 ?demo 時改存在自己的瀏覽器（試玩用）。
    會員登記、管理者登入和放行裝置在 member.js（投票、知識王、會員頁共用）。 */
 import { openMember, demoMember } from "./member.js";
+import { safeEvent } from "./dates.js";
 const DEMO = new URLSearchParams(location.search).has("demo");
 export const FAR = "9999-12-31";
 export const lastDay = (ev) => ev.repeat === "none" ? ev.end : ev.until || FAR;
@@ -10,7 +11,7 @@ async function fireStore() {
   const m = await openMember(), { F, col, ref, list } = m;
   return Object.defineProperties({
     demo: false,
-    watchEvents: (min, cb, err) => F.onSnapshot(F.query(col("calendarEvents"), F.where("last", ">=", min)), (s) => cb(list(s)), err),
+    watchEvents: (min, cb, err) => F.onSnapshot(F.query(col("calendarEvents"), F.where("last", ">=", min)), (s) => cb(list(s).map(safeEvent).filter(Boolean)), err),
     /* 日期 0000-00-00 的是固定成員自己選的位置，不屬於任何一天，另外讀 */
     watchRsvp(a, b, cb) {
       let days = [], std = []; const out = () => cb([...days, ...std]), q = (...w) => F.query(col("calendarRsvp"), ...w);

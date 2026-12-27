@@ -113,12 +113,14 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const at = spot(W / 2 + (i - (n - 1) / 2) * 52, H * 0.76 + (i % 2) * 20);
     return add({ side: "p", man: true, log: newLog(), id: p.name, name: p.name, code: p.code, sig: p.cls, kind: p.kind, healer: p.healer, tank: p.tank, heals: p.heals || p.healer, el: p.el || "", d: p.d, mh: Math.round(p.d.hp * (p.tank && team() ? TM.tankHp : 1)), mm: p.d.mp, mp: p.d.mp, en: 0, sta: p.d.staMax || CFG.sta, sm: p.d.staMax || CFG.sta, staT: 0, tired: false, snd: p.snd, h: (p.h || 52) * CFG.manSize, rad: 11, mv: p.d.move, arts: p.arts, tal: talents(p.arts), x: at.x, y: at.y, ai: i > 0 || role === "dragon", face: 1, think: rng() * .3 });
   }
+  /* 當龍王和連線對戰：每隻龍王照「平均要對付幾個人」調整 HP、攻擊力；4 人對 1 龍和原本一樣，超過 4 人的每一位照 CFG.dragon.play.crowd 加重（範圍招式打得到的人有限，不加重會太弱） */
+  const foesize = () => { const n = b.party.length / (b.lords || 1); return n > 4 ? 4 + (n - 4) * VS.crowd : Math.max(1, n); };
   /* code 後面加 *：兩人以上是菁英，帶一種隨機能力；**：三人以上才是 */
   function addFoe(name, x, y, small) {
     const code = name.replace(/\*/g, ""), afx = name !== code && b.party.length >= (name.endsWith("**") ? 3 : 2) ? Object.keys(AFFIX)[Math.floor(rng() * 5)] : "";
-    const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), more = f.dummy ? 1 : 1 + (b.party.length - 1) * TM.hp;
+    const f = FOES[code], at = f.fly ? { x, y } : spot(x, y), size = VS ? foesize() : b.party.length, more = f.dummy ? 1 : 1 + (size - 1) * TM.hp;
     const one = f.dragon && role === "dragon" ? { soloHp: VS.hp, soloAtk: VS.atk } : f.dragon ? (team() ? { soloHp: CFG.dragon.teamHp, soloAtk: CFG.dragon.teamAtk } : CFG.dragon) : { soloHp: 1, soloAtk: 1 };
-    const xt = f.dragon && role !== "dragon" && CFG.dragon.more[code] || 1, hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * xt * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * xt * CFG.foeAtk(foeLv) * (1 + (b.party.length - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
+    const xt = f.dragon && role !== "dragon" && CFG.dragon.more[code] || 1, hp = f.dummy ? f.hp : Math.round(f.hp * one.soloHp * xt * CFG.foeHp(foeLv) * more * (f.boss ? CFG.bossHp : 1) * (afx ? TM.eliteHp : 1) * (small ? TM.split * TM.eliteHp : 1)), atk = f.atk * one.soloAtk * xt * CFG.foeAtk(foeLv) * (1 + (size - 1) * TM.atk) * (team() && f.fierce || 1) * (afx ? TM.eliteAtk : 1), def = CFG.foeDef(foeLv);
     const u = add({ side: "e", foe: f, code, afx, name: afx ? `${AFFIX[afx]}的${f.n}` : f.n, el: f.el || "", mh: hp, h: f.h * (afx ? 1.15 : small ? .65 : .85), rad: f.rad || 14, mv: f.mv * (afx === "swift" ? TM.swift : 1), fly: f.fly, boss: f.boss, x: at.x, y: at.y, ai: true,
       d: { lv: foeLv, melee: atk, ranged: atk, magic: atk, heal: atk, crit: .04, hit: .95 + .002 * foeLv, evade: f.dummy || f.fix ? 0 : CFG.foeEvade(foeLv), pdef: (f.pdef || 0) + def, mdef: def, aspd: 1, cast: 1, cdr: 1 }, kind: f.magic ? "magic" : "melee", rest: .6 + rng() * 1.2, ults: [...(f.ult?.at || [])], big: team() && f.team && (f.boss || afx) ? TM.first + rng() * 2 : 0, bigN: 0 });
     if (afx === "shield") u.sh = Math.round(u.mh * TM.shield);
@@ -845,8 +847,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function end(r) { b.over = r; b.halt = null; b.wells = []; b.springs = []; b.tele = []; b.proj = []; b.zones = []; b.units.forEach((u) => { u.act = null; u.moving = false; u.guard = false; }); on("over", { r, time: b.time }); }
   function spawnWave() {
     const w = b.waves[b.wave++]; b.units = b.units.filter((u) => u.man || u.alive);
-    w.forEach((c, i) => { const f = FOES[c.replace(/\*/g, "")]; if (f.boss || f.dummy) addFoe(c, W / 2, H * (c === "tree" ? .43 : f.dummy ? .52 : .42)); else addFoe(c, W * (.2 + .6 * (w.length > 1 ? i / (w.length - 1) : .5)), H * (.46 + (i % 2) * .1)); });
-    if (role === "dragon") { const d = b.units.find((u) => u.foe?.dragon); if (d && b.me !== d) { b.me = d; d.ai = false; d.dk = null; d.rest = 0; d.log = newLog(); } if (humans) { for (const k of ["d", 0, 1, 2, 3]) drive(k, humans.includes(k)); humans = null; } }
+    b.lords = w.filter((c) => FOES[c.replace(/\*/g, "")].dragon).length;
+    w.forEach((c, i) => { const f = FOES[c.replace(/\*/g, "")]; if (f.boss || f.dummy) addFoe(c, W / 2 + (b.lords > 1 ? (i - (b.lords - 1) / 2) * 220 : 0), H * (c === "tree" ? .43 : f.dummy ? .52 : .42)); else addFoe(c, W * (.2 + .6 * (w.length > 1 ? i / (w.length - 1) : .5)), H * (.46 + (i % 2) * .1)); });
+    if (role === "dragon") { const L = lords(), d = L[0]; if (d && b.me !== d) { b.me = d; d.ai = false; for (const x of L) Object.assign(x, { dk: null, rest: 0, log: newLog() }); } if (humans) { for (const k of ["d", "e", ...party.keys()]) drive(k, humans.includes(k)); humans = null; } }
     on("wave", { n: b.wave, of: b.waves.length }); b.waveT = b.time; sig.begin();
   }
 
@@ -863,8 +866,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"), rescue,
   };
   const act = (u, k) => (u.foe?.dragon ? dragons.press(u, k) : PRESS[k]?.(u));
-  /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
-  const seat = (k) => (k === "d" ? b.units.find((u) => u.foe?.dragon) : b.units[k]);
+  /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"，第二隻是 "e"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
+  const lords = () => b.units.filter((u) => u.foe?.dragon), seat = (k) => (k === "d" ? lords()[0] : k === "e" ? lords()[1] : b.units[k]?.man ? b.units[k] : undefined);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
   Object.assign(b, { seat, drive, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;

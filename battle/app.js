@@ -113,7 +113,7 @@ async function start(practice) {
   go.disabled = false; if (ok) begin(); else (teach ? $("teach") : go).focus({ preventScroll: true });
 }
 function begin(game) {
-  line = game?.line || null; if (line) { drill = teach = false; } const D = line ? false : isD(), S = teach ? SCHOOL : STAGES[line ? game.dk : D ? dkey : stage], lv = line ? game.lv : Math.max(MIN_LV, Math.min(99, parseInt($("foeLv").value, 10) || MIN_LV)); if (!line) $("foeLv").value = lv; $("over").hidden = true; $("pause").textContent = line ? "選單" : "暫停"; $("fxSee").hidden = teach || D || !!line || stage !== "dummy"; for (const x of Object.values(lessons)) x.stop();
+  line = game?.line || null; if (line) { drill = teach = false; } const D = line ? false : isD(), S = teach ? SCHOOL : STAGES[line ? [game.dk].flat()[0] : D ? dkey : stage], lv = line ? game.lv : Math.max(MIN_LV, Math.min(99, parseInt($("foeLv").value, 10) || MIN_LV)); if (!line) $("foeLv").value = lv; $("over").hidden = true; $("pause").textContent = line ? "選單" : "暫停"; $("fxSee").hidden = teach || D || !!line || stage !== "dummy"; for (const x of Object.values(lessons)) x.stop();
   cover(true); P.home();
   Object.assign(tally, { kills: 0, falls: 0, guards: 0, dodges: 0, parts: 0, grabs: 0 });
   b = P.fight({ net: line, role, map: S.map, party, foeLv: lv, on(t, d) {
@@ -122,11 +122,12 @@ function begin(game) {
     if (t === "dragon") { if (d.k === "part") tally.parts++; if (d.k === "grab") tally.grabs++; } if (drill) lesson.on(t, d);
     if (t === "over") { music(d.r === (b.me.man || b.watch ? "win" : "lose") ? "mz_win.m4a" : "mz_lose.m4a", true); setTimeout(() => over(d), d.r === "win" && b.units.some((u) => u.boss) ? 2600 : 1300); }
   } });
-  talk.bind(b, intros); if (line) line.start(); else if (!teach) b.start(S.waves); if (!$("boss").querySelector(".tr")) $("boss").querySelector("i").prepend(el("i", "tr")); P.go(); if (drill) lesson.start(b); S.dragon ? music(`bgm_${S.map.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
+  talk.bind(b, intros); if (line) line.start(); else if (!teach) b.start(S.waves); P.go(); if (drill) lesson.start(b); S.dragon ? music(`bgm_${S.map.slice(3)}.m4a`, false, "dk8/") : music(theme(S) + ".m4a");
 }
 /* 上方的 BOSS 血條和波數；其他的在 play.js */
 function paintTop() {
-  const boss = b.units.find((u) => u.boss); $("boss").hidden = !boss; if (boss) { put($("boss").firstChild, `${boss.name}${boss === b.me ? "（你）" : ""}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = $("boss").querySelectorAll("i > i"), p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over && !boss.foe.dragon) music("mz_rage.m4a"); }
+  const L = b.units.filter((u) => u.foe?.dragon), bosses = L.length > 1 ? L : b.units.filter((u) => u.boss).slice(0, 1), box = $("boss"); box.hidden = !bosses.length; box.classList.toggle("two", bosses.length > 1); while (box.children.length < bosses.length) box.append(el("div", "", el("b"), el("i", "", el("i", "tr"), el("i")))); while (box.children.length > Math.max(1, bosses.length)) box.lastChild.remove();
+  for (const [k, boss] of bosses.entries()) { const row = box.children[k]; row.classList.toggle("out", !boss.alive); put(row.firstChild, `${boss.name}${boss === b.me && !b.watch ? "（你）" : ""}　${ELN[boss.el] || ""}　LV.${b.foeLv}`); const [tr, hp] = row.lastChild.children, p = boss.hp / boss.mh; hp.style.transform = `scaleX(${p})`; tr.style.transform = `scaleX(${boss.hpT ?? p})`; if (p < .35 && boss.alive && !b.over && !boss.foe.dragon) music("mz_rage.m4a"); }
   lesson.tick(); put($("info"), !b.watch && !line && !isD() && !teach && stage === "dummy" ? dps() : `${b.waves?.length > 1 ? `第 ${b.wave}/${b.waves.length} 波　` : ""}${clock(b.time)}`);
 }
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -142,8 +143,8 @@ const tally = {};
 const cell = (icon, n, v) => { const i = el("span", "", icon); i.setAttribute("aria-hidden", "true"); return el("div", "", i, el("small", "", n), el("b", "", String(v))); };
 function over({ r, time }) {
   if (!b?.over || b.over !== r) return;
-  const D = !b.me.man && !b.watch, win = (r === "win") !== D, stars = !win ? 1 : D ? (b.me.hp > b.me.mh / 2 ? 3 : 2) : tally.falls ? 2 : 3, men = b.units.filter((u) => u.man), merit = meter.merits();
-  show(win ? "✦ VICTORY ✦" : "✦ DEFEAT ✦", D ? (win ? `${b.me.name}把四位友人都打倒了！這是練習關，不給經驗值。` : "龍王倒下了。先處理治療，血掉得快時飛上天躲一下。龍王等級也可以調高。") : win ? `「${STAGES[b.map]?.n || STAGES[stage].n}」過關！這是練習關，不給經驗值。` : "全員倒下了。紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", line ? "回房間" : "再打一次"); $("ov3").hidden = !!line; $("over").classList.add("res", win ? "win" : "lose");
+  const D = !b.me.man && !b.watch, win = (r === "win") !== D, stars = !win ? 1 : D ? (b.me.hp > b.me.mh / 2 ? 3 : 2) : tally.falls ? 2 : 3, men = b.units.filter((u) => u.man), lords = b.units.filter((u) => u.foe?.dragon), merit = meter.merits();
+  show(win ? "✦ VICTORY ✦" : "✦ DEFEAT ✦", D ? (win ? `${lords.length > 1 ? lords.map((u) => u.name).join("和") : b.me.name}把${men.length}位友人都打倒了！這是練習關，不給經驗值。` : "龍王倒下了。先處理治療，血掉得快時飛上天躲一下。龍王等級也可以調高。") : win ? `「${STAGES[b.map]?.n || STAGES[stage].n}」過關！這是練習關，不給經驗值。` : "全員倒下了。紅色範圍填滿前離開，或按翻滾躲過去。敵人等級也可以調低。", line ? "回房間" : "再打一次"); $("ov3").hidden = !!line; $("over").classList.add("res", win ? "win" : "lose");
   $("overK").replaceChildren(...[0, 1, 2].map((i) => { const x = el("i", i < stars ? "on" : "", "★"); x.style.animationDelay = `${.3 + i * .35}s`; if (i < stars) setTimeout(() => { if (b?.over === r && !$("over").hidden) starChime(i, i === stars - 1); }, 300 + i * 350); return x; })); $("overK").setAttribute("aria-label", `${stars} 顆星，滿分 3 顆`);
   $("overS").replaceChildren(el("div", "res-men", ...men.map((u) => { const i = el("i"), t = merit.get(u); wear(i, u.code, win !== D ? "win" : "hit", u.sig); return el("div", u.alive ? "" : "out", i, el("b", "", u.name), el("small", "", `LV.${u.d.lv ?? statOf(u.name).lv}`), ...(t ? [el("em", "", t)] : [])); })),
     el("div", "res-rec", cell("⏱", "用時", clock(time)), ...(D ? [cell("⚔️", "打倒對手", tally.falls), cell("🐾", "抓到人", tally.grabs), cell("💥", "被打壞的部位", tally.parts), cell("❤️", "剩下 HP", `${Math.round(b.me.hp / b.me.mh * 100)}%`)] : [cell("👾", "打倒敵人", tally.kills), cell("🛡️", "完美防禦", tally.guards), cell("💨", "完美閃避", tally.dodges), cell("💫", "倒下次數", tally.falls)])), meter.table());
@@ -168,9 +169,9 @@ function gutter() { const s = document.documentElement.style, nav = document.que
   const W = innerWidth, side = Math.max(0, ...[...document.querySelectorAll(".audio-btn,.vol-wrap,.fatcat")].map((e) => { const r = e.getBoundingClientRect(); return r.width ? Math.min(r.right, W - r.left) : 0; })); s.setProperty("--side", W >= 1100 ? Math.ceil(side + 8) + "px" : "0px"); }
 gutter(); addEventListener("resize", gutter); document.fonts?.ready.then(gutter); addEventListener("load", () => setTimeout(gutter, 300));
 /* 連線對戰：房間在 online.js，畫面和單機共用 */
-const online = createOnline({ box: $("boxNet"), names: MEN.map((m) => m[0]), unit, lvOf: (n) => statOf(n).lv, talk, hint, ready: readStats,
+const online = createOnline({ box: $("boxNet"), names: MEN.map((m) => m[0]), unit, lvOf: (n) => statOf(n).lv, talk, hint, swap: () => P.swap(), ready: readStats,
   face: (n) => spr(MEN.find((m) => m[0] === n)[1], classOf(n, intros.get(n)?.jobs).id), dragon: (k) => { const i = el("i", "on-dk"); i.style.backgroundImage = `url(battle/dk8/icon_${k.slice(3)}.webp)`; i.setAttribute("aria-hidden", "true"); return i; },
-  async play(game, net) { unlock(); const S = STAGES[game.dk], u = game.party[0]; const ok = await loadGame({ title: ["幻想友人帳", "連線對戰"], code: u.code, cls: u.cls, stage: (p) => { party = game.party; prepare(party, intros); return preload(party, S.waves, S.map, p); } }); if (ok) begin({ ...game, line: net }); return ok; }, close: () => { if (!$("stage").hidden) leave(); } });
+  async play(game, net) { unlock(); const dks = [game.dk].flat(), S = STAGES[dks[0]], u = game.party[0]; const ok = await loadGame({ title: ["幻想友人帳", "連線對戰"], code: u.code, cls: u.cls, stage: (p) => { party = game.party; prepare(party, intros); return preload(party, [dks], S.map, p); } }); if (ok) begin({ ...game, line: net }); return ok; }, close: () => { if (!$("stage").hidden) leave(); } });
 paintRole();
 loadIntros().then((m) => { intros = m; paintMen(); paintCard(); }); loadPicks().then(() => { paintMen(); paintCard(); });
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }

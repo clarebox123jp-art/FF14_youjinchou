@@ -60,7 +60,10 @@ export function createDragonDraw(c, { img, label, ring, text, mid, kick, dust })
   }
   function sky(b, T) {
     for (const o of b.orbs) { const g = c.createRadialGradient(o.x, o.y, 0, o.x, o.y, 13); g.addColorStop(0, "#fff"); g.addColorStop(.3, o.col); g.addColorStop(1, o.col + "00"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; for (let i = 3; i >= 0; i--) { c.globalAlpha = 1 - i * .24; c.save(); c.translate(-o.vx * i * .022, -o.vy * i * .022); c.beginPath(); c.arc(o.x, o.y, 13 - i * 2, 0, TAU); c.fill(); c.restore(); } c.restore(); }
-    const u = b.units.find((x) => x.foe?.dragon); if (!u?.alive || u.hidden) return; const S = u.dk, A = u.act;
+    for (const u of b.units) if (u.foe?.dragon && u.alive && !u.hidden) state(b, u);
+  }
+  function state(b, u) {
+    const S = u.dk, A = u.act;
     /* 剛被打到的部位：外圈是剩下的耐久 */
     if (S) for (const p of S.parts) { const age = b.time - (p.hitT ?? -9); if (age > 1.1) continue; const s = u.h / BODY, x = u.x + p.x * s * -u.dir, y = u.y + p.y * s; c.save(); c.globalAlpha = Math.min(1, (1.1 - age) * 3); c.lineWidth = 5; c.strokeStyle = "rgba(20,12,8,.75)"; c.beginPath(); c.arc(x, y, 10, 0, TAU); c.stroke(); c.lineWidth = 3; c.strokeStyle = p.br ? "#ff5a4a" : "#ffd84a"; c.beginPath(); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + TAU * (p.br ? 1 : p.hp / p.mh)); c.stroke(); label(p.br ? "破" : p.n, x, y + 4, p.br ? "#ffb0a0" : "#fff3c0", p.n.length > 1 ? 8 : 10); c.restore(); }
     const y = u.y + 16, bar = (n, v, col) => { c.fillStyle = "rgba(20,12,8,.85)"; c.fillRect(u.x - 61, y, 122, 9); c.fillStyle = col; c.fillRect(u.x - 60, y + 1, 120 * Math.max(0, Math.min(1, v)), 7); label(n, u.x, y + 24, "#ffe8b0", 12); };

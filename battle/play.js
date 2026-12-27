@@ -6,6 +6,7 @@
        live()：現在能不能操作；escape()：按 Esc；keep(e)：這個按鍵留給網頁（例如正在打字）；tick(b)：每格更新頁面自己的數字
      P.fight(設定)：開打，設定同 createBattle，on 會先交給畫面；P.go(b)：木樁或敵人放好後開始跑
      P.fight({ net })：連線對戰，net 由 online.js 給：make(on) 建立對戰、send(操作)、press(按鍵)、advance(秒) 照收到的格子往前走
+     P.swap()：b.me 換人以後重畫按鈕和血條
      P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
@@ -51,6 +52,8 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     const tell = (t, d) => { view.on(t, d); if (t === "hint" && d.u === b?.me) hint(d.text); on(t, d); };
     return (b = net ? net.make(tell) : createBattle({ ...o, on: tell }));
   }
+  /* 連線：自己操作的角色換了（候補接手），操作方式和按鈕跟著換 */
+  function swap() { release(); want = lock = point = null; meter.bind(b); paintHud(); tick(); }
   function go() {
     view.resize(); view.bind(b); meter.bind(b); paintHud(); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
@@ -99,9 +102,9 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const bar = (cls) => el("i", cls, el("i"));
   function paintHud() {
     dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
-    hud.p = b.units.filter((u) => u.man).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+    hud.p = b.units.filter((u) => u.man).sort((p, q) => (q === b.me) - (p === b.me)).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
     hud.lb = null; if (dragon) { const en = bar("en"); en.append(el("em", "", "Limit Break !")); hud.lb = { en, box: el("div", "bt-p", el("b", "", `招牌技「${b.me.foe.dragon.title}」`), el("span"), en) }; }
-    $("team").replaceChildren(...(hud.lb ? [hud.lb.box] : []), ...hud.p.map((x) => x.box));
+    $("team").classList.toggle("many", hud.p.length > 5); $("team").replaceChildren(...(hud.lb ? [hud.lb.box] : []), ...hud.p.map((x) => x.box));
     if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild, of: -1 };
     else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; }
     sound(); labels();
@@ -173,5 +176,5 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   document.addEventListener("pointerdown", (e) => { const x = e.target.closest?.("button"); if (x && !x.closest("#keys")) play("sel"); }, true);
   home(); sound();
 
-  return { view, meter, input, hint, release, home, fight, go, stop, get paused() { return paused; }, pause(v) { paused = v; if (v) release(); else last = performance.now(); } };
+  return { view, meter, input, hint, release, home, fight, go, swap, stop, get paused() { return paused; }, pause(v) { paused = v; if (v) release(); else last = performance.now(); } };
 }

@@ -141,12 +141,12 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     b.dt = dt;
     for (const u of b.units) {
       if (!u.foe?.dragon) continue;
-      if (!u.alive) { if (!u.gone) { u.gone = 1; release(u); u.hidden = false; b.orbs = []; b.rings = []; b.hole = null; for (const x of b.units) { back(x); if (x.dkAdd && x.alive) { x.alive = false; x.deadT = b.time; } } } continue; }
+      if (!u.alive) { if (!u.gone) { u.gone = 1; release(u); u.hidden = false; b.orbs = b.orbs.filter((o) => o.u !== u); b.rings = b.rings.filter((r) => r.u !== u); if (b.hole?.u === u) b.hole = null; for (const x of b.units) { if (x.lostBy === u) back(x); if (x.dkAdd === u && x.alive) { x.alive = false; x.deadT = b.time; } } } continue; }
       const S = setup(u), A = u.act; S.en = Math.min(10, S.en + dt * C.energy); if (!u.ai && !S.half && u.hp <= u.mh * .5) { S.half = true; S.en = 10; say(u, "怒氣爆發！能量全滿", "#ffd54a", 1); }
       if (A?.k === "dk") { A.step?.(); if (u.act === A && A.end && A.t + dt >= A.dur) { const f = A.end; A.end = null; u.act = null; f(); } } else if (b.units.some((x) => x.held === u)) release(u);
       if (!u.act && u.hidden) u.hidden = false;
       if (S.sh) { if (u.sh <= 0) { S.sh = 0; release(u); stopAct(u, true); u.down = Math.max(u.down, 3); say(u, "結界破了！", "#ffd54a", 1); on("down", { u }); } else if (b.time > S.sh) { S.sh = 0; u.sh = 0; } else u.hp = Math.min(u.mh, u.hp + u.mh * .004 * dt); }
-      if (!S.adds && u.hp < u.mh * .75) { S.adds = 1; on("dragon", { u, k: "adds" }); u.foe.adds.slice(0, b.party.length > 1 ? 2 : 1).forEach((c, i) => { const p = spot(W / 2 + (i ? 110 : -110), H * .5), x = addFoe(c, p.x, p.y); x.dkAdd = 1; on("spawn", { u: x }); }); }
+      if (!S.adds && u.hp < u.mh * .75) { S.adds = 1; on("dragon", { u, k: "adds" }); u.foe.adds.slice(0, b.party.length > 1 ? 2 : 1).forEach((c, i) => { const p = spot(W / 2 + (i ? 110 : -110), H * .5), x = addFoe(c, p.x, p.y); x.dkAdd = u; on("spawn", { u: x }); }); }
     }
     for (const r of b.rings) { r.r += r.sp * dt; for (const x of men()) if (!r.had.has(x) && Math.abs(Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r) < 12) { r.had.add(x); if (hopZ(x) > 12) say(x, "跳過！", "#9ff0ff"); else if (r.u.alive) hit(r.u, x, pow(r.u, r.mul), { type: "p", el: r.u.el, aim: 1, kb: 60 }); } else if (x.ai && !r.had.has(x) && !x.act && x.z <= 0) { const gap = Math.hypot(x.x - r.x, (x.y - r.y) * 1.15) - r.r; if (gap > 0 && gap < r.sp * .22 && x.leapt !== r) { x.leapt = r; if (chance(.7)) b.hop(x); } } }
     b.rings = b.rings.filter((r) => r.r < r.max);
@@ -159,7 +159,7 @@ export function createDragons(b, { rng, chance, say, live, hit, on, tele, land, 
     const P = b.hole;
     if (P) {
       if (b.time > P.end || !P.u.alive) b.hole = null;
-      else for (const x of men()) { const d = dist(x, P); if (d < 24) { x.hidden = true; x.lost = b.time + (b.party.length > 1 ? C.lost : C.lost1); x.act = null; say(x, "被吸進異空間！", "#e9a0ff", 1); on("dragon", { u: P.u, k: "lost", t: x }); } else if (d < 190) { const v = 88 * dt * (1.3 - d / 190) * (x.ai ? -.55 : 1), a = Math.atan2(P.y - x.y, P.x - x.x); move(x, Math.cos(a) * v, Math.sin(a) * v); } }
+      else for (const x of men()) { const d = dist(x, P); if (d < 24) { x.hidden = true; x.lostBy = P.u; x.lost = b.time + (b.party.length > 1 ? C.lost : C.lost1); x.act = null; say(x, "被吸進異空間！", "#e9a0ff", 1); on("dragon", { u: P.u, k: "lost", t: x }); } else if (d < 190) { const v = 88 * dt * (1.3 - d / 190) * (x.ai ? -.55 : 1), a = Math.atan2(P.y - x.y, P.x - x.x); move(x, Math.cos(a) * v, Math.sin(a) * v); } }
     }
     for (const x of b.units) if (x.lost) { if (b.time >= x.lost) back(x); else { x.st.stun = { t: .2, m: 1, n: 1, held: 1 }; x.iv = Math.max(x.iv, .2); } }
   }

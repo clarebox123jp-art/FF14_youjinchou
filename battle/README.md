@@ -91,13 +91,16 @@
 - 勝率模擬 `RAW=1 node tools/vs.mjs 場數 等級`，整套流程測試 `tools/dragonplay.cjs dk_fire`。
 
 ### 連線對戰（online.js、sync.js、dmath.js）
+- 上場上限 8 位勇者＋2 隻龍王（使用者 2026-12-27），另外最多 10 位觀戰候補。座位 d、e 是龍王，s0～s7 是勇者；d、s0～s3 一定上場（沒人坐就是電腦），其他五個空著就不上場，房主可以加電腦。
+- 候補：沒坐下的人照 players/<uid>/q 排隊（0 是只觀戰）。上場的人退出時由房主這台派第一位接手：等人時改座位（refill），對戰中在格子裡寫「座位@uid」（compose → handOver），接手的人操作原本那個角色。按退出馬上換人，斷線等 20 秒（AWAY）。房主按「離開這一場」會把房主交給還在場上的人。
+- 兩隻龍王的強弱：每隻照「勇者數 ÷ 龍王數」調 HP 和攻擊力，超過 4 人時多的每位算 `dragon.play.crowd` 人份。勝率模擬是專案檔 site/battle/tools/vs2.mjs（場數 勇者數 龍數）。
 - 登記、連線沿用 `../draw/net.js`（`openNet("battle")`）和 `../calendar/member.js`；資料在即時資料庫的 battle/…，結構寫在 online.js 檔頭。網址加 `?demo` 是試玩版，開兩個分頁可以對玩。
 - 做法是「大家算同一場」：只傳按鍵，不傳位置和血量。房主每 0.05 秒把所有人的按鍵包成一格寫進資料庫，每台電腦照同一個亂數種子和同樣的格子自己算。
 - 因此 engine.js、air.js、sig.js、pets.js、dragon.js 裡**不能用 Math.random、內建 Math 的三角函數和次方**（各瀏覽器小數不同），亂數要用 createBattle 傳進來的 rng，數學用 dmath.js（已用 `DMath as Math` 引入）；也不能讀畫面、時間或「誰是自己」（b.me）來決定結果。改完跑 `node tools/sync.mjs`，要 0 場不一致。
 - 重新整理或中途進來：從第一格快轉重算。房主離線 4 秒後由最早進來的人接手包格子。各台每隔一段時間比對一次戰況，不一樣就自動重算。
 - 房間裡的「邀請朋友」是 online.js 的 inviteText()，貼到 Discord 用；連結的預覽卡是 index.html 的 og 標籤和 preview.jpg。
 - 離線、按「離開這一場」的人由電腦代打，回來後接回。
-- 資料庫規則由專案檔 site/battle/rules/gen.mjs 產生（含你畫我猜的部分，要一起發布）。測試在同資料夾：battle.test.mjs（規則）、net.cjs（模擬器上三台對戰）；tools/online.cjs 是試玩版流程。
+- 資料庫規則由專案檔 site/battle/rules/gen.mjs 產生（含你畫我猜的部分，要一起發布）。測試在同資料夾：battle.test.mjs（規則）、net.cjs（模擬器上三台對戰）、net8.cjs（六台：兩隻龍王、候補接手、房主退出、斷線）；tools/online.cjs 是試玩版流程。
 
 ## 新版特效（fx20.js、fx20/）
 - fx20/ 是小英雄迷宮 fx1220_*.js、fx1223_herofx.js、el9.js 的原樣複製（只拿掉 area.js 預先下載三張圖那一行），用 `<script>` 先載入，index.html 和 dojo.html 都要有。

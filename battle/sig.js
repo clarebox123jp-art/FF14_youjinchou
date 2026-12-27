@@ -163,6 +163,8 @@ export function createSig(b, api) {
     for (const e of foes()) { if (!small(e) || e.leap || e.lifted) continue; const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy); if (d > u.rad + e.rad + 14 || dx * x + dy * y < d * m * .4) continue; api.move(e, x * 1.15, y * 1.15); n++; }
     if (n && !(u.pushT > b.time)) { u.pushT = b.time + 1.2; say(u, "舉盾推進！", "#9fd0ff"); }
   }
+  /* 守衛的長槍：普通攻擊刺中小型怪就擊退；BOSS、大型怪照原本 */
+  const spear = (u, e, i) => u.sig === "guard" && small(e) ? C.spear[i] : 0, reach = (u) => u.sig === "guard" ? C.spearReach : 0;
   /* 神射手：往別的敵人方向走再射，就換目標 */
   function lockOn(u, r) {
     const l = u.lock; if (u.sig !== "archer" || !l) return null; if (!l.alive || l.side === u.side || dist(l, u) > C.lock) { u.lock = null; return null; }
@@ -257,5 +259,5 @@ export function createSig(b, api) {
     }
     carry(dt);
   }
-  return { begin, done, heavy, mul, block, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick };
+  return { begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick };
 }

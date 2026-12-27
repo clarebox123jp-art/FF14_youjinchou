@@ -59,6 +59,7 @@ export const CFG = {
     holy: 0.4, lull: 0.75, lullTime: 10, charm: 20, sing: 0.4, singTime: 3, freeze: 0.4, shot: 10, // 重擊效果和鳴槍（迷宮）
     cake: 5, cakeP: 0.4, flame: 3, flameMul: 0.3, paper: 0.4, zone: 30, zoneR: 200, charmR: 210,   // 蛋糕、火地板、草稿、陣法、詠唱緩速範圍
     weak: 0.2, weakTime: 10, item: 12, craft: 0.3, cookFree: 0.5, cook: 8, dish: 0.15, seen: 2,    // 弱點、藥瓶、鐵匠、主廚、敵人被看穿時停幾秒
+    spear: [170, 170, 330], spearReach: 20,           // 守衛的長槍：普通攻擊三下各把小型怪擊退多遠（約三分之一是像素）、比別的近戰多刺多遠
   },
 
   /* ---- 煉丹小藥童的草藥（會長訂的數值；near 爆炸半徑、go 隊友會走多遠去採是另外訂的）---- */

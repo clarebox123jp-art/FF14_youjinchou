@@ -426,19 +426,20 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const busy = (u) => stopped(u) || u.act || u.dash || u.hurt > .1;
   const RANGE = { melee: 34, ranged: 270, magic: 250 };
   function aim(u, r) { const t = nearest(u, r); if (t) { u.dir = Math.sign(t.x - u.x) || u.dir; u.face = Math.abs(t.y - u.y) > Math.abs(t.x - u.x) * 1.4 ? (t.y < u.y ? 1 : 0) : 2; } return t; }
+  const range = (u) => RANGE[u.kind] + sig.reach(u);
   function attack(u, heavy) {
     if (busy(u) || u.z > 0 || !u.alive) return false;
     const locked = sig.lockOn(u, RANGE[u.kind] + 14); if (locked) { u.dir = Math.sign(locked.x - u.x) || u.dir; u.face = Math.abs(locked.y - u.y) > Math.abs(locked.x - u.x) * 1.4 ? (locked.y < u.y ? 1 : 0) : 2; }
-    const t = locked || aim(u, heavy && u.kind === "melee" ? CFG.heavyArea : RANGE[u.kind] + (heavy ? 60 : 14)), i = heavy ? 3 : u.comboT > b.time ? u.combo % 3 : 0, dur = (heavy ? .52 : i === 2 ? .42 : .3) / u.d.aspd * (u.st.haste ? .75 : 1) * (u.st.slow ? 1.3 : 1);
+    const t = locked || aim(u, heavy && u.kind === "melee" ? CFG.heavyArea : range(u) + (heavy ? 60 : 14)), i = heavy ? 3 : u.comboT > b.time ? u.combo % 3 : 0, dur = (heavy ? .52 : i === 2 ? .42 : .3) / u.d.aspd * (u.st.haste ? .75 : 1) * (u.st.slow ? 1.3 : 1);
     u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * .45 };
     if (heavy) { u.chg = null; on("heavy", { u }); }
     u.act.go = () => {
       const m = heavy ? .9 * CFG.heavyMul : [.5, .5, .9][i], type = u.kind === "magic" ? "m" : "p", amt = power(u) * m, el = heavy || i === 2 ? u.el : "";
       if (heavy) { if (sig.heavy(u, amt)) return; } else if (i === 2) sig.third(u);
       if (u.kind === "melee") {
-        const L = foesOf(u).filter((e) => { const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) - e.rad; return heavy ? d < CFG.heavyArea : d < 46 && (d < 10 || e === t || (u.face === 2 ? dx * u.dir > 0 : u.face === 1 ? dy < 0 : dy > 0)); });
+        const L = foesOf(u).filter((e) => { const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) - e.rad; return heavy ? d < CFG.heavyArea : d < 46 + sig.reach(u) && (d < 10 || e === t || (u.face === 2 ? dx * u.dir > 0 : u.face === 1 ? dy < 0 : dy > 0)); });
         on("swing", { u, i, hit: L.length, heavy });
-        L.forEach((e) => hit(u, e, amt, { type, el, heavy, fin: heavy || i === 2, kb: heavy ? CFG.heavyPush : i === 2 ? 110 : 40 }));
+        L.forEach((e) => hit(u, e, amt, { type, el, heavy, fin: heavy || i === 2, kb: heavy ? CFG.heavyPush : sig.spear(u, e, i) || (i === 2 ? 110 : 40) }));
       } else {
         const e = t?.alive ? t : null, a = e ? heavy ? Math.atan2(e.y - u.y, e.x - u.x) : undefined : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
         on("shoot", { u, i, heavy });
@@ -564,7 +565,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       }
     }
     if (!t) return lead && lead !== u && dist(u, lead) > 80 ? towards(u, lead) : [0, 0];
-    const d = dist(u, t) - t.rad, want = RANGE[u.kind] * (u.kind === "melee" ? .8 : .7);
+    const d = dist(u, t) - t.rad, want = range(u) * (u.kind === "melee" ? .8 : .7);
     // 走過去的路上有時會蓄力；蓄滿而且打得到才放開
     const go = d > want ? towards(u, t) : u.kind !== "melee" && d < 90 ? [u.x - t.x, u.y - t.y] : [0, 0];
     if (u.chg) return [...go, false, !u.chg.full || d > want + 20];

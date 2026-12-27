@@ -9,11 +9,15 @@
 }
 #officerGrid > .member { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px #b08d3f, 0 4px 12px rgba(44, 38, 32, 0.16); }
 :is(#officerGrid, .grid-roster) > .member:is(:hover, :focus-visible) { transform: translateY(-3px); border-color: #a8362e; outline: none; box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px #a8362e, 0 8px 18px rgba(44, 38, 32, 0.2); }
-:is(#officerGrid, .grid-roster) > .member :is(.mf, .look-back, .look-frame, .skills, .stats, .pics-dots, .walk-lane, .role, .joined, .me-mark, .info > p, .say > svg) { display: none; }
+:is(#officerGrid, .grid-roster) > .member :is(.mf, .look-back, .look-frame, .skills, .stats, .pics-dots, .walk-lane, .joined, .me-mark, .info > p, .say > svg) { display: none; }
 :is(#officerGrid, .grid-roster) > .member .pics img { display: none; }
 :is(#officerGrid, .grid-roster) > .member .pics img.face { display: block; opacity: 1; transition: none; }
 :is(#officerGrid, .grid-roster) > .member .info { order: 1; padding: 9px 8px 0; }
 :is(#officerGrid, .grid-roster) > .member h3 { margin: 0; font-size: min(1.12rem, 27px); line-height: 1.3; overflow-wrap: anywhere; }
+/* 幹部的職稱：紅色朱印，放在 ID 上面 */
+#officerGrid > .member .id-row { container-type: inline-size; }
+#officerGrid > .member .id-name { display: flex; flex-direction: column; align-items: center; }
+.grid-roster > .member .role { display: none; }
 :is(#officerGrid, .grid-roster) > .member > .say {
   order: 2; display: block; min-height: 0; margin: 3px 9px 12px; padding: 0; border: 0; background: none; box-shadow: none; color: #5a4e40;
   font: 400 min(0.92rem, 19px)/1.5 var(--font-body); letter-spacing: 0;
@@ -103,7 +107,9 @@
 }
 /* 職稱是朱印，加入日期是一行小字 */
 .mp-view .member .joined { display: inline-block; margin: 6px 0 0; font-size: min(0.98rem, 22px); font-weight: 700; line-height: 1.5; color: var(--ink); border-bottom: 1px solid #b08d3f; }
-.mp-view .member .role { display: table; position: static; margin: 8px 0 0; padding: 3px 12px; border-radius: 3px; background: #a8362e; color: #fffaf0; font: 700 min(0.95rem, 22px)/1.5 var(--font-display); letter-spacing: 0.08em; text-transform: none; box-shadow: inset 0 0 0 1px #a8362e, inset 0 0 0 2px rgba(255, 250, 240, 0.55); }
+:is(#officerGrid > .member, .mp-view .member) .role { border-radius: 3px; background: #a8362e; color: #fffaf0; font: 700 min(0.95rem, 22px)/1.5 var(--font-display); letter-spacing: 0.08em; text-transform: none; box-shadow: inset 0 0 0 1px #a8362e, inset 0 0 0 2px rgba(255, 250, 240, 0.55); }
+#officerGrid > .member .role { order: -1; margin: 0 0 5px; padding: 2px 0.5em; font-size: min(0.88rem, 20px, 9.6cqw); letter-spacing: 0.02em; white-space: nowrap; }
+.mp-view .member .role { display: table; position: static; margin: 8px 0 0; padding: 3px 12px; }
 .mp-view .member .info > .joined { order: 1; margin: 0; }
 .mp-view .member .info > h3 { width: 100%; }
 .mp-view .member .info > p:not(.role, .joined) { display: none; }      /* 自我介紹顯示在名字右邊的欄位 */

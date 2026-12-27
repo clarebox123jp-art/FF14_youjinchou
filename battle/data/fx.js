@@ -1,4 +1,4 @@
-/* 小英雄每一招的特效和音效對照表，由原作的資料產生（tools/fxdata.mjs），不用手改。
+/* 小英雄每一招的特效和音效對照表，由原作的資料產生（tools/fxdata.mjs），不用手改；飛鏢客（N21、N22、dartman_bu）是另外補的，重新產生時要留著。
    SKILL「英雄|技能」→ 依序播放的片段：前三碼是圖（T01～T34；F1、FA 是跟著屬性走的單體、全體），後面是位置：
      s 自己、a1 隊友、az 全隊、e1 一個敵人、eh 逐一打中的敵人、ez 全部敵人
    BURST「英雄|極限爆發」→ b 分段圖、r 整個畫面的圖、f 即時畫的全螢幕配方（fsfx.js），s 是音效 [名稱, 音量, 幾毫秒後淡出]
@@ -38,6 +38,8 @@ export const TPL = {
   "T31": [1,1250,"revive",0.65],
   "T32": [2,1350,"revive",0.75],
   "T33": [1,1400,"summon-smoke",0.6],
+  "N21": [1,1100,"paralysis-thunder",0.6,1100],
+  "N22": [1,1200,"paralysis-thunder",0.6,1100],
   "T34": [1,1100,"passive",0.55],
 };
 export const SND = {"summon-reveal":"summon-reveal.mp3","aso-burst":"aso-burst.mp3","explode":"explode.mp3","earthquake":"earthquake.mp3","fire":"explode.mp3","darkorb-burst":"darkorb-burst.m4a","youyou-burst":"youyou-burst.mp3","punch":"punch.mp3","crit":"crit.mp3","burst":"burst.mp3","detain-burst":"detain-burst.mp3","goddess":"goddess.mp3","heal":"heal.mp3","powerdown":"powerdown.mp3","powerup":"powerup.mp3","sword":"sword.mp3","detective-burst":"detective-burst.mp3","recharge":"recharge.mp3","imprison-burst":"youyou-burst.mp3","ko":"ko.mp3","shoot":"shoot.mp3","ice2":"ice2.mp3","ice1":"ice1.mp3","thunder-fury":"thunder-fury.m4a","fantasy":"goddess.mp3","rapidfire-gun":"rapidfire-gun.mp3","coin":"coin.mp3","statup":"powerup.mp3","confirm":"confirm.mp3","revive":"revive.mp3","gentle":"gentle.mp3","passive":"passive.mp3","applause":"applause.mp3","windchime":"windchime.mp3","qiongqi-burst":"qiongqi-burst.mp3","gunshot-big":"shoot.mp3","sword-slash":"sword.mp3","summon-smoke":"summon-smoke.mp3","waterfox-burst":"waterfox-burst.mp3","burn":"explode.mp3","shield":"crit.mp3","magic":"goddess.mp3","bell":"windchime.mp3","water":"waterfox-burst.mp3","attack":"attack.mp3","cantmove":"cantmove.mp3","bomb-explode":"bomb-explode.mp3","athena-burst":"summon-reveal.mp3","darkness":"darkorb-burst.m4a","rapidfire":"rapidfire-gun.mp3","tengu-strike":"tengu-strike.m4a","pharaoh-burst":"pharaoh-burst.mp3","cleopatra-burst":"waterfox-burst.mp3","guard":"crit.mp3","reflect":"reflect.mp3","paralysis-thunder":"paralysis-thunder.m4a","wb-burst-grass":"wb-burst-grass.mp3"};
@@ -105,6 +107,8 @@ export const SKILL = {
   "弦樂團員|雙小提琴協奏曲": ["T31a1"],
   "小劇團員|變臉戲法": ["F1e1","T28s"],
   "小劇團員|舞台聚光燈": ["T23e1"],
+  "飛鏢客|飛鏢閃射": ["N21e1",1],
+  "飛鏢客|吞射朝天": ["N22e1",1],
   "巫女|神籤": ["T24a1"],
   "巫女|破魔矢": ["T15e1"],
   "大天狗|疾風團扇擊": ["T07e1"],
@@ -399,6 +403,7 @@ export const BURST = {
   "程式設計師|BUG修復": {"f":"BUG修復","s":[["powerup",1],["heal",0.85]]},
   "弦樂團員|流浪者之歌": {"f":"流浪者之歌","s":[["fantasy",0.9],["heal",0.8]]},
   "小劇團員|謝幕掌聲": {"f":"謝幕掌聲","s":[["applause",1],["burst",0.7],["powerup",0.7]]},
+  "飛鏢客|雷射朝水": {"b":[["dartman_bu","ta",1400]],"s":[["thunder-fury",1],["paralysis-thunder",0.8]]},
   "巫女|神樂舞": {"f":"神樂舞","s":[["heal",1],["goddess",0.85],["windchime",0.6]]},
   "窮奇|召喚上古四凶獸": {"f":"召喚上古四凶獸","s":[["qiongqi-burst",1]]},
   "科技生化人|輻射核砲": {"r":"R07","ms":3000,"s":[["gunshot-big",1],["explode",0.95],["burst",0.7]]},

@@ -2,7 +2,7 @@
 import { CFG, BASE, MIN_LV } from "./config.js";
 import { derive } from "./stats.js";
 import { JOBS } from "./data/jobs.js";
-import { CLASSES, defaultClass, moveSource } from "./data/classes.js";
+import { ASSIGN, CLASSES, defaultClass, moveSource } from "./data/classes.js";
 import { MEN } from "./data/men.js";
 import { soundOf } from "./data/sounds.js";
 import { readArt, describe } from "./read.js";
@@ -54,11 +54,11 @@ export function slotArt(slot, pick, own, c, job) {
   return { ...classArt(c, slot), by: "class" };
 }
 export function build(name, intro, stats = BASE, pick = {}) {
-  const [, code, h] = MEN.find((m) => m[0] === name) || [name, "", 48], id = mainJob(name, intro?.jobs), chosen = CLASSES.has(pick.cls), c = CLASSES.get(chosen ? pick.cls : firstClass(name, intro?.jobs)), job = chosen ? c : { ...c, ...JOBS[id] }, own = readSkills(intro?.skills);
+  const [, code, h] = MEN.find((m) => m[0] === name) || [name, "", 48], id = mainJob(name, intro?.jobs), chosen = CLASSES.has(pick.cls), settled = chosen || CLASSES.has(ASSIGN[name]), c = CLASSES.get(chosen ? pick.cls : firstClass(name, intro?.jobs)), job = settled ? c : { ...c, ...JOBS[id] }, own = readSkills(intro?.skills);
   const arts = Object.fromEntries(SLOTS.map((s) => [s, slotArt(s, pick, own, c, job)]));
   // 專屬玩法裡和數值有關的兩個：凡人用別人的招式少花 1 MP、魔法少女詠唱時間 +50%
   if (c.id === "mortal") for (const s of ["active1", "active2"]) { const a = arts[s]; if (a.mp > 1 && (a.by === "move" && a.from !== c.n || (a.orig || a.n) === "模仿")) arts[s] = { ...a, mp: a.mp - 1 }; }
   const d = derive(stats); if (c.id === "mgirl") d.cast *= 1.5;
-  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, tank: c.tags.includes("坦克") || SLOTS.some((s) => arts[s].ops.some(([k]) => k === "T")), heals: c.tags.includes("治療"), snd: soundOf(c.id, chosen ? "" : id, job), stats, d, arts };
+  return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, tank: c.tags.includes("坦克") || SLOTS.some((s) => arts[s].ops.some(([k]) => k === "T")), heals: c.tags.includes("治療"), snd: soundOf(c.id, settled ? "" : id, job), stats, d, arts };
 }
 export { CFG, BASE, MIN_LV, MEN };

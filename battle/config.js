@@ -83,6 +83,23 @@ export const CFG = {
     spear: [170, 170, 330], spearReach: 20,           // 守衛的長槍：普通攻擊三下各把小型怪擊退多遠（約三分之一是像素）、比別的近戰多刺多遠
   },
 
+  /* ---- 13 位 SSR 職業的專屬玩法（ssr.js），全部照小英雄迷宮；na 是普通攻擊的幾倍，r 是距離或半徑（迷宮 1 格＝42），沒註明的是秒數 ---- */
+  ssr: {
+    dragon: { hp: 0.08, atk: 0.02 }, dragonPlay: { hp: 0.4, atk: 0.02 },     // 龍王要最強（dragonPlay 是玩家當龍王時）：隊伍裡每多一位 SSR 職業，龍王的 HP、攻擊力提高幾成（套用 SSR 的招式一招算 1/4 位）；招式本身照迷宮不改
+    ghost: { p: 0.3, t: 8, max: 4, every: 1, na: 0.35, r: 168 },            // 死靈法師：打倒小怪變成亡魂的機率、陪多久、最多幾隻、多久打一下
+    cover: { every: 5, na: 1.2, r: 336 },                                   // 神槍手：掩護射擊
+    wind: { cd: 12, t: 6, mv: 1.2, cut: 0.6 },                              // 風術士：順風的移動速度、受到遠程攻擊的倍率
+    bunny: { cd: 10, t: 5, boss: 1, r: 210 }, doll: { cd: 12, t: 6, boss: 1, r: 210 }, hack: { cd: 8, t: 8, boss: 1, r: 320 }, // 魔術師、操偶師、駭客
+    spin: { cd: 8, wait: 30, n: 3, gap: 0.22, na: 1.2, r: 84 },             // 大刀勇士：開打幾秒後才有
+    anchor: { cd: 8, na: 1.3, r: 252, at: 50, t: 0.8, loot: 1 },            // 海盜船長：拉到前面多遠、暈多久、打倒小怪多幾格能量（迷宮是幻境幣）
+    bomb: { cd: 6, ahead: 42, t: 3, na: 2.5, r: 126 },                      // 炸彈客
+    box: { cd: 8, ahead: 42, na: 1.6, punch: 67, kb: 253, r: 84, stun: 1.5, inv: 1.5 }, // 小丑：彈簧拳、彩帶、氣球
+    car: { every: 3, v: 0.03 },                                             // 發明家的小車
+    ward: { cd: 10, t: 6, r: 105, cut: 0.5 },                               // 巫女的結界符
+    boon: { atk: 0.3, dr: 0.3, strong: 1.6, sh: [1.2, 2.1] },               // 隨機強化：攻擊、減傷、強效倍率、護盾（治療威力的幾倍）
+    dart: { max: 7, regen: 2.5, pick: 4, ev: 0.6, evT: 3, hit: 0.7, ric: 0.35, ricR: 170, sky: 3, skyHit: 0.8, wet: 2, cond: 0.2, condR: 340, haste: 1.2, cd: 5, len: 330, sp: 560, na: 1.2, r: 34, take: 26 }, // 飛鏢客
+  },
+
   /* ---- 煉丹小藥童的草藥（會長訂的數值；near 爆炸半徑、go 隊友會走多遠去採是另外訂的）---- */
   herb: { heal: 0.5, mana: 0.5, weak: 0.2, weakTime: 10, wind: 0.2, bomb: 0.2, bombBoss: 0.05, bombMax: 3, fuse: 5, near: 110, go: 360 },
 

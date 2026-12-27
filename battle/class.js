@@ -1,7 +1,7 @@
-/* 轉職與套用招式：每位會員用哪一個 SR 職業、哪幾格套用現成招式。幻想副本挑戰和會員圖鑑共用。
+/* 轉職與套用招式：每位會員用哪一個職業、哪幾格套用現成招式。幻想副本挑戰和會員圖鑑共用。
    ‧ await loadPicks()                讀大家的選擇（不用登入）
    ‧ pickOf(名字)                     { cls, passive, active1, active2, burst }，沒選的欄位不存在。每格寫成「職業.招式欄位|自己取的名字」，例如 "priest.active1|天使的撫慰"
-   ‧ classOf(名字, jobs)              實際使用的職業（沒選就照最常玩的職業），內容見 data/classes.js
+   ‧ classOf(名字, jobs)              實際使用的職業（沒選就用預設分配的職業），內容見 data/classes.js
    ‧ movesOf(名字, intro)             實際上場的四招 [{ slot, kind, n, text, by, p, from, orig }]。by：own 自己寫、move 套用現成招式、class 職業預設；own 時 text 是會員自己寫的原文
    ‧ skillIcon(招式)                技能圖示的元素，大小用 --sk 調
    ‧ sigOf(職業代號)、sigBox(職業代號) 專屬玩法的說明、畫好的元素
@@ -60,12 +60,12 @@ const signIn = () => (opening ||= import("../calendar/member.js").then(({ openMe
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const btn = (cls, ...kids) => { const b = el("button", cls, ...kids); b.type = "button"; return b; };
 /* 浮空招式的英雄沒有職業小圖，用他的爆發技圖示 */
-export function classIcon(c) { if (c.air) { const i = skillIcon({ icon: c.at * 3 + 2 }); i.classList.add("cls-air"); return i; } const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 3}%`; i.setAttribute("aria-hidden", "true"); return i; }
+export function classIcon(c) { if (c.air) { const i = skillIcon({ icon: c.at * 3 + 2 }); i.classList.add("cls-air"); return i; } const i = el("i", "cls-i"); i.style.backgroundImage = `url(${new URL("classes.webp?51", import.meta.url)})`; i.style.backgroundPosition = `${(c.at % 10) * 100 / 9}% ${Math.floor(c.at / 10) * 100 / 5}%`; i.setAttribute("aria-hidden", "true"); return i; }
 /* 技能圖示（迷宮原圖，skills.webp 每格 96、一列 12 格）。被動天賦在原作沒有圖，畫成 ✨。大小由 --sk 決定，自己寫的招式用職業同一格的圖 */
 export function skillIcon(a) {
   const i = el("span", "sk-i", ...(a.icon >= 0 ? [] : [el("span", "", "✨")])); i.setAttribute("aria-hidden", "true");
   i.style.cssText = "display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--sk,48px);height:var(--sk,48px);border-radius:50%;";
-  if (a.icon >= 0) { i.style.background = `url(${new URL("skills.webp", import.meta.url)}) ${(a.icon % 12) * 100 / 11}% ${Math.floor(a.icon / 12) * 100 / 12}% / 1200% 1300%`; } else { i.style.cssText += "background:#e2f8f1;box-shadow:inset 0 0 0 2px #1f9c86;"; i.firstChild.style.cssText = "font-size:calc(var(--sk,48px)*.5);line-height:1;"; }
+  if (a.icon >= 0) { i.style.background = `url(${new URL("skills.webp?51", import.meta.url)}) ${(a.icon % 12) * 100 / 11}% ${Math.floor(a.icon / 12) * 100 / 15}% / 1200% 1600%`; } else { i.style.cssText += "background:#e2f8f1;box-shadow:inset 0 0 0 2px #1f9c86;"; i.firstChild.style.cssText = "font-size:calc(var(--sk,48px)*.5);line-height:1;"; }
   return i;
 }
 function css() { if (document.getElementById("clsCss")) return; const l = el("link"); l.id = "clsCss"; l.rel = "stylesheet"; l.href = new URL("class.css", import.meta.url); document.head.append(l); }

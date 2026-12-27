@@ -1,5 +1,5 @@
-/* SR 職業英雄：還沒寫自創技能的會員，先用這裡的職業招式，可以自由轉職。
-   名單＝小英雄的 SR 稀有度（全部英雄扣掉 SSR、R、UR），共 38 位；這裡的順序就是 classes.webp 小圖的順序（每格 96，一列 10 個），新職業加在最後。
+/* 職業英雄：還沒寫自創技能的會員，先用這裡的職業招式，可以自由轉職。
+   名單＝小英雄的 38 位 SR，加上使用者 2026-12-27 指定的 13 位 SSR；這裡的順序就是 classes.webp 小圖的順序（每格 96，一列 10 個），新職業加在最後。
    kind：melee 近戰、ranged 遠程物理、magic 魔法；healer＝自創招式沒寫對象時，補血給隊友。 */
 import { ARTS } from "./arts.js";
 import { AIR, PASSIVE, SR, WINGS } from "./sr.js";
@@ -9,6 +9,10 @@ const LIST = [
   ["遠程物理", "ranged", "archer mech bard dancer sheriff"],
   ["治療輔助", "magic", "priest lmage alchem wood astro pastry beauty idol strat", 1],
   ["魔法", "magic", "fmage image tmage dmage onmyo timemage scholar mgirl manga detect astron"],
+  ["SSR 近戰", "melee", "blade viking puppet"],
+  ["SSR 遠程物理", "ranged", "gunner bomber dartman"],
+  ["SSR 治療輔助", "magic", "miko inventor necro windmage", 1],
+  ["SSR 魔法", "magic", "magician hacker clown"],
 ];
 /* arts.js 是工具產生的，浮空等照迷宮補回來的寫在這裡（說明見 sr.js 最上面和 read.js） */
 const FIX = {
@@ -20,6 +24,9 @@ const FIX = {
   timemage: { s1: [["J", 10]] },
   astro: { bu: [["Q", 1, {}], ["B", "quick", { r: 2 }]] },
   bard: { bu: [["D", ["sleep", 3], { all: 1 }], ["B", "regen", { r: 3, v: .015 }]] },
+  magician: { bu: [["D", ["stun", 3], {}], ["D", ["nobuff", 3], {}], ["D", ["noheal", 3], {}], ["h", 3, { s: 1 }]] },
+  bomber: { bu: [["a", 8, { ig: 1, rad: 300, self: 1 }], ["K", .9]] },
+  inventor: { tal: [["castHeal", .2, .75, 5]] },
   pastry: { s2: [["H", .8, { s: 1, t: "all" }], ["B", "regen", { r: 2, v: .015 }]], bu: [["H", 1.5, { s: 1, t: "all", rev: 1 }], ["B", "regen", { r: 3, v: .015 }], ["B", "atkup", { r: 2, v: .2 }]] },
 };
 /* 時間暫停：電腦隊友改用原本的範圍暈眩，才不會把玩家定住；冷卻也照原本的 */
@@ -42,7 +49,7 @@ const burn = (ops) => ops.map((op) => { const [k, v, o] = op, f = (s) => (s && A
 const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
 export const CLASSES = new Map();
 export const GROUPS = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
-  const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };
+  const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: FIX[id]?.tal || h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };
   for (const [s, k] of [["active1", "s1"], ["active2", "s2"]]) if (PASSIVE[id]?.[k]) a[s] = { ...a[s], p: 1, ops: PASSIVE[id][k] };
   CLASSES.set(id, { id, n: h.n, title, kind, el: h.el || "", healer: !!healer, arts: a, at: CLASSES.size });
   return id;
@@ -59,12 +66,12 @@ export const moveSource = (id) => CLASSES.get(id) || FLYERS.get(id);
 /* 類型標籤：坦克、治療、輔助、召喚先照小英雄的 HROLE，原本沒標的再依招式內容補上；一個職業可以有好幾個 */
 const TAGS = [
   ["melee", "近戰", (c) => c.kind === "melee"], ["ranged", "遠程", (c) => c.kind === "ranged"],
-  ["magic", "魔攻", "lmage astro fmage image tmage dmage onmyo timemage scholar mgirl manga detect astron"],
-  ["heal", "治療", "priest lmage alchem wood astro pastry beauty idol bard onmyo mgirl paladin vamp alchboy mech"],
-  ["tank", "坦克", "guard paladin strong mech chef"],
-  ["summon", "召喚", "onmyo vamp"],
-  ["support", "輔助", "wood astro onmyo archer dmage strat dancer idol pastry beauty alchem bard smith timemage scholar mgirl paladin chef astron mech"],
-  ["control", "控場", "bard sheriff timemage image lmage dmage tmage manga detect archer dancer"],
+  ["magic", "魔攻", "lmage astro fmage image tmage dmage onmyo timemage scholar mgirl manga detect astron miko necro windmage magician hacker clown"],
+  ["heal", "治療", "priest lmage alchem wood astro pastry beauty idol bard onmyo mgirl paladin vamp alchboy mech miko inventor necro windmage"],
+  ["tank", "坦克", "guard paladin strong mech chef puppet"],
+  ["summon", "召喚", "onmyo vamp necro"],
+  ["support", "輔助", "wood astro onmyo archer dmage strat dancer idol pastry beauty alchem bard smith timemage scholar mgirl paladin chef astron mech miko inventor necro windmage puppet viking gunner"],
+  ["control", "控場", "bard sheriff timemage image lmage dmage tmage manga detect archer dancer magician puppet hacker clown viking gunner"],
 ].map(([id, name, who]) => ({ id, name, has: typeof who === "string" ? ((set) => (c) => set.has(c.id))(new Set(who.split(" "))) : who }));
 export const FILTERS = TAGS.map((t) => ({ id: t.id, name: t.name, ids: [...CLASSES.values()].filter(t.has).map((c) => c.id) })).filter((t) => t.ids.length);
 for (const c of CLASSES.values()) c.tags = TAGS.filter((t) => t.has(c)).map((t) => t.name);
@@ -77,8 +84,21 @@ const FROM = {
 };
 /* 沒填戰鬥職業的會員：照名字固定分到一種，大家不會都一樣 */
 const REST = "monk lmage archer image priest sword idol dmage chef sheriff mgirl timemage thief pastry astron strat dancer beauty".split(" ");
+/* 2026-12-27 使用者要求：還沒自訂過技能的會員重新分配職業，盡量不重複。每人一種，也避開已經自己轉職的人用的（祭司、太空人、舞者）。
+   先看最常玩的 FF14 職業挑相近的，沒填的再分剩下的。會員自己轉職或套用招式後，以自己選的為準；加新會員可以在這裡補一個沒人用的 */
+export const ASSIGN = {
+  "九里斯蒂安": "necro", "Izumi澄": "guard", "豐川奏": "magician", "狂月巴": "miko", "水母·苦拉給": "windmage", "九尾焱狐": "viking", "Yumu": "timemage",
+  "拉可歐": "blade", "骸梅十穗": "gunner", "珈納希亞": "alchem", "榛果布朗尼": "pastry", "卡爾": "paladin", "火烤就是美味": "chef", "菲亞梅塔": "inventor",
+  "涅維亞": "puppet", "龍鬚糖": "lmage", "宇治凜": "idol", "小露貓": "assn", "太太郎": "clown", "摩摩喳喳": "dartman", "可遇不可達鴨": "wood",
+  "魯加大棒棒": "monk", "日曜": "tmage", "星爆擊": "bomber", "哈魯德": "smith", "變色龍": "thief", "小鬼鬼ouo": "mech", "申言": "strat",
+  "Bubu·n": "hacker", "肚吉貳貳": "bard", "朔雪緋璃": "image", "格子": "strong",
+};
 export function defaultClass(name, job, order = -1) {
+  if (CLASSES.has(ASSIGN[name])) return ASSIGN[name];
   if (FROM[job]) return FROM[job];
   const k = order >= 0 ? order : [...String(name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
   return REST[k % REST.length];
 }
+/* SSR 職業，和他們招式的來源名稱：隊伍裡有他們時龍王會變強（config.js 的 ssr.dragon） */
+export const SSR = new Set(LIST.filter(([t]) => t.startsWith("SSR")).flatMap(([, , ids]) => ids.split(" ")));
+export const SSR_ARTS = new Set([...SSR].map((id) => CLASSES.get(id).n));

@@ -1,8 +1,9 @@
-/* 專屬玩法的規則（說明文字在 data/sig.js，數值在 config.js 的 sig），由 engine.js 呼叫。
+/* 專屬玩法的規則（說明文字在 data/sig.js，數值在 config.js 的 sig），由 engine.js 呼叫。13 位 SSR 的在 ssr.js，由這裡轉呼叫。
    u.sig 是這位會員的職業。畫面要用的東西都放在 b：flames 火地板、trees 小樹、herbs 草藥、items 藥瓶、papers 草稿、cakes 蛋糕、strat 陣法、dooms 宣告、night、rain。
    大多數隊友（電腦操作）也會發動；要自己抓時機的（第 4 斬、閃！、瞬移）只有自己操作時才有。 */
 import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
+import { createSsr } from "./ssr.js";
 
 export function createSig(b, api) {
   const { rng, chance, say, live, foesOf, alliesOf, nearest, dist, hit, heal, addSt, rounds, after, on, power, open, spot, stopAct, inside, aim, near, pets } = api, C = CFG.sig, { W, H } = b;
@@ -18,11 +19,11 @@ export function createSig(b, api) {
 
   /* ---------- 一場戰鬥的開始和結束 ---------- */
   let going = false, last = 0;
-  const posts = () => foes().every((e) => e.foe.dummy);
+  const posts = () => foes().every((e) => e.foe.dummy), ssr = createSsr(b, { ...api, men, foes, mark, over, gain, small, hold, point, fighting: () => going && foes().length > 0 });
   function begin() {
     going = true; last = b.time; b.reacts = 0; b.papers = []; b.strat = null;
     for (const u of b.units) { u.once = {}; u.paper = 0; u.stolen = false; }
-    const L = foes(); if (!L.length) return;
+    const L = foes(); if (!L.length) return; ssr.begin();
     for (const u of men("sheriff")) { const e = L[Math.floor(rng() * L.length)], ok = hold(e, "stun", C.shot, u); over(e, ok ? "🔫 警示鳴槍！" : "🔫 沒嚇到", "#ffe27a"); mark(e.x, e.y, 50, "#ffe27a", "gun"); }
     if (men("strat").length) { const mid = (k) => L.reduce((s, e) => s + e[k], 0) / L.length, z = posts() ? { x: mid("x"), y: mid("y") } : { x: W / 2, y: H * .52 }; b.strat = { ...z, r: C.zoneR, end: b.time + C.zone }; on("text", { x: z.x, y: z.y - 60, text: "🚩 軍師佈陣", color: "#9fe8ff", big: 1 }); }
     for (const u of men("detect")) { const e = L.reduce((m, x) => (x.hp > m.hp ? x : m)); addSt(e, "vuln", rounds("vuln", C.weakTime), { v: C.weak, src: u }); e.seen = b.time + C.weakTime; over(e, "🔍 看出弱點了！", "#ffe9a8"); mark(e.x, e.y, 46, "#ffe9a8", "ready"); }
@@ -40,6 +41,7 @@ export function createSig(b, api) {
     if (posts()) fight();
     const k = u.sig, L = foesOf(u), once = () => { u.once ||= {}; if (u.once[k]) return false; return (u.once[k] = 1); };
     if (k === "strong") return lift(u, amt);
+    ssr.heavy(u);
     if (k === "astro") { const l = b.units.filter((x) => x.man && x.alive && x.en < CFG.energyMax).sort((x, y) => x.en - y.en)[0]; if (l) { gain(l, 1); over(l, "🔮 能量 +1", "#d8b8ff"); mark(l.x, l.y, 40, "#d8b8ff"); } }
     if (k === "lmage" && chance(C.holy)) { alliesOf(u).forEach((x) => heal(x, x.mh * .1, { by: u })); over(u, "☀️ 聖光", "#fff3a0"); mark(u.x, u.y, 160, "#fff3a0", "light"); }
     if (k === "bard" && L.length && once()) { over(u, "🎵 搖籃曲", "#c8b8ff"); mark(u.x, u.y, 420, "#c8b8ff", "mz_note", { dur: .9 }); L.forEach((e) => { if (chance(C.lull)) hold(e, "sleep", C.lullTime, u); else say(e, "沒睡著", "#cccccc"); }); }
@@ -90,7 +92,7 @@ export function createSig(b, api) {
     let k = 1; if (inZone(u)) k *= 1.2; if (src && inZone(src)) k *= .8;
     if (src?.sig === "vamp" && b.night) k *= 1 + C.nightUp;
     if (src?.sig === "scholar" && b.reacts) k *= 1 + .1 * Math.min(5, b.reacts);
-    return k;
+    return k * ssr.mul(src, u, o);
   }
   /* 式神代擋、機械師反彈：回傳 true 表示完全沒受傷 */
   function block(src, u, amt) {
@@ -100,7 +102,7 @@ export function createSig(b, api) {
   }
   /* 打中之後 */
   function after1(src, u, a, o) {
-    if (o.dot) return;
+    if (o.dot) return; ssr.hurt(src, u, o);
     if (src?.man && u.side === "e" && posts()) fight();
     /* 吸血鬼：打出的傷害有兩成變成自己的 HP；武士：被打就反擊一刀（迷宮的特殊能力） */
     if (src?.sig === "vamp" && src.alive && src.side !== u.side) heal(src, a * C.suck, { quiet: 1, by: src });
@@ -195,6 +197,7 @@ export function createSig(b, api) {
   const slow = (e) => { let k = 1; if (inZone(e)) k *= .8; if (b.units.some((u) => u.sig === "mgirl" && u.alive && u.side !== e.side && u.act?.k === "cast" && dist(u, e) < C.charmR)) k *= .5; return k; };
   const walled = (e, x, y) => e.side === "e" && !e.fly && !e.boss && !e.lifted && b.trees.some((w) => { const d = Math.hypot(x - w.x, y - w.y); return d < 30 + e.rad && d < Math.hypot(e.x - w.x, e.y - w.y); });
   function killed(u) {
+    ssr.killed(u);
     if (u.sig === "wood") { b.trees.push({ x: u.x, y: u.y, t0: b.time, end: b.time + C.tree }); over(u, "🌳 長出小樹！", "#8fe07a"); }
     if (u.side === "e" && men("alchem").length && b.items.length < 5) b.items.push({ x: u.x, y: u.y, t0: b.time });
   }
@@ -237,7 +240,7 @@ export function createSig(b, api) {
     if (p.arc && p.t) { const q = 1 - Math.min(1, Math.hypot(p.t.x - p.x, p.t.y - p.y) / p.d); p.z = p.z0 + Math.sin(q * Math.PI) * Math.min(80, p.d * .3); }
   }
   const cycle = () => b.sky || b.time >= C.skyFirst && (b.time - C.skyFirst) % C.skyEvery < C.skyLast;
-  const speed = (u) => (u.sig === "vamp" && b.night ? 1 + C.nightUp : 1);
+  const speed = (u) => (u.sig === "vamp" && b.night ? 1 + C.nightUp : 1) * ssr.speed(u);
   /* 隊友會順路去撿的東西 */
   const want = (u) => [...(u.sig === "alchem" ? b.items : []), ...b.papers].filter((p) => dist(p, u) < 150).sort((p, q) => dist(p, u) - dist(q, u))[0];
   const pick = (L, who, f) => L.filter((p) => { const u = who.find((x) => hopZ(x) < 20 && Math.hypot(x.x - p.x, x.y - p.y) < 26); if (u) f(u, p); return !u; });
@@ -252,7 +255,7 @@ export function createSig(b, api) {
     if (men("alchem").length && b.time >= itemT) { itemT = b.time + C.item; if (b.items.length < 3) b.items.push({ ...place(), t0: b.time }); }
     b.items = pick(b.items, men("alchem"), (u) => { gain(u, 1); over(u, "吃掉藥瓶，能量 +1", "#9be07a"); mark(u.x, u.y, 30, "#9be07a", "ready"); });
     if (b.papers.length) b.papers = pick(b.papers, live("p").filter((u) => u.man), (u) => { u.paper = (u.paper || 0) + 1; over(u, `撿回草稿，迴避 +${u.paper * 5}%`, "#ffffff"); mark(u.x, u.y, 30, "#ffffff", "ready"); });
-    herbs();
+    herbs(); ssr.tick(dt);
     // 火地板：同一隻每秒燒一次，疊在一起不加倍
     if (b.flames.length) for (const e of foes()) if (!e.fly && e.z < 10 && !(e.flameT > b.time)) { const f = b.flames.find((w) => Math.hypot(e.x - w.x, e.y - w.y) < e.rad + 14); if (f) { e.flameT = b.time + 1; hit(f.src, e, power(f.src) * C.flameMul, { type: "m", el: "fire", dot: 1 }); } }
     // 死亡宣告
@@ -271,5 +274,5 @@ export function createSig(b, api) {
     }
     carry(dt);
   }
-  return { point, raise, throwNow, begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick };
+  return { point, raise, throwNow, begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick, dartAtk: ssr.dartAtk, noDart: ssr.noDart, dart: ssr.dart, boon: ssr.boon, pray: ssr.pray };
 }

@@ -1,4 +1,4 @@
-/* 小英雄 SR 英雄裡，招式原本寫死在程式、arts.js 抓不到的 13 位（格式和 arts.js 相同），由幻境迷宮 index.html 逐招改寫。
+/* 小英雄裡，招式原本寫死在程式、arts.js 抓不到的 15 位（格式和 arts.js 相同），由幻境迷宮 index.html 逐招改寫。
    p:1 是被動招式：不用按，平常自動生效。 */
 export const SR = {
   sword: { n: "劍士", el: "",
@@ -74,6 +74,19 @@ export const SR = {
     bu: { n: "神樹恩澤", ops: [["B", "deathless", { r: 2 }], ["B", "regen", { r: 2, v: .025 }]] },
     tal: { d: "淨化", ops: [["ward", .6, .5]] } },
 };
+/* SSR 的巫女、飛鏢客。A 隨機強化 [幾種, { strong 強效 }]，X 飛鏢 throw／sky／laser，規則在 ssr.js，數值在 config.js 的 ssr */
+Object.assign(SR, {
+  miko: { n: "巫女", el: "light",
+    s1: { n: "神籤", c: 5, ops: [["A", 2, { r: 2, t: "low2" }], ["H", 1, { s: 1, t: "low2" }]] },
+    s2: { n: "破魔矢", c: 4, ops: [["h", 2, { s: 1, rng: 480, st: ["vuln", 1, null, .5] }]] },
+    bu: { n: "神樂舞", ops: [["H", 1.5, { s: 1, t: "all", rev: 1 }], ["C", 99, { t: "all" }], ["A", 3, { r: 2, t: "all", strong: 1 }]] },
+    tal: { d: "祝禱", ops: [["boon", .5]] } },
+  dartman: { n: "飛鏢客", el: "thunder",
+    s1: { n: "飛鏢閃射", c: 3, ops: [["X", "throw", { rng: 460 }]] },
+    s2: { n: "吞射朝天", c: 4, ops: [["X", "sky", { rng: 480 }]] },
+    bu: { n: "雷射朝水", ops: [["a", 8, { split: 1, me: 1, rad: 420, st: ["para", 1, .5] }], ["X", "laser", { rng: 420 }]] },
+    tal: { d: "七星鏢匣", ops: [["darts"]] } },
+});
 /* 浮空招式：小英雄迷宮裡會飛、會二段跳、能放機關彈簧的英雄。不能轉職成他們，但是每一格都可以套用他們的招式（被動那格裝了才會飛）。
    fly [飛幾秒, 冷卻幾秒, 翅膀的樣子（airdraw.js）]、dive 俯衝斬、j2 二段跳、spring 機關彈簧、gale 天狗風、halo [半徑, 隊友受傷倍率, 每秒回幾成] */
 export const AIR = {
@@ -120,4 +133,5 @@ export const WINGS = { phoenix: [["fly", 5, 20, "ember"]], aso: [["fly", 5, 20]]
 export const PASSIVE = {
   mortal: { s1: [["revenge", 2, 3]] },
   detect: { s1: [["noRepeat"]] },
+  inventor: { s2: [["castHeal", .2, .75, 5]] },   // 和天賦是同一個效果，迷宮也只算一次
 };

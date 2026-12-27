@@ -1,5 +1,6 @@
 /* 專屬玩法的畫面：陣法、火地板、小樹、藥瓶、草稿、蛋糕、頭上的提示、入夜和下雨。規則在 sig.js */
 import { CFG } from "./config.js";
+import { SSR_ART, SSR_PAL, createSsrDraw } from "./ssrdraw.js";
 const PAL = { k: "#2a1c14", w: "#ffffff", c: "#e8dcc4", b: "#7a4a28", g: "#3f8f3a", G: "#7fd46a", r: "#e8344a", p: "#ff9ec4", y: "#f6d7a7", t: "#58d0b8", T: "#c8fff0", s: "#9aa4b0", d: "#5a5a66" };
 /* 像素小圖：一個字母一格 */
 const ART = {
@@ -17,6 +18,7 @@ Object.assign(ART, {
   wind: ["......kkkk.", "....kkEEFk.", "...kEEFEk..", "..kEEFEk...", "..kEFEk.kk.", ".kkEFk.kEFk", "kFEkFkkEFk.", ".kFEkkEFk..", "..kFEEFk...", "...kEgk....", "....kgk....", "....kgk....", "....kgk...."],
   bomb: ["......kYk..", ".....kYOYk.", "......kYk..", ".....kbk...", "...kkbkk...", "..kOOYOOk..", ".kOYYOOOOk.", ".kOYOOOOOk.", ".kOOOOOROk.", ".kOOOOORRk.", "..kOORRRk..", "...kkkkk...", "..kGkgkGk.."],
 });
+Object.assign(ART, SSR_ART); Object.assign(PAL, SSR_PAL);
 const NAME = { heal: ["療", "#ff8a9a"], mana: ["魔", "#8fc8ff"], weak: ["破", "#d8a0ff"], wind: ["風", "#a8f0b8"], bomb: ["爆", "#ffb060"] };
 const made = {};
 function sprite(k) {
@@ -27,12 +29,13 @@ function sprite(k) {
 export function createSigDraw(c, label) {
   const put = (k, x, y, s, a = 1) => { const i = sprite(k); c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = false; c.drawImage(i, Math.round(x - i.width * s / 2), Math.round(y - i.height * s), i.width * s, i.height * s); c.restore(); };
   const fade = (b, o, T) => (o.end - b.time < 1.2 ? .45 + .5 * Math.abs(Math.sin(T * 8)) : 1), top = (u) => u.y - (u.z || 0) - u.h * (u.foe?.head || 1) - (u.fly ? 14 : 0);
-  let orbs = [];
+  let orbs = []; const ssr = createSsrDraw(c, put, label, fade, top);
   return {
     clear() { orbs = []; },
     /* 飛過去的光球：a、b 是單位 */
-    orb({ a, b, col, flash }) { if (!flash) orbs.push({ x: a.x, y: a.y - a.h * .5, to: b, col, t: 0 }); },
+    orb({ a, b, col, flash, spr }) { if (!flash) orbs.push({ x: a.x, y: a.y - a.h * .5, to: b, col, spr, t: 0 }); },
     ground(b, T) {
+      ssr.ground(b, T);
       const z = b.strat; if (z) {
         const a = Math.min(1, (z.end - b.time) / 2, 1); c.save(); c.translate(z.x, z.y); c.scale(1, .62); c.globalAlpha = a; c.fillStyle = "rgba(70,150,210,.2)"; c.strokeStyle = "rgba(127,220,255,.85)"; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, z.r, 0, 7); c.fill(); c.setLineDash([14, 9]); c.lineDashOffset = -T * 24; c.stroke(); c.setLineDash([]); c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, z.r * .82, 0, 7); c.stroke();
         c.rotate(T * .2); c.beginPath(); for (let i = 0; i < 8; i++) { const p = i * 3 * Math.PI / 4; c[i ? "lineTo" : "moveTo"](Math.cos(p) * z.r * .82, Math.sin(p) * z.r * .82); } c.closePath(); c.stroke(); c.restore();
@@ -52,17 +55,19 @@ export function createSigDraw(c, label) {
       } });
       for (const o of b.papers) L.push({ y: o.y, draw: () => put("paper", o.x, o.y - 3 + bob(o), 2) });
       for (const o of b.cakes) { const p = Math.min(1, (b.time - o.t0) / .45), y = o.y0 + (o.y - o.y0) * p; L.push({ y, draw: () => put("cake", o.x0 + (o.x - o.x0) * p, y - Math.sin(p * Math.PI) * 70, 2.5, fade(b, o, T)) }); }
+      ssr.things(b, T, L);
       return L;
     },
     /* 天色：畫在人物上面、數字下面 */
     sky(b, cam, T, dt, still) {
       if (b.night) { c.fillStyle = "rgba(12,14,74,.44)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); }
       if (b.rain) { c.fillStyle = "rgba(30,50,80,.22)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); c.strokeStyle = "rgba(190,220,255,.5)"; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < 170; i++) { const s = (i * 97.3) % 1000 / 1000, x = cam.x + ((i * 61.7) % 101) / 101 * (cam.w + 60), y = cam.y + ((s + (still ? 0 : T * 1.6)) % 1) * (cam.h + 30) - 15; c.moveTo(x, y); c.lineTo(x - 5, y + 15); } c.stroke(); }
-      for (const o of orbs) { o.t += dt / .4; const q = Math.min(1, o.t), X = o.to.x, Y = o.to.y - o.to.h * .5, x = o.x + (X - o.x) * q, y = o.y + (Y - o.y) * q - Math.sin(Math.PI * q) * 46, g = c.createRadialGradient(x, y, 0, x, y, 14); g.addColorStop(0, "#fff"); g.addColorStop(.45, o.col || "#fff6b0"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill(); }
+      for (const o of orbs) { o.t += dt / .4; const q = Math.min(1, o.t), X = o.to.x, Y = o.to.y - o.to.h * .5, x = o.x + (X - o.x) * q, y = o.y + (Y - o.y) * q - Math.sin(Math.PI * q) * (o.spr ? 14 : 46); if (o.spr) { ssr.fling(o, x, y, X, Y, q); continue; } const g = c.createRadialGradient(x, y, 0, x, y, 14); g.addColorStop(0, "#fff"); g.addColorStop(.45, o.col || "#fff6b0"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill(); }
       orbs = orbs.filter((o) => o.t < 1);
     },
     /* 頭上的提示 */
     marks(b, T) {
+      ssr.marks(b, T);
       const me = b.me, l = b.aimed || me.sig === "archer" && me.lock;
       if (l?.alive && !l.hidden) { const y = l.y - (l.z || 0) - (l.fly ? 14 : 0) - l.h * .5, r = 15 + Math.sin(T * 6) * 1.5; for (const [w, col] of [[4.5, "rgba(40,0,0,.6)"], [2.2, "#ff4a3a"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(l.x, y, r, 0, 7); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.moveTo(l.x + Math.cos(a) * (r - 5), y + Math.sin(a) * (r - 5)); c.lineTo(l.x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6)); } c.stroke(); } }
       for (const q of b.dooms) if (q.t.alive && !q.t.hidden) label(`☠ ${Math.max(1, Math.ceil(q.end - b.time))}`, q.t.x, top(q.t) - 26, "#d4b4ff", 22);

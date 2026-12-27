@@ -1,7 +1,7 @@
 /* 技能教學：照玩家「現在真的裝上的四招」一步一步教怎麼按、什麼時候用；練功場和幻想副本挑戰共用，面板在 lesson.js。
    做法照小英雄幻境迷宮的「試玩訓練」（muzha-test/courses.js）：普攻、重擊、天賦、專屬玩法、兩個主動、爆發，真的做到才過關。
    ‧ 迷宮是每位英雄寫死一份課程；這裡的招式可以混搭，所以步驟由招式的動作清單（ops）產生，種類見 TYPES
-   ‧ 專屬玩法跟著職業走，38 種各一段，見 SIGS；需要某種招式才會發動、但沒裝上時，只說明不要求操作
+   ‧ 專屬玩法跟著職業走，51 種各一段，見 SIGS；需要某種招式才會發動、但沒裝上時，只說明不要求操作
      const T = createTeach(舞台元素, { onEnd })
        T.ask({ unit, onStart, onChange, onLater })  先列出四招讓玩家確認；onChange 是「換職業和招式」
        T.buddy(unit)                                      陪練隊友的名字（上場順序：玩家、隊友）
@@ -33,6 +33,7 @@ export const TYPES = [
   ["復活", (a) => has(a, "R") || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
   ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人；用滑鼠指著隊友再放，就補那一位。"],
   ["護盾", (a) => has(a, "S"), "敵人放大招前先開，護盾會先替血條擋傷害。"],
+  ["飛鏢", (a) => has(a, "X"), "先看頭上的星星，知道手上有幾枚星鏢；敵人聚在一起時最划算。"],
   ["召喚", (a) => has(a, "V") || has(a, "P", (v, o) => o.pet) || has(a, "B", (v) => v === "suzaku" || v === "seiryu"), "開打先叫出來，牠在場的時間越長越划算。"],
   ["嘲諷", (a) => has(a, "T"), "敵人追著隊友打時用，把牠們引到自己身上，再舉盾防禦。"],
   ["控場", (a) => gives(a, HOLD), "敵人準備出招時用，讓牠停下來。BOSS 被控場的時間比較短。"],
@@ -42,7 +43,7 @@ export const TYPES = [
   ["持續傷害", (a) => gives(a, HURT), "會慢慢扣血，早點放就多扣一點。"],
   ["弱化敵人", (a) => gives(a, SOFT) || has(a, "E"), "先放這招，再接傷害高的招式。"],
   ["防護", (a) => has(a, "B", (v) => GUARD.includes(v)), "快要被打到，或 BOSS 放大招前用。"],
-  ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "U"), "開打時先放，再接傷害高的招式。"],
+  ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "UA"), "開打時先放，再接傷害高的招式。"],
   ["解除異常", (a) => has(a, "C"), "自己或隊友中毒、被控場時用，會一起解掉。"],
   ["回復資源", (a) => has(a, "MNQO"), "MP、耐力或能量快用完、或全隊的招式都在冷卻時用。"],
   ["種草藥", (a) => has(a, "Y"), "草藥要走過去採，先看清楚位置再放。"],
@@ -56,6 +57,7 @@ export const artList = (u, tags) => el("ul", "bt-arts", ...SLOTS.map((k) => { co
 /* text 出現這段浮字就過關（或自己寫 on）；foe 放哪些敵人；go 開始時、tick 每格；need 次數；tries 機率型的，重擊幾次還沒中也過關；
    if 要裝上這種招式才會發動，沒裝就只說明，lack 是缺的招式；late 排在四招後面教；stay 做到後等玩家看完；x 補充怎麼做 */
 const skill = (f) => (u) => SLOTS.slice(1).some((s) => !u.arts[s].p && f(u.arts[s])), heavyHit = (b) => (t, d) => t === "hit" && d.src === b.me && d.o.heavy;
+const cool = (b, k) => { const s = b.me.sg; if (s?.[k] > b.time + 1.5) s[k] = b.time + 1.5; };
 const SIGS = {
   sword: { key: "atk", text: /第 4 斬/, x: "連按三下普通攻擊，看到「再按！」馬上補第四下。" },
   /* 武士被打就自動反擊，練習時只看翻滾 */
@@ -96,6 +98,20 @@ const SIGS = {
   manga: { key: "move", go: (b) => { b.papers = [{ x: b.me.x + 110, y: b.me.y }, { x: b.me.x - 110, y: b.me.y }]; }, text: /撿回草稿/, x: "你旁邊有兩張草稿，走過去撿。" },
   detect: { stay: 1, begin: 1, text: /看出弱點/, x: "剛剛幫你重新開場，頭上有 🔍 的就是弱點。" },
   astron: { key: "jump move", air: 1, x: "跳起來，在空中往旁邊飄。" },
+  /* SSR：重擊的冷卻在練習時很快好（cool）；迴旋斬當作已經打滿 30 秒 */
+  blade: { key: "heavy", foe: ["dummy", "dummy"], tick: (b) => { b.me.bladeT = b.time - 60; cool(b, "spin"); }, text: /大刀迴旋斬/, x: "現在當作已經打了 30 秒，走到木樁中間放重擊。" },
+  viking: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "anchor"), text: /船錨/, x: "跟哥布林保持距離再放重擊，把遠的那隻拉過來。" },
+  puppet: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "doll"), text: /被操控了/, x: "靠近哥布林放重擊，看牠去打另一隻。" },
+  gunner: { key: "atk", tick: (b) => { b.me.coverT = Math.min(b.me.coverT || 0, b.time + 2); }, text: /掩護射擊/, x: "打一下木樁開始戰鬥，等幾秒就會自動補一槍。" },
+  bomber: { key: "heavy", tick: (b) => cool(b, "bomb"), on: (b) => (t, d) => t === "hit" && d.src === b.me && d.o.skill && d.o.kb === 90 && d.o.el === "fire" && !d.o.slot, x: "走到木樁旁邊放重擊，等炸彈倒數完。" },
+  dartman: { key: "heavy", tick: (b) => { cool(b, "boom"); if (b.me.darts < 1) b.me.darts = 1; }, text: /回力星鏢/, x: "對木樁放一次重擊，站著等星鏢飛回來。" },
+  miko: { key: "heavy", tick: (b) => cool(b, "ward"), text: /結界符/, x: "站到隊友旁邊放一次重擊，粉紅色的圈就是結界。" },
+  inventor: { stay: 1, begin: 1, hurt: 1, text: /發明小車出動/, x: "剛剛幫你重新開場，小車會跑去找受傷的隊友。" },
+  necro: { need: 3, foe: ["dummy", "dummy"], tick: (b) => { const m = b.me; if (!b.ghosts.length) for (const x of [-40, 40]) b.ghosts.push({ u: m, x: m.x + x, y: m.y, t0: b.time, next: b.time + 1, end: b.time + 8 }); }, on: (b) => (t, d) => t === "hit" && d.src === b.me && d.o.kb === 10 && d.o.el === "dark", x: "練習時敵人不會倒，先借你兩隻亡魂，看牠們自己去攻擊。實戰時要打倒小怪才會出現。" },
+  windmage: { key: "heavy", tick: (b) => cool(b, "wind"), text: /順風！/, x: "放一次重擊，再走走看，速度變快了。" },
+  magician: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "bunny"), text: /大變活人/, x: "靠近哥布林放重擊，牠會長出兔耳朵。" },
+  hacker: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "hack"), text: /駭入！/, x: "靠近哥布林放重擊，看牠去打另一隻。" },
+  clown: { key: "heavy", foe: ["goblin", "goblin"], tick: (b) => cool(b, "box"), text: /彈簧拳|彩帶|氣球/, x: "走到哥布林旁邊放重擊，多試幾次，看看三種驚喜。" },
 };
 
 /* ---------- 步驟 ---------- */

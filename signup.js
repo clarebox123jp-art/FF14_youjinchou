@@ -75,7 +75,7 @@ function paint() {
 }
 const css = () => new Promise((ok) => {
   if (document.getElementById("suCss")) return ok(); const s = h("style"); s.id = "suCss";
-  s.textContent = `.su-mine{margin:.6rem 0 0;font-size:1.1rem}.su-mine.on{padding:.5rem .8rem;border-radius:.45rem;background:#dcebdc;color:#234f35;font-weight:700}.su-ok{color:#2f6546;font-weight:700}.su-ok:not(:empty){margin-top:.6rem}
+  s.textContent = `.su-mine{margin:.6rem 0 0;font-size:1.1rem}.su-mine.on{padding:.5rem .8rem;border-radius:.45rem;background:#dcebdc;color:#234f35;font-weight:700}.su-prize{margin:.4rem 0;padding:.5rem .8rem;border-radius:.45rem;background:#fbe6b0;color:#6b3a06;font-weight:700}.su-ok{color:#2f6546;font-weight:700}.su-ok:not(:empty){margin-top:.6rem}
 .su-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.3rem .6rem;margin:0;padding:0 0 0 2.2em}.su-list li{overflow-wrap:anywhere}.su-list li::marker{color:var(--muted)}.su-list .me{color:var(--shu);font-weight:700}
 .cal-dlg.su-dlg{width:min(36rem,calc(94*var(--vw,1vw)));max-height:calc(92*var(--vh,1dvh));color:var(--ink)}`;
   const l = h("link"); l.rel = "stylesheet"; l.href = new URL("calendar/cal.css", P.root).href; l.onload = l.onerror = ok; document.head.append(l, s);
@@ -84,7 +84,7 @@ export async function openSignup(id) {
   const e = evOf(id); if (!e) return; await css();
   if (!dlg) { dlg = h("dialog", "cal-dlg su-dlg"); dlg.onclick = (x) => { if (x.target === dlg) dlg.close(); }; dlg.onclose = () => { cur = null; }; document.body.append(dlg); }
   cur = e; msg = good = shape = ""; const x = h("button", "cal-x", "×"); x.type = "button"; x.setAttribute("aria-label", "關閉"); x.onclick = () => dlg.close();
-  dlg.setAttribute("aria-label", "活動報名"); dlg.replaceChildren(h("div", "cal-dlg-in", x, h("h2", "", titleOf(e)), h("p", "cal-sub", `${P.date(e)}${e.time ? "" : "　時間請看 Discord 公告"}${e.cap ? `　名額 ${e.cap} 人` : ""}`), h("div", "su-body")));
+  dlg.setAttribute("aria-label", "活動報名"); dlg.replaceChildren(h("div", "cal-dlg-in", x, h("h2", "", titleOf(e)), h("p", "cal-sub", `${P.date(e)}${e.time ? "" : "　時間請看 Discord 公告"}${e.cap ? `　名額 ${e.cap} 人` : ""}`), e.prize && h("p", "su-prize", `獎品：${e.prize}`), h("div", "su-body")));
   if (!dlg.open) dlg.showModal(); broken = false; paint(); await boot();
 }
 export const watchSignups = boot;

@@ -9,9 +9,9 @@
 (() => {
   /* ★ 開始前幾天就算「近期活動」，改這個數字就好 */
   const AHEAD = 3;
-  /* ★ 手動加活動：id 不能和別的活動重複（英數字，報名名單靠它分）；page 是卡片的連結；time 還沒決定就留空；end 是結束的日期和時間；cap 是名額 */
+  /* ★ 手動加活動：id 不能和別的活動重複（英數字，報名名單靠它分）；page 是卡片的連結；time 還沒決定就留空；end 是結束的日期和時間；cap 是名額；prize 是獎品，可以不寫 */
   const LIST = [
-    { id: "ox20261231", page: "ox/index.html", date: "2026-12-31", time: "", end: "2027-01-01T01:00", cap: 50, signup: true },
+    { id: "ox20261231", page: "ox/index.html", date: "2026-12-31", time: "23:00", end: "2027-01-01T01:00", cap: 50, prize: "第一名 100 萬 Gil、第二名 80 萬 Gil、第三名 60 萬 Gil，參加獎 20 萬 Gil", signup: true },
   ];
 
   const root = new URL(".", document.currentScript.src), MIN = 6e4, DAY = 864e5, at = (s) => Date.parse(s + ":00+08:00");

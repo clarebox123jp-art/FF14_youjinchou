@@ -10,6 +10,7 @@ import { openNet, DEMO, TS, denied } from "../draw/net.js";
 import { Stage, canSit } from "./stage.js";
 import { createPvpMode } from "./pvp.js";
 import { createSceneTalk } from "./talk.js";
+import { createWarBgm } from "./warbgm.js";
 
 const $ = (id) => document.getElementById(id), store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const h = (tag, p = {}, ...kids) => { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat(9).filter((k) => k || k === 0)); return e; };
@@ -77,7 +78,7 @@ function paintRoom() {
 /* PVP 的按鈕：打開、關掉、觀戰、練習對手 */
 function paintPvp() {
   const n = pvp.count, b = $("pvpBtn"); b.hidden = !here; b.disabled = pvp.opening; b.setAttribute("aria-pressed", pvp.playing); b.textContent = pvp.playing ? "關掉 PVP" : `打開 PVP${n ? `（${n} 人）` : ""}`;
-  $("eyeBtn").hidden = pvp.playing || !n && !pvp.on; $("eyeBtn").disabled = pvp.opening; $("eyeBtn").textContent = pvp.on ? "結束觀戰" : "觀戰"; $("nextBtn").hidden = !pvp.on || pvp.playing; $("snd").hidden = !pvp.on;
+  $("eyeBtn").hidden = pvp.playing || !n && !pvp.on; $("eyeBtn").disabled = pvp.opening; $("eyeBtn").textContent = pvp.on ? "結束觀戰" : "觀戰"; $("nextBtn").hidden = !pvp.on || pvp.playing; $("snd").hidden = $("bgmBtn").hidden = !pvp.on; paintBgm();
   $("botBtn").hidden = !pvp.host || pvp.full; $("noBotBtn").hidden = !pvp.host || !pvp.bots; if (pvp.on) $("walkHint").hidden = true; talk.bots(pvp.on ? pvp.bots : 0);
 }
 
@@ -148,7 +149,12 @@ const full = $("fullBtn"); full.hidden = !document.fullscreenEnabled; full.oncli
 const home = "audio/活動專區BGM.m4a";
 function setMusic(src) { if (typeof bgm === "undefined") return; const u = new URL(src || home, document.baseURI).href; if (bgm.src === u) return; const on = !bgm.paused; bgm.src = u; if (on) bgm.play().catch(() => {}); }
 
+const warBgm = createWarBgm(() => pvp.war);
+/* PVP 時右下角是招式鍵，音樂開關改放上面 */
+function paintBgm() { $("bgmBtn").textContent = `音樂：${localStorage.getItem("musicOn") === "true" ? "開" : "關"}`; }
+$("bgmBtn").onclick = () => { $("bgmBtn").blur(); $("audioBtn").click(); paintBgm(); };
+
 /* ---- 開始 ---- */
 paintWho(); const first = q.get("s"), solo = q.has("solo"); if (Object.hasOwn(SCENES, first || "")) enter(first);
 if (!solo) openNet("draw").then((n) => { net = n; n.onUser((u, err) => { const was = user; user = u; netErr = err; if (was?.uid === u?.uid && u) return paintWho(); if (here) { if (here.live && !u) enter(here.code); else if (u && !here.live) online(); paintRoom(); paintWho(); } else watchAll(); }); paintWho(); paintRoom(); }).catch((e) => { console.error(e); netErr = e; paintWho(); });
-addEventListener("pagehide", shut); window.__scene = { stage, act, pvp };
+addEventListener("pagehide", shut); window.__scene = { stage, act, pvp, warBgm };

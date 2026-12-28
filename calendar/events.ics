@@ -185,6 +185,26 @@ DESCRIPTION:中午聚餐，慶祝公會成立一週年。\nhttps://clareb
  ox123jp-art.github.io/FF14_youjinchou/calendar.html
 END:VEVENT
 BEGIN:VEVENT
+UID:ox20261231@youjinchou
+DTSTAMP:20261228T132211Z
+LAST-MODIFIED:20261228T132211Z
+DTSTART;TZID=Asia/Taipei:20261231T230000
+DTEND;TZID=Asia/Taipei:20270101T000000
+SUMMARY:腦內高難本：站錯就開打！
+LOCATION:公會網站・祭典活動頁
+DESCRIPTION:主辦：小克瑞爾\n23:00 開放進場和暖身，23:05 
+ 正式開賽。\n30 題 FF14 知識題（前 15 題是非、後 15 題
+ 四選一），10 秒內站到答案區，答錯就打龍王。之後主
+ 辦人可以加開 20 題科普冷知識，一起玩過零點跨年，
+ 全部約 00:10 結束。\n獎品：知識榜第一名 100 萬 Gil、第
+ 二名 80 萬 Gil、第三名 60 萬 Gil，參加獎 20 萬 Gil；鬥士
+ 獎 3 名（最強輸出、最佳守護、最佳救援）各 30 萬 Gil
+ 。\n知識榜名次只看答對題數，同分加賽，仍同分就平
+ 分獎金；答滿 10 題就有參加獎。\n報名：https://clarebox12
+ 3jp-art.github.io/FF14_youjinchou/events.html?join=ox20261231\nhttps://c
+ larebox123jp-art.github.io/FF14_youjinchou/calendar.html
+END:VEVENT
+BEGIN:VEVENT
 UID:pAmLG1Gp8ILfAmbH2m3O@youjinchou
 DTSTAMP:20261225T173013Z
 LAST-MODIFIED:20261225T173013Z

@@ -243,7 +243,7 @@ async function question(n, q, frames) {
   for (let i = 0; i < 40 && !cfg.keys.every((k) => r.party[k]); i++) await new Promise((ok) => { r.wake = ok; setTimeout(ok, 150); }); if (R !== r || r.asked !== id) return; cfg.party = cfg.keys.map((k) => r.party[k] || { ...unit("？"), name: "？" }); cfg.map = cfg.o ? MAP4 : MAP;
   line?.stop(); const L = line = createLine({ net, base, room: `rooms/${r.id}`, uid: user.uid, cfg, isHost, here: (u) => on(u) && !!r.players[u].ok, up: () => r.up, hint: (t, ms) => P.hint(t, ms), answer: () => (deck?.n === n ? key(cards()[q]) : (takeOver(), null)), onAnswer: () => { const d = cards()[q]; net.set(`rooms/${r.id}/game/${n}/note`, JSON.stringify({ q, a: d.a, why: d.why, who: d.who, img2: d.img2 })).catch(() => {}); }, redo: () => R === r && r.asked === id && question(n, q, L.frames) }); L.n = n; L.q = q;
   const b = P.fight({ net: L, on: tell }); b.show = show; show.bind(L.round); card = null; P.go(); L.go(frames); look();
-  if (line.cfg.tie) { play("gong", 1); P.hint("前三名同分，加賽！", 3000); } else if (QUICK && !q) P.hint(matchMedia("(pointer: coarse)").matches ? "拖左下角的搖桿，走到你選的答案" : "用 WASD 或方向鍵，走到你選的答案", 6000);
+  if (line.cfg.tie) { play("gong", 1); P.hint("前三名同分，加賽！", 3000); } else if (QUICK && !q) P.hint(matchMedia("(pointer: coarse)").matches ? "拖左下角的搖桿，走到你選的答案" : "用 WASD 或方向鍵走到你選的答案，連按兩次方向鍵奔跑", 6000);
 }
 function closeStage() { line?.stop(); line = null; P?.stop(); show.hush(); $("stage").hidden = true; $("oxEnd").hidden = true; document.body.classList.remove("bt-on"); music(false); if (R) R.asked = R.gameN = null; }
 /* 戰鬥引擎和這一題的事件 → 聲音、字、鏡頭 */

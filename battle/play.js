@@ -23,6 +23,7 @@ import { bindWheel } from "./wheel.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { skillIcon } from "./class.js";
 import { createPad, runner, tag } from "./pad.js";
+import { createTap } from "./tap.js";
 import { how, onHow } from "./keyname.js";
 import { SKILL, BURST } from "./data/fx.js";
 import { DRAGON_KEYS, ROWS } from "./data/dragons.js";
@@ -36,17 +37,17 @@ const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll",
 /* 操作龍王時的鍵盤；左鍵和右鍵按住會連續出招（dragon.js 的 drive） */
 const DACT = { KeyJ: "claw", KeyK: "breath", KeyQ: "tail", KeyE: "ripple", KeyR: "roar", Digit1: "homing", Numpad1: "homing", KeyU: "homing", Digit2: "grab", Numpad2: "grab", KeyI: "grab", Digit3: "sig", Numpad3: "sig", KeyO: "sig", ShiftLeft: "dash", ShiftRight: "dash", KeyL: "dash", Space: "flight" }, HOLD = { claw: "atk", breath: "guard" };
 /* 畫面上的按鈕：代號、樣式、字、快捷鍵 */
-const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"], ["rescue", "k-r", "急救", "F"], ["sit", "k-t", "坐下", "X"]];
+const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"], ["rescue", "k-r", "急救", "F"], ["sit", "k-t", "坐下", "X"], ["run", "k-t k-run", "奔跑", "方向鍵 ×2"]];      // run 只是說明，不能按；右下角就看得到怎麼跑（使用者 2026-12-29）
 
 export function createPlay({ live, escape, start = escape, keep = () => false, tick: extra = () => {} }) {
   const stage = $("stage"), cv = $("cv"), keys = $("keys"), joy = $("joy"), knob = joy.firstElementChild, see = $("fxSee");
-  const manKeys = () => keys.replaceChildren(...KEYS.map(([k, cls, n, key]) => { const x = el("button", cls, el("b", "", n)); x.type = "button"; x.dataset.k = k; if (!n) x.append(el("small")); x.append(el("kbd", "", key)); if (!n) x.append(el("i")); return x; }));
+  const manKeys = () => keys.replaceChildren(...KEYS.map(([k, cls, n, key]) => { const x = el("button", cls, el("b", "", n)); x.type = "button"; x.dataset.k = k; if (!n) x.append(el("small")); x.append(el("kbd", "", key)); if (!n) x.append(el("i")); if (k === "roll") x.append(el("em", "", `無敵 ${CFG.rollSafe.toFixed(1)} 秒`)); if (k === "run") x.disabled = true; return x; }));
   /* 龍王的按鈕：圖示直接用這隻龍動作表上的那個動作 */
   const dragonKeys = (u) => keys.replaceChildren(...DRAGON_KEYS.map(({ k, n, key, row }) => { const sig = k === "sig", r = ROWS[row || ({ stomp: "ripple" })[u.foe.dragon.sig] || u.foe.dragon.sig], i = el("i", "dk-i"), x = el("button", sig ? "k-b" : "k-d", i, el("b", "", sig ? u.foe.dragon.title : n), el("small"), el("kbd", "", key), el("i")); i.style.cssText = `background-image:url(battle/${foeFile(u.code)});background-position:${3 / 5 * 100}% ${r / 15 * 100}%`; x.type = "button"; x.dataset.k = k; return x; }));
   manKeys();
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, pad: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
   let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null, using = false;   // using：正在用滑鼠瞄準（按 J、U、I、O、T 或拿手把就換回自動瞄準）
-  const pushed = runner();
+  const pushed = runner(), tap = createTap();
   /* 開戰前的準備確認：按下後送出；連線時房主還沒開始收按鍵就會漏掉，所以沒收到之前每秒再送一次 */
   let gate = null, said = 0; const held0 = () => !!gate && gate.ph !== "go", sure = () => (net ? net.sure() : gate.ok.has("me")), asking = () => gate?.ph === "check" && !b.watch && !said && !sure();
   const confirm = () => { if (!live() || !asking()) return; unlock(); said = performance.now(); net ? net.press("ready") : gate.ok.add("me"); };
@@ -55,7 +56,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   function paintReady() { const free = net?.free() || null; seats.paint(free); stage.classList.toggle("bt-watch", !!free?.length); if (net && said && gate?.ph === "check" && !sure() && performance.now() - said > 1000) { said = performance.now(); net.press("ready"); } ready.paint(gate, rows, b.watch ? "watch" : asking() ? "ask" : "done"); }
 
   const hint = (t, ms = 1200) => { $("hint").textContent = t; $("hint").classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => $("hint").classList.remove("on"), ms); };
-  const release = () => { input.keys.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; input.pad = { x: 0, y: 0 }; };
+  const release = () => { input.keys.clear(); tap.clear(); input.atk = input.guard = 0; input.hold = null; input.joy = { x: 0, y: 0 }; input.pad = { x: 0, y: 0 }; };
   const sound = () => { $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; };
 
   /* ---------- 對戰迴圈 ---------- */
@@ -73,7 +74,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const stop = () => cancelAnimationFrame(raf);
   function loop(now) {
     raf = requestAnimationFrame(loop); const real = (now - last) / 1000, dt = Math.min(.05, real); last = now; if (paused) return;
-    const step = dt * view.pace(dt), K = input.keys, J = gait(input.joy, pushed(Math.hypot(input.joy.x, input.joy.y))), x = K.has("r") - K.has("l") + J.x + input.pad.x, y = K.has("d") - K.has("u") + J.y + input.pad.y;
+    const step = dt * view.pace(dt), K = input.keys, J = gait(input.joy, pushed(Math.hypot(input.joy.x, input.joy.y))), D = stroll(K.has("r") - K.has("l"), K.has("d") - K.has("u")), x = D.x + J.x + input.pad.x, y = D.y + J.y + input.pad.y;
     Object.assign(b.input, { aim: aiming(), x, y, guard: input.guard > 0, atk: input.atk > 0, hold: input.hold });
     if (net) { net.send(b.input); net.advance(real); const back = net.lead(dt); view.draw(dt); back(); tick(); return; }     // 連線：時間由房主的格子決定，不停格也不放慢；畫圖時自己的角色先走（lead.js）
     if (held0()) { gate.step(Math.min(.25, real)); view.draw(dt); tick(); return; }     // 準備確認和倒數時，雙方都不動
@@ -91,6 +92,8 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   /* ---------- 搖桿的快慢、鎖定對象 ---------- */
   /* 推到底 1 秒才跑，還沒跑之前壓在走路的速度；龍王沒有分走跑 */
   const gait = (v, run) => { const k = dragon || run || !b?.me.mv ? 1 : Math.min(1, 96 / b.me.mv); return { x: v.x * k, y: v.y * k }; };
+  /* 鍵盤：平常是走路，連按兩次方向鍵才跑。連線時方向只送八分之一格，先取整，才不會剛好超過走路的速度 */
+  const stroll = (x, y) => { if (dragon || tap.run || !x && !y) return { x, y }; const n = Math.hypot(x, y), v = gait({ x: x / n, y: y / n }), cut = (f) => ({ x: Math.sign(v.x) * f(Math.abs(v.x) * 8) / 8, y: Math.sign(v.y) * f(Math.abs(v.y) * 8) / 8 }), q = cut(Math.round); return Math.hypot(q.x, q.y) * b.me.mv <= 100 ? q : cut(Math.floor); };
   const targets = () => b.units.filter((u) => u.side !== b.me.side && u.alive && !u.hidden && !u.lifted);
   const held = () => { if (lock && (!b || !targets().includes(lock) || Math.hypot(lock.x - b.me.x, lock.y - b.me.y) > 620)) lock = null; return lock; };
   const grab = (u) => { lock = u; if (u) play("sel"); };
@@ -109,7 +112,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   function up(k) { if (k === "guard") input.guard = 0; if (k === "atk") input.atk = 0; if (dragon && HOLD[k]) input[HOLD[k]] = 0; if (k === input.hold) input.hold = null; }
   createPad({ stage, dragon: () => dragon, down, up, next, free: () => { lock = null; }, start: () => { unlock(); start(); }, say: (t) => hint(t, 2600), move: (x, y, run) => { input.pad = live() ? gait({ x, y }, run) : { x: 0, y: 0 }; }, stick(x, y, first) { if (!x && !y) { point = null; return; } if (dragon) point = { x, y }; if (first || dragon) turn(x, y); } });
   /* 按鈕角落的快捷鍵：照現在的操控方式換 */
-  function labels() { const pad = how() === "pad", set = dragon ? "dragon" : "man"; for (const x of keys.children) { const k = x.querySelector("kbd"); k.dataset.key ||= k.textContent; put(k, pad ? tag(set, x.dataset.k) : k.dataset.key); } }
+  function labels() { const pad = how() === "pad", set = dragon ? "dragon" : "man"; for (const x of keys.children) { const k = x.querySelector("kbd"); k.dataset.key ||= k.textContent; put(k, x.dataset.k === "run" ? (pad ? "推到底 1 秒" : k.dataset.key) : pad ? tag(set, x.dataset.k) : k.dataset.key); } }
   onHow(labels);
 
   /* ---------- 隊伍血條、技能按鈕 ---------- */
@@ -161,9 +164,9 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     if (e.code === "KeyF" && gate?.ph === "check") { e.preventDefault(); if (!e.repeat) confirm(); return; }
     const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (!m && !a) return; e.preventDefault(); unlock(); stage.classList.remove("touch"); if (e.repeat) return;
     if (!m && /^Key[JUIO]$/.test(e.code)) using = false;
-    if (m) input.keys.add(m); else down(a);
+    if (m) { input.keys.add(m); tap.down(e.code, e.timeStamp); } else down(a);
   });
-  addEventListener("keyup", (e) => { const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (m) input.keys.delete(m); if (a) up(a); });
+  addEventListener("keyup", (e) => { const m = MOVE[e.code], a = (dragon ? DACT : ACT)[e.code]; if (m) { input.keys.delete(m); tap.up(input.keys.size); } if (a) up(a); });
   addEventListener("blur", release);
 
   /* ---------- 搖桿、滑鼠、按鈕 ---------- */

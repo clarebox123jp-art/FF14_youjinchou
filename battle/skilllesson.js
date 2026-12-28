@@ -165,12 +165,12 @@ function steps(b) {
   });
   const mine = (t, d, k) => t === k && d.u === u, close = u.kind === "melee" ? "走近木樁" : "站在遠一點的地方也打得到。走到木樁前面";
   const base = [
-    make({ t: "移動", key: "move", x: "先走走看。跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
+    make({ t: "移動", key: "move", x: "先走走看。" + (how() === "key" ? "連按兩次方向鍵就會奔跑，全部放開才停。" : "推到底 1 秒開始跑。") + "跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
     make({ t: "普通攻擊", n: "普攻", key: "atk", x: `${close}，打中 3 下。連續打時，第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
     make({ t: "重擊", key: "heavy", x: `蓄滿時身上會發光，這時放開。${u.kind === "melee" ? "近戰的重擊會把身邊一圈的敵人都震開。" : "遠程和魔法的重擊會直線貫穿一整排敵人。"}蓄力時還可以走路。`, need: 1, on: heavyHit(b) }),
     ...(how() === "key" ? [make({ t: "滑鼠瞄準", n: "瞄準", key: "aim", foe: ["dummy", "dummy", "dummy"], x: "滑鼠指哪裡，普通攻擊和招式就往那裡打。指著敵人就打他，指著空地就往那個方向，範圍招式以那裡為中心，太遠就落在打得到的最遠處。用滑鼠點兩個不同的木樁，各打中一次。不用滑鼠時，按 T 可以換鎖定的對象。", need: 2, go: () => { seen = new Set(); }, on: (t, d) => t === "hit" && d.src === u && !d.o.dot && !!b.input.aim && !seen.has(d.u) && !!seen.add(d.u) })] : how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。想打特定的那一個，就換鎖定的對象，被鎖定的頭上有紅色準星。手把也可以把右類比往他的方向撥一下。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
     make({ t: "防禦", key: "guard", foe: ["goblin"], x: "地上的紅色範圍填滿時就會被打。站在裡面按住防禦，擋下 1 次。剛要被打到時才按下去是「完美防禦」，不會受傷，還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
-    make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻的時候打不到你，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
+    make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻滾有 0.3 秒無敵，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
     make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
   ];
   const aid = make({ t: "急救隊友", n: "急救", key: "rescue", x: "隊友倒下時，走到他旁邊按急救，站著不動 5 秒就能救起來。移動、出手、被打到都會中斷。這樣救起來只有 10% HP，還會虛弱 30 秒，傷害、治療、速度都少 30%，受到的傷害多 30%。用復活的招式就不會虛弱。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });

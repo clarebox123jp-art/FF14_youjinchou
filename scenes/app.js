@@ -10,6 +10,7 @@ import { openNet, DEMO, TS, denied } from "../draw/net.js";
 import { Stage, canSit } from "./stage.js";
 import { createPvpMode } from "./pvp.js";
 import { createSceneTalk } from "./talk.js";
+import { createTap } from "../battle/tap.js";
 import { createWarBgm } from "./warbgm.js";
 
 const $ = (id) => document.getElementById(id), store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
@@ -130,14 +131,14 @@ const toMan = () => { $("sayIn").blur(); if (!pvp.on) $("scene").focus({ prevent
 
 /* ---- 操作 ---- */
 const KEY = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" }, typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || dlg.open;
-const known = () => { if (store("yjcSceneHint") !== "1") { store("yjcSceneHint", "1"); setTimeout(() => { $("walkHint").hidden = true; }, 5000); } };
+const tap = createTap(), known = () => { if (store("yjcSceneHint") !== "1") { store("yjcSceneHint", "1"); setTimeout(() => { $("walkHint").hidden = true; }, 5000); } };
 addEventListener("keydown", (e) => {
   if (pvp.on) { if (e.code === "Enter" && here && !e.repeat && !typing(e) && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); } return; }      // PVP 開著時由 battle/play.js 管
-  stage.run = e.shiftKey; if (!here || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "KeyX" && !e.repeat) sit(); else if (e.code === "Enter" && !e.repeat && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
+  stage.run = e.shiftKey || tap.run; if (!here || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); if (!e.repeat) tap.down(e.code, e.timeStamp); stage.run = e.shiftKey || tap.run; known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "KeyX" && !e.repeat) sit(); else if (e.code === "Enter" && !e.repeat && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
 });
-addEventListener("keyup", (e) => { stage.run = e.shiftKey; stage.keys.delete(KEY[e.code]); }); addEventListener("blur", () => { stage.keys.clear(); stage.run = false; stage.hold = null; });
-$("sayIn").onfocus = () => stage.keys.clear(); $("sayIn").onkeydown = (e) => { if (e.key === "Escape" && !e.isComposing) toMan(); else if (e.key === "Enter" && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
+addEventListener("keyup", (e) => { stage.keys.delete(KEY[e.code]); tap.up(stage.keys.size); stage.run = e.shiftKey || tap.run; }); addEventListener("blur", () => { tap.clear(); stage.keys.clear(); stage.run = false; stage.hold = null; });
+$("sayIn").onfocus = () => { tap.clear(); stage.run = false; stage.keys.clear(); }; $("sayIn").onkeydown = (e) => { if (e.key === "Escape" && !e.isComposing) toMan(); else if (e.key === "Enter" && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
 $("scene").addEventListener("pointerdown", (e) => { if (!here || e.button) return; $("scene").focus({ preventScroll: true }); $("scene").setPointerCapture(e.pointerId); stage.go(...stage.at(e)); stage.hold = { e, t: 0 }; known(); });
 $("scene").addEventListener("pointermove", (e) => { if (stage.hold) stage.hold.e = e; }); for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) $("scene").addEventListener(k, () => { stage.hold = null; });
 $("pvpBtn").onclick = () => { $("pvpBtn").blur(); if (pvp.playing) return pvp.stop(); if (pvp.on) pvp.stop(); if (stage.me?.sit) act("up"); pvp.start(false); }; $("eyeBtn").onclick = () => { $("eyeBtn").blur(); pvp.on ? pvp.stop() : pvp.start(true); }; $("botBtn").onclick = () => { $("botBtn").blur(); pvp.bot(true); }; $("noBotBtn").onclick = () => { $("noBotBtn").blur(); pvp.bot(false); };

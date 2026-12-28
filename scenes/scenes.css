@@ -11,7 +11,7 @@
 /* 進場後：場景鋪滿整個視窗 */
 .in-scene { overflow: hidden; } .in-scene .page-bg, .in-scene .bm-tabs { display: none; }
 #room { position: fixed; inset: 0; z-index: 60; background: #1d1714; overflow: hidden; color: #fdf6e3; font-size: 16px; }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; image-rendering: pixelated; } #cv:focus-visible { outline: none; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; } #scene:focus-visible { outline: none; }
 #tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .sc-man { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; } .sc-tag, .sc-talk { position: absolute; bottom: 0; left: 0; transform: translateX(-50%); width: max-content; }
 .sc-tag { padding: .02em .5em; border-radius: 4px; background: rgba(40,26,20,.78); color: #fdf6e3; font-size: 14px; line-height: 1.5; } .me .sc-tag { background: #f8dc80; color: #33201a; } .crowd .sc-man:not(.me, :has(.sc-talk)) .sc-tag { font-size: 12px; opacity: .85; }
@@ -24,10 +24,16 @@
 #chat { max-height: 168px; overflow: auto; overscroll-behavior: contain; padding: 8px 12px; border-radius: 8px; background: rgba(40,26,20,.72); line-height: 1.5; } #chat:empty { display: none; } #chat p { margin: 0; overflow-wrap: anywhere; } #chat b { color: #f8dc80; font-weight: 500; }
 #say { display: flex; gap: 8px; } #say input { flex: 1; min-width: 0; padding: .4em .8em; border: 2px solid #b98a4a; border-radius: 8px; background: #fffdf7; color: #2c2620; }
 .sc-acts { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; } .sc-acts kbd { font: inherit; font-size: .84em; color: #f1d9a4; }
-#hint { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 18px; border-radius: 8px; background: rgba(40,26,20,.86); text-align: center; pointer-events: none; }
+#walkHint { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 18px; border-radius: 8px; background: rgba(40,26,20,.86); text-align: center; pointer-events: none; }
 #load { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 12px; background: #1d1714; font: 700 1.5rem var(--font-display); }
 #room.cut::after { content: "連線中斷，正在重新連線…"; position: absolute; left: 50%; top: 16px; transform: translateX(-50%); padding: .4em 1.2em; border-radius: 8px; background: #86202a; }
 .in-scene .audio-btn { z-index: 61; right: 16px !important; left: auto !important; bottom: 66px !important; } .in-scene .vol-wrap { z-index: 61; right: 16px !important; left: auto !important; bottom: 118px !important; } .in-scene .cal-toast { z-index: 70; } #room .cal-toast { z-index: 5; }
 .sc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .sc-pick button { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 1px solid rgba(44,38,32,.28); border-radius: 8px; background: #fffdf7; color: inherit; font: inherit; font-size: .9rem; cursor: pointer; } .sc-pick button:hover { border-color: var(--shu); } .sc-pick i { width: 64px; height: 64px; background-size: 256px 64px; background-position: -64px 0; image-rendering: pixelated; }
-@media (max-width: 720px) { .sc-btns { top: 66px; max-width: calc(100% - 32px); } #room .cal-b { font-size: 15px; padding: .3em .7em; } #mini { top: auto; bottom: 122px; } .sc-foot { bottom: 64px; } .sc-acts kbd { display: none; } #hint { top: 160px; } .in-scene .vol-wrap { display: none; } #chat { max-height: 96px; } }
+/* PVP：battle/ 的對戰畫面放在場景裡面，按鈕、聊天、名牌照樣在上面 */
+#stage { position: absolute; z-index: 0; } #stage #cv { touch-action: none; cursor: crosshair; } .pvp #scene, .pvp .sc-acts, .pvp #manBtn, .pvp #joinBtn, .pvp #linkBtn, .in-scene:has(.pvp) :is(.audio-btn, .vol-wrap) { display: none; }
+.pvp .bt-team { top: 74px; left: 16px; } #pvpRank { position: absolute; left: 16px; top: 168px; border-collapse: collapse; border-radius: 6px; background: rgba(16,14,12,.72); font-size: 14px; line-height: 1.5; pointer-events: none; font-variant-numeric: tabular-nums; } #pvpRank th { color: #f1d9a4; font-weight: 500; } #pvpRank :is(td, th) { padding: 1px 9px; text-align: left; } #pvpRank .me { color: #ffe27a; }
+.pvp #chat { max-height: 96px; } .pvp .bt-hint { top: 24%; } .pvp-watch :is(.bt-keys, .bt-team, .bt-joy) { display: none !important; } .pvp-watch #pvpRank { top: 74px; }
+.pvp .sc-man.pk .sc-tag { display: none; }
+.sc-man.pk .sc-tag::before { content: "PVP"; margin-right: .4em; padding: 0 .35em; border-radius: 3px; background: #a3262c; color: #fff; font-size: .8em; }
+@media (max-width: 720px) { .sc-btns { top: 66px; max-width: calc(100% - 32px); } #room .cal-b { font-size: 15px; padding: .3em .7em; } #mini { top: auto; bottom: 122px; } .sc-foot { bottom: 64px; } .sc-acts kbd { display: none; } #walkHint { top: 160px; } .in-scene .vol-wrap { display: none; } #chat { max-height: 96px; } }
 @media (prefers-reduced-motion: reduce) { .sc-card { transition: none; } }

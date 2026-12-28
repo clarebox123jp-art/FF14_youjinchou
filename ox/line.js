@@ -8,7 +8,7 @@ const STEP = 1000 * PER / 60;
 /* 分頁被蓋住時一般計時器會變慢，用 Worker 才不會讓全場停下來 */
 function ticker(f, ms) { try { const u = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`])), w = new Worker(u); URL.revokeObjectURL(u); w.onmessage = f; return () => w.terminate(); } catch { const t = setInterval(f, ms); return () => clearInterval(t); } }
 
-/* o：{ net, base 這一題的路徑, room 房間路徑, uid, cfg（keys 是座位順序的裝置代號）, isHost(), here(uid) 在不在線上, answer() 主持人才有的答案, onAnswer(a), hint, old 上一題收線 } */
+/* o：{ net, base 這一題的路徑, room 房間路徑, uid, cfg（keys 是座位順序的裝置代號）, isHost(), here(uid) 在不在線上, answer() 主持人才有的答案, onAnswer(a), hint, old 上一題收線, round 換成別的規則（場景裡的 PVP 用 scenes/pvpround.js） } */
 export function createLine(o) {
   const { net, base, cfg, uid } = o, me = cfg.keys.indexOf(uid), lead = createLead(), cur = { x: 0, y: 0 }; let S = null, all = [], at = 0, sub = 0, acc = 0, last = -1, dead = false, off = null, hosting = null, start = null, jit = 25, seq = 0, recent = [], sent = "", core = "", sentAt = 0, mine = [], seen = performance.now(), redone = false, dry = 0;
   const left = () => (all.length - at) * PER - sub;
@@ -47,7 +47,7 @@ export function createLine(o) {
   }
   const X = {
     get round() { return S; }, me, cfg, gate: () => null, rows: () => [], sure: () => true, free: () => null, take() {}, unit: (i) => S?.men[i], get lag() { return lead.lag; },
-    make(on) { S = createRound(cfg, on); const b = S.b; b.me = S.men[me] || S.men[0]; b.watch = me < 0; return b; },
+    make(on) { S = (o.round || createRound)(cfg, on); const b = S.b; b.me = S.men[me] || S.men[0]; b.watch = me < 0; return b; },
     /* 收格子；重算時用手上已經有的格子，不用再下載 */
     go(frames) { if (frames) { all = frames.slice(); last = all.length - 1; start = performance.now() - last * STEP; redone = true; } off = net.onAdd(base + "/f", 0, (k, v) => { if (+k === last + 1) { last = +k; arrive(last); all.push(v || " "); } }); setTimeout(X.host, 0); }, get frames() { return all; },
     host() { if (hosting && !o.isHost()) { hosting(); hosting = null; } if (dead || hosting || !o.isHost()) return; hosting = compose(); },

@@ -3,6 +3,7 @@ import { createFlora, floraFile } from "./flora.js";
 import { cutBoss, cutIn } from "./cutin.js";
 import { createFx20 } from "./fx20.js";
 import { FOES, MAPS, TILE } from "./data/foes.js";
+import { SCENES } from "./data/scenes.js";
 import { CFG } from "./config.js";
 function tw53File(name){
  const bossNames={'竹筍炸裂':'礦道飛石','孢子爆發':'發酵毒氣','大顎斷頭台':'貨櫃重壓','九尾夢境':'倒影幻境','九尾重拍':'巨人重踏','妖火波動':'鬼火盛宴','萬木絞殺':'千年樹陣','毒花粉':'發酵毒氣','巨木重壓':'山崩地裂','龍爪裂地':'山崩地裂','龍威':'鎮風咆哮'};
@@ -34,6 +35,8 @@ const FE = window.FXE, BOSS20 = { cat: 1, tree: 1 };                     // 有�
 
 const cache = {};
 export function img(src) { return (cache[src] ||= (() => { const i = new Image(); i.src = "battle/" + src; return i; })()); }
+/* 頁面已經載好的圖直接拿來用，不用再解開一次（活動場景的底圖很大） */
+export const adopt = (src, i) => { cache[src] ||= i; };
 const AURA = { rage: "255,70,40", shield: "110,200,255", swift: "150,255,190", regen: "120,255,110", split: "215,130,255" };   // 菁英腳下的光
 const ok = (i) => i.complete && i.naturalWidth > 0;
 let META = {};
@@ -67,10 +70,10 @@ export function createView(cv) {
   /* 用滑鼠瞄準：特效放在指的敵人和他旁邊的人身上，那裡沒有人就放在那個位置 */
   const near = (u, at, mul) => { const L = b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - at.x, e.y - at.y) < 200 * mul + (e.rad || 0)).sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y)); return L.length ? L : [{ x: at.x, y: at.y, h: 60, z: 0 }]; };
   /* 很多人同場（b.crowd，ox/）：別人的招式、數字、聲音只留一小部分；b.show 是頁面自己加的畫面
-     { wide 看整個場地, bars 要不要畫血條, name(u) 要不要寫名字, floor 腳步聲的地面, ground(c, T, dt)、things(T) → [{ y, draw }]、top(c, T, dt, cam) } */
-  const far = (u) => !!b.crowd && u !== b.me, soft = (u) => (u?.ai || u && far(u) ? .4 : 1); let calmT = 0;
+     { full 人少時全部都畫, zoom(寬, 高) 自己決定放大幾倍, wide 看整個場地, bars 要不要畫血條, name(u) 要不要寫名字, floor 腳步聲的地面, ground(c, T, dt)、things(T) → [{ y, draw }]、top(c, T, dt, cam) } */
+  const far = (u) => !!b.crowd && !b.show?.full && u !== b.me, soft = (u) => (u?.ai || u && far(u) ? .4 : 1); let calmT = 0;
   const thin = (t, d) => {      // 回傳 true 就不畫
-    const a = d.src || d.by || d.u; if (!b?.crowd || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
+    const a = d.src || d.by || d.u; if (!b?.crowd || b.show?.full || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
     if (t === "hit" && Math.random() < .5 || t === "text" || t === "swing" || t === "buff" || t === "status" || t === "pop") return true; if (t === "cast" || t === "art") return d.slot !== "burst" && T < calmT || (calmT = T + .4, false);
     return sheets.length > 14 || rings.length > 30;
   };
@@ -104,7 +107,7 @@ export function createView(cv) {
       texts.push({ x: name ? x : x + (Math.random() - .5) * 8, y: y - up, text, color, big, num, el, crit, back, u, name, i: textI++, t: 0 });
     },
     hit: ({ u, src, a, crit, back: bk, adv, o, dir }) => {
-      const s = u.side === "p", y = mid(u);
+      const s = b.crowd?.ffa ? u === b.me : u.side === "p", y = mid(u);      // 各打各的：自己被打到才用受傷的樣子
       if (!far(src) || u === b.me) EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (bk && !crit ? "背後 " : "") + a + (crit ? "!" : ""), color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : adv > 0 ? COL[o.el] : adv < 0 ? "#b8c0cc" : "#ffffff", big: crit || o.skill ? 1 : 0, num: a, back: bk, el: s && !o.dot ? "" : o.el, crit, u });
       if (o.dot) return;
       if (!F.hit(o.el, u.x, y, { big: crit || o.fin || o.heavy, shot: src?.man && src.kind !== "melee" && !o.skill, a: dir > 0 ? 0 : Math.PI }) && !FE.hit(o.el, u.x, y, { big: crit || o.skill, dir, foot: u.h * .5 })) { ring(u.x, y, crit ? 26 : 18, "#fff3c0", { spark: 1, dur: .2 }); }
@@ -297,7 +300,7 @@ export function createView(cv) {
   }
   /* 很多人同場：看題目時整個場地都要看得到，打鬥時拉近看自己 */
   function wide(dt) {
-    const vw = cv.clientWidth, vh = cv.clientHeight, all = Math.min(vw / b.W, vh / b.H), z = b.show.wide ? Math.max(all, .5) : Math.max(all, Math.min(vw, vh) / 470), k = cam.on ? 1 - Math.exp(-4 * dt) : 1; cam.on = 1;
+    const vw = cv.clientWidth, vh = cv.clientHeight, all = Math.min(vw / b.W, vh / b.H), z = b.show.zoom ? b.show.zoom(vw, vh) : b.show.wide ? Math.max(all, .5) : Math.max(all, Math.min(vw, vh) / 470), k = cam.on ? 1 - Math.exp(-4 * dt) : 1; cam.on = 1;
     cam.z += (z - cam.z) * k; cam.w = vw / cam.z; cam.h = vh / cam.z; const f = b.me, at = (t, n, N) => (n >= N ? (N - n) / 2 : Math.max(0, Math.min(N - n, t - n / 2)));
     home.x += (f.x - home.x) * k; home.y += (f.y - f.h * .5 - home.y) * k; cam.x = at(home.x, cam.w, b.W); cam.y = at(home.y, cam.h, b.H);
   }
@@ -323,7 +326,7 @@ export function createView(cv) {
     if (ok(m) && (cam.w > b.W + 1 || cam.h > b.H + 1 || near30)) { if (!back) { back = document.createElement("canvas"); back.width = 64; back.height = 54; const x = back.getContext("2d"); x.drawImage(m, 0, 0, 64, 54); x.fillStyle = "rgba(8,14,10,.55)"; x.fillRect(0, 0, 64, 54); } const s = Math.max(W / 64, H / 54); c.imageSmoothingEnabled = true; c.drawImage(back, (W - 64 * s) / 2, (H - 54 * s) / 2, 64 * s, 54 * s); }
     const z = cam.z * dpr, q = still ? 0 : shake; shake = Math.max(0, shake - dt * 22);
     c.setTransform(z, 0, 0, z, (-cam.x + (Math.random() - .5) * q) * z, (-cam.y + (Math.random() - .5) * q) * z);
-    if (ok(m)) c.drawImage(m, 0, 0, b.W, b.H);
+    if (ok(m)) { const S = SCENES[b.map]?.hd ? m.naturalWidth / b.W : 0; if (S) { const x = Math.max(0, cam.x - 8), y = Math.max(0, cam.y - 8), w = Math.min(b.W - x, cam.w + 24), h = Math.min(b.H - y, cam.h + 24); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(m, x * S, y * S, w * S, h * S, x, y, w, h); } else c.drawImage(m, 0, 0, b.W, b.H); }      // 場景的底圖很大又細，只畫看得到的地方並且要平滑
     flora.ground(b, m, cam, T, dt); b.show?.ground?.(c, T, dt); c.imageSmoothingEnabled = false;
     for (const k of b.zones) { if (F.pool(k, T)) continue; c.fillStyle = `rgba(150,90,190,${.18 + .1 * Math.sin(T * 4)})`; c.strokeStyle = "rgba(200,140,240,.8)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); }
     sigs.ground(b, T); airs.ground(b, T); dk.ground(b, T); F.step(dt); b.tele.forEach(tele); F.paint(true);

@@ -3,7 +3,7 @@
      A.ground(scene, cam, T)  底圖和草木畫好後、人物之前（水光、燈光、炊煙以外貼著地面的東西）
      A.over(scene, cam, T)    人物之後（煙、飄落的東西）
    scene 是 loadScene() 回傳的那一筆，cam 是 { x, y, w, h }。點數都固定、用時間算位置，不累積狀態，所以每台電腦看到的差不多，也不會越跑越慢。 */
-const P = 1.5, TAU = Math.PI * 2;                    // 一個像素格＝1.5 世界單位，和場景圖相同
+const P = 1.5, TAU = Math.PI * 2;                    // 飄落物大小的單位
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const wrap = (v, m) => ((v % m) + m) % m;
 const FALL = {     // 飄落物：[每一萬平方單位幾個, 落下速度, 往旁邊飄, 顏色, 形狀]
@@ -14,12 +14,12 @@ const FALL = {     // 飄落物：[每一萬平方單位幾個, 落下速度, �
 export function createAmbient(c, still) {
   const glow = {};     // 一種顏色一張光暈圖
   const halo = (col) => (glow[col] ||= (() => { const n = 64, v = document.createElement("canvas"); v.width = v.height = n; const g = v.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, col); r.addColorStop(.35, col.replace(/[\d.]+\)$/, ".32)")); r.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); g.fillStyle = r; g.fillRect(0, 0, n, n); return v; })());
-  const px = (x, y, w = 1, h = 1) => c.fillRect(Math.round(x / P) * P, Math.round(y / P) * P, w * P, h * P);
+  const oval = (x, y, a, b = a, turn = 0) => { c.beginPath(); c.ellipse(x, y, a, b, turn, 0, TAU); c.fill(); };
   const seen = (cam, x, y, m = 30) => x > cam.x - m && x < cam.x + cam.w + m && y > cam.y - m && y < cam.y + cam.h + m;
 
   function water(s, cam, T) {
     c.fillStyle = "#e8fffb";
-    s.water.forEach(([x, y], i) => { if (!seen(cam, x, y)) return; const q = Math.sin(T * (.9 + rnd(i) * .9) + i * 2.4); if (q < .25) return; c.globalAlpha = (q - .25) * .8; const n = 2 + Math.floor(rnd(i + 9) * 4), d = Math.sin(T * .6 + i) * 3; px(x + d, y, n); if (q > .75) px(x + d + 2, y + 3, Math.max(1, n - 2)); });
+    s.water.forEach(([x, y], i) => { if (!seen(cam, x, y)) return; const q = Math.sin(T * (.9 + rnd(i) * .9) + i * 2.4); if (q < .25) return; c.globalAlpha = (q - .25) * .8; const n = 2 + Math.floor(rnd(i + 9) * 4), d = Math.sin(T * .6 + i) * 3; oval(x + d, y, n * .8, .55); if (q > .75) oval(x + d + 2, y + 2.6, n * .4, .45); });
     c.globalAlpha = 1;
   }
   function lights(s, cam, T) {
@@ -39,11 +39,11 @@ export function createAmbient(c, still) {
     for (let i = 0; i < N; i++) {
       const a = rnd(i), b = rnd(i + 500), z = .6 + rnd(i + 900) * .8, y = wrap(b * s.h + T * vy * z, s.h), x = wrap(a * s.w + (shape === "dash" ? T * vx * z : Math.sin(T * .7 * z + i) * vx + T * vx * .25), s.w); if (!seen(cam, x, y, 6)) continue;
       c.fillStyle = cols[i % cols.length]; c.globalAlpha = Math.min(1, y / 40, (s.h - y) / 40) * (shape === "dash" ? .5 : .92);
-      if (shape === "dot") px(x, y, z > 1.05 ? 2 : 1, z > 1.05 ? 2 : 1);
-      else if (shape === "leaf") { const t = Math.floor(T * 3 * z + i) % 4; t === 0 ? px(x, y, 3, 2) : t === 1 ? (px(x, y, 2, 2), px(x + P, y - P, 2, 1)) : t === 2 ? px(x, y, 2, 3) : (px(x, y, 2, 2), px(x - P, y - P, 2, 1)); }
-      else if (shape === "dash") px(x, y, 3 + Math.floor(z * 4));
-      else if (shape === "ring") { c.globalAlpha *= .75; const n = z > 1 ? 4 : 3; px(x, y - P, n - 1); px(x, y + (n - 1) * P, n - 1); px(x - P, y, 1, n - 1); px(x + (n - 1) * P, y, 1, n - 1); }
-      else { c.globalAlpha *= .45 + .45 * Math.sin(T * 2 + i); px(x, y, z > 1 ? 2 : 1, z > 1 ? 2 : 1); }
+      if (shape === "dot") oval(x, y, z * 1.25);
+      else if (shape === "leaf") { const t = T * 2.2 * z + i; oval(x, y, 2.5 * z, 1.5 * z * (.35 + .65 * Math.abs(Math.sin(t))), t * .6); }      // 邊轉邊飄，翻面時變窄
+      else if (shape === "dash") oval(x, y, 2.4 + z * 2.6, .5);
+      else if (shape === "ring") { const n = 1.6 + z * 1.6; c.globalAlpha *= .8; c.strokeStyle = cols[0]; c.lineWidth = .6; c.beginPath(); c.arc(x, y, n, 0, TAU); c.stroke(); c.fillStyle = "#fff"; oval(x - n * .35, y - n * .4, n * .22); }
+      else { c.globalAlpha *= .45 + .45 * Math.sin(T * 2 + i); oval(x, y, z * 1.1); }
     }
     c.globalAlpha = 1;
   }
@@ -52,8 +52,8 @@ export function createAmbient(c, still) {
     const N = Math.round(s.w * s.h / (kind === "butterfly" ? 45000 : 15000)), img = halo("rgba(226,255,130,.8)");
     for (let i = 0; i < N; i++) {
       const X = rnd(i + 40) * s.w, Y = rnd(i + 80) * s.h, x = X + Math.sin(T * .31 + i * 1.3) * 60 + Math.sin(T * .83 + i) * 18, y = Y + Math.cos(T * .27 + i * 2.1) * 40 + Math.sin(T * 1.3 + i) * 8; if (!seen(cam, x, y)) continue;
-      if (kind === "firefly") { const k = Math.max(0, Math.sin(T * 1.4 + i * 2.7)); if (!k) continue; c.globalAlpha = k * .7; c.drawImage(img, x - 9, y - 9, 18, 18); c.globalAlpha = k; c.fillStyle = "#fbffc8"; px(x, y); }
-      else { const open = Math.floor(T * 7 + i) % 2; c.globalAlpha = 1; c.fillStyle = ["#fff2a6", "#ffffff", "#ffb4d2", "#a9d8ff"][i % 4]; if (open) { px(x - 2 * P, y - P, 2, 2); px(x + P, y - P, 2, 2); } else { px(x - P, y - 2 * P, 1, 3); px(x + P, y - 2 * P, 1, 3); } c.fillStyle = "#4a3428"; px(x, y - P, 1, 2); }
+      if (kind === "firefly") { const k = Math.max(0, Math.sin(T * 1.4 + i * 2.7)); if (!k) continue; c.globalAlpha = k * .7; c.drawImage(img, x - 9, y - 9, 18, 18); c.globalAlpha = k; c.fillStyle = "#fbffc8"; oval(x, y, .9); }
+      else { const f = .25 + .75 * Math.abs(Math.sin(T * 9 + i)); c.globalAlpha = 1; c.fillStyle = ["#fff2a6", "#ffffff", "#ffb4d2", "#a9d8ff"][i % 4]; for (const k of [-1, 1]) { oval(x + k * 2.1 * f, y - .9, 2 * f, 1.7, k * .5); oval(x + k * 1.6 * f, y + 1.2, 1.4 * f, 1.2); } c.fillStyle = "#4a3428"; oval(x, y, .4, 1.8); }
     }
     c.globalAlpha = 1;
   }

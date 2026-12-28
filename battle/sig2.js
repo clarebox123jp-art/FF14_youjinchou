@@ -116,9 +116,9 @@ export function createMore(b, api) {
     near(u.x, u.y, D.condR, foesOf(src)).filter((x) => x !== u && x.wetT > b.time && x.st.wet).forEach((x) => { on("chain", { a: u, b: x }); after(.06, () => fling(src, x, D.cond, { chain: 1, cond: 1 })); });
   }
   function killed(u) {
-    if (u.side !== "e" || u.boss || u.foe?.dummy) return;
-    for (const m of men("necro")) if (b.ghosts.filter((g) => g.u === m).length < C.ghost.max && chance(C.ghost.p)) { b.ghosts.push({ u: m, x: u.x, y: u.y, t0: b.time, next: b.time + C.ghost.every, end: b.time + C.ghost.t }); on("text", { x: u.x, y: u.y - 60, text: "👻 亡魂加入我方！", color: "#a8b8ff", big: 1 }); }
-    for (const m of men("viking")) { faster(m, CFG.mpBack.viking); say(m, "🏴‍☠️ 掠奪，MP 恢復加快", "#ffe27a"); }
+    if (u.side !== "e" && !b.crowd?.ffa || u.boss || u.foe?.dummy) return;
+    for (const m of men("necro")) if (m !== u && b.ghosts.filter((g) => g.u === m).length < C.ghost.max && chance(C.ghost.p)) { b.ghosts.push({ u: m, x: u.x, y: u.y, t0: b.time, next: b.time + C.ghost.every, end: b.time + C.ghost.t }); on("text", { x: u.x, y: u.y - 60, text: "👻 亡魂加入我方！", color: "#a8b8ff", big: 1 }); }
+    for (const m of men("viking")) if (m !== u) { faster(m, CFG.mpBack.viking); say(m, "🏴‍☠️ 掠奪，MP 恢復加快", "#ffe27a"); }
   }
 
   /* ---------- 開打、每一格 ---------- */

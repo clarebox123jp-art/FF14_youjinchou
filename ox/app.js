@@ -20,14 +20,14 @@ import { MECH } from "./mech.js";
 import { LORDS, MID, PT } from "./round.js";
 import { createLine } from "./line.js";
 import { createShow } from "./show.js";
-import { add, COLS, contest, createBoard, FIGHTS, fighters, GIFT, JOIN, prizes, rankOf, tied, TIES, num, open as openScore, pack, sorted, table, titles, zero } from "./rank.js";
+import { add, COLS, contest, createBoard, fightAt, fighters, GIFT, joinAt, prizes, rankOf, tied, TIES, num, open as openScore, pack, sorted, table, titles, zero } from "./rank.js";
 import { createNewYear } from "./newyear.js";
 import { signupList } from "../signup-list.js";
 import { KIND, SAMPLE } from "./sample.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((x) => x || x === 0)); return e; };
 const btn = (n, f, cls = "") => { const x = el("button", "cal-b " + cls, n); x.type = "button"; x.onclick = f; return x; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const SEATS = 50, STAT = { ...BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 12 };      // 大家能力一樣，看臨場反應，不看等級
+const SEATS = 50, WARM = 4, MORE = 20, STAT = { ...BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 12 };      // 大家能力一樣，看臨場反應，不看等級
 const EMO = ["（歡呼）", "O！是 O！", "X！相信我", "我被騙了…", "救命啊！", "新年快樂！"];
 let net = null, user = null, err = null, lobby = null, offLobby = null, R = null, note = "", busy = false, intros = new Map(), loaded = false, P = null, line = null, NY = null, score = {}, board = null, last = {}, ended = 0;
 const LEAD = "小克瑞爾";      // 主辦人
@@ -63,7 +63,7 @@ function joinForm() {
 const share = () => { if (!R || !isHost()) return; clearTimeout(share.t); const r = R; share.t = setTimeout(() => R === r && isHost() && net.set(`lobby/${r.id}`, { title: r.set.title, host: r.players[r.host]?.name || "", n: order(r.players).filter((x) => x.on).length, ph: r.state.ph === "wait" ? "wait" : "play", at: TS }).catch((e) => console.error(e)), 300); };
 async function create() {
   const id = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-  const r = { host: user.uid, set: { title: `${user.name}的房間`.slice(0, 24), n: 20, gap: 8, mc: false, bots: DEMO ? 7 : 0 }, players: { [user.uid]: { name: user.name, at: net.now(), on: true, ok: false } }, state: { ph: "wait", n: 0, q: -1 } };
+  const r = { host: user.uid, set: { title: `${user.name}的房間`.slice(0, 24), n: 30, gap: 8, mc: false, bots: DEMO ? 7 : 0 }, players: { [user.uid]: { name: user.name, at: net.now(), on: true, ok: false } }, state: { ph: "wait", n: 0, q: -1 } };
   await net.set(`rooms/${id}`, r); await enter(id);
 }
 /* 進房間前先把圖和音效下載好，開場才不會有人慢半拍 */
@@ -104,23 +104,28 @@ function sweep() {
 const bankKey = "oxBank", local = () => { try { return JSON.parse(localStorage.getItem(bankKey))?.list || null; } catch { return null; } };
 /* 四選一：o 是四個選項，a 是 0～3；是非題的 a 是 true、false。圖只收 ox/q/ 裡的檔名 */
 const four = (x) => Array.isArray(x.o) && x.o.length === 4 && x.o.every((t) => String(t).trim()), pics = (x) => Object.fromEntries(["img", "img2"].filter((k) => /^[\w-]{1,40}\.webp$/.test(x[k] || "")).map((k) => [k, x[k]])), key = (d) => (d.o ? "ABCD"[d.a] : d.a ? "O" : "X");
-const clean = (v) => { const L = (Array.isArray(v) ? v : v?.list || []).filter((x) => x && typeof x.q === "string" && x.q.trim() && (four(x) ? Number.isInteger(x.a) && x.a >= 0 && x.a < 4 : !x.o && typeof x.a === "boolean")).map((x, i) => ({ ...(four(x) ? { o: x.o.map((t) => String(t).trim().slice(0, 24)) } : {}), ...pics(x), ...(typeof x.g === "string" && x.g ? { g: x.g.slice(0, 20) } : {}), id: String(x.id || i), k: KIND[x.k] ? x.k : "game", q: x.q.trim().slice(0, 90), a: x.a, why: String(x.why || "").slice(0, 90), who: String(x.who || "").slice(0, 24), lv: +x.lv || 1 })); if (!L.length) throw { show: "這個檔案裡沒有讀得懂的題目。" }; return L; };
+const clean = (v) => { const L = (Array.isArray(v) ? v : v?.list || []).filter((x) => x && typeof x.q === "string" && x.q.trim() && (four(x) ? Number.isInteger(x.a) && x.a >= 0 && x.a < 4 : !x.o && typeof x.a === "boolean")).map((x, i) => ({ ...(four(x) ? { o: x.o.map((t) => String(t).trim().slice(0, 24)) } : {}), ...pics(x), ...(typeof x.g === "string" && x.g ? { g: x.g.slice(0, 20) } : {}), ...(x.p ? { p: 1 } : {}), ...(x.x ? { x: 1 } : {}), id: String(x.id || i), k: KIND[x.k] ? x.k : "game", q: x.q.trim().slice(0, 90), a: x.a, why: String(x.why || "").slice(0, 90), who: String(x.who || "").slice(0, 24), lv: +x.lv || 1 })); if (!L.length) throw { show: "這個檔案裡沒有讀得懂的題目。" }; return L; };
 async function bank() { const L = local(); if (L) return { n: "自己匯入的題庫", L }; if (user.admin || DEMO) { const v = await net.get("bank").catch(() => null); if (v) try { return { n: "活動題庫", L: clean(JSON.parse(v)) }; } catch { /* 壞掉就用暖身題庫 */ } } return { n: "暖身題庫", L: SAMPLE }; }
-/* 抽題：前半是非題、後半四選一（使用者指定，一場 20 題各 10 題），哪一種不夠就用另一種補。
-   考同一件事的題目（g 相同）一場只出一題，免得前面的題目洩漏後面的答案。題庫剛好用完時照檔案的順序；要抽的時候不連續四題答案都一樣 */
+/* 抽題：前半是非題、後半四選一（使用者指定，12/31 是 30 題各 15 題），哪一種不夠就用另一種補。
+   考同一件事的題目（g 相同）一場只出一題，免得前面的題目洩漏後面的答案。題庫剛好用完時照檔案的順序；要抽的時候不連續四題答案都一樣。
+   有圖的先抽（是非每 15 題 3 題、四選一 4 題），再抽公會聊過的（p，是非 7 題、四選一 8 題），剩下抽其他題，不夠就互補 */
+const mix = (L) => { const rest = shuffle(L), out = []; while (rest.length) { const t = out.slice(-3), i = t.length === 3 && t.every((x) => x.a === t[0].a) ? rest.findIndex((x) => x.a !== t[0].a) : 0; out.push(...rest.splice(Math.max(0, i), 1)); } return out; };
+/* 原定題目以外的：加場題（x，生活冷知識）排前面，選「繼續」時出 MORE 題，是非、四選一各半；其他的留給加賽。題庫沒有加場題時，「繼續」改出剩下的全部 */
+const rest = (L, D) => { const ids = new Set(D.map((x) => x.id)), M = L.filter((x) => !ids.has(x.id)), two = (Q) => [...mix(Q.filter((x) => !x.o)), ...mix(Q.filter((x) => x.o))]; const g = new Set(D.map((x) => x.g).filter(Boolean)); return [...draw(M.filter((x) => x.x && !(x.g && g.has(x.g))), MORE), ...two(M.filter((x) => !x.x))]; };
+const allOf = (D) => D.findLastIndex((x) => x.x) + 1 || D.length;      // 選「繼續」後總共幾題
 function draw(L, n) {
   const used = new Set(), free = (x) => !x.g || !used.has(x.g);
-  const some = (P, m) => {
-    const out = [], rest = m >= P.length ? P.slice() : shuffle(P);
-    while (out.length < m && rest.length) { const t = out.slice(-3), same = m < P.length && t.length === 3 && t.every((x) => x.a === t[0].a), i = same ? rest.findIndex((x) => x.a !== t[0].a) : 0, [x] = rest.splice(Math.max(0, i), 1); if (free(x)) { out.push(x); if (x.g) used.add(x.g); } }
-    return out;
+  const some = (P, m, pic, own) => {
+    if (m <= 0) return []; const out = [], take = (Q, n) => { for (const x of Q) if (n > 0 && out.length < m && !out.includes(x) && free(x)) { out.push(x); n--; if (x.g) used.add(x.g); } };
+    if (m >= P.length) { take(P, m); return out; }
+    const Q = shuffle(P); take(Q.filter((x) => x.img), Math.round(m * pic)); take(Q.filter((x) => x.p && !x.img), Math.round(m * own)); take(Q.filter((x) => !x.img && !x.p), m); take(Q.filter((x) => !x.img), m); take(Q, m); return mix(out);
   };
-  const A = L.filter((x) => !x.o), B = L.filter((x) => x.o), b = some(B, Math.min(B.length, Math.max(Math.floor(n / 2), n - A.length))), a = some(A, n - b.length);
-  return [...a, ...b, ...(a.length + b.length < n ? some(B.filter((x) => !b.includes(x)), n - a.length - b.length) : [])];
+  const A = L.filter((x) => !x.o), B = L.filter((x) => x.o), b = some(B, Math.min(B.length, Math.max(Math.floor(n / 2), n - A.length)), 4 / 15, 8 / 15), a = some(A, n - b.length, 3 / 15, 7 / 15);
+  return [...a, ...b, ...(a.length + b.length < n ? some(B.filter((x) => !b.includes(x)), n - a.length - b.length, 0, 0) : [])];
 }
 
-/* 加賽用的題目：這一場沒出過、也不是考同一件事的，四選一優先（比較難猜中） */
-function spare(L, D) { const ids = new Set(D.map((x) => x.id)), g = new Set(D.map((x) => x.g).filter(Boolean)), out = []; for (const x of shuffle(L.filter((x) => !ids.has(x.id))).sort((a, b) => !!b.o - !!a.o)) if (out.length < TIES && !(x.g && g.has(x.g))) { out.push({ ...x, tie: 1 }); if (x.g) g.add(x.g); } return out; }
+/* 加賽題：從還沒出的 FF14 題目挑（加場的冷知識不算），不和出過的考同一件事，四選一優先（比較難猜中）。題目全部出完就沒有加賽 */
+function spare(D, of) { const g = new Set(D.slice(0, of).map((x) => x.g).filter(Boolean)), out = []; for (const x of D.slice(of).filter((x) => !x.x).sort((a, b) => !!b.o - !!a.o)) if (out.length < TIES && !(x.g && g.has(x.g))) { out.push({ ...x, tie: 1 }); if (x.g) g.add(x.g); } return out; }
 
 /* ---------- 活動報名：當天有報名的人優先上場（活動清單在 ../party.js） ---------- */
 let signRows = [], offSign = null;
@@ -135,13 +140,25 @@ function signView() {
 }
 
 /* ---------- 主持人：開場、出題、下一題、結束 ---------- */
+/* 出題順序：前 R.of 題照順序出，後面接加賽題。正式賽的 deck 是整份題庫，沒選「繼續」就不會出到後面的；提早結束時 R.of 會變小 */
+const nowOf = () => (R.gameN === deck.n && R.of) || deck.of, ties = (of) => (R.prize ? spare(deck.D, of) : []), cards = () => { const of = nowOf(); return [...deck.D.slice(0, of), ...ties(of)]; };
+/* shut：主辦人決定結算了，不再問要不要繼續 */
+async function saveScore(q, of, played, s, shut = R.shut) {
+  await net.set(`rooms/${R.id}/game/${R.state.n}/score`, JSON.stringify({ q, of, x: ties(of).length, c: played, p: R.prize, w: R.warm, z: +!!shut, a: allOf(deck.D), s: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, pack(v)])) }));
+}
+/* 正式賽原定的題數出完、題庫還有剩：等主辦人選「結算」或「繼續」 */
+const choose = () => isHost() && R.prize && !R.shut && !line?.cfg.tie && deck?.n === R.state.n && settled() && R.scoreQ + 1 === R.of && allOf(deck.D) > R.of;
+async function goOn() { if (!choose()) return; await saveScore(R.scoreQ, allOf(deck.D), R.played, score, 1); await advance(); }
+async function settle() { if (!choose()) return; await saveScore(R.scoreQ, R.of, R.played, score, 1); await advance(); }
+/* 這一題結束了：打完了，或提早結束時已經記好成績 */
+const settled = () => { const s = R.state; return s.ph === "play" && line?.q === s.q && line.n === s.n && !!(line.round?.final || R.scoreQ >= s.q); };
 let deck = null, nextAt = 0, wrote = "", moving = false;
-/* official：正式賽，照正式題庫出題並列出獎金名單；warm：暖身場，只用公開的暖身題，最多 10 題 */
+/* official：正式賽，照正式題庫出題並列出獎金名單；warm：暖身場，只用公開的暖身題，4 題大約 5 分鐘 */
 async function begin({ official = false, warm = false } = {}) {
   if (NY.hold && !NY.test) throw { show: "快到跨年倒數了，等煙火放完再開始出題。" };
-  const { L } = warm ? { L: SAMPLE } : await bank(), n = (R.state.n || 0) + 1, g = `rooms/${R.id}/game/${n}`, D = draw(L, warm ? Math.min(10, R.set.n) : R.set.n), of = D.length; if (!D.length) throw { show: "題庫是空的。" };
+  const { L } = warm ? { L: SAMPLE } : await bank(), n = (R.state.n || 0) + 1, g = `rooms/${R.id}/game/${n}`, D = draw(L.filter((x) => !x.x), warm ? Math.min(WARM, R.set.n) : R.set.n), of = D.length; if (!D.length) throw { show: "題庫是空的。" };
   if (n > 1) await net.set(`rooms/${R.id}/game/${n - 1}`, null).catch(() => {});
-  if (official) D.push(...spare(L, D)); deck = { n, D }; wrote = ""; await net.set(g + "/deck", JSON.stringify(D)); await net.set(g + "/score", JSON.stringify({ q: -1, of, x: D.length - of, p: +official, w: +warm, s: {} }));
+  if (official) D.push(...rest(L, D)); deck = { n, D, of }; wrote = ""; await net.set(g + "/deck", JSON.stringify(D)); await net.set(g + "/score", JSON.stringify({ q: -1, of, x: official ? spare(D, of).length : 0, c: 0, p: +official, w: +warm, a: official ? allOf(D) : of, s: {} }));
   if (R.set.bots) { const used = new Set(Object.values(R.players).map((p) => p.name)); shuffle(names().filter((x) => x !== LEAD && !used.has(x))).slice(0, R.set.bots).forEach((x, i) => net.set(`${g}/party/b${i}`, JSON.stringify(unit(x)))); }
   await ask(n, 0);
 }
@@ -153,7 +170,7 @@ async function leader() {
 }
 /* 出第 q 題：在線上的人上場，站的位置和爆發能量接著上一題 */
 async function ask(n, q) {
-  const g = `rooms/${R.id}/game/${n}`, card = deck.D[q]; if (!card) return; moving = true;
+  const g = `rooms/${R.id}/game/${n}`, card = cards()[q]; if (!card) return; moving = true;
   try {
     const tie = card.tie ? rivals().map((x) => x.key) : null, got = R.gameN === n ? R.party : {}, units = await net.get(`rooms/${R.id}/unit`).catch(() => null) || {}, mc = await leader(); if (mc) units[mc] = JSON.stringify(build(LEAD, intros.get(LEAD), STAT, { cls: "priest" }));      // 主辦人用祭司，極限爆發是全體補血加復活
     const keys = bySign(order(R.players)).filter((p) => p.on && p.ok && p.uid !== mc && !(R.set.mc && p.uid === R.host) && (!tie || tie.includes(p.uid)) && (got[p.uid] || units[p.uid])).map((p) => p.uid).slice(0, SEATS - !!mc); if (mc) keys.unshift(mc);
@@ -162,23 +179,39 @@ async function ask(n, q) {
     if (keys.length <= !!mc) throw { show: "沒有人可以上場：至少要有一位玩家，或加入練習生。" };
     const S = line?.round, was = new Map(S ? line.cfg.keys.map((k, i) => { const u = S.men[i]; return [k, [Math.round(u.x), Math.round(u.y), Math.round(u.en * 10) / 10, u.ward]]; }) : []);
     const seats = keys.map((k, i) => { if (k === mc) return { bot: 0, mc: 1, x: was.get(k)?.[0] ?? MID, y: was.get(k)?.[1] ?? 238, w: 0 }; const w = was.get(k) || [MID + (i % 2 ? 1 : -1) * (70 + Math.floor(i / 2) % 7 * 62), 360 + Math.floor(i / 14) * 62 + i % 3 * 14, 0, score[k]?.right || 0]; return { bot: k[0] === "b" && k.length < 4 ? 1 : 0, x: w[0], y: w[1], en: w[2], w: q ? w[3] : 0 }; });      // 中途離開再回來的人，免倒下先照答對的題數算
-    await net.set(`${g}/r/${q}/start`, JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31), no: q, of: deck.D.filter((x) => !x.tie).length, ...(tie ? { tie } : {}), k: card.k, q: card.q, o: card.o, img: card.img, lv: 5, keys, seats })); await net.set(`rooms/${R.id}/state`, { ph: "play", n, q });
+    await net.set(`${g}/r/${q}/start`, JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31), no: q, of: nowOf(), ...(tie ? { tie } : {}), k: card.k, q: card.q, o: card.o, img: card.img, lv: 5, keys, seats })); await net.set(`rooms/${R.id}/state`, { ph: "play", n, q });
     if (q > 0) net.set(`${g}/r/${q - 1}`, null).catch(() => {});
   } finally { moving = false; }
 }
 /* 接手主持：把這一場的題目讀出來 */
-async function takeOver() { const n = R?.state.n; if (!n || R.state.ph !== "play" || deck?.n === n) return; const v = await net.get(`rooms/${R.id}/game/${n}/deck`).catch(() => null); if (v) deck = { n, D: JSON.parse(v) }; }
+async function takeOver() { const n = R?.state.n; if (!n || R.state.ph !== "play" || deck?.n === n) return; const v = await net.get(`rooms/${R.id}/game/${n}/deck`).catch(() => null); if (v) { const D = JSON.parse(v); deck = { n, D, of: D.length }; } }
 /* 每半秒看一次：這一題結束就記成績，再自動出下一題 */
 function direct() {
-  const s = R.state, S = line?.round; if (s.ph !== "play" || !S?.final || line.q !== s.q || line.n !== s.n || deck?.n !== s.n) return;
+  const s = R.state, S = line?.round; if (!settled() || deck?.n !== s.n) return;
   const id = `${s.n}.${s.q}`; if (wrote !== id) {
-    wrote = id; nextAt = net.now() + R.set.gap * 1000; if (R.scoreQ >= s.q) return; const next = { ...score }; if (line.cfg.tie) for (const k of line.cfg.tie) { const i = line.cfg.keys.indexOf(k); next[k] = { ...next[k], tb: (next[k]?.tb || "") + (i >= 0 && S.final[i].ok ? 1 : 0) }; }      // 加賽時不在線上的人算答錯
+    wrote = id; nextAt = net.now() + R.set.gap * 1000; if (R.prize) giveBack(); if (R.scoreQ >= s.q) return; const next = { ...score }; if (line.cfg.tie) for (const k of line.cfg.tie) { const i = line.cfg.keys.indexOf(k); next[k] = { ...next[k], tb: (next[k]?.tb || "") + (i >= 0 && S.final[i].ok ? 1 : 0) }; }      // 加賽時不在線上的人算答錯
     else line.cfg.keys.forEach((k, i) => { if (!S.men[i].deck) next[k] = add(score[k], S.final[i]); });
-    net.set(`rooms/${R.id}/game/${s.n}/score`, JSON.stringify({ q: s.q, of: line.cfg.of, x: deck.D.length - line.cfg.of, p: R.prize, w: R.warm, s: Object.fromEntries(Object.entries(next).map(([k, v]) => [k, pack(v)])) })).catch((e) => console.error(e)); return;
+    saveScore(s.q, R.of || line.cfg.of, (R.played || 0) + !line.cfg.tie, next).catch((e) => console.error(e)); return;
   }
-  if (R.set.gap && !R.pause && !NY.hold && !moving && net.now() >= nextAt && document.querySelector("dialog[open]") === null) advance();
+  if (R.set.gap && !R.pause && !choose() && !NY.hold && !moving && net.now() >= nextAt && document.querySelector("dialog[open]") === null) advance();
 }
-async function advance() { const s = R.state; if (moving || !line?.round?.final || line.q !== s.q || !(R.scoreQ >= s.q)) return; if (s.q + 1 >= R.of && !tieNext(s.q)) await net.set(`rooms/${R.id}/state`, { ph: "end", n: s.n, q: s.q }); else await ask(s.n, s.q + 1).catch((e) => { console.error(e); if (e.show) P.hint(e.show, 3000); }); }
+async function advance() { const s = R.state; if (moving || !settled() || !(R.scoreQ >= s.q)) return; const over = s.q + 1 >= R.of && !tieNext(s.q); if (NY.hold && !over) return; if (over) await net.set(`rooms/${R.id}/state`, { ph: "end", n: s.n, q: s.q }); else await ask(s.n, s.q + 1).catch((e) => { console.error(e); if (e.show) P.hint(e.show, 3000); }); }
+
+/* 正式賽時，小克瑞爾斷線回來，暫代的人在這一題結束後把主持還給他 */
+async function giveBack() { const r = R, u = r.players[r.host]?.name === LEAD ? null : await leader(); if (u && R === r && isHost() && u !== user.uid) net.set(`rooms/${r.id}/host`, u).catch((e) => console.error(e)); }
+/* 提早結束出題。now 是立刻停：答案公布了就算這題的對錯（這場龍王不算），還沒公布就不算這題；不然就等這題打完。之後照常加賽、頒獎 */
+async function wrapUp(now) {
+  const s = R.state, S = line?.round; if (!isHost() || s.ph !== "play" || line?.q !== s.q || deck?.n !== s.n) return; const end = () => net.set(`rooms/${R.id}/state`, { ph: "end", n: s.n, q: s.q });
+  if (line.cfg.tie) return end();
+  if (R.scoreQ >= s.q || !now) { await saveScore(R.scoreQ, s.q + 1, R.played || 0, score, 1); if (R.scoreQ >= s.q) await advance(); return; }
+  const known = S.ans && !line.cfg.keys.every((k, i) => S.men[i].deck || S.men[i].res.ok === null), next = { ...score }; if (known) (S.final || S.result()).forEach((x, i) => { if (!S.men[i].deck) next[line.cfg.keys[i]] = add(score[line.cfg.keys[i]], S.final ? x : { ...x, ix: null, clear: false, perf: 0 }); });
+  wrote = `${s.n}.${s.q}`; nextAt = net.now() + 3000; await saveScore(s.q, s.q + 1, (R.played || 0) + !!known, next, 1); await advance();
+}
+function askWrap() {
+  const d = $("dlg"), C = line?.cfg; if (!C || R.state.ph !== "play") return; const over = settled() && R.scoreQ >= C.no, done = R.played || 0, shut = (f) => () => { d.close(); run(f); }, gate = (n) => (R.prize ? `參加獎答滿 ${joinAt(n)} 題、鬥士獎打過 ${fightAt(n)} 場龍王` : ""), p = (...t) => el("p", "", ...t); d.className = "cal-dlg ox-dlg";
+  const go = C.tie ? [p("現在結束加賽並頒獎嗎？還同分的人會並列，平分獎金。")] : [p(`已經算分 ${done} 題，原本要出 ${R.of || C.of} 題。結束後不再出新題${R.prize ? "，前三名同分會照樣加賽，再頒獎。" : "，直接頒獎。"}`), ...(R.prize ? [p(`門檻會照實際題數調整：${gate(done + !over)}。`)] : [])];
+  d.replaceChildren(el("h2", "", "提早結算"), ...go, ...(over || C.tie ? [] : [el("p", "", "「立刻結算」會停掉這一題：答案公布了就算對錯，還沒公布就不算。")]), el("div", "ox-row", ...(C.tie ? [btn("結束加賽並頒獎", shut(() => wrapUp(true)), "main")] : over ? [btn("現在結算", shut(() => wrapUp(false)), "main")] : [btn("這題打完就結算", shut(() => wrapUp(false)), "main"), btn("立刻結算", shut(() => wrapUp(true)))]), btn("取消，繼續出題", () => d.close()))); d.showModal();
+}
 
 /* 獎金名次的名單：電腦練習生不算（試玩版例外，才看得到效果），主辦人不算 */
 const person = (key) => ({ key, name: R.party[key]?.name || R.players[key]?.name || "？", code: R.party[key]?.code, cls: R.party[key]?.cls, me: key === user.uid, ...score[key] }), real = (k) => DEMO || !/^b\d+$/.test(k);
@@ -189,9 +222,9 @@ const tieNext = (q) => q + 1 >= R.of && q + 1 < R.of + (R.extra || 0) && rivals(
 /* ---------- 一場遊戲 ---------- */
 const show = createShow(); let card = null;
 function openGame(n) {
-  const r = R; r.gameN = n; r.party = {}; r.scoreQ = -1; r.prize = r.warm = 0; score = {}; last = {}; $("oxEnd").hidden = true; r.goffs?.forEach((f) => f?.()); const g = `rooms/${r.id}/game/${n}`; r.goffs = [
+  const r = R; r.gameN = n; r.party = {}; r.scoreQ = -1; r.prize = r.warm = r.of = r.extra = r.played = r.shut = 0; score = {}; last = {}; $("oxEnd").hidden = true; r.goffs?.forEach((f) => f?.()); const g = `rooms/${r.id}/game/${n}`; r.goffs = [
     net.onAdd(g + "/party", 0, (k, v) => { r.party[k] = JSON.parse(v); img(`men/${r.party[k].code}_walk.webp`); r.wake?.(); }),
-    net.on(g + "/score", (v) => { if (R !== r || !v) return; const x = JSON.parse(v); r.of = x.of; r.extra = x.x || 0; r.prize = x.p || 0; r.warm = x.w || 0; r.scoreQ = x.q; score = Object.fromEntries(Object.entries(x.s || {}).map(([k, a]) => [k, openScore(a)])); board?.now(); }, () => {}),
+    net.on(g + "/score", (v) => { if (R !== r || !v) return; const x = JSON.parse(v); r.of = x.of; r.extra = x.x || 0; r.prize = x.p || 0; r.warm = x.w || 0; r.played = x.c || 0; r.shut = x.z || 0; r.all = x.a || 0; r.scoreQ = x.q; score = Object.fromEntries(Object.entries(x.s || {}).map(([k, a]) => [k, openScore(a)])); board?.now(); }, () => {}),
     net.on(g + "/note", (v) => { r.note = v ? JSON.parse(v) : null; }, () => {}),
   ];
   makeStage(); $("stage").hidden = false; document.body.classList.add("bt-on"); P.home(); music(true);
@@ -200,7 +233,7 @@ async function question(n, q, frames) {
   const r = R, id = `${n}.${q}`; if (!frames && r.asked === id) return; r.asked = id; const base = `rooms/${r.id}/game/${n}/r/${q}`; let cfg; try { cfg = JSON.parse(await net.get(base + "/start")); } catch (e) { return console.error(e); }
   /* 上場的角色還沒全部收到就等一下 */
   for (let i = 0; i < 40 && !cfg.keys.every((k) => r.party[k]); i++) await new Promise((ok) => { r.wake = ok; setTimeout(ok, 150); }); if (R !== r || r.asked !== id) return; cfg.party = cfg.keys.map((k) => r.party[k] || { ...unit("？"), name: "？" }); cfg.map = cfg.o ? MAP4 : MAP;
-  line?.stop(); const L = line = createLine({ net, base, room: `rooms/${r.id}`, uid: user.uid, cfg, isHost, here: (u) => on(u) && !!r.players[u].ok, up: () => r.up, hint: (t, ms) => P.hint(t, ms), answer: () => (deck?.n === n ? key(deck.D[q]) : (takeOver(), null)), onAnswer: () => { const d = deck.D[q]; net.set(`rooms/${r.id}/game/${n}/note`, JSON.stringify({ q, a: d.a, why: d.why, who: d.who, img2: d.img2 })).catch(() => {}); }, redo: () => R === r && r.asked === id && question(n, q, L.frames) }); L.n = n; L.q = q;
+  line?.stop(); const L = line = createLine({ net, base, room: `rooms/${r.id}`, uid: user.uid, cfg, isHost, here: (u) => on(u) && !!r.players[u].ok, up: () => r.up, hint: (t, ms) => P.hint(t, ms), answer: () => (deck?.n === n ? key(cards()[q]) : (takeOver(), null)), onAnswer: () => { const d = cards()[q]; net.set(`rooms/${r.id}/game/${n}/note`, JSON.stringify({ q, a: d.a, why: d.why, who: d.who, img2: d.img2 })).catch(() => {}); }, redo: () => R === r && r.asked === id && question(n, q, L.frames) }); L.n = n; L.q = q;
   const b = P.fight({ net: L, on: tell }); b.show = show; show.bind(L.round); card = null; P.go(); L.go(frames); look();
 }
 function closeStage() { line?.stop(); line = null; P?.stop(); show.hush(); $("stage").hidden = true; $("oxEnd").hidden = true; document.body.classList.remove("bt-on"); music(false); if (R) R.asked = R.gameN = null; }
@@ -253,40 +286,40 @@ let hudT = 0, shown = 0, picOf = "", cardLow = 0;
 function pic(f) { picOf = f || ""; const i = $("oxPic"); i.hidden = !f; if (f) i.src = "ox/q/" + f; else i.removeAttribute("src"); i.onerror = () => { i.hidden = true; $("oxCard").classList.remove("pic"); }; }
 function tick(b) {
   board.paint(); const S = line?.round; if (!S) return; const C = line.cfg, box = $("oxCard"), ph = S.ph, cam = P.view.cam;
-  if (card !== C) { card = C; $("oxNo").textContent = C.tie ? `加賽第 ${C.no - C.of + 1} 題` : `${R.warm ? "暖身" : ""}第 ${C.no + 1} 題／共 ${C.of} 題`; $("oxKind").textContent = KIND[C.k] || "題目"; $("oxQ").textContent = C.q; box.className = "ox-card drop" + (C.o ? " four" : "") + (C.img ? " pic" : ""); $("oxOpts").replaceChildren(...(C.o || []).map((t, i) => el("li", "ABCD"[i], el("b", "", "ABCD"[i]), el("span", "", t)))); pic(C.img); $("oxWhy").textContent = ""; $("oxAns").textContent = ""; shown = 0; box.style.setProperty("--len", C.q.length); }
+  if (card !== C) { card = C; $("oxKind").textContent = KIND[C.k] || "題目"; $("oxQ").textContent = C.q; box.className = "ox-card drop" + (C.o ? " four" : "") + (C.img ? " pic" : ""); $("oxOpts").replaceChildren(...(C.o || []).map((t, i) => el("li", "ABCD"[i], el("b", "", "ABCD"[i]), el("span", "", t)))); pic(C.img); $("oxWhy").textContent = ""; $("oxAns").textContent = ""; shown = 0; box.style.setProperty("--len", C.q.length); }
   const dock = ph === "fight"; box.classList.toggle("dock", dock); box.classList.toggle("told", !!S.ans);
   if (S.ans && !$("oxAns").textContent) { $("oxAns").textContent = S.ans === "O" ? "答案是 ○" : S.ans === "X" ? "答案是 ✕" : `答案是 ${S.ans}　${C.o["ABCD".indexOf(S.ans)]}`; $("oxAns").className = S.ans; for (const x of $("oxOpts").children) x.classList.toggle("yes", x.classList.contains(S.ans)); } const N = R?.note; if (S.ans && N?.q === C.no) put($("oxWhy"), (N.who ? `${N.who}：` : "") + (N.why || "")); if (S.ans && N?.q === C.no && N.img2 && /^[\w-]{1,40}\.webp$/.test(N.img2) && picOf !== N.img2) { pic(N.img2); box.classList.add("pic"); }
   if (!dock) { const w = Math.min(innerWidth * (C.img && innerWidth > innerHeight ? .58 : .94), Math.max(330, Math.min(C.img ? 1040 : 860, (C.img ? 700 : 560) * cam.z * 1.25))); box.style.width = w + "px"; } else box.style.width = "";
   const low = dock ? 0 : Math.round(box.offsetTop + box.offsetHeight + 8); if (low !== cardLow) { cardLow = low; $("oxHost").style.setProperty("--card", low + "px"); }      // 直拿手機時，主持人的按鈕排在題卡下面
   const left = Math.ceil(S.left), big = $("oxNum"); big.hidden = ph !== "count"; if (ph === "count" && left !== shown) { shown = left; big.textContent = left; big.classList.toggle("hot", left <= 3); big.style.animation = "none"; void big.offsetWidth; big.style.animation = ""; countBeep(left > 3 ? 2 : 1); }
   $("oxBar").style.transform = `scaleX(${ph === "read" ? 1 : ph === "count" ? S.left / 10 : 0})`;
-  const now = performance.now(); if (now < hudT) return; hudT = now + 200;
+  const now = performance.now(); if (now < hudT) return; hudT = now + 200; const of = C.tie ? C.of : R?.of || C.of; put($("oxNo"), C.tie ? `加賽第 ${C.no - of + 1} 題` : `${R?.warm ? "暖身" : ""}第 ${C.no + 1} 題／共 ${of} 題`);
   const mine = C.o && !b.me.res?.ok && !b.watch ? S.packs.find((k) => k.z === b.me.side1) : null, open = S.packs.filter((k) => !k.done), boss = mine ? mine.boss : open.map((k) => k.boss).find((u) => u?.alive) || S.boss, bb = $("boss"); bb.hidden = ph !== "fight" || !S.men.some((u) => !u.res.ok) || !!mine?.done; if (!bb.hidden) { const alive = boss?.alive; put(bb.querySelector("b"), alive ? `${boss.pen && C.o ? boss.pen + " 區　" : ""}${boss.name}　${Math.ceil(boss.hp)} / ${boss.mh}` : "龍王倒下了"); put(bb.querySelector("small"), `${Math.max(0, Math.ceil(S.left))} 秒`); bb.querySelector("i i").style.transform = `scaleX(${alive ? boss.hp / boss.mh : 0})`; bb.querySelector("i").hidden = !alive; }
   const L = sorted(rows()), i = L.findIndex((x) => x.me), m = L[i]; put($("oxMe"), b.me.deck && !b.watch ? "主辦人　極限爆發隨時可以放" : m && !L[0].right ? user.name : m && !b.watch ? `第 ${rankOf(L, m)} 名　答對 ${m.right} 題${m.streak > 1 ? `　連續答對 ${m.streak} 題` : ""}${b.me.ward ? `　免倒下 ${b.me.ward} 層` : ""}` : b.watch ? C.tie ? "同分的人加賽中，幫他們加油" : isHost() && R?.set.mc ? "你在主持，不下場" : "你在觀戰，下一題開始時上場" : "");
-  const lead = b.me.deck && !b.watch, tip = C.tie && b.watch && (ph === "read" || ph === "count") ? "" : lead && (ph === "read" || ph === "count") ? "你是主辦人，在舞台上不用作答" : { read: C.o ? "先看題目，走到 A、B、C、D 其中一區" : "先看題目，走到 ○ 或 ✕ 那一邊", count: C.o ? "倒數結束前決定要站哪一區" : "倒數結束前決定要站哪一邊", wait: "柵欄升起！", rest: "", done: C.no + 1 >= C.of && R?.scoreQ >= C.no && !tieNext(C.no) ? "全部題目結束，準備頒獎" : NY.hold ? "等跨年倒數，先不出下一題" : R?.pause || !R?.set.gap ? "等主持人出下一題" : C.no + 1 >= C.of ? "前三名同分，馬上加賽" : "下一題馬上開始" }[ph] || ""; put($("oxTip"), tip); $("oxTip").hidden = !tip; if (isHost()) paintHost();
+  const lead = b.me.deck && !b.watch, tip = C.tie && b.watch && (ph === "read" || ph === "count") ? "" : lead && (ph === "read" || ph === "count") ? "你是主辦人，在舞台上不用作答" : { read: C.o ? "先看題目，走到 A、B、C、D 其中一區" : "先看題目，走到 ○ 或 ✕ 那一邊", count: C.o ? "倒數結束前決定要站哪一區" : "倒數結束前決定要站哪一邊", wait: "柵欄升起！", rest: "", done: R?.prize && !R.shut && !C.tie && C.no + 1 >= of && C.no + 1 < (R.all || 0) ? `${of} 題出完了，等主辦人決定結算或繼續` : C.no + 1 >= of && R?.scoreQ >= C.no && !tieNext(C.no) ? "全部題目結束，準備頒獎" : NY.hold ? "等跨年倒數，先不出下一題" : R?.pause || !R?.set.gap ? "等主持人出下一題" : C.no + 1 >= of ? "前三名同分，馬上加賽" : "下一題馬上開始" }[ph] || ""; put($("oxTip"), tip); $("oxTip").hidden = !tip; if (isHost()) paintHost();
 }
 function paintHost() {
-  const box = $("oxHost"); if (!box) return; const h = isHost() && R.state.ph === "play"; box.hidden = !h; if (!h) return; const S = line?.round, done = !!S?.final, over = line && line.cfg.no + 1 >= line.cfg.of, more = over && tieNext(line.cfg.no), lastQ = over && !more; if (!box.children.length) {
-    const a = btn("", () => { a.blur(); advance(); }, "main"), p = btn("", () => { p.blur(); R.pause = !R.pause; paintHost(); }), e = btn("提前結束", () => { e.blur(); confirmBox("要現在結束並頒獎嗎？還沒出的題目就不出了。", "結束並頒獎", () => net.set(`rooms/${R.id}/state`, { ph: "end", n: R.state.n, q: R.state.q })); }); box.append(el("span", "", "主持人"), a, p, e); }
-  const [, a, p] = box.children; put(a, lastQ ? "頒獎" : more ? "加賽一題" : "下一題"); a.disabled = !done || NY.hold && !lastQ; p.hidden = !R.set.gap; put(p, R.pause ? "恢復自動出題" : "先停在這題");
+  const box = $("oxHost"); if (!box) return; const h = isHost() && R.state.ph === "play"; box.hidden = !h; if (!h) return; const done = settled(), over = line && line.cfg.no + 1 >= (R.of || line.cfg.of), more = over && tieNext(line.cfg.no), lastQ = over && !more; if (!box.children.length) {
+    const a = btn("", () => { a.blur(); if (choose()) confirmBox("現在結算頒獎嗎？之後就不能再繼續出題了。", "結算頒獎", () => run(settle)); else advance(); }, "main"), p = btn("", () => { p.blur(); R.pause = !R.pause; paintHost(); }), e = btn("提早結算", () => { e.blur(); askWrap(); }); box.append(el("span", "", "主持人"), a, p, e, btn("", () => run(goOn), "main")); }
+  const [, a, p, e, go] = box.children, ask = choose(); go.hidden = !ask; if (ask) put(go, `繼續出 ${allOf(deck.D) - R.of} 題${deck.D[R.of]?.x ? "生活冷知識" : ""}`); put(a, ask ? "結算頒獎" : lastQ ? "頒獎" : more ? "加賽一題" : "下一題"); a.disabled = !done || NY.hold && !lastQ && !ask; e.hidden = ask; p.hidden = !R.set.gap || ask; put(p, R.pause ? "恢復自動出題" : "先停在這題");
 }
 /* 頒獎 */
 function finish(n) {
-  if (ended === R.id + n) return; ended = R.id + n; const L = Object.keys(score).map(person), C = standing(), W = prizes(C), G = fighters(W), box = $("oxEnd"); line?.stop();
+  if (ended === R.id + n) return; ended = R.id + n; const L = Object.keys(score).map(person), C = standing(), J = joinAt(R.played || 0), K = fightAt(R.played || 0), W = prizes(C, J), G = fighters(W, K), box = $("oxEnd"); line?.stop();
   const T3 = W.slice(0, 3), man = (x, act = "win") => { const i = el("i", "ox-spr"); i.setAttribute("aria-hidden", "true"); if (x.code === "moogle") i.style.backgroundImage = `url(battle/men/moogle_${act}.webp)`; else if (x.code) wear(i, x.code, act, x.cls); return i; };
   const pod = el("div", "ox-pod", ...[1, 0, 2].filter((i) => T3[i]).map((i) => el("div", "p" + (i + 1), man(T3[i].x), el("b", "", T3[i].x.name), el("span", "", `答對 ${T3[i].x.right} 題`), el("em", "", String(T3[i].r)))));
   const T = titles(C), tt = el("div", "ox-tt", ...T.map((t) => el("div", t.x.me ? "me" : "", man(t.x, "walk"), el("b", "", t.n), el("span", "", t.x.name), el("small", "", `${t.d} ${t.v}`))));
   const copy = (name, text, cls) => btn(name, async (e) => { const x = e.target; try { await navigator.clipboard.writeText(text); x.textContent = "已複製"; } catch { x.textContent = "沒有複製成功"; } setTimeout(() => (x.textContent = name), 1800); }, cls);
-  const cash = R.prize ? el("section", "ox-cash", el("h3", "", "獎金名單"), el("ol", "", ...W.filter((w) => w.gil).map((w) => el("li", (w.top ? "top" : "") + (w.x.me ? " me" : ""), el("i", "", w.top ? `第 ${w.r} 名${w.n > 1 ? "並列" : ""}` : "參加獎"), el("b", "", w.x.name), el("span", "", `答對 ${w.x.right} 題`), el("em", "", wan(w.gil))))), el("h3", "", "鬥士獎"), el("ol", "", ...G.map((g) => el("li", "top" + (g.x?.me ? " me" : ""), el("i", "", g.n), el("b", "", g.x?.name || "從缺"), el("span", "", g.x ? `打 ${g.x.fn} 場，平均是同職業的 ${g.v} 倍` : `沒有人打滿 ${FIGHTS} 場`), el("em", "", g.x ? wan(g.gil) : "")))), el("small", "", `名次只看答對題數，同分加賽最多 ${TIES} 題，還同分就平分那幾個名次的獎金。答滿 ${JOIN} 題有參加獎。鬥士獎看每場平均，至少打過 ${FIGHTS} 場龍王，知識榜前三名不重複領；得主照樣領參加獎。`)) : null, boss = isHost() || user.name === LEAD;
-  if (cash && boss && !DEMO) try { localStorage.setItem(cashKey, JSON.stringify({ at: net.now(), t: cashText(W, G) })); } catch { /* 不能存就算了 */ }
+  const cash = R.prize ? el("section", "ox-cash", el("h3", "", "獎金名單"), el("ol", "", ...W.filter((w) => w.gil).map((w) => el("li", (w.top ? "top" : "") + (w.x.me ? " me" : ""), el("i", "", w.top ? `第 ${w.r} 名${w.n > 1 ? "並列" : ""}` : "參加獎"), el("b", "", w.x.name), el("span", "", `答對 ${w.x.right} 題`), el("em", "", wan(w.gil))))), el("h3", "", "鬥士獎"), el("ol", "", ...G.map((g) => el("li", "top" + (g.x?.me ? " me" : ""), el("i", "", g.n), el("b", "", g.x?.name || "從缺"), el("span", "", g.x ? `打 ${g.x.fn} 場，平均是同職業的 ${g.v} 倍` : `沒有人打滿 ${K} 場`), el("em", "", g.x ? wan(g.gil) : "")))), el("small", "", `名次只看答對題數，同分加賽最多 ${TIES} 題，還同分就平分那幾個名次的獎金。答滿 ${J} 題有參加獎。鬥士獎看每場平均，至少打過 ${K} 場龍王，知識榜前三名不重複領；得主照樣領參加獎。`)) : null, boss = isHost() || user.name === LEAD;
+  if (cash && boss && !DEMO) try { localStorage.setItem(cashKey, JSON.stringify({ at: net.now(), t: cashText(W, G, J) })); } catch { /* 不能存就算了 */ }
   const back = isHost() ? btn("回等候室，再玩一場", () => run(() => net.set(`rooms/${R.id}/state`, { ph: "wait", n: R.state.n, q: -1 })), cash ? "" : "main") : el("p", "ox-wait", "等主持人決定要不要再玩一場");
-  box.replaceChildren(el("div", "ox-end-in", el("h2", "", "頒獎"), pod, ...(cash ? [cash] : []), tt, el("div", "ox-tw", table(C)), el("div", "ox-end-b", ...(cash && boss ? [copy("複製得獎名單", cashText(W, G), "main")] : []), back, copy("複製成績", report(C, W, T)), btn("離開房間", leave)))); box.hidden = false; $("stage").hidden = false; document.body.classList.add("bt-on"); play("gong", 1); fanfare();
+  box.replaceChildren(el("div", "ox-end-in", el("h2", "", "頒獎"), pod, ...(cash ? [cash] : []), tt, el("div", "ox-tw", table(C)), el("div", "ox-end-b", ...(cash && boss ? [copy("複製得獎名單", cashText(W, G, J), "main")] : []), back, copy("複製成績", report(C, W, T)), btn("離開房間", leave)))); box.hidden = false; $("stage").hidden = false; document.body.classList.add("bt-on"); play("gong", 1); fanfare();
 }
 /* 獎金只在「正式賽」顯示：活動當天由小克瑞爾或管理者按「正式賽開始」（試玩版誰都能按）；名單存在主持人的瀏覽器三天，不小心關掉還能再複製 */
 const cashKey = "oxCash", mayPrize = () => DEMO || !!party() && (user.name === LEAD || user.admin), wan = (g) => (g % 10000 ? g.toLocaleString("en-US") : g / 10000 + " 萬") + " gil", oldCash = () => { try { const v = JSON.parse(localStorage.getItem(cashKey)); return v && Date.now() - v.at < 3 * 864e5 ? v.t : null; } catch { return null; } };
-function cashText(W, G) {
+function cashText(W, G, J) {
   const top = W.filter((w) => w.top && w.gil), join = W.filter((w) => !w.top && w.gil), none = W.filter((w) => !w.gil), sum = W.reduce((a, w) => a + w.gil, 0) + G.reduce((a, g) => a + (g.gil || 0), 0), tb = (x) => (x.tb ? `，加賽 ${x.tb.replace(/1/g, "○").replace(/0/g, "✕")}` : "");
-  return [`🎍 腦內高難本：站錯就開打！　得獎名單${DEMO ? "（試玩）" : ""}`, ...top.map((w) => `第 ${w.r} 名${w.n > 1 ? "（並列）" : ""}　${w.x.name}　${wan(w.gil)}（答對 ${w.x.right} 題${tb(w.x)}）`), "", "鬥士獎（另外領參加獎）", ...G.map((g) => (g.x ? `${g.n}　${g.x.name}　${wan(g.gil)}（打 ${g.x.fn} 場，平均是同職業的 ${g.v} 倍）` : `${g.n}　從缺`)), ...(join.length ? ["", `參加獎每人 ${wan(GIFT)}，共 ${join.length} 人：`, ...join.map((w) => w.x.name)] : []), ...(none.length ? ["", `沒答滿 ${JOIN} 題，沒有參加獎：${none.map((w) => `${w.x.name}（${w.done} 題）`).join("、")}`] : []), "", `總共 ${wan(sum)}`].join("\n");
+  return [`🎍 腦內高難本：站錯就開打！　得獎名單${DEMO ? "（試玩）" : ""}`, ...top.map((w) => `第 ${w.r} 名${w.n > 1 ? "（並列）" : ""}　${w.x.name}　${wan(w.gil)}（答對 ${w.x.right} 題${tb(w.x)}）`), "", "鬥士獎（另外領參加獎）", ...G.map((g) => (g.x ? `${g.n}　${g.x.name}　${wan(g.gil)}（打 ${g.x.fn} 場，平均是同職業的 ${g.v} 倍）` : `${g.n}　從缺`)), ...(join.length ? ["", `參加獎每人 ${wan(GIFT)}，共 ${join.length} 人：`, ...join.map((w) => w.x.name)] : []), ...(none.length ? ["", `沒答滿 ${J} 題，沒有參加獎：${none.map((w) => `${w.x.name}（${w.done} 題）`).join("、")}`] : []), "", `總共 ${wan(sum)}`].join("\n");
 }
 const report = (L, W, T) => [`🎍 ${R.set.title}　成績`, ...W.slice(0, 10).map((w) => `${["🥇", "🥈", "🥉"][w.r - 1] || w.r + "."} ${w.x.name}　答對 ${w.x.right} 題`), "", ...T.map((t) => `${t.n}：${t.x.name}（${t.d} ${t.v}）`)].join("\n");
 
@@ -306,7 +339,7 @@ function roomView() {
   const pick = (n, k, list) => { const x = el("select"); list.forEach(([v, t]) => x.append(new Option(t, v))); x.value = String(s[k]); x.disabled = !host; x.onchange = () => setTo(k, k === "mc" ? x.value === "true" : +x.value); return el("label", "", el("span", "", n), x); };
   const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true; file.onchange = () => run(async () => { const f = file.files[0]; if (!f) return; let v; try { v = JSON.parse(await f.text()); } catch { throw { show: "這不是題庫檔（JSON）。" }; } localStorage.setItem(bankKey, JSON.stringify({ list: clean(v) })); bankInfo = null; });
   const opts = el("div", "ox-set", pick("題數", "n", [6, 10, 20, 30].map((v) => [v, `${v} 題（兩種各 ${v / 2}）`])), pick("出題", "gap", [[5, "看完 5 秒後自動下一題"], [8, "看完 8 秒後自動下一題"], [15, "看完 15 秒後自動下一題"], [0, "主持人按了才出題"]]), pick("主持人", "mc", [[false, "也下場一起玩"], [true, "只主持，不下場"]]), pick("練習生", "bots", [0, 3, 7, 15, 23, 36].map((v) => [v, v ? `加 ${v} 位電腦` : "不加電腦"])));
-  const qs = host ? el("div", "ox-bank", el("p", "", B ? `題庫：${B.n}，是非 ${B.L.filter((x) => !x.o).length} 題、四選一 ${B.L.filter((x) => x.o).length} 題${B.L.length < s.n ? "（比選的題數少，會全部出完）" : ""}` : "題庫讀取中…"), btn("匯入題庫", () => file.click()), ...(local() ? [btn("改回原本的題庫", () => { localStorage.removeItem(bankKey); bankInfo = null; paint(); })] : []), ...(user.admin && local() ? [btn("存成活動題庫", () => run(async () => { await net.set("bank", JSON.stringify({ v: 1, list: local() })); note = "活動題庫存好了，以後用這個帳號主持都會用到。"; }))] : []), btn("看題目和答案", () => { const d = $("dlg"); d.className = "cal-dlg ox-dlg"; d.replaceChildren(el("h2", "", B.n), el("p", "", "只有主持人看得到。自己也要下場的話，請先別看。"), el("ol", "ox-qs", ...B.L.map((x) => el("li", "", el("b", key(x), x.o ? key(x) : x.a ? "○" : "✕"), `${x.q}`, ...(x.o ? [el("em", "", x.o.map((t, i) => `${"ABCD"[i]} ${t}`).join("　"))] : []), el("small", "", (x.who ? x.who + "：" : "") + x.why)))), btn("關閉", () => d.close())); d.showModal(); }), file) : null;
+  const qs = host ? el("div", "ox-bank", el("p", "", B ? `題庫：${B.n}，是非 ${B.L.filter((x) => !x.o && !x.x).length} 題、四選一 ${B.L.filter((x) => x.o && !x.x).length} 題${B.L.some((x) => x.x) ? `、加場的生活冷知識 ${B.L.filter((x) => x.x).length} 題` : ""}${B.L.filter((x) => !x.x).length < s.n ? "（比選的題數少，會全部出完）" : ""}` : "題庫讀取中…"), btn("匯入題庫", () => file.click()), ...(local() ? [btn("改回原本的題庫", () => { localStorage.removeItem(bankKey); bankInfo = null; paint(); })] : []), ...(user.admin && local() ? [btn("存成活動題庫", () => run(async () => { await net.set("bank", JSON.stringify({ v: 1, list: local() })); note = "活動題庫存好了，以後用這個帳號主持都會用到。"; }))] : []), btn("看題目和答案", () => { const d = $("dlg"); d.className = "cal-dlg ox-dlg"; d.replaceChildren(el("h2", "", B.n), el("p", "", "只有主持人看得到。自己也要下場的話，請先別看。"), el("ol", "ox-qs", ...B.L.map((x) => el("li", "", el("b", key(x), x.o ? key(x) : x.a ? "○" : "✕"), `${x.q}`, ...(x.o ? [el("em", "", x.o.map((t, i) => `${"ABCD"[i]} ${t}`).join("　"))] : []), el("small", "", (x.who ? x.who + "：" : "") + x.why)))), btn("關閉", () => d.close())); d.showModal(); }), file) : null;
   return [el("h2", "", s.title), el("p", "ox-lead", `房間代碼 ${R.id}，現在 ${L.length} 人。${host ? "人到齊後按「開始」；中途進來的人，下一題就會上場。" : "等主持人開始。"}${party()?.plan ? `　今晚 ${party().plan}。` : ""}`), signView(), men, opts, qs, el("div", "ox-row", ...(host ? [...starts()] : []), btn("複製邀請訊息", async (e) => { const x = e.target; try { await navigator.clipboard.writeText(invite()); x.textContent = "已複製，貼到 DC 就行"; } catch { x.textContent = "沒有複製成功"; } setTimeout(() => (x.textContent = "複製邀請訊息"), 2200); }), ...(host && oldCash() ? [btn("複製上一場得獎名單", async (e) => { const x = e.target; try { await navigator.clipboard.writeText(oldCash()); x.textContent = "已複製"; } catch { x.textContent = "沒有複製成功"; } })] : []), btn("離開房間", leave)), el("div", "ox-log", ...R.chat.map((c) => el("p", "", el("b", "", c.n + "："), c.t))), chatForm()].filter(Boolean);
 }
 function chatForm() { const i = el("input"), f = el("form", "ox-row", i, btn("說", null)); i.type = "text"; i.maxLength = 40; i.id = "roomIn"; i.placeholder = "跟大家打招呼"; i.setAttribute("aria-label", "聊天"); i.value = $("roomIn")?.value || ""; f.lastChild.type = "submit"; f.onsubmit = (e) => { e.preventDefault(); const t = i.value.trim(); i.value = ""; if (t) talk(t); }; return f; }
@@ -322,5 +355,5 @@ function paint() {
   if (note) kids.push(el("p", "ox-note", note)); $("demoNote").hidden = !DEMO; box.replaceChildren(...kids.filter(Boolean)); const log = box.querySelector(".ox-log"); if (log) { log.id = "roomLog"; log.scrollTop = 1e6; } if (had && $("roomIn")) { $("roomIn").focus(); $("roomIn").setSelectionRange(at, at); }
 }
 addEventListener("pagehide", () => { if (R) net.set(`rooms/${R.id}/players/${user.uid}/on`, false).catch(() => {}); });
-if (new URLSearchParams(location.search).has("test")) window.__ox = { get R() { return R; }, get line() { return line; }, get P() { return P; }, get score() { return score; }, rows, advance, set score(v) { score = v; }, finish, standing, rivals };
+if (new URLSearchParams(location.search).has("test")) window.__ox = { get R() { return R; }, get line() { return line; }, get P() { return P; }, get score() { return score; }, rows, advance, set score(v) { score = v; }, finish, standing, rivals, wrapUp, draw, rest, spare, clean, allOf, get deck() { return deck; }, goOn, settle, choose, get hold() { return NY.hold; } };
 openAll();

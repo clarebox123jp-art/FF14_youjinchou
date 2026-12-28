@@ -19,14 +19,16 @@ export const PRIZE = [1000000, 800000, 600000], GIFT = 200000, JOIN = 10, TIES =
 export function contest(L) { const by = new Map(); for (const x of sorted(L)) if (!by.has(x.name)) by.set(x.name, x); return [...by.values()]; }
 /* 還要加賽的人：同名次不只一人，而且碰到前三名。L 要先過 contest */
 export const tied = (L) => { const n = new Map(); for (const x of L) { const r = rankOf(L, x); n.set(r, (n.get(r) || 0) + 1); } return L.filter((x) => { const r = rankOf(L, x); return x.right > 0 && r <= 3 && n.get(r) > 1; }); };
-export function prizes(L) {
-  return L.map((x) => { const r = rankOf(L, x), n = L.filter((p) => rankOf(L, p) === r).length, done = x.right + x.wrong; let gil = 0; if (r <= 3 && x.right > 0) { for (let i = r; i < r + n; i++) gil += PRIZE[i - 1] ?? GIFT; gil = Math.floor(gil / n); } else if (done >= JOIN) gil = GIFT; return { x, r, n, done, gil, top: r <= 3 && x.right > 0 }; });
+/* 門檻照實際算分的題數調整：參加獎要答滿一半（最多 JOIN 題），鬥士獎要打過五分之一（最多 FIGHTS 場、最少 1 場）。30 題就是 10 題和 4 場，提早結束時才會變少 */
+export const joinAt = (n) => Math.max(1, Math.min(JOIN, Math.ceil(n / 2))), fightAt = (n) => Math.max(1, Math.min(FIGHTS, Math.ceil(n / 5)));
+export function prizes(L, join = JOIN) {
+  return L.map((x) => { const r = rankOf(L, x), n = L.filter((p) => rankOf(L, p) === r).length, done = x.right + x.wrong; let gil = 0; if (r <= 3 && x.right > 0) { for (let i = r; i < r + n; i++) gil += PRIZE[i - 1] ?? GIFT; gil = Math.floor(gil / n); } else if (done >= join) gil = GIFT; return { x, r, n, done, gil, top: r <= 3 && x.right > 0 }; });
 }
 /* 鬥士獎（使用者 2026-12-28 選定）：最強輸出、最佳守護、最佳救援各一名，各 30 萬。看每場平均，至少打過 FIGHTS 場龍王；
    知識榜前三名不重複領，一個人最多拿一項。和同職業的平均比，所以選哪個職業都有機會 */
 export const FIGHT = 300000, FIGHTS = 4, FIGHTERS = [["fo", "最強輸出"], ["fg", "最佳守護"], ["fr", "最佳救援"]];
-export function fighters(W) {
-  const used = new Set(W.filter((w) => w.top).map((w) => w.x.key)); return FIGHTERS.map(([k, n]) => { const avg = (x) => x[k] / x.fn, w = W.filter((w) => !used.has(w.x.key) && w.x.fn >= FIGHTS && w.x[k] > 0).sort((a, b) => avg(b.x) - avg(a.x) || b.x.right - a.x.right || (a.x.key < b.x.key ? -1 : 1))[0]; if (!w) return { n, x: null }; used.add(w.x.key); return { n, x: w.x, v: Math.round(avg(w.x) * 100) / 100, gil: FIGHT }; });
+export function fighters(W, least = FIGHTS) {
+  const used = new Set(W.filter((w) => w.top).map((w) => w.x.key)); return FIGHTERS.map(([k, n]) => { const avg = (x) => x[k] / x.fn, w = W.filter((w) => !used.has(w.x.key) && w.x.fn >= least && w.x[k] > 0).sort((a, b) => avg(b.x) - avg(a.x) || b.x.right - a.x.right || (a.x.key < b.x.key ? -1 : 1))[0]; if (!w) return { n, x: null }; used.add(w.x.key); return { n, x: w.x, v: Math.round(avg(w.x) * 100) / 100, gil: FIGHT }; });
 }
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((x) => x || x === 0)); return e; };
 export const num = (v) => (Math.round(v * 10) / 10).toLocaleString("en-US");

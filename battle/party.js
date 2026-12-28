@@ -6,6 +6,7 @@ import { ASSIGN, CLASSES, defaultClass, moveSource } from "./data/classes.js";
 import { MEN } from "./data/men.js";
 import { soundOf } from "./data/sounds.js";
 import { readArt, describe } from "./read.js";
+import { mpOf } from "./cost.js";
 import { firstJobs, cleanJobs, fightJobs } from "../members-jobs.js";
 import { readSkills } from "../members-skills.js";
 
@@ -35,10 +36,10 @@ export const chantText = (a, d) => (a.chant ? `按住唸 ${+(CFG.chantTime[a.cha
 
 /* 技能圖示在 skills.webp 的第幾格（一列 12 格，每個職業三格）；原作的天賦沒有圖，用 -1 */
 const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, active2: 1, burst: 2 }[slot]);
-/* 職業的招式：冷卻回合換成秒，MP 依冷卻長短給；p 是被動招式，不用按 */
+/* 職業的招式：冷卻回合換成秒，MP 照效果強弱算（cost.js）；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p;
-  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? Math.max(2, Math.min(6, x.c)) : 0, cd: main ? (x.cd || x.c * 3.5) * CFG.cdMul : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
+  const a = { n: x.n, ops: x.ops || [], el: c.el, mp: main ? x.mp ?? mpOf(x.ops || [], Math.max(2, Math.min(6, x.c))) : 0, cd: main ? (x.cd || x.c * 3.5) * CFG.cdMul : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
   a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */

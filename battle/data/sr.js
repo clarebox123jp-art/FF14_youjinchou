@@ -131,7 +131,7 @@ export const WINGS = { phoenix: [["fly", 5, 20, "ember"]], aso: [["fly", 5, 20]]
 
 /* 另外幾位的招式在 arts.js 裡只有說明，這裡補上被動內容 */
 export const PASSIVE = {
-  mortal: { s1: [["revenge", 2, 3]] },
+  mortal: { s1: [["revenge", 3, 3]] },
   detect: { s1: [["noRepeat"]] },
   inventor: { s2: [["castHeal", .2, .75, 5]] },   // 和天賦是同一個效果，迷宮也只算一次
 };

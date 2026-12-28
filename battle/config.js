@@ -41,6 +41,12 @@ export const CFG = {
      精神值的幾成：fortune 轉禍為福每次受傷（每 fortuneGap 秒最多一次）、astro 占星師重擊、alchem 每瓶藥、echo 魔皇鬥氣；
      最大 MP 的幾成：beauty 補妝；自然回 MP 加快幾成、幾秒：thief 偷到回魔香、viking 每打倒一隻小怪 */
   mpBack: { fortune: 0.1, fortuneGap: 1, astro: 0.2, alchem: 0.4, echo: 0.4, beauty: 0.3, thief: { v: 1, t: 15 }, viking: { v: 0.5, t: 10 } },
+  /* 主動招式的 MP 消耗（cost.js；使用者 2026-12-28「很多都太低了」）。數字是 Claude 訂的，單位是 MP：
+     hit 單體 100% 傷害、wide 打一片時乘幾倍；heal 全隊補治療威力 100%、healHp 全隊補 100% 最大 HP、shield 全隊護盾 100%、revive 救起隊友、clean 全隊解除不利、random 全隊各一種隨機強化；
+     self、one、two 只給自己、一位、兩位時乘幾倍；buff 給全隊 20 秒的價錢（攻擊、減傷、閃避以 30% 計，再生以每秒 3% 計）；bad 單體控場一回合；vuln 受傷加重或攻擊變弱 100% 十秒；max 最貴（起始 MP 上限 10） */
+  mpCost: { hit: 1.7, wide: 1.5, heal: 3, healHp: 12, shield: 1.8, revive: 1, clean: 1, random: 2, self: 0.6, one: 0.5, two: 0.75, vuln: 4, max: 10,
+    buff: { atkup: 4, dr: 4, evade: 4, regen: 5, haste: 3, invinc: 6, thorn: 5, pure: 2, deathless: 4, suzaku: 7, seiryu: 5, fortune: 5, boost: 5, float: 6, hide: 4, ambush: 2, tireless: 1.5, staup: 1.5 },
+    bad: { stun: 1, freeze: 1, para: 1, sleep: 1.2, root: 0.8, charm: 3, confuse: 3, magic: 2.5, blind: 2, slow: 1.5, burn: 1, poison: 2, bleed: 1, nobuff: 1, noheal: 1 } },
   burstZoom: 0.3,                                  // 極限爆發時鏡頭拉近幾成（以施放的人為中心，之後歸位）
   burstHold: 1, burstGap: 2.2,                     // 爆發一次一個：全場停 1 秒，再等 2.2 秒才輪到下一個（小英雄迷宮的規則）
   energyMax: 10, energyHit: 0.05, energyHurt: 0.05, energyGap: 1, energySec: 0.1, // 極限爆發的能量（滿 10 是 100%）：造成傷害、受到傷害各 +0.5%，各自每秒最多一次；每秒自動回 1%（使用者 2026-12-27）

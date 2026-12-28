@@ -152,7 +152,7 @@ h1 a{color:inherit;text-decoration:none}
 <main><div id="scene" data-scene="assets/bg-night.webp" aria-hidden="true"></div><script src="../scene-bg.js" defer></script><script src="../fatcat.js" defer></script>
 <section id="stage" aria-label="抽獎舞台">
 <div id="flash"></div><canvas id="fx" aria-hidden="true"></canvas>
-<div class="top"><h1><a href="../events.html" title="回活動專區">友人帳福引抽獎</a></h1><div><button id="mus" aria-pressed="true">音樂：開</button><input type="range" id="vol" min="0" max="100" aria-label="音樂音量"><button id="snd" aria-pressed="true">音效：開</button><button id="show">總表記錄</button></div></div>
+<div class="top"><h1><a href="../events.html" title="回活動專區">友人帳福引抽獎</a></h1><div><button id="two" title="球數和人數相同，每人在自己的裝置轉一次">改用第二型</button><button id="mus" aria-pressed="true">音樂：開</button><input type="range" id="vol" min="0" max="100" aria-label="音樂音量"><button id="snd" aria-pressed="true">音效：開</button><button id="show">總表記錄</button></div></div>
 <div class="call" aria-live="polite"><p id="pre"></p><p class="who" id="who"></p><p class="amt gil" id="amt" hidden></p><p id="item" hidden></p></div>
 <div id="mw"><button id="mach" aria-label="轉動抽選器"><img id="stand" alt=""><span id="rot"><img id="drum" alt=""><svg viewBox="0 0 400 400" aria-hidden="true"><path d="M200 200L306 94" stroke="#4a2513" stroke-width="30" stroke-linecap="round"/><path d="M200 200L306 94" stroke="#e2b04a" stroke-width="20" stroke-linecap="round"/><circle cx="200" cy="200" r="30" fill="#4a2513"/><circle cx="200" cy="200" r="25" fill="#e2b04a"/><circle cx="194" cy="193" r="9" fill="#fff0b8"/><circle cx="306" cy="94" r="29" fill="#5e1614"/><circle cx="306" cy="94" r="25" fill="#c9443a"/><circle cx="298" cy="85" r="8" fill="#ffb9ab"/></svg></span><span id="balls"></span></button></div>
 <div class="act"><button class="main" id="spin">轉動抽選器</button><button class="main" id="next" hidden>下一位</button><button class="alt" id="redo" hidden>這次不算，重抽</button></div>
@@ -385,8 +385,14 @@ const fixNames=o=>{for(const[a,b]of Object.entries(RENAME)){const has=k=>Array.i
 const start=d=>{let o=d&&d.prizes?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(o&&Array.isArray(o.players)&&Array.isArray(o.prizes))S={...S,...fixNames(o)};
  S.prizes.forEach((v,i)=>$('p'+i).value=v);S.wt.forEach((v,i)=>$('w'+i).value=v);S.names.forEach((v,i)=>$('n'+i).value=v);$('num').value=S.num;sndUI();musUI();idle();draw();follow();side()};
+$('two').onclick=()=>{location.href='turn.html?host'};
+// 第二型（turn.html）存過來的記錄：同一次抽獎再存一次就更新同一筆，確定存好才清掉信箱
+const BOX='youjincho-garapon-inbox',mail=()=>{let a;try{a=JSON.parse(localStorage.getItem(BOX))}catch(e){}if(!Array.isArray(a)||!a.length)return;
+ const before=S.hist,h=new Map(S.hist.map(x=>[x.id,x]));for(const x of a)if(x&&x.id&&Array.isArray(x.rows))h.set(x.id,h.has(x.id)?{...h.get(x.id),rows:x.rows}:x);
+ S.hist=[...h.values()].sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:0);try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.removeItem(BOX)}catch(e){S.hist=before}if(!$('sum').hidden){periods();sum()}};
+addEventListener('storage',e=>{if(e.key==BOX)mail()});
 const hot=window.claude&&window.claude.hot;
-start();if(hot){hot.snapshot&&hot.snapshot(()=>S);hot.ready?hot.ready(d=>{if(d&&d.prizes)start(d)}):hot.data&&start(hot.data)}
+start();mail();if(hot){hot.snapshot&&hot.snapshot(()=>S);hot.ready?hot.ready(d=>{if(d&&d.prizes)start(d)}):hot.data&&start(hot.data)}
 }
 {const t=document.getElementById('navToggle'),m=document.getElementById('navLinks');t.onclick=()=>t.setAttribute('aria-expanded',m.classList.toggle('open'))}
 </script><!-- 管理者登入：沿用網站的 Firebase 管理員帳號 -->

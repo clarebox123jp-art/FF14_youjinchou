@@ -27,6 +27,8 @@ async function fireNet(base) {
   const api = {
     demo: false, get wait() { return m.api.wait; }, join: m.api.join, holders: m.api.holders, gmLogin: m.api.gmLogin,
     onUser(cb) { let turn = 0; m.api.onUser(async (u) => { const my = ++turn; let err = null; if (u) await enter(u).catch((e) => { err = e; console.error(e); }); if (my === turn) cb(u && !err ? u : null, err); }); },
+    /* 某一天的活動報名資料（calendarRsvp），名單算法在 ../signup-list.js */
+    watchRsvp: (date, cb) => m.F.onSnapshot(m.F.query(m.col("calendarRsvp"), m.F.where("date", "==", date)), (s) => cb(m.list(s)), (e) => { console.error(e); cb([]); }),
     now: () => Date.now() + skew, id: () => D.push(r("x")).key,
     on: (p, cb, err) => D.onValue(r(p), (s) => cb(s.val()), err || (() => {})),
     onAdd: (p, n, cb) => D.onChildAdded(n ? D.query(r(p), D.limitToLast(n)) : r(p), (s) => cb(s.key, s.val()), () => {}),

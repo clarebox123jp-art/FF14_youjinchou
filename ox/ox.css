@@ -72,3 +72,4 @@
 @media (orientation: portrait) and (max-width: 760px) { .ox-card.pic:not(.dock) { display: block; } .ox-card.pic #oxPic { width: 62%; } .four .ox-opts { gap: 3px 6px; font-size: .92em; } }
 .ox-set select { width: 100%; min-width: 0; }
 .ox h1 span { display: inline-block; }
+.ox-sign { margin: 8px 0; padding: 8px 14px; border-radius: 8px; background: #dcebdc; color: #234f35; overflow-wrap: anywhere; }      /* 活動當天：報名人數、到場人數、還沒到的人 */

@@ -29,7 +29,7 @@
     all = LIST.map((e) => { const c = cal.find((x) => x.page === e.page && x.date === e.date); return c && !e.time ? { ...e, time: c.time } : e; });
     all.push(...cal.filter((c) => !LIST.some((e) => e.page === c.page && e.date === c.date)));
   };
-  window.yjcParty = { get list() { return all; }, state, when, date, now, root };
+  window.yjcParty = { get list() { return all; }, begun: (e) => state(e) !== "over" && day0(now()) >= day0(from(e)), state, when, date, now, root };
 
   /* ---------- 書籤標籤 ---------- */
   function tags() {

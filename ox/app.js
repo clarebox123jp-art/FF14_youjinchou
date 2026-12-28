@@ -22,6 +22,7 @@ import { createLine } from "./line.js";
 import { createShow } from "./show.js";
 import { add, COLS, createBoard, nextStreak, num, open as openScore, pack, sorted, table, titles, zero } from "./rank.js";
 import { createNewYear } from "./newyear.js";
+import { signupList } from "../signup-list.js";
 import { KIND, SAMPLE } from "./sample.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((x) => x || x === 0)); return e; };
@@ -40,7 +41,7 @@ async function openAll() {
   paint(); loadIntros().then((m) => { intros = m; tellUnit(); }); loadPicks().then(tellUnit);
   try { net = await openNet("ox"); } catch (e) { console.error(e); err = "net"; return paint(); }
   NY = createNewYear(document.body, net.now);
-  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); paint(); if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
+  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); watchSign(); paint(); if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
 }
 function watch() {
   offLobby?.(); offLobby = null; if (!user) return;
@@ -77,7 +78,7 @@ async function enter(id) {
   const me = { name: user.name, at: players[user.uid]?.at || net.now(), on: true, ok: true }, mine = `${p}/players/${user.uid}`;
   const r = R = { id, set, players, state: { ph: "wait", n: 0, q: -1 }, host: null, party: {}, units: {}, offs: [], up: true, t0: net.now(), chat: [] }; score = {}; last = {};
   const at = (k, f) => r.offs.push(net.on(`${p}/${k}`, (v) => { if (R === r) f(v); }, (e) => console.error(k, e)));
-  await net.set(mine, me); history.replaceState(null, "", url(id)); await tellUnit();
+  watchSign(); await net.set(mine, me); history.replaceState(null, "", url(id)); await tellUnit();
   r.offs.push(net.onLink((up) => { if (R !== r) return; r.up = up; if (up) { net.bye(mine + "/on", false); if (r.linked) net.set(mine, me).catch(() => {}); r.linked = true; } else if (P) P.hint("連線中斷，重新連線中…", 3000); }));
   at("set", (v) => { if (v) { r.set = v; paint(); share(); } }); at("host", (v) => { r.host = v; line?.host(); if (isHost()) takeOver(); paint(); });
   at("players", (v) => { if (!v || !v[user.uid]) return out(v ? "你已經離開房間。" : "房間已經關閉。"); r.players = v; paint(); share(); });
@@ -117,6 +118,18 @@ function draw(L, n) {
   return [...a, ...b, ...(a.length + b.length < n ? some(B.filter((x) => !b.includes(x)), n - a.length - b.length) : [])];
 }
 
+/* ---------- 活動報名：當天有報名的人優先上場（活動清單在 ../party.js） ---------- */
+let signRows = [], offSign = null;
+const party = () => window.yjcParty?.list.find((e) => e.page === "ox/index.html" && e.signup && window.yjcParty.begun(e));
+function watchSign() { offSign?.(); offSign = null; signRows = []; const e = user && party(); if (e && net.watchRsvp) offSign = net.watchRsvp(e.date, (l) => { signRows = l; paint(); }); }
+const signed = () => { const e = party(); return e ? signupList(signRows, e.id, e.date, e.cap) : { in: [], wait: [] }; };
+/* 0 有保留位置、1 候補、2 沒報名；同一級照進房間的先後。位置沒滿時，沒報名的人一樣能上場 */
+const bySign = (L) => { const s = signed(), a = new Set(s.in.map((r) => r.name)), b = new Set(s.wait.map((r) => r.name)), rank = (p) => (a.has(p.name) ? 0 : b.has(p.name) ? 1 : 2); return L.map((p, i) => [rank(p), i, p]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[2]); };
+function signView() {
+  const s = signed(), all = [...s.in, ...s.wait]; if (!all.length) return null; const here = new Set(order(R.players).filter((p) => p.on).map((p) => p.name)), miss = all.filter((r) => !here.has(r.name));
+  return el("p", "ox-sign", el("b", "", `報名 ${all.length} 人，到場 ${all.length - miss.length} 人`), miss.length ? `　還沒到：${miss.map((r) => r.name).join("、")}` : "　全員到齊！");
+}
+
 /* ---------- 主持人：開場、出題、下一題、結束 ---------- */
 let deck = null, nextAt = 0, wrote = "", moving = false;
 async function begin() {
@@ -130,7 +143,7 @@ async function begin() {
 async function ask(n, q) {
   const g = `rooms/${R.id}/game/${n}`, card = deck.D[q]; if (!card) return; moving = true;
   try {
-    const got = R.gameN === n ? R.party : {}, units = await net.get(`rooms/${R.id}/unit`).catch(() => null) || {}, keys = order(R.players).filter((p) => p.on && p.ok && !(R.set.mc && p.uid === R.host) && (got[p.uid] || units[p.uid])).map((p) => p.uid).slice(0, SEATS);
+    const got = R.gameN === n ? R.party : {}, units = await net.get(`rooms/${R.id}/unit`).catch(() => null) || {}, keys = bySign(order(R.players)).filter((p) => p.on && p.ok && !(R.set.mc && p.uid === R.host) && (got[p.uid] || units[p.uid])).map((p) => p.uid).slice(0, SEATS);
     for (const k of keys) if (!got[k]) await net.set(`${g}/party/${k}`, units[k]);
     const bots = Math.min(R.set.bots || 0, SEATS - keys.length, names().length); for (let i = 0; i < bots; i++) keys.push("b" + i);
     if (!keys.length) throw { show: "沒有人可以上場：至少要有一位玩家，或加入練習生。" };
@@ -258,7 +271,7 @@ function roomView() {
   const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true; file.onchange = () => run(async () => { const f = file.files[0]; if (!f) return; let v; try { v = JSON.parse(await f.text()); } catch { throw { show: "這不是題庫檔（JSON）。" }; } localStorage.setItem(bankKey, JSON.stringify({ list: clean(v) })); bankInfo = null; });
   const opts = el("div", "ox-set", pick("題數", "n", [6, 10, 20, 30].map((v) => [v, `${v} 題（兩種各 ${v / 2}）`])), pick("出題", "gap", [[5, "看完 5 秒後自動下一題"], [8, "看完 8 秒後自動下一題"], [15, "看完 15 秒後自動下一題"], [0, "主持人按了才出題"]]), pick("主持人", "mc", [[false, "也下場一起玩"], [true, "只主持，不下場"]]), pick("練習生", "bots", [0, 3, 7, 15, 23, 36].map((v) => [v, v ? `加 ${v} 位電腦` : "不加電腦"])));
   const qs = host ? el("div", "ox-bank", el("p", "", B ? `題庫：${B.n}，是非 ${B.L.filter((x) => !x.o).length} 題、四選一 ${B.L.filter((x) => x.o).length} 題${B.L.length < s.n ? "（比選的題數少，會全部出完）" : ""}` : "題庫讀取中…"), btn("匯入題庫", () => file.click()), ...(local() ? [btn("改回原本的題庫", () => { localStorage.removeItem(bankKey); bankInfo = null; paint(); })] : []), ...(user.admin && local() ? [btn("存成活動題庫", () => run(async () => { await net.set("bank", JSON.stringify({ v: 1, list: local() })); note = "活動題庫存好了，以後用這個帳號主持都會用到。"; }))] : []), btn("看題目和答案", () => { const d = $("dlg"); d.className = "cal-dlg ox-dlg"; d.replaceChildren(el("h2", "", B.n), el("p", "", "只有主持人看得到。自己也要下場的話，請先別看。"), el("ol", "ox-qs", ...B.L.map((x) => el("li", "", el("b", key(x), x.o ? key(x) : x.a ? "○" : "✕"), `${x.q}`, ...(x.o ? [el("em", "", x.o.map((t, i) => `${"ABCD"[i]} ${t}`).join("　"))] : []), el("small", "", (x.who ? x.who + "：" : "") + x.why)))), btn("關閉", () => d.close())); d.showModal(); }), file) : null;
-  return [el("h2", "", s.title), el("p", "ox-lead", `房間代碼 ${R.id}，現在 ${L.length} 人。${host ? "人到齊後按「開始」；中途進來的人，下一題就會上場。" : "等主持人開始。"}`), men, opts, qs, el("div", "ox-row", ...(host ? [btn("開始", () => run(begin), "main ox-go")] : []), btn("複製邀請訊息", async (e) => { const x = e.target; try { await navigator.clipboard.writeText(invite()); x.textContent = "已複製，貼到 DC 就行"; } catch { x.textContent = "沒有複製成功"; } setTimeout(() => (x.textContent = "複製邀請訊息"), 2200); }), btn("離開房間", leave)), el("div", "ox-log", ...R.chat.map((c) => el("p", "", el("b", "", c.n + "："), c.t))), chatForm()];
+  return [el("h2", "", s.title), el("p", "ox-lead", `房間代碼 ${R.id}，現在 ${L.length} 人。${host ? "人到齊後按「開始」；中途進來的人，下一題就會上場。" : "等主持人開始。"}`), signView(), men, opts, qs, el("div", "ox-row", ...(host ? [btn("開始", () => run(begin), "main ox-go")] : []), btn("複製邀請訊息", async (e) => { const x = e.target; try { await navigator.clipboard.writeText(invite()); x.textContent = "已複製，貼到 DC 就行"; } catch { x.textContent = "沒有複製成功"; } setTimeout(() => (x.textContent = "複製邀請訊息"), 2200); }), btn("離開房間", leave)), el("div", "ox-log", ...R.chat.map((c) => el("p", "", el("b", "", c.n + "："), c.t))), chatForm()].filter(Boolean);
 }
 function chatForm() { const i = el("input"), f = el("form", "ox-row", i, btn("說", null)); i.type = "text"; i.maxLength = 40; i.id = "roomIn"; i.placeholder = "跟大家打招呼"; i.setAttribute("aria-label", "聊天"); i.value = $("roomIn")?.value || ""; f.lastChild.type = "submit"; f.onsubmit = (e) => { e.preventDefault(); const t = i.value.trim(); i.value = ""; if (t) talk(t); }; return f; }
 function paint() {

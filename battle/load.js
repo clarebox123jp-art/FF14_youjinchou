@@ -27,7 +27,8 @@ function runner(box, code, cls) {
   const id = calm ? 0 : setInterval(() => { t++; draw(); }, 120); return () => { over = true; clearInterval(id); Object.values(pics).forEach((u) => URL.revokeObjectURL(u)); };
 }
 
-export async function loadGame({ title, code, cls, wait, stage, host = document.body, back = "回選單" }) {
+/* quick：不問要不要下載整包，直接進去（試玩用） */
+export async function loadGame({ quick = false, title, code, cls, wait, stage, host = document.body, back = "回選單" }) {
   const box = document.createElement("section"); box.className = host === document.body ? "ld" : "ld in"; box.setAttribute("aria-label", "下載遊戲資源");
   box.innerHTML = '<div><div class="ld-hero" aria-hidden="true"><i class="ld-sh"></i><i class="ld-man"></i></div><strong></strong><p role="status">正在檢查遊戲資源…</p><progress hidden aria-label="下載進度"></progress><div class="ld-b"><button type="button" hidden></button><button type="button" hidden></button></div></div>';
   title.forEach((x, i) => box.querySelector("strong").append(...(i ? [document.createElement("br"), x] : [x])));
@@ -37,7 +38,7 @@ export async function loadGame({ title, code, cls, wait, stage, host = document.
   const say = (t, live) => { label.setAttribute("aria-live", live ? "polite" : "off"); label.textContent = t; };
   const ask = (msg, ...names) => { say(msg, true); btns.forEach((b, i) => { b.hidden = !names[i]; b.textContent = names[i] || ""; }); btns[0].focus(); return new Promise((ok) => btns.forEach((b, i) => (b.onclick = () => { btns.forEach((x) => (x.hidden = true)); ok(i); }))); };
   try {
-    for (let again = false; !checked; again = true) {
+    for (let again = false; !checked && !quick; again = true) {
       try { await pack({ say, ask, bar, again }); checked = true; } catch (e) { if (await ask(e.message || "下載未完成", "重新檢查並接續下載", "先進入遊戲")) checked = true; }
     }
     bar.hidden = true; say("載入中…", true); await Promise.race([Promise.resolve(wait).catch(() => {}), nap(2500)]);

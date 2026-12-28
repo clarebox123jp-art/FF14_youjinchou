@@ -31,6 +31,8 @@ const SEATS = 50, WARM = 4, MORE = 20, STAT = { ...BASE, lv: 5, str: 7, int: 7, 
 const EMO = ["（歡呼）", "O！是 O！", "X！相信我", "我被騙了…", "救命啊！", "新年快樂！"];
 let net = null, user = null, err = null, lobby = null, offLobby = null, R = null, note = "", busy = false, intros = new Map(), loaded = false, P = null, line = null, NY = null, score = {}, board = null, last = {}, ended = 0;
 const LEAD = "小克瑞爾";      // 主辦人
+/* 試玩連結（?demo）點開就直接上場：不登記、不選設定，10 題、15 位練習生。?demo&setup 是有大廳和設定的完整試玩；預演跨年（ny）和邀請連結（room）也照舊 */
+const Q0 = new URLSearchParams(location.search), QUICK = DEMO && !["setup", "ny", "room", "test"].some((k) => Q0.has(k)) || DEMO && Q0.has("quick"); let quickOn = QUICK;
 const names = () => MEN.map((m) => m[0]), order = (p) => Object.entries(p || {}).map(([uid, x]) => ({ ...x, uid })).sort((a, b) => a.at - b.at || (a.uid < b.uid ? -1 : 1)), isHost = () => !!user && R?.host === user.uid, on = (uid) => !!R?.players[uid]?.on;
 const unit = (n) => { const u = build(n, intros.get(n), STAT, pickOf(n)); return u.code ? u : { ...u, code: "moogle", h: 40 }; };
 const url = (id) => { const u = new URL("ox/index.html", document.baseURI); if (DEMO) u.searchParams.set("demo", ""); const ny = new URLSearchParams(location.search).get("ny"); if (ny) u.searchParams.set("ny", ny); if (id) u.searchParams.set("room", id); return u; }, want = () => (new URLSearchParams(location.search).get("room") || "").toUpperCase();
@@ -39,10 +41,15 @@ const say = (t) => { note = t; paint(); }, shuffle = (L) => { L = L.slice(); for
 
 /* ---------- 登記、大廳 ---------- */
 async function openAll() {
-  paint(); loadIntros().then((m) => { intros = m; tellUnit(); }); loadPicks().then(tellUnit);
+  paint(); const ready = loadIntros().then((m) => { intros = m; tellUnit(); }); if (QUICK) await ready.catch(() => {}); loadPicks().then(tellUnit);
   try { net = await openNet("ox"); } catch (e) { console.error(e); err = "net"; return paint(); }
   NY = createNewYear(document.body, net.now);
-  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); watchSign(); paint(); if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
+  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); watchSign(); paint(); if (quickOn) return void quick(); if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
+}
+/* 直接上場：沒登記過就用莫古利 */
+async function quick() {
+  if (!user) { let n = ""; try { n = localStorage.getItem("yjcCalName") || ""; } catch { /* 沒有就用莫古利 */ } return net.join("", n || "莫古利"); }
+  if (!quick.go) { quick.go = true; try { await run(async () => { await create(); for (let i = 0; i < 60 && R && !(isHost() && R.players[user.uid]?.ok); i++) await new Promise((ok) => setTimeout(ok, 50)); if (R) await begin({ official: true, short: true }); }); } finally { quick.go = quickOn = false; paint(); } }
 }
 function watch() {
   offLobby?.(); offLobby = null; if (!user) return;
@@ -63,13 +70,13 @@ function joinForm() {
 const share = () => { if (!R || !isHost()) return; clearTimeout(share.t); const r = R; share.t = setTimeout(() => R === r && isHost() && net.set(`lobby/${r.id}`, { title: r.set.title, host: r.players[r.host]?.name || "", n: order(r.players).filter((x) => x.on).length, ph: r.state.ph === "wait" ? "wait" : "play", at: TS }).catch((e) => console.error(e)), 300); };
 async function create() {
   const id = Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-  const r = { host: user.uid, set: { title: `${user.name}的房間`.slice(0, 24), n: 30, gap: 8, mc: false, bots: DEMO ? 7 : 0 }, players: { [user.uid]: { name: user.name, at: net.now(), on: true, ok: false } }, state: { ph: "wait", n: 0, q: -1 } };
+  const r = { host: user.uid, set: { title: `${user.name}的房間`.slice(0, 24), n: QUICK ? 10 : 30, gap: QUICK ? 5 : 8, mc: false, bots: QUICK ? 15 : DEMO ? 7 : 0 }, players: { [user.uid]: { name: user.name, at: net.now(), on: true, ok: false } }, state: { ph: "wait", n: 0, q: -1 } };
   await net.set(`rooms/${id}`, r); await enter(id);
 }
 /* 進房間前先把圖和音效下載好，開場才不會有人慢半拍 */
 async function load() {
   if (loaded) return true; unlock(); await loadStage(); const me = unit(user.name);
-  const ok = await loadGame({ title: ["幻想友人帳", "腦內高難本：站錯就開打！"], code: me.code, cls: me.code === "moogle" ? undefined : me.cls, back: "回大廳", stage: (p) => { prepare([me], intros); return preload([me], [LORDS], MAP, p).then(() => preload([me], [], MAP4, () => {})); } });
+  const ok = await loadGame({ quick: QUICK, title: ["幻想友人帳", "腦內高難本：站錯就開打！"], code: me.code, cls: me.code === "moogle" ? undefined : me.cls, back: "回大廳", stage: (p) => { prepare([me], intros); return preload([me], [LORDS], MAP, p).then(() => preload([me], [], MAP4, () => {})); } });
   if (ok) { loaded = true; MEN.forEach((m, i) => setTimeout(() => img(`men/${m[1]}_walk.webp`), i * 60)); img("men/moogle_walk.webp"); } return ok;
 }
 async function enter(id) {
@@ -153,18 +160,19 @@ async function settle() { if (!choose()) return; await saveScore(R.scoreQ, R.of,
 /* 這一題結束了：打完了，或提早結束時已經記好成績 */
 const settled = () => { const s = R.state; return s.ph === "play" && line?.q === s.q && line.n === s.n && !!(line.round?.final || R.scoreQ >= s.q); };
 let deck = null, nextAt = 0, wrote = "", moving = false;
-/* official：正式賽，照正式題庫出題並列出獎金名單；warm：暖身場，只用公開的暖身題，4 題大約 5 分鐘 */
-async function begin({ official = false, warm = false } = {}) {
+/* short：快速試玩，題目出完直接頒獎，不問要不要繼續。official：正式賽，照正式題庫出題並列出獎金名單；warm：暖身場，只用公開的暖身題，4 題大約 5 分鐘 */
+async function begin({ official = false, warm = false, short = false } = {}) {
   if (NY.hold && !NY.test) throw { show: "快到跨年倒數了，等煙火放完再開始出題。" };
   const { L } = warm ? { L: SAMPLE } : await bank(), n = (R.state.n || 0) + 1, g = `rooms/${R.id}/game/${n}`, D = draw(L.filter((x) => !x.x), warm ? Math.min(WARM, R.set.n) : R.set.n), of = D.length; if (!D.length) throw { show: "題庫是空的。" };
   if (n > 1) await net.set(`rooms/${R.id}/game/${n - 1}`, null).catch(() => {});
-  if (official) D.push(...rest(L, D)); deck = { n, D, of }; wrote = ""; await net.set(g + "/deck", JSON.stringify(D)); await net.set(g + "/score", JSON.stringify({ q: -1, of, x: official ? spare(D, of).length : 0, c: 0, p: +official, w: +warm, a: official ? allOf(D) : of, s: {} }));
+  if (official) D.push(...rest(L, D)); deck = { n, D, of }; wrote = ""; await net.set(g + "/deck", JSON.stringify(D)); await net.set(g + "/score", JSON.stringify({ q: -1, of, x: official ? spare(D, of).length : 0, c: 0, p: +official, w: +warm, a: official && !short ? allOf(D) : of, z: +short, s: {} }));
   if (R.set.bots) { const used = new Set(Object.values(R.players).map((p) => p.name)); shuffle(names().filter((x) => x !== LEAD && !used.has(x))).slice(0, R.set.bots).forEach((x, i) => net.set(`${g}/party/b${i}`, JSON.stringify(unit(x)))); }
   await ask(n, 0);
 }
 /* 主辦人站在舞台上，不答題、不計分。只認持有「小克瑞爾」這個 ID 的裝置（calendar/member.js 的 idHolders），改名冒充的人照一般玩家上場 */
 let leadOk = {};
 async function leader() {
+  if (QUICK) return null;      // 快速試玩時，小克瑞爾也下場作答
   for (const p of order(R.players)) if (p.name === LEAD && p.on && p.ok) { leadOk[p.uid] ??= (await net.holders([{ uid: p.uid, name: p.name }]).catch((e) => { console.error(e); return null; }))?.length ?? undefined; if (leadOk[p.uid]) return p.uid; }
   return null;
 }
@@ -215,7 +223,7 @@ function askWrap() {
 
 /* 獎金名次的名單：電腦練習生不算（試玩版例外，才看得到效果），主辦人不算 */
 const person = (key) => ({ key, name: R.party[key]?.name || R.players[key]?.name || "？", code: R.party[key]?.code, cls: R.party[key]?.cls, me: key === user.uid, ...score[key] }), real = (k) => DEMO || !/^b\d+$/.test(k);
-const standing = () => contest(Object.keys(score).filter(real).map(person).filter((x) => x.name !== LEAD)), rivals = () => tied(standing());
+const standing = () => contest(Object.keys(score).filter(real).map(person).filter((x) => QUICK || x.name !== LEAD)), rivals = () => tied(standing());
 /* 第 q 題以後要不要加賽：同分碰到前三名、還有加賽題、同分的人至少一個在線上 */
 const tieNext = (q) => q + 1 >= R.of && q + 1 < R.of + (R.extra || 0) && rivals().some((x) => /^b\d+$/.test(x.key) || on(x.key));
 
@@ -235,12 +243,13 @@ async function question(n, q, frames) {
   for (let i = 0; i < 40 && !cfg.keys.every((k) => r.party[k]); i++) await new Promise((ok) => { r.wake = ok; setTimeout(ok, 150); }); if (R !== r || r.asked !== id) return; cfg.party = cfg.keys.map((k) => r.party[k] || { ...unit("？"), name: "？" }); cfg.map = cfg.o ? MAP4 : MAP;
   line?.stop(); const L = line = createLine({ net, base, room: `rooms/${r.id}`, uid: user.uid, cfg, isHost, here: (u) => on(u) && !!r.players[u].ok, up: () => r.up, hint: (t, ms) => P.hint(t, ms), answer: () => (deck?.n === n ? key(cards()[q]) : (takeOver(), null)), onAnswer: () => { const d = cards()[q]; net.set(`rooms/${r.id}/game/${n}/note`, JSON.stringify({ q, a: d.a, why: d.why, who: d.who, img2: d.img2 })).catch(() => {}); }, redo: () => R === r && r.asked === id && question(n, q, L.frames) }); L.n = n; L.q = q;
   const b = P.fight({ net: L, on: tell }); b.show = show; show.bind(L.round); card = null; P.go(); L.go(frames); look();
+  if (line.cfg.tie) { play("gong", 1); P.hint("前三名同分，加賽！", 3000); } else if (QUICK && !q) P.hint(matchMedia("(pointer: coarse)").matches ? "拖左下角的搖桿，走到你選的答案" : "用 WASD 或方向鍵，走到你選的答案", 6000);
 }
 function closeStage() { line?.stop(); line = null; P?.stop(); show.hush(); $("stage").hidden = true; $("oxEnd").hidden = true; document.body.classList.remove("bt-on"); music(false); if (R) R.asked = R.gameN = null; }
 /* 戰鬥引擎和這一題的事件 → 聲音、字、鏡頭 */
 function tell(t, d) {
   if (t !== "ox") return; const S = line.round, me = line.me >= 0 ? S.men[line.me] : null;
-  if (d.k === "ph") { look(); if (d.ph === "read" && line.cfg.tie) { play("gong", 1); P.hint("前三名同分，加賽！", 3000); } if (d.ph === "count") play("gong", .8); if (d.ph === "done") play("coin", .7); }
+  if (d.k === "ph") { look(); if (d.ph === "count") play("gong", .8); if (d.ph === "done") play("coin", .7); }
   if (d.k === "fence") { play("iron", 1); play("Bpunch", .5); }
   if (d.k === "show") {
     if (me && !me.deck) { const ok = me.res.ok; show.pop(me, ok ? line.cfg.tie ? "答對！" : `答對！+${PT.right}` : "答錯了…", ok ? "#ffe27a" : "#ff9a8a", 24); play(ok ? "sel" : "evade", 1); if (ok) countBeep(ok ? 0 : 1); }
@@ -301,7 +310,7 @@ function tick(b) {
 function paintHost() {
   const box = $("oxHost"); if (!box) return; const h = isHost() && R.state.ph === "play"; box.hidden = !h; if (!h) return; const done = settled(), over = line && line.cfg.no + 1 >= (R.of || line.cfg.of), more = over && tieNext(line.cfg.no), lastQ = over && !more; if (!box.children.length) {
     const a = btn("", () => { a.blur(); if (choose()) confirmBox("現在結算頒獎嗎？之後就不能再繼續出題了。", "結算頒獎", () => run(settle)); else advance(); }, "main"), p = btn("", () => { p.blur(); R.pause = !R.pause; paintHost(); }), e = btn("提早結算", () => { e.blur(); askWrap(); }); box.append(el("span", "", "主持人"), a, p, e, btn("", () => run(goOn), "main")); }
-  const [, a, p, e, go] = box.children, ask = choose(); go.hidden = !ask; if (ask) put(go, `繼續出 ${allOf(deck.D) - R.of} 題${deck.D[R.of]?.x ? "生活冷知識" : ""}`); put(a, ask ? "結算頒獎" : lastQ ? "頒獎" : more ? "加賽一題" : "下一題"); a.disabled = !done || NY.hold && !lastQ && !ask; e.hidden = ask; p.hidden = !R.set.gap || ask; put(p, R.pause ? "恢復自動出題" : "先停在這題");
+  const [, a, p, e, go] = box.children, ask = choose(); go.hidden = !ask; if (ask) put(go, `繼續出 ${allOf(deck.D) - R.of} 題${deck.D[R.of]?.x ? "生活冷知識" : ""}`); put(a, ask ? "結算頒獎" : lastQ ? "頒獎" : more ? "加賽一題" : "下一題"); a.disabled = !done || NY.hold && !lastQ && !ask; e.hidden = ask; p.hidden = !R.set.gap || ask || QUICK; put(p, R.pause ? "恢復自動出題" : "先停在這題");
 }
 /* 頒獎 */
 function finish(n) {
@@ -312,7 +321,7 @@ function finish(n) {
   const copy = (name, text, cls) => btn(name, async (e) => { const x = e.target; try { await navigator.clipboard.writeText(text); x.textContent = "已複製"; } catch { x.textContent = "沒有複製成功"; } setTimeout(() => (x.textContent = name), 1800); }, cls);
   const cash = R.prize ? el("section", "ox-cash", el("h3", "", "獎金名單"), el("ol", "", ...W.filter((w) => w.gil).map((w) => el("li", (w.top ? "top" : "") + (w.x.me ? " me" : ""), el("i", "", w.top ? `第 ${w.r} 名${w.n > 1 ? "並列" : ""}` : "參加獎"), el("b", "", w.x.name), el("span", "", `答對 ${w.x.right} 題`), el("em", "", wan(w.gil))))), el("h3", "", "鬥士獎"), el("ol", "", ...G.map((g) => el("li", "top" + (g.x?.me ? " me" : ""), el("i", "", g.n), el("b", "", g.x?.name || "從缺"), el("span", "", g.x ? `打 ${g.x.fn} 場，平均是同職業的 ${g.v} 倍` : `沒有人打滿 ${K} 場`), el("em", "", g.x ? wan(g.gil) : "")))), el("small", "", `名次只看答對題數，同分加賽最多 ${TIES} 題，還同分就平分那幾個名次的獎金。答滿 ${J} 題有參加獎。鬥士獎看每場平均，至少打過 ${K} 場龍王，知識榜前三名不重複領；得主照樣領參加獎。`)) : null, boss = isHost() || user.name === LEAD;
   if (cash && boss && !DEMO) try { localStorage.setItem(cashKey, JSON.stringify({ at: net.now(), t: cashText(W, G, J) })); } catch { /* 不能存就算了 */ }
-  const back = isHost() ? btn("回等候室，再玩一場", () => run(() => net.set(`rooms/${R.id}/state`, { ph: "wait", n: R.state.n, q: -1 })), cash ? "" : "main") : el("p", "ox-wait", "等主持人決定要不要再玩一場");
+  const back = QUICK && isHost() ? el("span", "ox-end-b", btn("再玩一次", () => run(() => begin({ official: true, short: true })), "main"), btn("改人數和題數", () => run(() => net.set(`rooms/${R.id}/state`, { ph: "wait", n: R.state.n, q: -1 })))) : isHost() ? btn("回等候室，再玩一場", () => run(() => net.set(`rooms/${R.id}/state`, { ph: "wait", n: R.state.n, q: -1 })), cash ? "" : "main") : el("p", "ox-wait", "等主持人決定要不要再玩一場");
   box.replaceChildren(el("div", "ox-end-in", el("h2", "", "頒獎"), pod, ...(cash ? [cash] : []), tt, el("div", "ox-tw", table(C)), el("div", "ox-end-b", ...(cash && boss ? [copy("複製得獎名單", cashText(W, G, J), "main")] : []), back, copy("複製成績", report(C, W, T)), btn("離開房間", leave)))); box.hidden = false; $("stage").hidden = false; document.body.classList.add("bt-on"); play("gong", 1); fanfare();
 }
 /* 獎金只在「正式賽」顯示：活動當天由小克瑞爾或管理者按「正式賽開始」（試玩版誰都能按）；名單存在主持人的瀏覽器三天，不小心關掉還能再複製 */
@@ -344,12 +353,12 @@ function roomView() {
 }
 function chatForm() { const i = el("input"), f = el("form", "ox-row", i, btn("說", null)); i.type = "text"; i.maxLength = 40; i.id = "roomIn"; i.placeholder = "跟大家打招呼"; i.setAttribute("aria-label", "聊天"); i.value = $("roomIn")?.value || ""; f.lastChild.type = "submit"; f.onsubmit = (e) => { e.preventDefault(); const t = i.value.trim(); i.value = ""; if (t) talk(t); }; return f; }
 function paint() {
-  const box = $("room"), kids = []; if (R && R.state.ph !== "wait") return; const had = document.activeElement?.id === "roomIn", at = had ? $("roomIn").selectionStart : 0;
+  const box = $("room"), kids = []; if (R && R.state.ph !== "wait") return; if (quickOn && !err) { $("demoNote").hidden = false; return box.replaceChildren(el("p", "ox-lead", "正在準備試玩，馬上開始…")); } const had = document.activeElement?.id === "roomIn", at = had ? $("roomIn").selectionStart : 0;
   if (err === "rules") kids.push(el("p", "", "連線還在準備中，開通後就能玩。現在可以先試玩。")); else if (err) kids.push(el("p", "", err === "gate" ? "連線的鑰匙還沒開通，請會長先到「你畫我猜」登入一次。" : "連不上，請檢查網路後重新整理。"));
   else if (!net) kids.push(el("p", "", "連線中…")); else if (!user) kids.push(...(net.wait ? waitText(net.wait).map((t) => el("p", "", t)) : [joinForm()])); else if (R) kids.push(...roomView());
   else {
     const L = Object.entries(lobby || {}).filter(([, r]) => net.now() - r.at < 15e4 && r.n > 0).sort((a, b) => b[1].at - a[1].at);
-    kids.push(el("p", "ox-lead", `你是「${user.name}」。${names().includes(user.name) ? "會用你自己的小人上場。" : "還沒有你的小人，這次先用莫古利上場。"}`), el("div", "ox-rooms", ...(L.length ? L.map(([id, r]) => { const x = btn("", () => run(() => enter(id)), "ox-room"); x.append(el("b", "", r.title), el("span", "", `${r.host} 主持，${r.n} 人，${r.ph === "wait" ? "等候中" : "進行中，可以中途加入"}`)); return x; }) : [el("p", "", "現在沒有開著的房間。")])), el("div", "ox-row", btn("我來主持，開房間", () => run(create), "main"), ...(DEMO ? [] : [el("a", "cal-b", "先試玩")])));
+    kids.push(el("p", "ox-lead", `你是「${user.name}」。${names().includes(user.name) ? "會用你自己的小人上場。" : "還沒有你的小人，這次先用莫古利上場。"}`), el("div", "ox-rooms", ...(L.length ? L.map(([id, r]) => { const x = btn("", () => run(() => enter(id)), "ox-room"); x.append(el("b", "", r.title), el("span", "", `${r.host} 主持，${r.n} 人，${r.ph === "wait" ? "等候中" : "進行中，可以中途加入"}`)); return x; }) : [el("p", "", "現在沒有開著的房間。")])), el("div", "ox-row", ...(QUICK ? [btn("直接試玩", () => { quickOn = true; paint(); quick(); }, "main")] : []), btn("我來主持，開房間", () => run(create), QUICK ? "" : "main"), ...(DEMO ? [] : [el("a", "cal-b", "先試玩")])));
     const a = kids.at(-1).querySelector("a"); if (a) a.href = "ox/index.html?demo";
   }
   if (note) kids.push(el("p", "ox-note", note)); $("demoNote").hidden = !DEMO; box.replaceChildren(...kids.filter(Boolean)); const log = box.querySelector(".ox-log"); if (log) { log.id = "roomLog"; log.scrollTop = 1e6; } if (had && $("roomIn")) { $("roomIn").focus(); $("roomIn").setSelectionRange(at, at); }

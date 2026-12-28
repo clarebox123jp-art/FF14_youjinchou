@@ -18,11 +18,11 @@ export const T = { count: 10, show: 2.6, fight: 60, party: 8, rest: 3, back: 10 
 export const PT = { right: 10, clear: 4, bag: 1, gold: 2, bags: 5 };
 export const points = (r) => (r.ok ? PT.right : (r.clear ? PT.clear : 0) + (r.perf || 0)) + globalThis.Math.min(PT.bags, r.bags);
 /* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
-   龍王打到玩家每下扣 20%，五下倒下，站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
-   急救 3 秒恢復四成、10 秒沒人救就自己站起來由 Claude 訂 */
+   龍王打到玩家每下扣 50%（使用者 2026-12-28 21:29 從 20% 改），站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
+   防禦、迴避、耐力、自動恢復、減傷、代擋、急救、光球都和幻想副本挑戰一樣（使用者 2026-12-28 21:29）。倒下太久自己站起來由 Claude 訂，效果和被急救一樣（HP 10%、虛弱） */
 /* 主辦人（seats 的 mc）：站在舞台上，不答題、不計分、龍王打不到；能量永遠是滿的，極限爆發補到全場、救起所有人（使用者指定，只有登記過的小克瑞爾） */
 export const DECK = [396, 216, 996, 256];
-export const PER_MAN = 50, FLAT = .2, AID = { t: 3, hp: .4 };
+export const PER_MAN = 50, FLAT = .5;
 export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length + o.join("").length) / 14) : globalThis.Math.min(8, 2.5 + q.length / 14));
@@ -32,7 +32,7 @@ export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length +
 export function createRound(cfg, on = () => {}) {
   const rng = random(cfg.seed), own = random(cfg.seed ^ 0x5bd1e995), n0 = cfg.seats.length, read = readTime(cfg.q, cfg.o), Q = zonesOf(cfg), KEYS = Object.keys(Q);
   let mute = false, tick = 0, ph = "read", t = 0, ans = null, boss = null, packs = [], limit = 0, bagT = 0; let final = null; const marks = new Map(), want = {}, bags = [];
-  const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT, aid: AID } });
+  const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT } });
   b.units = b.units.filter((u) => u.man); const men = b.units.slice(), say = (k, d = {}) => { if (!mute) on("ox", { k, ...d }); };
   b.waves = null; b.peace = true; b.skySaid = 1;
   men.forEach((u, i) => { const s = cfg.seats[i]; u.no = i; u.bot = !!s.bot; u.en = s.en || 0; u.ward = s.w || 0; b.drive(i, !u.bot); u.res = { ok: null, clear: false, bags: 0, falls: 0, slain: 0 }; u.was = true; u.face = 1; if (s.mc) { u.deck = DECK; u.safe = true; u.side1 = u.pen = "M"; u.face = 0; u.x = Math.max(DECK[0] + 8, Math.min(DECK[2] - 8, s.x)); u.y = Math.max(DECK[1] + 4, Math.min(DECK[3] - 4, s.y)); } if (u.bot) plan(u); });
@@ -78,7 +78,7 @@ export function createRound(cfg, on = () => {}) {
   function fight() {
     b.peace = false; const n = bad().length; phase("fight"); limit = n ? T.fight : T.party;
     if (!n) { say("allok"); return; }
-    packs = b.wrong.map((z) => ({ z, n: bad().filter((u) => u.side1 === z).length, done: false })).filter((k) => k.n); packs.forEach(call);
+    packs = b.wrong.map((z) => ({ z, n: bad().filter((u) => u.side1 === z).length, done: false })).filter((k) => k.n); packs.forEach(call); b.dropIn = packs.map((k) => ({ z: k.z, r: Q[k.z] }));
   }
   function battle() {
     const n = bad().length;
@@ -93,7 +93,7 @@ export function createRound(cfg, on = () => {}) {
   }
   function rest() {
     for (const k of packs) k.mech?.stop();
-    b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); bags.length = 0; b.peace = true;
+    b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); bags.length = 0; b.drops.length = 0; b.dropIn = []; b.peace = true;
     for (const u of men) { if (!u.alive) b.revive(u, .5); u.hp = u.mh; u.safe = true; u.chg = null; } phase("rest");
   }
   /* 誰都不能過柵欄（有些招式會瞬間移動） */
@@ -105,7 +105,7 @@ export function createRound(cfg, on = () => {}) {
       const k = u.man ? u.side1 : cfg.o ? u.pen : b.wrong[0], L = k === "O" || k === "A" || k === "C"; if (L ? u.x > FENCE[0] : u.x < FENCE[1]) { u.x = L ? FENCE[0] - 1 : FENCE[1] + 1; u.dash = null; }
       if (cfg.o) { const up = k === "A" || k === "B"; if (up ? u.y > FENCEY[0] : u.y < FENCEY[1]) { u.y = up ? FENCEY[0] - 1 : FENCEY[1] + 1; u.dash = null; } }
     }
-    for (const u of men) { if (u.alive !== u.was) { u.was = u.alive; if (!u.alive) u.res.falls++; } if (!u.alive && b.time - u.deadT > T.back) b.revive(u, .5); } }
+    for (const u of men) { if (u.alive !== u.was) { u.was = u.alive; if (!u.alive) u.res.falls++; } if (!u.alive && b.time - u.deadT > T.back) { b.revive(u, CFG.rescue.hp); u.st.frail = { t: CFG.rescue.weak }; } } }
 
   function press(u, key) { if (u.ai || b.act(u, key)) return; if (!ART.includes(key)) want[u.no] = { key, t: .25 }; else if (u.act || u.hurt > .1) want[u.no] = { key, t: .4 }; }
   function readFrame(f) {

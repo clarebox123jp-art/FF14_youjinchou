@@ -266,7 +266,27 @@ function tell(t, d) {
 
 /* ---------- 舞台上的畫面 ---------- */
 let bgm = null; const fanfare = () => { if (soundOn()) Object.assign(new Audio("battle/snd/mz_win.m4a"), { volume: .5 }).play().catch(() => {}); };
-function music(go) { const a = bgm ||= Object.assign(new Audio("quiz/assets/bgm.mp3"), { loop: true, volume: .28 }); if (go && soundOn()) a.play().catch(() => {}); else a.pause(); }
+/* 配樂（使用者 2026-12-28 22:28：開戰後聽到的是各龍王的 BGM）：平常放問答音樂；開戰後，和龍王關在一起的人聽自己那區龍王的曲子（battle/dk8/，和副本挑戰同一批），打倒或時間到就淡回問答音樂。
+   答對的人維持問答音樂；主辦人和觀戰的人聽還沒打倒的第一隻龍王。每 0.1 秒看一次現在該放哪一首，中途加入、換題、重新對時都不會放錯 */
+const VOL = { quiz: .28, lord: .3 }; let lord = null, tuner = 0;
+const start = (a) => { if (a.paused) a.play().catch(() => {}); };      // 瀏覽器要等玩家按過一下才准出聲，被擋下來就等下一次按
+function enemy() {
+  const S = line?.round; if (!S || S.mute || line.cfg.tie || R?.state.ph !== "play") return null; const me = line.me >= 0 ? S.men[line.me] : null;
+  if (S.ph === "show" && me && !me.deck && !me.res.ok) { const i = S.b.wrong.filter((z) => S.men.some((u) => !u.deck && u.side1 === z)).indexOf(me.side1); return { k: LORDS[(line.cfg.no + i) % LORDS.length], soon: true }; }      // 公布答案時先下載
+  if (S.ph !== "fight" || me && !me.deck && me.res.ok) return null;
+  const p = S.packs.find((x) => !x.done && x.boss && (!me || me.deck || x.z === me.side1)); return p ? { k: p.boss.code } : null;
+}
+function tune() {
+  const e = enemy(), f = e && `battle/dk8/bgm_${e.k.slice(3)}.m4a`, go = !!e && !e.soon, step = (a, v) => { const was = a.volume; a.volume = Math.max(0, Math.min(1, a.volume + Math.max(-.04, Math.min(.04, v - a.volume)))); if (v) start(a); else if (a.volume < .005 || a.volume === was) a.pause(); };      // iPhone 不能調音量，直接換歌
+  if (f && lord.file !== f && (go || lord.paused)) { lord.file = f; lord.src = f; lord.volume = 0; }
+  if (go && !lord.on) { lord.volume = 0; if (lord.currentTime) lord.currentTime = 0; } lord.on = go;
+  step(lord, go ? VOL.lord : 0); step(bgm, go && !lord.error ? 0 : VOL.quiz);
+}
+function music(go) {
+  bgm ||= Object.assign(new Audio("quiz/assets/bgm.mp3"), { loop: true, volume: VOL.quiz }); lord ||= Object.assign(new Audio(), { loop: true, preload: "auto", volume: 0 });
+  clearInterval(tuner); tuner = 0; if (go && soundOn()) { tune(); tuner = setInterval(tune, 100); } else { bgm.pause(); lord.pause(); lord.on = false; }
+}
+for (const k of ["pointerdown", "keydown"]) addEventListener(k, () => { if (tuner) tune(); }, { passive: true });
 function makeStage() {
   if (P) return; const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "");
   P = createPlay({ live: () => !$("stage").hidden && !typing() && !document.querySelector("dialog[open]") && $("oxEnd").hidden, keep: () => typing(), escape: () => { if (document.activeElement === $("oxIn")) { $("oxIn").blur(); return true; } return false; }, start: () => {}, tick });

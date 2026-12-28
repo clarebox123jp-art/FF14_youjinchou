@@ -1,4 +1,4 @@
-/* 活動專區：卡片橫列左右捲。滑鼠滾輪、按住拖曳、左右箭頭按鈕、鍵盤 ← →；手機用手指滑（瀏覽器內建）。
+/* 活動專區：右邊的卡片橫列左右捲（左邊 .ev-pin 三張固定不動）。滑鼠滾輪、按住拖曳、左右箭頭按鈕、鍵盤 ← →；手機用手指滑（瀏覽器內建）。
    卡片數量每次都重新數，新增卡片只要改 events.html。要放在 main.js 前面，拖曳時才擋得住點擊音效。 */
 (function () {
   const list = document.getElementById("evList");
@@ -41,6 +41,7 @@
 
   function update() {
     const x = list.scrollLeft, m = max(), box = list.getBoundingClientRect();
+    list.closest(".ev-row").style.setProperty("--bar", list.offsetHeight - list.clientHeight + "px");   // 固定欄的底邊對齊卡片，不含捲軸
     prev.disabled = x < 4;
     next.disabled = x > m - 4;
     const n = cards().filter((c) => { const r = c.getBoundingClientRect(); return r.left + r.width / 2 > box.right; }).length;

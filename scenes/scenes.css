@@ -22,6 +22,8 @@
 #mini { position: absolute; right: 16px; top: 70px; border: 2px solid #b98a4a; border-radius: 6px; opacity: .92; pointer-events: none; }
 .sc-foot { position: absolute; left: 16px; bottom: 16px; width: min(400px, calc(100% - 32px)); display: grid; gap: 8px; }
 #chat { max-height: 168px; overflow: auto; overscroll-behavior: contain; padding: 8px 12px; border-radius: 8px; background: rgba(40,26,20,.72); line-height: 1.5; } #chat:empty { display: none; } #chat p { margin: 0; overflow-wrap: anywhere; } #chat b { color: #f8dc80; font-weight: 500; }
+.sc-talk.auto { background: #d9f7d5; border-color: #2e7d3a; } #chat i { font-style: normal; font-size: 13px; margin-left: .4em; padding: 0 .4em; border-radius: 4px; background: #c9f2c4; color: #143d1b; }
+.sc-set { display: flex; flex-wrap: wrap; gap: 8px; } #room .sc-set .cal-b { font-size: 15px; padding: .25em .8em; } #room .sc-set [aria-pressed=true] { background: #c9f2c4; color: #143d1b; border-color: #2e7d3a; }
 #say { display: flex; gap: 8px; } #say input { flex: 1; min-width: 0; padding: .4em .8em; border: 2px solid #b98a4a; border-radius: 8px; background: #fffdf7; color: #2c2620; }
 .sc-acts { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; } .sc-acts kbd { font: inherit; font-size: .84em; color: #f1d9a4; }
 #walkHint { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 18px; border-radius: 8px; background: rgba(40,26,20,.86); text-align: center; pointer-events: none; }

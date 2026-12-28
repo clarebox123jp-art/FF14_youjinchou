@@ -61,6 +61,7 @@ export async function preload(party, waves, map, onp, more = []) {
   }))));
 }
 
+import { zoom } from "./wheel.js";
 export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const F = createFx20(c, { still }), chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all, on) => { if (sheets.length > 40) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all, on, dx: on ? x - on.x : 0, dy: on ? y - on.y : 0 }); } });
@@ -77,7 +78,7 @@ export function createView(cv) {
     if (t === "hit" && Math.random() < .5 || t === "text" || t === "swing" || t === "buff" || t === "status" || t === "pop") return true; if (t === "cast" || t === "art") return d.slot !== "burst" && T < calmT || (calmT = T + .4, false);
     return sheets.length > 14 || rings.length > 30;
   };
-  let near30 = null, b, stop = 0, hold = 0, wave = 0, said = false, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0 }, dpr = 1, banner = null;
+  let near30 = null, b, stop = 0, hold = 0, wave = 0, said = false, slow = [0, 1], gait = -1, high = 0, ready = false, sheets = [], texts = [], rings = [], shake = 0, flash = 0, T = 0, back = null, cam = { x: 0, y: 0, z: 1, w: 0, h: 0, base: 1 }, dpr = 1, banner = null;
 
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); }
   const fx = (k, x, y, w, o = {}) => { if (sheets.length > 26) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: -(o.wait || 0), dur: Math.min(o.dur || 9, (META[k]?.[2] || 1000) / 1000 * .8), under: o.under, flip: o.flip }); };
@@ -304,17 +305,20 @@ export function createView(cv) {
   /* 很多人同場：看題目時整個場地都要看得到，打鬥時拉近看自己 */
   function wide(dt) {
     const vw = cv.clientWidth, vh = cv.clientHeight, all = Math.min(vw / b.W, vh / b.H), z = b.show.zoom ? b.show.zoom(vw, vh) : b.show.wide ? Math.max(all, .5) : Math.max(all, Math.min(vw, vh) / 470), k = cam.on ? 1 - Math.exp(-4 * dt) : 1; cam.on = 1;
-    cam.z += (z - cam.z) * k; cam.w = vw / cam.z; cam.h = vh / cam.z; const f = b.me, at = (t, n, N) => (n >= N ? (N - n) / 2 : Math.max(0, Math.min(N - n, t - n / 2)));
+    cam.base += (z - cam.base) * k; cam.z = cam.base * zoom.step(dt); cam.w = vw / cam.z; cam.h = vh / cam.z; const f = b.me, at = (t, n, N) => (n >= N ? (N - n) / 2 : Math.max(0, Math.min(N - n, t - n / 2)));
     home.x += (f.x - home.x) * k; home.y += (f.y - f.h * .5 - home.y) * k; cam.x = at(home.x, cam.w, b.W); cam.y = at(home.y, cam.h, b.H);
   }
+  /* cam.base 是沒有用滾輪時的倍數；滾輪拉近時鏡頭跟著自己（wheel.js） */
   function camera(dt) {
     if (b.show) return wide(dt);
     const vw = cv.clientWidth, vh = cv.clientHeight, cover = Math.max(vw / b.W, vh / b.H), m = Math.min(vw, vh), f = b.me.alive || b.role !== "dragon" ? b.me : b.units.find((u) => u.man && u.alive) || b.me, boss = b.me.boss && b.me.alive ? b.me : b.units.filter((u) => u.boss && !u.post && u.alive).sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0];
     // 有 BOSS 時鏡頭拉遠一點，並讓 BOSS 的頭和自己都留在畫面裡
-    cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); const z0 = cam.z; cam.w = vw / cam.z; cam.h = vh / cam.z;
-    const tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - (f.man ? f.h * .46 : 24), fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
+    cam.z = Math.max(.6, Math.min(cover, m / ((m < 560 ? 330 : 400) + (boss ? (vh < 560 && vw > vh ? 95 : 50) : 0)))); cam.base = cam.z; const was = zoom.k, more = zoom.step(dt), z0 = cam.z *= more, self = Math.min(1, (more - 1) * 2); cam.w = vw / cam.z; cam.h = vh / cam.z;
+    if (more !== was) { home.x += cam.w * (more / was - 1) / 2; home.y += cam.h * (more / was - 1) / 2; }      // 從畫面中間縮放
+    let tx = boss ? f.x * .6 + boss.x * .4 : f.x, ty = boss ? Math.max(f.y + 46 - cam.h / 2, (f.y + 30 + boss.y - boss.h) / 2) : f.y - (f.man ? f.h * .46 : 24), fit = (t, w, W, top = 0) => (w >= W ? (W - w) / 2 : Math.max(-top, Math.min(W - w, t - w / 2)));
+    tx += (f.x - tx) * self; ty += (f.y - f.h * .46 - ty) * self;
     // 直拿手機時地圖往上放，下面留給按鈕
-    const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; home.x += (X - home.x) * k; home.y += (Y - home.y) * k; cam.x = home.x; cam.y = home.y;
+    const X = fit(tx, cam.w, b.W), Y = cam.h >= b.H ? (b.H - cam.h) * (vh > vw ? .2 : .5) : fit(ty, cam.h, b.H, 44 / cam.z), k = cam.on ? 1 - Math.exp(-7 * dt) : 1; cam.on = 1; home.x += (X - home.x) * k; home.y += (Y - home.y) * k; if (more > 1) { home.x = fit(home.x + cam.w / 2, cam.w, b.W); if (cam.h < b.H) home.y = fit(home.y + cam.h / 2, cam.h, b.H, 44 / cam.z); } cam.x = home.x; cam.y = home.y;
     // 極限爆發：全場停的那一秒拉近，施放的人放中間（站在地圖邊邊時少露一點圖外，但最多離中心 15%），再平滑回到原位
     const w = burstNear(dt); if (!w) return;
     const u = near30.u, z = z0 * (1 + CFG.burstZoom), zw = vw / z, zh = vh / z, put = (t, n, W, top = 0) => Math.max(t - n * .15, Math.min(t + n * .15, n >= W ? W / 2 : Math.max(n / 2 - top, Math.min(W - n / 2, t))));

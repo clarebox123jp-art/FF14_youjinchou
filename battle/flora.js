@@ -2,7 +2,7 @@
    ‧ 樹葉、小株植物隨風搖；有人走過，小株植物往兩邊撥開，腳邊長出同色的草葉蓋住腳
    ‧ 站在樹、石頭、牆後面時，用 62% 的濃度蓋上去，看得出被擋住，也看得到自己
    ‧ 每片的位置在 data/flora.js，圖在 map/fl_<地圖>.webp，都由 tools/flora.py 產生；座標是地圖原圖像素，K 是原圖和世界座標的倍數（副本 2、練功場 1.6）
-   ‧ 活動場景的圖比座標再大一倍（scenes.js 的 hd），用 S 換算，畫的時候要平滑；k 是 p 的是矮樹叢，不會動，人走進去時蓋住腳 */
+   ‧ 活動場景的圖比座標再大一倍（scenes.js 的 hd），用 S 換算，畫的時候要平滑；k 是 t 的是會搖的樹冠，站在底下會被蓋住；p 是矮樹叢，不會動，人走進去時蓋住腳 */
 import { FLORA } from "./data/flora.js";
 import { SCENES, sceneFile } from "./data/scenes.js";
 
@@ -30,8 +30,8 @@ export function createFlora(c, img, still) {
     acts = b.units.filter((u) => !u.hidden && !u.post && (u.alive || u.man)).map((u) => { const o = px.get(u), vx = o === undefined ? 0 : Math.sign(Math.round((u.x - o) * 10)); px.set(u, u.x); return { x: u.x * K, y: u.y * K, h: u.h * K, vx, u, up: (u.z || 0) > 0 || u.fly || !u.alive }; });
     const gust = .8 + .35 * Math.sin(T * .37) + .15 * Math.sin(T * .83 + 1);          // 風一陣一陣
     items.forEach((p, j) => {
-      if (calm || p.k !== "c" && p.k !== "g") return; const s = st[j], seed = p.X * .011 + p.Y * .004;
-      let to = (Math.sin(T * 1.7 + seed) + .34 * Math.sin(T * 3.15 + seed * 1.4)) * (p.k === "c" ? .026 : .085) * gust;
+      if (calm || p.k !== "c" && p.k !== "t" && p.k !== "g") return; const s = st[j], seed = p.X * .011 + p.Y * .004;
+      let to = (Math.sin(T * 1.7 + seed) + .34 * Math.sin(T * 3.15 + seed * 1.4)) * (p.k === "g" ? .085 : .026) * gust;
       if (p.k === "g") for (const a of acts) { if (a.up) continue; const d = p.X - a.x, m = Math.hypot(d / (p.w * .5 + 24), (p.base - a.y) / (p.h * .5 + 14)); if (m < 1) to += .55 * Math.sign(d + a.vx * 3 || 1) * (1 - m * m); }
       s.dv = (s.dv + (to - s.rot) * 123 * dt) * Math.exp(-10 * dt); s.rot += s.dv * dt;
     });
@@ -47,13 +47,13 @@ export function createFlora(c, img, still) {
       use(b); if (ok(m)) K = m.naturalWidth / b.W / S; if (!colors && ok(m) && (!floraFile(map) || ok(img(floraFile(map))))) read(m, b.W, b.H); step(b, T, dt);
       const a = floraFile(map) && img(floraFile(map)); if (!a || !ok(a)) return; const l = cam.x * K - 40, t = cam.y * K - 40, r = l + cam.w * K + 80, d = t + cam.h * K + 80;
       const seen = (p) => p.x < r && p.x + p.w > l && p.y < d && p.y + p.h > t;
-      if (!calm) world(() => { for (const p of items) if (p.k === "b" && seen(p)) piece(a, p, 0); items.forEach((p, j) => { if ((p.k === "c" || p.k === "g") && seen(p)) piece(a, p, st[j].rot); }); });
+      if (!calm) world(() => { for (const p of items) if (p.k === "b" && seen(p)) piece(a, p, 0); items.forEach((p, j) => { if ((p.k === "c" || p.k === "t" || p.k === "g") && seen(p)) piece(a, p, st[j].rot); }); });
     },
     /* 和人物一起照前後排序的東西：{ y, draw } */
     things(b) {
       const out = [], a = floraFile(map) && img(floraFile(map));
       if (a && ok(a)) items.forEach((p, j) => { if (p.k === "b" || p.k === "c") return; const x = p.x, r = p.x + p.w; if (!acts.some((u) => u.y < p.base - 2 && u.y > p.y - 6 && u.x > x - 24 && u.x < r + 24)) return;
-        out.push({ y: p.base / K, draw: () => world(() => { c.globalAlpha = p.k === "o" ? HIDE : .9; piece(a, p, calm ? 0 : st[j].rot); }) }); });
+        out.push({ y: p.base / K, draw: () => world(() => { c.globalAlpha = p.k === "o" || p.k === "t" ? HIDE : .9; piece(a, p, calm ? 0 : st[j].rot); }) }); });
       const rows = new Map(); for (const p of blades) { const k = Math.floor(p.x / 24) + "," + Math.floor(p.y); (rows.get(k) || rows.set(k, []).get(k)).push(p); }
       const D = { sx: .72, sy: .72, smooth: false }; for (const L of rows.values()) out.push({ y: L[0].y + .01, draw: () => field.draw(c, L, D) });
       return out;

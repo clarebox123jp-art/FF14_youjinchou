@@ -7,6 +7,7 @@ import { createFlora, floraFile } from "../battle/flora.js";
 import { mapFile } from "../battle/dragondraw.js";
 import { createAmbient } from "./ambient.js";
 import { createWade, SLOW } from "./wade.js";
+import { zoom, bindWheel } from "../battle/wheel.js";
 
 const root = new URL("../", import.meta.url), WALK = 92, RUN = 168, JUMP = .52;
 const STEP = [[1, 0, 2], [-1, 0, 2], [0, 1, 2], [0, -1, 2], [1, 1, 3], [1, -1, 3], [-1, 1, 3], [-1, -1, 3]];
@@ -23,7 +24,7 @@ export class Stage {
   /* onmove(x, y, 停下來了嗎)：自己移動時呼叫；onup()：坐著的自己走動而站起來；layer 放名牌和說話泡泡 */
   constructor(cv, layer, { onmove = () => {}, onup = () => {} } = {}) {
     Object.assign(this, { cv, layer, onmove, onup, men: new Map(), me: null, keys: new Set(), path: null, hold: null, on: false, T: 0, cam: { x: 0, y: 0, w: 1, h: 1 } });
-    this.c = cv.getContext("2d"); this.still = matchMedia("(prefers-reduced-motion: reduce)").matches; this.air = createAmbient(this.c, this.still); this.fit = new ResizeObserver(() => this.resize()); this.fit.observe(cv);
+    this.c = cv.getContext("2d"); this.still = matchMedia("(prefers-reduced-motion: reduce)").matches; this.air = createAmbient(this.c, this.still); this.fit = new ResizeObserver(() => this.resize()); this.fit.observe(cv); bindWheel(cv.parentElement);
   }
   async open(code) {
     const my = this.want = code; const s = await loadScene(code); this.close(); this.want = my;
@@ -36,9 +37,11 @@ export class Stage {
   /* 場景一定蓋滿畫面，再盡量看到 800×450 的範圍 */
   resize() {
     const d = Math.min(2, devicePixelRatio || 1), w = this.cv.clientWidth, h = this.cv.clientHeight; if (!w || !h) return; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); if (!this.s) return;
-    this.z = Math.max(w / this.s.w, h / this.s.h, 1, Math.min(w / 800, h / 450)); this.d = d;
+    this.z = Math.max(w / this.s.w, h / this.s.h, 1, Math.min(w / 800, h / 450)) * zoom.k; this.d = d; this.k = zoom.k;
     Object.assign(this.cam, { w: w / this.z, h: h / this.z }); this.look(1);
   }
+  /* 滾輪拉近拉遠：從畫面中間縮放，再由 look 跟到自己 */
+  scale() { const c = this.cam, r = this.k / zoom.k, w = c.w * r, h = c.h * r, lim = (v, a, b) => Math.max(0, Math.min(a - b, v)); this.z /= r; this.k = zoom.k; c.x = lim(c.x + (c.w - w) / 2, this.s.w, w); c.y = lim(c.y + (c.h - h) / 2, this.s.h, h); c.w = w; c.h = h; }
   look(k) { const c = this.cam, m = this.me, lim = (v, a, b) => Math.max(0, Math.min(a - b, v)); if (!m || !this.s) return; const x = lim(m.x - c.w / 2, this.s.w, c.w), y = lim(m.y - 24 - c.h / 2, this.s.h, c.h); c.x += (x - c.x) * k; c.y += (y - c.y) * k; }
 
   /* ---- 走位 ---- */
@@ -76,7 +79,7 @@ export class Stage {
   put(id, x, y) { const m = this.men.get(id); if (!m || m === this.me) return; m.tx = x; m.ty = y; if (Math.hypot(x - m.x, y - m.y) > 420) { m.x = x; m.y = y; } }
   play(id, act) { const m = this.men.get(id); if (!m) return; const sit = /^sit([0-2])(l?)$/.exec(act); if (sit) { m.sit = true; m.face = +sit[1]; m.dir = sit[2] ? -1 : 1; m.act = null; if (m === this.me) { this.path = this.mark = this.hold = null; } if (m.L.code) img(`men/${m.L.code}_sit.webp`); return; }
     m.sit = false; if (act === "up") return; if (act === "jump") { if (!m.jump) m.jump = .001; } else m.act = { k: act, t: 0 }; }
-  say(id, text) { const m = this.men.get(id); if (!m) return; m.talk?.remove(); const all = this.layer.querySelectorAll(".sc-talk"); if (all.length > 9) all[0].remove(); const b = document.createElement("span"); b.className = "sc-talk"; b.textContent = text; m.el.append(b); m.talk = b; clearTimeout(m.tt); m.tt = setTimeout(() => { b.remove(); m.talk = null; }, 5000); }
+  say(id, text, auto) { const m = this.men.get(id); if (!m) return; m.talk?.remove(); const all = this.layer.querySelectorAll(".sc-talk"); if (all.length > 9) all[0].remove(); const b = document.createElement("span"); b.className = auto ? "sc-talk auto" : "sc-talk"; b.textContent = text; m.el.append(b); m.talk = b; clearTimeout(m.tt); m.tt = setTimeout(() => { b.remove(); m.talk = null; }, 5000); }
 
   step(dt) {
     const m = this.me, k = this.keys;
@@ -100,7 +103,7 @@ export class Stage {
   pose(m, way, dist, run) { m.moving = way ? (run ? "run" : "walk") : ""; if (!way) return; m.act = null; m.walk += dist; const [x, y] = way; if (Math.abs(x) > Math.abs(y) * .75) { m.face = 2; m.dir = x > 0 ? 1 : -1; } else m.face = y > 0 ? 0 : 1; }
   /* ---- 畫面 ---- */
   tick(t) {
-    if (!this.on) return; const dt = Math.min(.05, (t - this.was) / 1000); this.was = t; this.T += dt; this.step(dt); if (!this.quiet) { this.look(1 - Math.exp(-dt * 7)); this.draw(dt); } this.raf = requestAnimationFrame((x) => this.tick(x));
+    if (!this.on) return; const dt = Math.min(.05, (t - this.was) / 1000); this.was = t; this.T += dt; this.step(dt); if (!this.quiet) { zoom.step(dt); if (this.k !== zoom.k) this.scale(); this.look(1 - Math.exp(-dt * 7)); this.draw(dt); } this.raf = requestAnimationFrame((x) => this.tick(x));
   }
   /* quiet：PVP 開著時畫面交給 pvp.js 畫，這裡只管其他人走路；o.pvp 是正在 PVP 的人，位置由對戰決定 */
   seat(m) { const i = m.sit && !m.moving && !m.jump && !m.pvp && m.L.code && img(`men/${m.L.code}_sit.webp`); return i && ok(i) ? i : null; }

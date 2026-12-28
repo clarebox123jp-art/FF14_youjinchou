@@ -18,6 +18,7 @@ import { createReadyBox } from "./readybox.js";
 import { createSeatBox } from "./seatbox.js";
 import { createMeter } from "./meter.js";
 import { bindMouse } from "./mouse.js";
+import { bindWheel } from "./wheel.js";
 import { unlock, setSound, soundOn, play } from "./sound.js";
 import { skillIcon } from "./class.js";
 import { createPad, runner, tag } from "./pad.js";
@@ -164,6 +165,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   addEventListener("blur", release);
 
   /* ---------- 搖桿、滑鼠、按鈕 ---------- */
+  bindWheel(stage);
   function home() { joy.style.left = "92px"; joy.style.top = `${stage.clientHeight - 100}px`; knob.style.transform = ""; joy.classList.remove("on"); }
   addEventListener("resize", () => { if (!stage.hidden) { view.resize(); home(); } });
   cv.addEventListener("pointerdown", (e) => {

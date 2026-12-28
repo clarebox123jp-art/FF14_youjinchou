@@ -11,6 +11,7 @@ import { createPets } from "./pets.js";
 import { BEAST, PETS } from "./data/pets.js";
 import { createDragons } from "./dragon.js";
 import { createAir } from "./air.js";
+import { createPath } from "./path.js";
 import { DRAGON_KEYS, DRAGONS } from "./data/dragons.js";
 import { ST } from "./read.js";
 
@@ -96,7 +97,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     return { x: W / 2, y: H / 2 };
   }
   /* 往目標走：看得到就直走，看不到就照格子找路 */
+  const road = ffa && crowd.free ? createPath(open, W, H) : null;      // 場景 PVP：細格子找路（path.js）
   function towards(u, t) {
+    if (road && !u.fly) return road.towards(u, t, b.time);
     if (u.fly || clear(u, t)) { const d = dist(u, t) || 1; return [(t.x - u.x) / d, (t.y - u.y) / d]; }
     if (!(u.pathT > b.time)) {
       u.pathT = b.time + 0.4;
@@ -696,10 +699,11 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (A.k === "cast" && A.T && self && I.hold !== A.slot) A.hold = false;
       if (A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = Math.max(u.comboT || 0, b.time + .55); if (A.k === "cast" || A.k === "ready") release(u, A.slot, A.target, A.hold ? A.T : 0, A.at); }
     }
-    const len = Math.hypot(x, y); u.moving = false;
+    if (road && self !== true && u.ai) [x, y] = road.slip(u, x, y, b.time);
+    const len = Math.hypot(x, y), X0 = u.x, Y0 = u.y; u.moving = false;
     if (len > .15 && walks(u)) {
       const m = Math.min(1, len) * pace1(u);
-      move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt);
+      move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt); if (road && u.ai) road.step(u, x, y, m * dt, Math.hypot(u.x - X0, u.y - Y0), dt, b.time);
       u.moving = m > 100 && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
       if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
     }

@@ -118,7 +118,7 @@ export function createPvpMode(o) {
     const back = j.line?.round.b.watch && j.eye; j.line?.stop();
     const line = createLine({ net: s.net, base, room: s.base, uid: j.watch ? "" : s.uid, cfg, isHost, here: on, up: () => j.up, hint: (t, ms) => P.hint(t, ms), answer: () => null, onAnswer() {}, redo: () => J === j && j.asked === id && segment(n, q, line.frames), round: (c, f) => createPvp(c, (x, y) => stage.free(x, y), f, stage.wade.any ? (x, y) => stage.wade.inWater(x, y) : null) }), send = line.send;
     line.send = (i) => send({ ...i, aim: i.aim && { ...i.aim, x: i.aim.x * .8, y: i.aim.y * .8 } }); line.n = n; line.q = q; j.line = line;
-    const b = P.fight({ net: line, on: tell }); b.show = show; show.full = cfg.keys.length <= SIZE; if (j.watch) { const i = cfg.keys.indexOf(back); b.me = line.round.men[Math.max(0, i)]; j.eye = b.me.key; } P.go(); line.go(frames); sync(); rank(); o.change(); setTimeout(arrange, 300);
+    const b = P.fight({ net: line, on: tell }); b.show = show; show.full = cfg.keys.length <= SIZE; if (j.watch) { const i = cfg.keys.indexOf(back); b.me = line.round.men[Math.max(0, i)]; j.eye = b.me.key; } P.go(); line.go(frames); if (!frames) o.event?.("fight", {}, line.round, j.watch ? null : line.round.b.me); sync(); rank(); o.change(); setTimeout(arrange, 300);
   }
 
   /* ---- 畫面 ---- */
@@ -147,6 +147,7 @@ export function createPvpMode(o) {
     box.replaceChildren(row("th", ["", `PVP ${L.length} 人`, "打倒", "倒下"]), ...top.map((u) => row("td", [L.indexOf(u) + 1, u.name, u.ko, u.out], u === me ? "me" : "")));
   }
   function tell(t, d) {
+    const R = J?.line?.round; if (R && !R.mute) o.event?.(t, d, R, J.watch ? null : R.b.me);
     if (t !== "pvp" || !J) return; const me = J.watch ? null : J.line.round.b.me; if (d.u === me) P.hint(d.src ? `被${d.src.name}打倒了，${BACK} 秒後站起來` : "倒下了", 2600); else if (d.src === me) { P.hint(`打倒${d.u.name}！`, 1800); K.play("coin", .8); }
   }
   /* 觀戰換人看 */
@@ -161,6 +162,6 @@ export function createPvpMode(o) {
     if (!add) j.bots = {}; else if (Object.keys(j.bots).length < BOTS) { const L = MEN.map((m) => m[0]).filter((x) => !used.has(x)), id = "b" + Date.now().toString(36); j.bots[id] = JSON.stringify(make(L[Math.floor(Math.random() * L.length)])); } arrange(); o.change();
   }
   return {
-    enter, exit, start, stop, bot, mark, get on() { return !!J; }, get playing() { return !!J && !J.watch; }, get opening() { return opening; }, get count() { return order(S?.players).length; }, get host() { return isHost(); }, get bots() { return Object.keys(J?.bots || {}).length; }, get full() { return Object.keys(J?.bots || {}).length >= BOTS; }, get ready() { return !!S?.net; }, _: () => ({ S, J, P }),
+    enter, exit, start, stop, bot, mark, get on() { return !!J; }, get playing() { return !!J && !J.watch; }, get opening() { return opening; }, get round() { return J?.line?.round || null; }, get unit() { return J && !J.watch ? J.line?.round?.b.me : null; }, speak(u, t) { P?.view.speak(u, t, 4, "auto"); }, get count() { return order(S?.players).length; }, get host() { return isHost(); }, get bots() { return Object.keys(J?.bots || {}).length; }, get full() { return Object.keys(J?.bots || {}).length >= BOTS; }, get ready() { return !!S?.net; }, _: () => ({ S, J, P }),
   };
 }

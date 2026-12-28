@@ -9,6 +9,7 @@ import { checkName, waitText } from "../calendar/member.js";
 import { openNet, DEMO, TS, denied } from "../draw/net.js";
 import { Stage, canSit } from "./stage.js";
 import { createPvpMode } from "./pvp.js";
+import { createSceneTalk } from "./talk.js";
 
 const $ = (id) => document.getElementById(id), store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const h = (tag, p = {}, ...kids) => { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat(9).filter((k) => k || k === 0)); return e; };
@@ -20,7 +21,8 @@ const MAX = 50, SOLO = "yjcSceneMan";
 
 let net = null, user = null, netErr = null, seen = {}, here = null, turn = 0;     // here：目前的場景 { code, off:[], live }
 const stage = new Stage($("scene"), $("tags"), { onmove: (x, y, end) => here?.live && tellPos(x, y, end), onup: () => { tellAct("up"); paintSit(); } }); stage.mini = $("mini");
-const pvp = createPvpMode({ stage, toast, moved: () => here?.live && stage.me && tellPos(stage.me.x, stage.me.y), change: () => paintPvp(), busy: () => dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") });
+const pvp = createPvpMode({ stage, toast, moved: () => here?.live && stage.me && tellPos(stage.me.x, stage.me.y), change: () => paintPvp(), event: (...a) => talk.on(...a), busy: () => dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") });
+const talk = createSceneTalk({ stage, pvp, send: (t, auto) => speak(t, auto), line: (...a) => line(...a), meB: $("meTalk"), palB: $("palTalk") });
 
 /* ---- 會員登記（和行事曆、你畫我猜共用） ---- */
 let warned = "";
@@ -59,7 +61,7 @@ async function enter(code, push) {
   const my = ++turn; shut(); offs.forEach((f) => f?.()); offs = []; if (dlg.open) dlg.close(); document.body.classList.add("in-scene"); $("lobby").hidden = true; $("room").hidden = false; $("load").hidden = false; $("load").textContent = `正在前往${SCENES[code].n}…`; $("chat").replaceChildren(); $("title").textContent = SCENES[code].n;
   if (push) history.pushState(null, "", `scenes/index.html?${DEMO ? "demo&" : ""}s=${code}`); document.title = `${SCENES[code].n} | 活動場景 | 幻想友人帳`;
   let s; try { s = await stage.open(code); } catch (e) { console.error(e); if (my === turn) $("load").replaceChildren("場景沒有載完，請檢查網路。", btn("再試一次", () => enter(code)), btn("選別的場景", () => leave(true))); return; }
-  if (!s || my !== turn) return; $("load").hidden = true; setMusic(s.bgm); here = { code, off: [], live: false, uid: "me" }; addMe(); paintRoom(); $("scene").focus({ preventScroll: true }); if (user) online(); else solo1();
+  if (!s || my !== turn) return; $("load").hidden = true; setMusic(s.bgm); here = { code, off: [], live: false, uid: "me" }; addMe(); paintRoom(); $("scene").focus({ preventScroll: true }); if (user) online(); else solo1(); setTimeout(() => { if (my === turn) talk.ev("enter"); }, 2500);
 }
 const solo1 = () => { if (here && !here.live) pvp.enter(here.code, SCENES[here.code], { uid: "me", name: stage.me.name, live: false }); };
 function addMe() { const name = user?.name || store(SOLO) || "小克瑞爾", p = stage.spawn(); stage.add(here.uid, name, ...p, true); }
@@ -69,14 +71,14 @@ addEventListener("popstate", () => { const s = new URLSearchParams(location.sear
 function pickMan() { openDlg("換一個小人", h("p", {}, "一個人逛的時候可以借用任何會員的小人。登記後會用你自己的。"), h("div", { className: "sc-pick" }, MEN.map(([name, code]) => h("button", { type: "button", onclick: () => { store(SOLO, name); const m = stage.me, p = [m.x, m.y]; stage.me = null; stage.drop("me"); pvp.exit(); stage.add("me", name, ...p, true); dlg.close(); paintRoom(); solo1(); } }, h("i", { style: `background-image:url("images/walk/${code}.webp")` }), name)))); }
 function paintRoom() {
   if (!here) return; const n = stage.men.size; $("count").textContent = here.live ? `${n} 人在這裡` : "一個人逛";
-  $("manBtn").hidden = here.live; $("joinBtn").hidden = here.live || !!user; $("say").hidden = !here.live; $("chat").hidden = !here.live; paintPvp(); $("walkHint").hidden = store("yjcSceneHint") === "1";
+  $("manBtn").hidden = here.live; $("joinBtn").hidden = here.live || !!user; paintPvp(); $("walkHint").hidden = store("yjcSceneHint") === "1";
 }
 
 /* PVP 的按鈕：打開、關掉、觀戰、練習對手 */
 function paintPvp() {
   const n = pvp.count, b = $("pvpBtn"); b.hidden = !here; b.disabled = pvp.opening; b.setAttribute("aria-pressed", pvp.playing); b.textContent = pvp.playing ? "關掉 PVP" : `打開 PVP${n ? `（${n} 人）` : ""}`;
   $("eyeBtn").hidden = pvp.playing || !n && !pvp.on; $("eyeBtn").disabled = pvp.opening; $("eyeBtn").textContent = pvp.on ? "結束觀戰" : "觀戰"; $("nextBtn").hidden = !pvp.on || pvp.playing; $("snd").hidden = !pvp.on;
-  $("botBtn").hidden = !pvp.host || pvp.full; $("noBotBtn").hidden = !pvp.host || !pvp.bots; if (pvp.on) $("walkHint").hidden = true;
+  $("botBtn").hidden = !pvp.host || pvp.full; $("noBotBtn").hidden = !pvp.host || !pvp.bots; if (pvp.on) $("walkHint").hidden = true; talk.bots(pvp.on ? pvp.bots : 0);
 }
 
 /* ---- 連線 ---- */
@@ -107,30 +109,34 @@ async function online() {
     p.off.push(net.on(`${r}/players`, (v) => { if (dead()) return; who = v ||= {}; if (!v[uid]) net.set(`${r}/players/${uid}`, me()).then(() => { posV = ""; tellPos(0, 0, true); }).catch(() => {});     // 兩個人同時開場，後到的蓋掉先到的：補登記
       for (const k of [...stage.men.keys()]) if (k !== uid && !v[k]) stage.drop(k); for (const [k, u] of Object.entries(v)) if (k !== uid && u?.name && !stage.men.has(k)) stage.add(k, u.name, stage.s.spawn[0], stage.s.spawn[1]).fresh = true; place(); acts(); pvp.mark(); paintRoom(); }));
     p.off.push(net.on(`${r}/pos`, (v) => { if (!dead()) { pos = v || {}; place(); } }));
-    p.off.push(net.onAdd(`${r}/chat`, 30, (k, v) => { if (dead() || !v || v.at < from) return; stage.say(v.u, v.t); line(stage.men.get(v.u)?.name || "有人", v.t); }));
+    p.off.push(net.onAdd(`${r}/chat`, 30, (k, v) => { if (dead() || !v || v.at < from) return; const auto = v.k === "s"; stage.say(v.u, v.t, auto); line(stage.men.get(v.u)?.name || "有人", v.t, auto); talk.heard(); }));
     p.off.push(net.on(`${r}/fx`, (v) => { if (!dead()) { fx = v || {}; acts(); } }));
     paintRoom();
   } catch (e) { console.error(e); if (!dead()) toast("連不上其他會員，先一個人逛。重新整理可以再試一次。"); }
 }
-const line = (name, text) => { const c = $("chat"); c.append(h("p", {}, h("b", {}, name), " " + text)); while (c.children.length > 30) c.firstChild.remove(); c.scrollTop = c.scrollHeight; };
+const line = (name, text, auto) => { const c = $("chat"); c.append(h("p", {}, h("b", {}, name), auto && h("i", {}, "自動"), " " + text)); while (c.children.length > 30) c.firstChild.remove(); c.scrollTop = c.scrollHeight; };
 let actAt = 0, actT = 0;
 /* 動作告訴別人：太密集時只補送最後一個，坐下和站起來才不會漏掉 */
 function tellAct(e) { clearTimeout(actT); const p = here; if (!p?.live) return; const wait = 400 - (performance.now() - actAt); if (wait > 0) { if (/^(sit|up)/.test(e) || stage.me?.seen) actT = setTimeout(() => { if (here === p) tellAct(e); }, wait + 10); return; } actAt = performance.now(); if (stage.me) stage.me.seen = /^sit/.test(e); net.set(`rooms/${rid(p.code)}/fx/${p.uid}`, { e, at: TS }).catch(() => {}); }
-function act(e) { if (!here || !stage.me) return; stage.play(here.uid, e); tellAct(e); paintSit(); }
+function act(e) { if (!here || !stage.me) return; stage.play(here.uid, e); tellAct(e); paintSit(); talk.used(); if (/^sit/.test(e)) talk.ev("sit"); }
 const sitCode = () => `sit${stage.me.face}${stage.me.face === 2 && stage.me.dir < 0 ? "l" : ""}`, paintSit = () => { $("sitTxt").textContent = stage.me?.sit ? "站起來" : "坐下"; };
 function sit() { if (canSit && stage.me && !stage.me.jump) act(stage.me.sit ? "up" : sitCode()); }
-$("say").onsubmit = (e) => { e.preventDefault(); const t = $("sayIn").value.trim().slice(0, 60); $("scene").focus(); if (!t || !here?.live) return; $("sayIn").value = ""; net.push(`rooms/${rid(here.code)}/chat`, { u: here.uid, t, k: "g", at: TS }).catch(() => { $("sayIn").value = t; toast("沒有送出去，請再試一次。"); }); };
+$("say").onsubmit = (e) => { e.preventDefault(); const t = $("sayIn").value.trim().slice(0, 60); toMan(); if (!t || !here) return; $("sayIn").value = ""; talk.typed(); speak(t).catch(() => { $("sayIn").value = t; toast("沒有送出去，請再試一次。"); }); };
+/* 說話：連線時送給大家（自己的也等資料庫送回來才顯示），一個人逛時只顯示在這台。k：g 自己打的、s 自動發話（借用你畫我猜規則裡本來就有的代號） */
+async function speak(t, auto) { if (!here) return; if (!here.live) { stage.say(here.uid, t, auto); return line(stage.me.name, t, auto); } const p = net.push(`rooms/${rid(here.code)}/chat`, { u: here.uid, t, k: auto ? "s" : "g", at: TS }); return auto ? p.catch(() => {}) : p; }
+/* 打完字把操作還給小人 */
+const toMan = () => { $("sayIn").blur(); if (!pvp.on) $("scene").focus({ preventScroll: true }); };
 
 /* ---- 操作 ---- */
 const KEY = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" }, typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || dlg.open;
 const known = () => { if (store("yjcSceneHint") !== "1") { store("yjcSceneHint", "1"); setTimeout(() => { $("walkHint").hidden = true; }, 5000); } };
 addEventListener("keydown", (e) => {
-  if (pvp.on) { if (e.code === "Enter" && here?.live && !typing(e) && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); } return; }      // PVP 開著時由 battle/play.js 管
+  if (pvp.on) { if (e.code === "Enter" && here && !e.repeat && !typing(e) && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); } return; }      // PVP 開著時由 battle/play.js 管
   stage.run = e.shiftKey; if (!here || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "KeyX" && !e.repeat) sit(); else if (e.code === "Enter" && here.live && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
+  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "KeyX" && !e.repeat) sit(); else if (e.code === "Enter" && !e.repeat && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
 });
 addEventListener("keyup", (e) => { stage.run = e.shiftKey; stage.keys.delete(KEY[e.code]); }); addEventListener("blur", () => { stage.keys.clear(); stage.run = false; stage.hold = null; });
-$("sayIn").onfocus = () => stage.keys.clear(); $("sayIn").onkeydown = (e) => { if (e.key === "Escape") $("scene").focus(); };
+$("sayIn").onfocus = () => stage.keys.clear(); $("sayIn").onkeydown = (e) => { if (e.key === "Escape" && !e.isComposing) toMan(); else if (e.key === "Enter" && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
 $("scene").addEventListener("pointerdown", (e) => { if (!here || e.button) return; $("scene").focus({ preventScroll: true }); $("scene").setPointerCapture(e.pointerId); stage.go(...stage.at(e)); stage.hold = { e, t: 0 }; known(); });
 $("scene").addEventListener("pointermove", (e) => { if (stage.hold) stage.hold.e = e; }); for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) $("scene").addEventListener(k, () => { stage.hold = null; });
 $("pvpBtn").onclick = () => { $("pvpBtn").blur(); if (pvp.playing) return pvp.stop(); if (pvp.on) pvp.stop(); if (stage.me?.sit) act("up"); pvp.start(false); }; $("eyeBtn").onclick = () => { $("eyeBtn").blur(); pvp.on ? pvp.stop() : pvp.start(true); }; $("botBtn").onclick = () => { $("botBtn").blur(); pvp.bot(true); }; $("noBotBtn").onclick = () => { $("noBotBtn").blur(); pvp.bot(false); };

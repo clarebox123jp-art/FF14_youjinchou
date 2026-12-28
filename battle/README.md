@@ -24,6 +24,7 @@
 | `load.js`、`load.css` | 進關前的下載畫面（照小英雄幻境迷宮）：`await loadGame({ title, code, wait, stage })`，用法寫在檔頭 |
 | `pack-list.js`、`pack-worker.js` | 下載畫面的檔案清單，和把下載好的檔案拿來用的背景程式。**改了 `fx/`、`snd/`、`foe/`、`map/` 的檔案就要重跑 `python3 battle/tools/pack.py battle`**，不然會員會看到舊的 |
 | `arms.js`、`data/hands.js` | 小人手上的武器，跟著職業換。51 種武器的形狀、每個動作的角度在 `arms.js`；`hands.js` 是每一格左右手的位置（程式產生）。小人圖 768×576（每格 192，遊戲大小的兩倍），拿武器的攻擊圖是 `men/<代號>_w_<招式>.webp`。武器一律右手，盾、書左手；面向左是整張鏡像 |
+| `wheel.js` | 滾輪拉近拉遠，副本、練功場、跨年問答、活動場景共用；最遠是原本視野，最近 3 倍（`MAX`） |
 | `view.js`、`sound.js`、`app.js` | 畫面、聲音、操作 |
 | `cutin.js`、`data/eyes.js` | 極限爆發的左上角眼部特寫；`eyes.js` 是每張代表照片的眼睛位置，網站加新照片時補一行（`tools/eyegrid.py` 印出量尺圖） |
 | `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |

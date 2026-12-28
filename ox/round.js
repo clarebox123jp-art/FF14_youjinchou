@@ -71,10 +71,12 @@ export function createRound(cfg, on = () => {}) {
   function call(k, i) {
     const [x, y, w, h] = Q[k.z], c = LORDS[(cfg.no + i) % LORDS.length], u = b.addFoe(c, x + w / 2, y + h * .5); if (cfg.o) u.pen = k.z; u.mh = u.hp = u.ox = k.n * PER_MAN; u.rest = 1.6; k.boss = u; boss ||= u;
     u.dk = { en: 0, half: false, adds: 1, cd: { flight: b.time + 14, grab: b.time + 8 }, parts: PARTS.map(([p, n, px, py, seal, sn]) => ({ k: p, n, x: px, y: py, seal, sn, mh: u.mh * .12, hp: u.mh * .12, br: false })) };      // adds：不叫小怪
-    k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
+    k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), bust: (m, load) => bust(u, m, load), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
   }
   /* 站錯機制：即死。舉盾和翻滾擋不掉，免倒下、無敵和「不會倒下」的招式可以 */
   function slay(u, m) { if (!m.alive || m.st.invinc) return 0; m.guard = false; m.iv = 0; m.sh = 0; m.hp = Math.min(m.hp, 1); m.res.slain++; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, ig: 1 }); return 1; }
+  /* 死刑：很重的一下。翻滾躲不掉，坦克、防禦、減傷、護盾、無敵都有效。傳回有沒有撐住（倒下或用掉免倒下就是沒撐住） */
+  function bust(u, m, load) { const w = m.ward; m.iv = 0; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, load }); return m.alive && m.ward === w; }
   function fight() {
     b.peace = false; const n = bad().length; phase("fight"); limit = n ? T.fight : T.party;
     if (!n) { say("allok"); return; }

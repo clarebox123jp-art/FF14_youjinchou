@@ -37,7 +37,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
      和副本不同的地方：極限爆發各放各的不排隊、隊友效果只給最近的 8 個人、不會自己結束、沒有戰場光球。
      ffa：場景裡的 PVP（scenes/pvp.js），每個人自己一邊，其他人都是敵人；free(x, y) 站不站得住（沒給就用 48 一格的地圖）、dmg 會員打會員的傷害倍率。
        這時 side 是 f0、f1…；預告、飛行物、地上的範圍要打誰，寫成 !f0（f0 以外的人），判斷一律用 b.hits(side, u)
-     外面可以設：b.peace 只能走跳翻滾；b.fence [左, 右]、b.fenceY [上, 下] 不能通過的柵欄；u.safe 敵人打不到；b.mind(u) 電腦要往哪走；u.deck [左, 上, 右, 下] 只能在這塊走動（舞台上的主辦人），他的極限爆發補得到、救得到全場 */
+     外面可以設：b.peace 只能走跳翻滾；b.fence [左, 右]、b.fenceY [上, 下] 不能通過的柵欄；u.safe 敵人打不到；b.mind(u) 電腦要往哪走，{ guard: 1 } 是站著舉盾；u.deck [左, 上, 右, 下] 只能在這塊走動（舞台上的主辦人），他的極限爆發補得到、救得到全場 */
   const b = { map, W, H, role, crowd, size: DRAGONS[map] ? CFG.manSizeDk : CFG.manSize * CFG.fieldSize, zoom: DRAGONS[map] ? 1 : CFG.fieldSize, time: 0, units: [], tele: [], shots: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 }; if (crowd) { b.size = crowd.size || 1; b.zoom = crowd.foe || .8; }
   /* 誰在操作：u.ai 是電腦；人操作的單位看自己的 u.input，沒有的話（自己這台電腦）看 b.input。role "dragon"：自己操作龍王，party 都是電腦 */
   const human = (u) => !(u.ai || b.auto), IDLE = { x: 0, y: 0 }, input = (u) => u.input || (u === b.me ? b.input : IDLE);
@@ -316,7 +316,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (t[0] === "counter" && !o.sure && luck(u, t)) { say(u, "迴避反擊", "#e0f0ff"); after(.05, () => hit(u, src, u.d.melee * t[2], { type: "p", fixed: 1 })); return 0; }
       if (t[0] === "proxy" && u.sig !== "onmyo" && (u.st.suzaku || u.st.seiryu) && luck(u, t)) { say(u, "式神替身", "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return 0; }
     }
-    const base = flat && !o.dot && src && src.side !== u.side && u.side === "p" ? u.mh * flat : 0;      // 固定傷害：不管哪一招都從這個量起算
+    const base = flat && !o.dot && src && src.side !== u.side && u.side === "p" ? u.mh * flat * (o.load || 1) : 0;      // 固定傷害：不管哪一招都從這個量起算；o.load 是死刑這種特別重的，算幾下
     let a = base || amt, crit = false, back = false, adv = 0;
     if (!o.dot && !o.fixed && src) {
       if (!o.sure && !o.skill && !chance(o.aim ? 1 - u.d.evade : clamp(src.d.hit - u.d.evade - (src.st.blind ? .5 : 0), .1, 1))) { say(u, "MISS", "#c8c8c8"); on("miss", { u }); return 0; }
@@ -728,7 +728,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const brace = (u) => { const k = b.tele.find((k) => hits(k.side, u) && (k.raid || k.follow && inside(k, u)) && k.t < .7); if (!k) return false; if (u.brace?.k !== k) u.brace = { k, ok: u.tank || chance(TM.guard) }; return u.brace.ok; };
   /* 隊友的判斷：先躲預告、再補血、再放招、最後普攻 */
   function think(u, dt) {
-    const mind = b.mind?.(u); if (mind) return mind === true ? [0, 0] : towards(u, mind);
+    const mind = b.mind?.(u); if (mind) return mind === true ? [0, 0] : mind.guard ? [0, 0, true] : towards(u, mind);
     if (b.drill?.still) return [0, 0];   // 龍王練習、技能教學：對手或隊友站著不動
     const lead = b.units.find((x) => x.man && !x.ai), mine = u.pen && foesOf(u).filter((x) => x.pen === u.pen && can(u, x)), t = mine?.length ? nearest(u, 9999, mine) : nearest(u);
     u.think -= dt;

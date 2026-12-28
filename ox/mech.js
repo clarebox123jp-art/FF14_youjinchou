@@ -1,14 +1,15 @@
-/* 答錯區的副本機制（使用者 2026-12-28 要求「把 FF 副本中常見機制也放進去」）：鋼鐵、月環、分攤、散開、擊退、連線、踩塔。只用通用機制，不重現特定副本。
-   每一群怪各自輪流出，由龍王讀條施放，站錯的人即死（使用者指定）；踩塔有空塔時全區每人被打一下（50%）。這裡和 round.js 一樣要每台電腦算出相同結果：不可以用 Math.random、hypot、sin。畫面在 show.js */
+/* 答錯區的副本機制（使用者 2026-12-28 要求「把 FF 副本中常見機制也放進去」）：鋼鐵、月環、分攤、散開、擊退、連線、踩塔，23:20 加上死刑。只用通用機制，不重現特定副本。
+   每一群怪各自輪流出，由龍王讀條施放，站錯的人即死（使用者指定）；踩塔有空塔時全區每人被打一下（50%）。
+   死刑不是即死，是一下很重的傷害（最大 HP 的 150% 起算，照樣被坦克減半、防禦、減傷、護盾往下減，翻滾躲不掉）：那一區有坦克就點坦克，旁邊的人要離開紅圈；沒有坦克就點一般人，舉盾撐住，或是隊友靠過去平分。這裡和 round.js 一樣要每台電腦算出相同結果：不可以用 Math.random、hypot、sin。畫面在 show.js */
 export const MECH = {
   iron: { n: "鋼鐵", tip: "快離開圓圈！" }, donut: { n: "月環", tip: "躲進中間的圈裡！" }, stack: { n: "分攤", tip: "到有箭頭的人身邊集合！", two: 1 }, spread: { n: "散開", tip: "和別人拉開距離！", two: 1 },
-  knock: { n: "擊退", tip: "", }, tether: { n: "連線", tip: "和連著的人拉遠，把線扯斷！", two: 1 }, tower: { n: "踩塔", tip: "每座塔都要有人站！" },
+  knock: { n: "擊退", tip: "", }, tether: { n: "連線", tip: "和連著的人拉遠，把線扯斷！", two: 1 }, tower: { n: "踩塔", tip: "每座塔都要有人站！" }, bust: { n: "死刑", tip: "" },
 };
-export const CAST = 4.2, REST = 4.5, FIRST = 4, PUSH = 220, SPIKE = 34, CUT = 200, SHARE = 62, APART = 44, TOWER = 40;      // 讀條、間隔、第一個幾秒後出、擊退距離、尖刺寬、連線要拉多遠、分攤圈、散開圈、塔
+export const CAST = 4.2, REST = 4.5, FIRST = 4, PUSH = 220, SPIKE = 34, CUT = 200, SHARE = 62, APART = 44, TOWER = 40, BUST = 56, LOAD = 3;      // 讀條、間隔、第一個幾秒後出、擊退距離、尖刺寬、連線要拉多遠、分攤圈、散開圈、塔、死刑的紅圈、死刑算幾下
 const d2 = (p, q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/* zone [x, y, w, h]、men() 這一區還站著的人、own() 固定種子的亂數、hit(u) 即死、slap(u) 打一下、slide(u, dx) 推人、boss 龍王、say(事件) */
-export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, slide, boss, say }) {
+/* zone [x, y, w, h]、men() 這一區還站著的人、own() 固定種子的亂數、hit(u) 即死、slap(u) 打一下、bust(u, load) 打很重的一下（傳回有沒有撐住）、slide(u, dx) 推人、boss 龍王、say(事件) */
+export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, bust, slide, boss, say }) {
   const list = Object.keys(MECH).map((k) => [own(), k]).sort((a, b) => a[0] - b[0]).map((p) => p[1]), mid = { x: X + W / 2, y: Y + H / 2 }, wide = H > 250; let i = 0, wait = FIRST, cur = null;
   const pick = (L, n) => L.map((u) => [own(), u]).sort((a, b) => a[0] - b[0] || a[1].no - b[1].no).slice(0, n).map((p) => p[1]);
   const inside = (p, m = 26) => ({ x: clamp(p.x, X + m, X + W - m), y: clamp(p.y, Y + m, Y + H - m) });
@@ -22,6 +23,11 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, slide, bos
     if (k === "knock") { m.dir = own() < .5 ? -1 : 1; m.tip = `會被推向${m.dir < 0 ? "左" : "右"}邊，先往${m.dir < 0 ? "右" : "左"}站！`; }
     if (k === "tether") { const P = pick(L, 8); m.pairs = []; for (let j = 0; j + 1 < P.length; j += 2) m.pairs.push({ a: P[j], b: P[j + 1], cut: false }); }
     if (k === "tower") { const c = clamp(Math.round(n * .6), 1, 4); m.towers = Array.from({ length: c }, (_, j) => ({ x: X + W * (j + .5) / c + (own() - .5) * 50, y: Y + H * (wide ? .25 + own() * .5 : .35 + own() * .3) })); }
+    if (k === "bust") {
+      const tanks = L.filter((u) => u.tank); m.share = !tanks.length; m.on = pick(tanks.length ? tanks : L, tanks.length > 1 && n >= 12 ? 2 : 1); const who = m.on.map((u) => u.name).join("、");
+      m.mine = m.share && n > 1 ? "你被點名了！快結束時舉盾，或等隊友來平分" : "你被點名了！快結束時舉盾"; m.tip = m.share ? `沒有坦克！靠過去幫 ${who} 平分` : `${who} 舉盾，其他人離開紅圈！`;
+      if (m.share) m.help = L.filter((u) => u !== m.on[0]).sort((p, q) => d2(p, m.on[0]) - d2(q, m.on[0]) || p.no - q.no).slice(0, 3);
+    }
     /* 電腦練習生要站哪裡；每次大約十二分之一的人會忘記做 */
     L.forEach((u, j) => { if (!u.ai) { own(); own(); return; } const lazy = own() < .08, r = own(); if (!lazy) m.plan.set(u, place(m, u, j, r)); }); say("mech", { m, ph: "start" });
   }
@@ -32,6 +38,11 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, slide, bos
     if (m.k === "spread") { const s = m.L.indexOf(u), c = Math.min(6, m.L.length), rows = Math.ceil(m.L.length / c); return () => inside({ x: X + W * (s % c + .5) / c, y: Y + H * (Math.floor(s / c) + .5) / rows }); }
     if (m.k === "knock") return () => { const x = m.dir < 0 ? X + W - 30 - r * 200 : X + 30 + r * 200; return m.dir < 0 ? (u.x > X + PUSH + SPIKE + 20 ? null : { x, y: u.y }) : u.x < X + W - PUSH - SPIKE - 20 ? null : { x, y: u.y }; };
     if (m.k === "tether") { const p = m.pairs.find((p) => p.a === u || p.b === u); if (!p) return () => null; const o = p.a === u ? p.b : p.a, s = u.x < o.x || u.x === o.x && u.no < o.no ? -1 : 1; return () => (p.cut ? null : inside({ x: u.x + s * 90, y: u.y })); }
+    if (m.k === "bust") {
+      if (m.on.includes(u)) return () => (m.end - m.t > 1.2 ? null : m.end - m.t > (r < .3 ? .15 : .6) ? { stay: 1 } : { guard: 1 });      // 三成會抓到完美防禦
+      if (m.share) return () => (m.help.includes(u) ? { x: m.on[0].x + (r - .5) * 50, y: m.on[0].y + (j % 3 - 1) * 14 } : null);
+      return () => { const o = m.on.find((o) => o.alive && d2(o, u) < (BUST + 16) ** 2); return o ? inside({ x: u.x + (u.x < o.x || u.x === o.x && j % 2 ? -1 : 1) * 60, y: u.y + (u.y < o.y ? -1 : 1) * 40 }) : null; };
+    }
     const T = m.towers[j % m.towers.length]; return () => ({ x: T.x + (r - .5) * 30, y: T.y + 4 });
   }
   function land() {
@@ -42,6 +53,14 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, slide, bos
     if (m.k === "spread") for (const a of m.on) if (a.alive) for (const u of L) if (u !== a && d2(u, a) < APART ** 2) { bad.add(u); bad.add(a); }
     if (m.k === "tether") for (const p of m.pairs) if (!p.cut && p.a.alive && p.b.alive) { bad.add(p.a); bad.add(p.b); }
     if (m.k === "tower") { m.towers.forEach((q) => { q.ok = L.some((u) => d2(u, q) <= TOWER ** 2); }); if (m.towers.some((q) => !q.ok)) { L.forEach((u) => { if (slap(u)) m.hurt.push(u); }); say("mech", { m, ph: "end", ok: false }); return; } }
+    if (m.k === "bust") {
+      const on = m.on.filter((u) => u.alive); let ok = true;
+      for (const o of on) for (const u of L.filter((u) => u === o || !m.on.includes(u) && d2(u, o) <= (m.share ? SHARE : BUST) ** 2)) {
+        if (m.share) { const c = L.filter((v) => d2(v, o) <= SHARE ** 2).length; if (!bad.has(u)) { bad.add(u); if (!bust(u, LOAD / c)) { ok = false; m.hurt.push(u); } } }
+        else if (u === o) { if (!bust(u, LOAD)) { ok = false; m.hurt.push(u); } } else if (!bad.has(u)) { bad.add(u); if (slap(u)) { ok = false; m.hurt.push(u); } }
+      }
+      say("mech", { m, ph: "end", ok }); return;
+    }
     if (m.k === "knock") { m.push = L; return; } finish(m, bad);
   }
   function finish(m, bad) { for (const u of men()) if (bad.has(u) && hit(u)) m.hurt.push(u); say("mech", { m, ph: "end", ok: !bad.size }); }
@@ -53,7 +72,7 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, slide, bos
       if (m.push) { for (const u of m.push) if (u.alive) slide(u, m.dir * PUSH * dt / .4); if (m.t >= .4) { const bad = new Set(m.push.filter((u) => u.alive && (m.dir < 0 ? u.x < X + SPIKE : u.x > X + W - SPIKE))); m.push = null; finish(m, bad); } return; }
       if (m.t > .9) { cur = null; wait = REST; }
     },
-    /* 電腦要往哪走：算好路程，快來不及了才動身；到了就站著等。null 是照常打怪 */
-    goal(u) { const m = cur; if (!m || m.over) return null; const f = m.plan.get(u); if (!f) return null; const g = f(); if (!g) return null; const d = Math.sqrt(d2(u, g)); return m.end - m.t > d / 105 + .7 ? null : d < 9 ? true : g; },
+    /* 電腦要往哪走：算好路程，快來不及了才動身；到了就站著等。null 是照常打怪，{ guard } 是舉盾 */
+    goal(u) { const m = cur; if (!m || m.over) return null; const f = m.plan.get(u); if (!f) return null; const g = f(); if (!g || g.guard) return g; if (g.stay) return true; const d = Math.sqrt(d2(u, g)); return m.end - m.t > d / 105 + .7 ? null : d < 9 ? true : g; },
   };
 }

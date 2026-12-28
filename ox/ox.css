@@ -21,7 +21,7 @@
 .ox-stage .bt-top { z-index: 3; } .ox-stage .bt-top button, .ox-host button { border: 1px solid rgba(251,243,224,.5); border-radius: 8px; background: rgba(28,24,20,.86); color: #fbf3e0; padding: .25em .8em; min-height: 2.2em; }
 .ox-left { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); display: grid; gap: 5px; justify-items: start; pointer-events: none; } .ox-left .bt-team { position: static; width: min(19em, 40vw); }
 .ox-me { padding: .15em .8em; border-radius: 6px; background: rgba(16,14,12,.78); color: #ffe9a8; font-weight: 700; } .ox-me:empty { display: none; }
-.ox-watch .bt-team, .ox-watch .bt-keys, .quiz .bt-team, .quiz .bt-keys button:not([data-k=jump], [data-k=roll]) { display: none; } .ox-stage .bt-hint { top: 30%; z-index: 2; font-size: 1.15em; }
+.ox-watch .bt-team, .ox-watch .bt-keys, .quiz .bt-team, .quiz .bt-keys button:not([data-k=jump], [data-k=roll], [data-k=sit]) { display: none; } .ox-stage .bt-hint { top: 30%; z-index: 2; font-size: 1.15em; }
 .ox-tip { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: .3em 1.2em; border-radius: 8px; background: rgba(16,14,12,.82); color: #fff3c0; font-weight: 700; white-space: nowrap; pointer-events: none; }
 
 /* 題目卡：掛在舞台上的捲軸；打鬥時縮成上方的小條 */
@@ -88,3 +88,5 @@
 .ox-set select { width: 100%; min-width: 0; }
 .ox h1 span { display: inline-block; }
 .ox-sign { margin: 8px 0; padding: 8px 14px; border-radius: 8px; background: #dcebdc; color: #234f35; overflow-wrap: anywhere; }      /* 活動當天：報名人數、到場人數、還沒到的人 */
+
+.quiz .bt-keys .k-t { left: calc(var(--k) + 8px); bottom: calc(var(--k) + 8px); }

@@ -31,11 +31,11 @@ const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, shiver = (x) => calm || x.animate([0, 3, -3, 2, 0].map((v) => ({ transform: `translateX(${v}px)` })), 220);
 const ART = ["active1", "active2", "burst"];
 const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
-const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyF: "rescue", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
+const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyF: "rescue", KeyX: "sit", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
 /* 操作龍王時的鍵盤；左鍵和右鍵按住會連續出招（dragon.js 的 drive） */
 const DACT = { KeyJ: "claw", KeyK: "breath", KeyQ: "tail", KeyE: "ripple", KeyR: "roar", Digit1: "homing", Numpad1: "homing", KeyU: "homing", Digit2: "grab", Numpad2: "grab", KeyI: "grab", Digit3: "sig", Numpad3: "sig", KeyO: "sig", ShiftLeft: "dash", ShiftRight: "dash", KeyL: "dash", Space: "flight" }, HOLD = { claw: "atk", breath: "guard" };
 /* 畫面上的按鈕：代號、樣式、字、快捷鍵 */
-const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"], ["rescue", "k-r", "急救", "F"]];
+const KEYS = [["atk", "k-atk", "攻擊", "左鍵"], ["active1", "k-s", "", "1"], ["active2", "k-s", "", "2"], ["burst", "k-b", "", "3"], ["jump", "k-m", "跳", "空白"], ["roll", "k-m", "翻滾", "Shift"], ["guard", "k-m", "防禦", "右鍵"], ["rescue", "k-r", "急救", "F"], ["sit", "k-t", "坐下", "X"]];
 
 export function createPlay({ live, escape, start = escape, keep = () => false, tick: extra = () => {} }) {
   const stage = $("stage"), cv = $("cv"), keys = $("keys"), joy = $("joy"), knob = joy.firstElementChild, see = $("fxSee");
@@ -134,6 +134,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
     for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(A.mp * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${mp}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < A.mp); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
+    { const x = keys.querySelector(".k-t"); x.hidden = !m.alive || !!m.deck || !!b.over; put(x.querySelector("b"), m.sit ? "站起來" : "坐下"); }
     { const x = keys.querySelector(".k-r"), w = m.alive && !b.over && (b.saving(m)?.who || b.downed(m)); x.hidden = !w; if (w) put(x.querySelector("b"), b.saving(m) ? `急救中 ${Math.ceil((b.crowd?.aid?.t || CFG.rescue.t) - b.saving(m).t)} 秒` : `急救${w.name}`); }
     extra(b);
   }

@@ -22,6 +22,7 @@ import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dra
 import { createSigDraw } from "./sigdraw.js";
 import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
+import { sitTop } from "./data/men.js";
 import { drawStamina, drawSweat } from "./stamina.js";
 import { armFile, dress, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
@@ -191,8 +192,12 @@ export function createView(cv) {
     if (u.moving) return [u.moving, f, Math.floor(u.walk / (u.moving === "run" ? 17 : 13)) % 4, u.dir];
     return ["walk", f, 1, u.dir];
   }
+  /* 坐著的圖：men/<代號>_sit.webp 直的三格（正面、背面、朝右）；圖還沒載好就先站著 */
+  const seat = (u) => { const i = u.sit && u.alive && !u.moving && !(u.z > 0) && b.over !== "win" && sitTop(u.code) && img(`men/${u.code}_sit.webp`); return i && ok(i) ? i : null; };
+  const tall = (u) => (seat(u) ? sitTop(u.code) * b.size : u.h);
   function drawMan(u) {
-    if (u.hidden) return;
+    if (u.hidden) return; const sit = seat(u);
+    if (sit) { const m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(sit, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [sit, 0, u.face * 192, flip], paint) : paint()); }
     const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), raw = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(raw)) return;
     const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
@@ -270,12 +275,12 @@ export function createView(cv) {
   }
   function bars(u) {
     if (u.post) return postBar(u);
-    if (b.show && !b.show.bars) { if (u.man && !u.hidden && b.show.name(u)) label(u.name, u.x, u.y - (u.z || 0) - u.h - 8, u === b.me ? "#fff3a8" : "#e8f4ff", 10.5); return; }
+    if (b.show && !b.show.bars) { if (u.man && !u.hidden && b.show.name(u)) label(u.name, u.x, u.y - (u.z || 0) - tall(u) - 8, u === b.me ? "#fff3a8" : "#e8f4ff", 10.5); return; }
     const foot = chant.bar(u);                                  // 讀條在腳底下
     if (u.alive && chant.busy(u)) return tags(u, u.x, foot ? foot + 14 : u.y + 16); // 詠唱時頭上是符文光環，先不畫名字和血條
     if (!u.alive && u.man && !u.hidden && !b.over) return fallen(u);
     if (!u.alive || u.hidden) return; if (u.boss) return tags(u, u.x, u.y - u.h * (u.foe.head || 1) - (u.z || 0));
-    const w = u.man ? 56 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - u.h - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
+    const w = u.man ? 56 : Math.max(30, u.h * .6), y = u.y - (u.z || 0) - (u.man ? tall(u) : u.h) - (u.fly ? 24 : 9), r = (v, col, yy, h) => { c.fillStyle = col; c.fillRect(u.x - w / 2, yy, w * Math.max(0, Math.min(1, v)), h); };
     if (!u.foe?.dummy) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(u.x - w / 2 - 1, y - 1, w + 2, 6); if (u.hpT > u.hp / u.mh) r(u.hpT, u.man ? "#d8483a" : "#ffd9c8", y, 4); r(u.hp / u.mh, u.man ? (u === b.me ? "#6fd86a" : "#58b8d8") : "#e2574a", y, 4); if (u.sh > 0) r(u.sh / u.mh, "rgba(200,235,255,.9)", y, 1.6); }
     if (u.foe && u.el && !u.foe.dummy) { c.fillStyle = COL[u.el]; c.beginPath(); c.arc(u.x - w / 2 - 6, y + 2, 5.5, 0, 7); c.fill(); c.fillStyle = "#24160c"; c.font = '700 8px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(ELN[u.el], u.x - w / 2 - 6, y + 5); }
     if (u.afx) label(u.name, u.x, y - 4, "#ffd9a0", 10);

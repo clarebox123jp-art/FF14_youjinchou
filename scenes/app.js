@@ -21,7 +21,7 @@ const MAX = 50, SOLO = "yjcSceneMan";
 
 let net = null, user = null, netErr = null, seen = {}, here = null, turn = 0;     // here：目前的場景 { code, off:[], live }
 const stage = new Stage($("scene"), $("tags"), { onmove: (x, y, end) => here?.live && tellPos(x, y, end), onup: () => { tellAct("up"); paintSit(); } }); stage.mini = $("mini");
-const pvp = createPvpMode({ stage, toast, moved: () => here?.live && stage.me && tellPos(stage.me.x, stage.me.y), change: () => paintPvp(), event: (...a) => talk.on(...a), busy: () => dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") });
+const pvp = createPvpMode({ stage, toast, moved: () => here?.live && stage.me && tellPos(stage.me.x, stage.me.y), change: () => paintPvp(), event: (...a) => talk.on(...a), sat: (k) => tellAct(k ? sitCode() : "up"), busy: () => dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") });
 const talk = createSceneTalk({ stage, pvp, send: (t, auto) => speak(t, auto), line: (...a) => line(...a), meB: $("meTalk"), palB: $("palTalk") });
 
 /* ---- 會員登記（和行事曆、你畫我猜共用） ---- */

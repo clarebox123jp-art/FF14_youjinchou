@@ -376,6 +376,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const real = flat ? Math.max(1, Math.round(a)) : 0;      // 吸血照原本的傷害算，治療量才不會變少
     if (flat && u.side === "e") a = o.dot || !src?.d || !o.skill && !o.heavy ? 1 : Math.max(1, Math.round(amt / power(src) / (o.skill ? CFG.skillMul : 1))); else if (base) a = Math.max(1, Math.ceil(Math.min(a, base) - 1e-6)); else
     a = Math.max(1, Math.round(o.exact ? amt : a));   // exact：固定傷害，不受任何加減成
+    if (!o.dot) u.sit = false;      // 被打到就站起來；持續傷害不算
     if (u.sh > 0 && !o.ig && !o.dot) { const s = Math.min(u.sh, a); u.sh -= s; record(src, u, s, { soak: 1 }); const left = a - s; say(u, "盾 -" + s, "#9fd8ff"); if (u.sh <= 0) on("shieldBreak", { u }); if (left <= 0) { if (src?.alive && !o.skill && !o.fixed) pickpocket(src, u); return s; } a = left; }
     if (a >= u.hp && !u.post) {
       if (b.drill && (u.man || u === b.me)) { a = Math.max(0, Math.ceil(u.hp) - 1); if (!u.fix) { u.fix = 1; after(1.2, () => { u.fix = 0; if (u.alive) heal(u, u.mh, { quiet: 1 }); }); } }   // 練習關不會倒下
@@ -670,16 +671,17 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const walks = (u) => !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash;
   const stride = (u) => (!u.alive || u.hidden || u.held || b.over || b.halt && b.halt.u !== u ? 0 : u.foe?.dragon ? (u.act || stopped(u) || u.st.root ? 0 : dragons.pace(u)) : walks(u) ? pace1(u) : 0);
   function man(u, dt) {
-    if (!u.alive) return;
+    if (!u.alive) { u.sit = false; return; }
     if (u.lifted) { u.vz = 0; u.moving = false; u.guard = false; return; }     // 被舉起來、漂浮中
     for (const k in u.cd) if (u.cd[k] > 0) u.cd[k] -= dt * (u.st.haste ? 1.25 : 1) * (u.st.quick ? 3 : 1);
-    u.restT = (u.restT || 0) + dt; if (u.restT >= CFG.regen.every) { u.restT -= CFG.regen.every; const f = mpFast(u); if (f && u.mp < u.mm) tell(u, "mpUp"); gainMp(u, u.mm * CFG.regen.mp * (1 + f)); if (u.hp < u.mh) heal(u, u.mh * CFG.regen.hp, { quiet: 1 }); }
+    u.restT = (u.restT || 0) + (u.sit ? dt / CFG.regen.sit : dt); if (u.restT >= CFG.regen.every) { u.restT -= CFG.regen.every; const f = mpFast(u); if (f && u.mp < u.mm) tell(u, "mpUp"); gainMp(u, u.mm * CFG.regen.mp * (1 + f)); if (u.hp < u.mh) heal(u, u.mh * CFG.regen.hp, { quiet: 1 }); }
     u.en = Math.min(CFG.energyMax, u.en + CFG.energySec * dt);
     if (u.soon && (u.soon < b.time || !(u.atkT > b.time) && attack(u) && (sig.cook(u, "atk"), true))) u.soon = 0;   // 還沒輪到下一下就先按了：記住半秒，輪到就揮
     const self = human(u), I = input(u);
     let [x, y, guard, atk] = self ? [I.x, I.y, I.guard, I.atk] : think(u, dt);
     if (u.st.confuse) { x = -x; y = -y; }
     if (b.peace) atk = guard = false;
+    if (u.sit && (Math.hypot(x, y) > .15 || atk || guard || u.act || u.dash || u.z > 0 || stopped(u))) u.sit = false;      // 走動、出手、被控制就站起來
     // 按住攻擊：先打一下，接著蓄力，蓄滿後放開就是重擊；蓄力時可以走動，速度減半
     if (atk) {
       u.chg ||= { t: 0, need: CFG.heavyTime };
@@ -940,15 +942,20 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const drops = createDrops(b, { rng, on, say, live, heal, addSt, spot, stand: (x, y) => fits({}, x, y), reachable, dragons, W, H });
   b.party = party; party.forEach((p, i) => addMan(p, i, party.length));
   b.me = b.units[0];
+  /* 坐下、站起來：坐著自然恢復比較快（CFG.regen.sit）；要站定、沒在做別的事才坐得下 */
+  function sit(u) {
+    if (u.sit) { u.sit = false; return true; } const I = input(u);
+    if (!u.man || !u.alive || u.deck || busy(u) || u.z > 0 || u.chg || u.st.confuse || I.guard || I.atk || Math.hypot(I.x, I.y) > .15) return false; u.sit = true; u.moving = false; return true;
+  }
   /* 按一下：b.press.xxx() 是自己，b.act(單位, 按鍵) 是任何一個人操作的單位 */
   const PRESS = {
     atk: (u) => { if (dragons.struggle(u)) return true; if (sig.fourth(u)) return true; if (u.atkT > b.time) { u.soon = b.time + .5; return true; } const ok = attack(u); if (ok) sig.cook(u, "atk"); return ok; }, jump, roll: (u) => roll(u, input(u).x, input(u).y),
-    active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"), rescue,
+    active1: (u) => art(u, "active1"), active2: (u) => art(u, "active2"), burst: (u) => art(u, "burst"), rescue, sit,
   };
-  const act = (u, k) => (b.peace && k !== "jump" && k !== "roll" ? false : u.foe?.dragon ? dragons.press(u, k) : PRESS[k]?.(u));
+  const act = (u, k) => (b.peace && k !== "jump" && k !== "roll" && k !== "sit" ? false : u.foe?.dragon ? dragons.press(u, k) : PRESS[k]?.(u) && (k === "sit" || !(u.sit = false)));
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"，第二隻是 "e"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const lords = () => b.units.filter((u) => u.foe?.dragon), seat = (k) => (k === "d" ? lords()[0] : k === "e" ? lords()[1] : b.units[k]?.man ? b.units[k] : undefined);
-  const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
+  const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; if (!on) u.sit = false; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
   Object.assign(b, { saving, saved, revive, end, seat, drive, stride, slide: move, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: sig.begin, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

@@ -76,7 +76,7 @@ export function createPvpMode(o) {
     at("state", (v) => { j.state = v; if (v?.n > 0) segment(v.n, v.q); else arrange(); }); j.t = setInterval(care, 1000); P.hint(watch ? "觀戰中，按左右鍵換人看" : others().length ? "PVP 開始！" : "你打開了 PVP，等其他人也打開。可以先加練習對手", 3600);
   }
   function stop() {
-    const j = J, s = S; if (!j) return; J = null; clearInterval(j.t); clearTimeout(j.wait); j.line?.stop(); j.offs.forEach((f) => f?.()); j.poff?.(); P?.stop(); P?.release();
+    const j = J, s = S; if (!j) return; J = null; clearInterval(j.t); clearTimeout(j.wait); j.line?.stop(); j.offs.forEach((f) => f?.()); j.poff?.(); P?.stop(); P?.release(); if (satOn) { satOn = false; o.sat?.(false); }
     $("stage").hidden = true; $("room").classList.remove("pvp", "pvp-watch"); stage.quiet = false; for (const m of stage.men.values()) { if (m.pvp && m !== stage.me) { m.tx = m.x; m.ty = m.y; } m.pvp = false; m.z = 0; } stage.look(1); mark(); o.moved(); o.change();
     if (j.watch || !s) return; const r = s.base, net = s.net, mine = `${r}/players/${s.uid}`, rest = others(), send = (k, v) => net.set(k, v).catch(() => {});      // 一次照順序送出去；關分頁時只送到一半，剩下的由斷線處理接手，所以取消斷線處理要排最後
     if (!rest.length) send(r, null); else if (s.host === s.uid) send(`${r}/host`, rest[0]); send(mine, null); net.stay(`${mine}/on`);
@@ -122,7 +122,7 @@ export function createPvpMode(o) {
   }
 
   /* ---- 畫面 ---- */
-  let ctx = null, air = null, rankT = 0; const inside = (m) => m.pvp;
+  let ctx = null, air = null, rankT = 0, satOn = false; const inside = (m) => m.pvp;
   const show = {
     full: true, bars: true, floor: "grass", wide: false, name: () => true, zoom: (w, h) => Math.max(w / stage.s.w, h / stage.s.h, 1, Math.min(w / 800, h / 450)),
     ground(c, T) { ctx = c; air ||= createAmbient(c, stage.still); air.ground(stage.s, P.view.cam, T); stage.wade.ground(c); },
@@ -137,7 +137,7 @@ export function createPvpMode(o) {
     for (const m of stage.men.values()) if (m.pvp && !got.has(m)) m.pvp = false;
   }
   function tick() {
-    const R = J?.line?.round; if (!R) return; if (!J.watch) o.moved(); const now = performance.now(); if (now - rankT > 500) { rankT = now; rank(); }
+    const R = J?.line?.round; if (!R) return; if (!J.watch) { o.moved(); const u = R.b.me, k = !!u.sit && u.alive; if (k !== satOn) { satOn = k; o.sat?.(k); } } const now = performance.now(); if (now - rankT > 500) { rankT = now; rank(); }
     if (J.watch && R.b.me.gone) look(1);
   }
   function rank() {

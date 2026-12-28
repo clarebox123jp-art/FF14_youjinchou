@@ -8,7 +8,7 @@ import { createGate } from "./ready.js";
 import { DRAGON_KEYS } from "./data/dragons.js";
 
 export const PER = 3, SEATS = ["d", "e", 0, 1, 2, 3, 4, 5, 6, 7];
-const DT = 1 / 60, CHECK = 120, KEYS = [...new Set(["atk", "jump", "roll", "active1", "active2", "burst", ...DRAGON_KEYS.map((x) => x.k), "rescue", "ready"])], ART = ["active1", "active2", "burst"];
+const DT = 1 / 60, CHECK = 120, KEYS = [...new Set(["atk", "jump", "roll", "active1", "active2", "burst", ...DRAGON_KEYS.map((x) => x.k), "rescue", "ready", "sit"])], ART = ["active1", "active2", "burst"];
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const seatNo = (k) => (k === "d" || k === "e" ? k : +k);
 const int = (v, a, z) => Math.max(a, Math.min(z, Math.round(+v) || 0));

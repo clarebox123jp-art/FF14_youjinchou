@@ -29,3 +29,27 @@
 
 /* 專屬玩法 */
 .cls-sig { grid-column: 1 / -1; margin: 10px 0 0; padding: 10px 14px; border: 1px solid #c9a45c; border-radius: 8px; background: #fbf0d2; color: var(--ink); text-align: left; } .cls-sig > b { font: 700 1.1rem/1.4 var(--font-display); color: #7a4a10; } .cls-sig p { margin: 2px 0 0; line-height: 1.6; } .cls-sig p > i { font-style: normal; font-size: .85em; padding: .05em .5em; border-radius: 4px; background: #7a4a10; color: #fff8ec; }
+
+/* 最愛 */
+.cls-heart { border: 1px solid #a8362e; border-radius: 6px; background: #fffaf0; color: #a8362e; padding: .2em .7em; font-size: .9rem; } .cls-heart[aria-pressed=true] { background: #a8362e; color: #fffaf0; }
+.cls-list .cls-hn { position: absolute; top: 4px; right: 4px; padding: 0 .4em; border-radius: 4px; background: #a8362e; color: #fffaf0; font-style: normal; font-size: .75rem; line-height: 1.6; }
+.cls-fh { margin-top: 14px !important; } .cls-want { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .cls-want .cls-tip { margin: 0; }
+.cls-tabs button { white-space: nowrap; padding-inline: .1em; }
+
+/* 會員圖鑑沒有載入 calendar/cal.css，這裡補上同樣的按鈕樣子 */
+.cls .cal-b { min-height: 2.5em; padding: .35em 1em; border: 1px solid rgba(44,38,32,.4); border-radius: 6px; background: #fffaf0; color: var(--ink); } .cls .cal-b:hover:not(:disabled) { border-color: var(--shu); } .cls .cal-b.main { background: #a5382a; border-color: #a5382a; color: #fff8ec; }
+
+/* 技能組 */
+.cls-info .kit-list { grid-template-columns: minmax(0, 1fr); }
+.cls-info .kit-one { display: block; padding: 10px 12px 12px; border: 2px solid #d8c6a0; border-radius: 8px; background: #fffaf0; } .cls-info .kit-one.on { border-color: var(--aether); }
+.kit-top { display: flex; align-items: center; gap: 10px; } .cls .kit-one .kit-top > div { flex: 1; min-width: 0; min-height: 0; padding: 0; } .kit-top .cls-i { width: 64px; height: 56px; background-size: 640px 384px; } .kit-top em { margin-left: .7em; padding: 0 .5em; border-radius: 4px; background: var(--aether); color: #fff; font-style: normal; font-size: .85rem; } .kit-top em.chg { background: #8a5a12; }
+.cls .kit-one > div { min-height: 0; padding-left: 0; }
+.kit-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 8px 0; } .kit-moves > span { --sk: 2.1em; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: center; line-height: 1.3; } .kit-moves .sk-i { grid-row: 1 / 3; } .cls-info .kit-moves small { margin: 0; font-size: .8rem; } .cls-info .kit-moves b { font-size: 1rem; overflow-wrap: anywhere; }
+.cls-info li .kit-add { display: flex; flex-wrap: wrap; gap: 2px 12px; } .kit-add span b { margin-left: .3em; font: 700 1em/1.5 var(--font-body) !important; font-variant-numeric: tabular-nums; } .kit-add strong { color: #a8362e; }
+.cls .kit-one .kit-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .kit-act .cal-b { padding: .25em .8em; font-size: .95rem; } .kit-act :disabled { opacity: .7; cursor: default; }
+
+/* 一鍵切換（副本頁的角色卡、會員圖鑑） */
+.kit-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; } .kit-row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.kit-row button { font: inherit; letter-spacing: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .2em .8em; border: 1px solid rgba(44,38,32,.45); border-radius: 6px; background: #fffaf0; color: #2c2620; cursor: pointer; } .kit-row button:hover { border-color: #a8362e; } .kit-row [aria-pressed=true] { background: #2c2620; color: #fffaf0; } .kit-row .kit-set { border-style: dashed; } .kit-row button:disabled { opacity: .6; cursor: default; } .kit-row :focus-visible { outline: 3px solid #1f5a86; outline-offset: 2px; }
+.kit-say { flex: 1 1 100%; font-size: .92em; color: #54483a; } .kit-say:empty { display: none; }
+.skill-kit { grid-column: 1 / -1; color: #2c2620; font-size: max(15px, min(1rem, 24px) * var(--fit, 1)); }

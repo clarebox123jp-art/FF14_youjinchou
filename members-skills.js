@@ -14,7 +14,7 @@ export function readSkills(d) {
 export const skillText = (d) => { const s = readSkills(d); return SLOTS.filter(([id]) => s[id]).map(([id, kind]) => `［${kind}］${s[id].name}${s[id].effect && "：" + s[id].effect}`).join("　"); };
 
 const node = (tag, className, ...kids) => { const e = document.createElement(tag); e.className = className; e.append(...kids); return e; };
-/* use：{ list: battle/class.js 的 movesOf()、job: 職業名稱、icon: 畫技能圖示的函式、role: 畫好的職能圖示、change: 按下「換職業和招式」要做的事 }；沒給就只畫自創的 */
+/* use：{ list: battle/class.js 的 movesOf()、job: 職業名稱、icon: 畫技能圖示的函式、role: 畫好的職能圖示、change: 按下「換職業和招式」要做的事、kit: 切換技能組的按鈕列（只有本人） }；沒給就只畫自創的 */
 export function paintSkills(card, d, use) {
   const s = use ? Object.fromEntries(use.list.map((m) => [m.slot, { name: m.n, effect: m.text, icon: use.icon?.(m), note: m.by !== "move" || m.n === m.orig && m.from === use.job ? "" : m.n === m.orig ? `${m.from}的招式` : `${m.from}「${m.orig}」的效果` }])) : readSkills(d);
   const old = card.querySelector(":scope > .skills"), list = SLOTS.filter(([id]) => s[id]);
@@ -25,5 +25,6 @@ export function paintSkills(card, d, use) {
     const b = use.change && node("button", "me-b", "換職業和招式"); if (b) { b.type = "button"; b.onclick = use.change; }
     box.prepend(node("li", "skill-job", node("span", "", "幻想副本挑戰的職業：", node("b", "", use.job)), ...(use.role ? [use.role] : []), ...(b ? [b] : [])));
   }
+  if (use?.kit) box.append(node("li", "skill-kit", use.kit));
   if (old) old.replaceWith(box); else card.querySelector(".info").after(box);
 }

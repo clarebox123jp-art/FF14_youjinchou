@@ -56,7 +56,7 @@ function free() {
 }
 /* 技能教學：先讓玩家看現在裝的四招，確認了才開始；內容照這四招產生（skilllesson.js） */
 const scene = (on) => { $("teach").textContent = on ? "結束教學" : "技能教學"; $("hpForm").hidden = on; };
-function askTeach(onLater = back) { P.release(); teach.ask({ unit, onStart: () => lesson().catch(oops), onLater, onChange: () => openPicker({ name, intro: intros.get(name) }).addEventListener("close", async () => { try { unit = make(name); await load([unit]); free(); askTeach(); } catch (e) { oops(e); } }) }); }
+function askTeach(onLater = back) { P.release(); teach.ask({ unit, onStart: () => lesson().catch(oops), onLater, onChange: () => openPicker({ name, intro: intros.get(name) }).addEventListener("close", async () => { try { stats = await memberStats() || stats; unit = make(name); await load([unit]); free(); askTeach(); } catch (e) { oops(e); } }) }); }
 async function load(party, foes = []) { $("load").textContent = "準備中…"; $("load").hidden = false; prepare(party, intros); await preload(party, foes, "dojo"); $("load").hidden = true; }
 async function lesson() {
   const party = [unit, make(teach.buddy(name))]; await load(party, [TEACH_FOES]); help(false); scene(true);

@@ -19,6 +19,7 @@ import { openPadSet } from "./padset.js";
 import { how as using, keyOf, onHow, sayKeys } from "./keyname.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
 import { loadPicks, pickOf, classOf, classIcon, openPicker, signIn, fromText, skillIcon, sigBox, roleOf } from "./class.js";
+import { kitBar } from "./kitview.js";
 import { rolesOf, roleTags } from "./role.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -50,9 +51,10 @@ function paintCard() {
   const u = unit(me), s = u.stats, job = el("div", "", ...(u.job ? [jobIcon(u.job), ` ${jobName(u.job)}，`] : []), `${KIND[u.kind]}`);
   const rows = [["力量", s.str], ["智力", s.int], ["靈巧", s.dex], ["精神", s.mnd], ["耐力", s.vit], ["速度", s.spd]].map(([k, v]) => el("div", "", el("dt", "", k), el("dd", "", String(v))));
   const rest = SLOTS.filter((k) => u.arts[k].by === "class").length, c = classOf(me, intros.get(me)?.jobs), change = el("button", "cal-b", "轉職／換招式"); change.type = "button";
-  change.onclick = () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
+  const redo = () => { paintMen(); paintCard(); }, pickAt = (tab) => openPicker({ name: me, intro: intros.get(me), tab, onChange: redo });
+  change.onclick = () => pickAt().addEventListener("close", () => $("card").querySelector(".bt-cls button")?.focus({ preventScroll: true }));
   const talks = el("button", "cal-b", "戰鬥對白"); talks.type = "button"; talks.onclick = () => openLines({ name: me, intro: intros.get(me), unit: unit(me), member: signIn() }).addEventListener("close", () => talks.focus({ preventScroll: true }));
-  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), " ", roleTags(rolesOf(u.arts)), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), el("div", "bt-cls2", change, talks));
+  const cls = el("div", "bt-cls", classIcon(c), el("div", "", el("b", "", `幻想職業：${c.n}`), " ", roleTags(rolesOf(u.arts)), el("p", "", rest === 4 ? "四招都用這個職業的，也可以一招一招換，名稱自己取。" : rest ? `${rest} 招用這個職業的，其他是自己寫或套用的招式。` : "四招都是自己寫或套用的，職業決定普通攻擊的方式和專屬玩法。")), el("div", "bt-cls2", change, talks), kitBar({ name: me, intro: intros.get(me), onChange: redo, open: () => pickAt("sets").addEventListener("close", () => $("card").querySelector(".kit-set")?.focus({ preventScroll: true })) }));
   box.replaceChildren(el("div", "bt-who", el("b", "", me), job, el("div", "", `LV.${s.lv}　HP ${s.hp}　MP ${s.mp}`), el("dl", "", ...rows)), artList(u), sigBox(c.id), cls);
   $("myLv").textContent = `（${me} 是 LV.${s.lv}）`;
 }
@@ -181,4 +183,5 @@ loadIntros().then((m) => { intros = m; paintMen(); paintCard(); online.paint(); 
 /* 每次開打前重讀：等級、會員最新的對白 */
 function ready() { return Promise.all([readStats(), loadLines()]); }
 async function readStats() { const m = await memberStats(); if (m) { stats = m; paintCard(); } }
+document.addEventListener("yjc-growth", readStats);      // 切換技能組時配點也換了
 readStats().then(() => { if (isD()) rivalLv(); else if (me) $("foeLv").value = statOf(me).lv; });

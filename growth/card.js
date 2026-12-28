@@ -34,5 +34,6 @@ function paint() {
 }
 const show = () => { useStats((name) => statsOf(all.get(name))); paint(); };
 new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length && !m.target.closest?.(".gw-card, .gw-dlg"))) paint(); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("yjc-growth", (e) => { all.set(e.detail.name, e.detail.growth); show(); });      // 切換技能組時換了配點
 allGrowth().then((v) => { all = v; show(); }).catch((e) => console.error(e));
 whoAmI().then((u) => { if (u) { me = u; paint(); } }).catch((e) => console.error(e));

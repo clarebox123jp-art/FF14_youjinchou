@@ -30,13 +30,13 @@ const denied = (e) => /permission/i.test(e?.code || "");
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
-let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0, asking = 0, moves = null, member = null;      // photos：會員上傳、已公開的照片；pending、asking：待審的照片張數、技能份數（管理者）；moves：battle/class.js，載入後才有；member：給轉職選單用的登入狀態
+let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0, asking = 0, moves = null, kitView = null, member = null;      // photos：會員上傳、已公開的照片；pending、asking：待審的照片張數、技能份數（管理者）；moves：battle/class.js，載入後才有；member：給轉職選單用的登入狀態
 
 async function open() {
   const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
   await new Promise((ok) => cal.onUser((u) => {
     if (u && waited) { dlg.close(); toast(`${u.name}，已經放行，可以編輯了。`); }
-    user = u; waited = !!cal.wait; ok(); applyAll();
+    user = u; waited = !!cal.wait; ok(); applyAll(); if (u) kitView?.syncKit(member);
     window.yjcSort?.allow("card", u?.admin ? db.saveOrder : null);
     if (u?.admin) db.queue().then((q) => { pending = q.length; marks(); }, () => {});
     if (u?.admin) db.asks().then((q) => { asking = q.length; marks(); }, () => {});
@@ -144,7 +144,8 @@ function applyCard({ el, name }, d = intros.get(name) || {}) {
   setPins(el, readPins(d));
   paintLook(el, d.look);
   if (moves) el.dataset.cls = moves.classOf(name, d.jobs)?.id || "";      // 個人頁的小人照職業拿武器（members-fight.js）
-  paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, icon: moves.skillIcon, role: moves.roleBox(name, d), change: user && (user.admin || user.name === name) && (() => moves.openPicker({ name, intro: d, member, onChange: applyAll })) });
+  const pickAt = (tab) => moves.openPicker({ name, intro: d, member, onChange: applyAll, tab: typeof tab === "string" ? tab : undefined });
+  paintSkills(el, d.skills, moves && { list: moves.movesOf(name, d), job: moves.classOf(name, d.jobs)?.n, icon: moves.skillIcon, role: moves.roleBox(name, d), change: user && (user.admin || user.name === name) && pickAt, kit: kitView && user?.name === name && kitView.kitBar({ name, intro: d, member, onChange: applyAll, open: () => pickAt("sets") }) });
   paintPlay(el, { ...playOf(name, d), intro: text, jobs: jobsOf(name, d) });
 }
 /* 個人頁的四個欄位：自我介紹在名字右邊，常玩職業、上線時間、遊戲取向在下面。會員沒改過的，用成員一覽表整理來的內容（members-roster.js） */
@@ -758,5 +759,5 @@ const grid = document.getElementById("officerGrid");
 if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
 loadPhotos().then((m) => { for (const [k, v] of m) if (!photos.has(k)) photos.set(k, v); applyAll(); }).catch(() => {});
 loadAll().then((m) => { for (const [k, v] of m) if (!intros.has(k)) intros.set(k, v); }).catch(() => {}).finally(applyAll);
-import("./battle/class.js").then(async (m) => { await m.loadPicks(); moves = m; applyAll(); }).catch(() => {});      // 大家的職業和套用的招式
+import("./battle/class.js").then(async (m) => { await m.loadPicks(); moves = m; applyAll(); kitView = await import("./battle/kitview.js"); applyAll(); if (user) kitView.syncKit(member); }).catch(() => {});      // 大家的職業和套用的招式
 (window.requestIdleCallback || setTimeout)(() => store().catch(() => {}), { timeout: 4000 });

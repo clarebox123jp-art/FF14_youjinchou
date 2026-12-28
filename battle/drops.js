@@ -10,7 +10,7 @@ export const DROP = { hp: { n: "HP", col: "#ff6a7e", dk: "減傷" }, mp: { n: "M
 export function createDrops(b, { rng, on, say, live, heal, addSt, spot, stand, reachable, dragons, W, H }) {
   const C = CFG.drop; b.drops = []; let clock = 0;
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), isDk = (u) => !!u.foe?.dragon, auto = (u) => u.ai || b.auto;
-  const fighting = () => !b.drill && live("e").some((e) => !e.foe?.dummy);
+  const fighting = () => !b.crowd && !b.drill && live("e").some((e) => !e.foe?.dummy);
   function place() {
     const ok = reachable(b.units[0]);
     for (let i = 0; i < 120; i++) { const x = 40 + rng() * (W - 80), y = 60 + rng() * (H - 90); if (ok(x, y) && stand(x, y) && (i > 80 || b.drops.every((o) => dist(o, { x, y }) > 90))) return { x, y }; }

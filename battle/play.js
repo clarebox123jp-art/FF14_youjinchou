@@ -65,7 +65,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   /* 連線：自己操作的角色換了（候補接手），操作方式和按鈕跟著換 */
   function swap() { said = 0; release(); want = lock = point = null; meter.bind(b); paintHud(); tick(); }
   function go() {
-    view.resize(); view.bind(b); meter.bind(b); paintHud(); play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
+    view.resize(); view.bind(b); meter.bind(b); paintHud(); if (!b.crowd) play("enter"); last = performance.now(); raf = requestAnimationFrame(loop);
     if (new URLSearchParams(location.search).has("test")) window.__battle = Object.assign(b, { view, film(s) { cancelAnimationFrame(raf); for (let t = 0; t < s; t += 1 / 30) { b.step(1 / 60); b.step(1 / 60); view.draw(1 / 30); } tick(); } });
   }
   const stop = () => cancelAnimationFrame(raf);
@@ -114,7 +114,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const bar = (cls) => el("i", cls, el("i"));
   function paintHud() {
     dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
-    hud.p = b.units.filter((u) => u.man).sort((p, q) => (q === b.me) - (p === b.me)).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
+    hud.p = b.units.filter((u) => u.man && (!b.crowd || u === b.me)).sort((p, q) => (q === b.me) - (p === b.me)).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
     hud.lb = null; if (dragon) { const en = bar("en"); en.append(el("em", "", "Limit Break !")); hud.lb = { en, box: el("div", "bt-p", el("b", "", `招牌技「${b.me.foe.dragon.title}」`), el("span"), en) }; }
     $("team").classList.toggle("many", hud.p.length > 5); $("team").replaceChildren(...(hud.lb ? [hud.lb.box] : []), ...hud.p.map((x) => x.box));
     if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild, of: -1 };
@@ -128,7 +128,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     h.t = t; h.i.style.setProperty("--a", `${(1 - t / h.of) * 360}deg`); put(h.i, String(Math.ceil(t)));
   }
   function tick() {
-    meter.tick(); paintReady();
+    if (!b.crowd) meter.tick(); paintReady();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : b.resc?.who === u ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : "倒下，等人急救"); }
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
     for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(A.mp * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${mp}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < A.mp); }

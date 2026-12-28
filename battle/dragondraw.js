@@ -2,6 +2,7 @@
    圖在 dk8/：<龍>.webp 是 6 格 × 16 列的動作表（每格 112，腳底在 56,101，朝左），room_ 場地、fg_ 蓋在人前面的遮擋 */
 import { sceneFile } from "./data/scenes.js";
 import { CFG } from "./config.js";
+import { FOES } from "./data/foes.js";
 import { BODY, ROWS } from "./data/dragons.js";
 import { dragonFX } from "./dragonfx.js";
 import { clip, dragonRush, giantStep, loadClip, play, RUSH } from "./sound.js";
@@ -11,7 +12,7 @@ const STRIDE = 16, FEET = [-65, 6];
 const CELL = 112, FX = 56, FY = 101, key = (code) => code.slice(3);
 export const isDragon = (code) => code.startsWith("dk_");
 export const mapFile = (map) => (isDragon(map) ? `dk8/room_${key(map)}.webp` : sceneFile(map, "sc") || `map/sc_${map}.webp`);
-export const foeFile = (code) => (isDragon(code) ? `dk8/${key(code)}.webp` : `foe/${code}.webp`);
+export const foeFile = (code) => (isDragon(code) ? `dk8/${key(code)}.webp` : `foe/${FOES[code]?.pic || code}.webp`);     // pic：借用別隻的圖（ox/round.js 的巨大版小怪）
 export const dragonFiles = (map) => (isDragon(map) ? [`dk8/fg_${key(map)}.webp`] : []);
 /* 和魔物同一類的動作借用龍的列：全隊機制的重擊、龍威 */
 const SAME = { smash: "claw", raid: "roar" };

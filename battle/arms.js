@@ -207,18 +207,19 @@ export function dressPixels(src, code, act, cls, note) {
 
 /* ---------- 給畫面用 ---------- */
 export const armFile = (code, cls) => HANDS[code] && ARMS[cls]?.fam ? `men/${code}_w_${ARMS[cls].fam}.webp` : null;
-const done = new Map();
+const done = new Map(); let rest = 0;
 /* 蓄力時停在攻擊圖第一列的哪一格：弓拉滿、槍瞄準是第 2 格；刀劍往後舉、長槍端平、法杖舉向前是第 1 格 */
 export const windup = (cls) => +["bow", "aim"].includes(ARMS[cls]?.fam);
 
 /* im：要套武器的圖（act 是 atk 而且職業有自己的攻擊圖時，傳 armFile 那張）；圖還沒載入或沒有這個職業就回傳 null */
-export function dress(im, code, act, cls) {
+export function dress(im, code, act, cls, many) {
   if (!im?.complete || !im.naturalWidth || !HANDS[code] || !ARMS[cls]) return null;
-  const id = `${code}|${act}|${cls}`; if (done.has(id)) return done.get(id);
+  const id = `${code}|${act}|${cls}`; if (done.has(id)) { const v = done.get(id); if (many) { done.delete(id); done.set(id, v); } return v; }
+  if (many) { const t = performance.now(); if (t < rest) return null; rest = t + 40; }      // 很多人同場（ox/）：一次套一張，還沒套好先用沒拿武器的圖
   const cv = document.createElement("canvas"); cv.width = WIDE; cv.height = HIGH; const c = cv.getContext("2d", { willReadFrequently: true });
   c.drawImage(im, 0, 0, WIDE, HIGH); const d = c.getImageData(0, 0, WIDE, HIGH);
   c.putImageData(new ImageData(dressPixels(d.data, code, act, cls), WIDE, HIGH), 0, 0);
-  if (done.size > 60) done.delete(done.keys().next().value);
+  if (done.size > (many ? 170 : 60)) done.delete(done.keys().next().value);
   done.set(id, cv); return cv;
 }
 const urls = new Map();

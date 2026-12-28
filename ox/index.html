@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <base href="../" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>跨年 OX 猜猜樂 | 幻想友人帳</title>
+  <meta name="description" content="誰說的啦！跨年語錄猜猜樂暨 FF14 知識王：帶著自己的像素小人站上日式舞台，10 秒內選 O 或 X。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="幻想友人帳" />
+  <meta property="og:title" content="誰說的啦！跨年語錄猜猜樂 暨 FF14 知識王" />
+  <meta property="og:description" content="最多 50 人同時上場：10 秒內站到 O 或 X，答對加分，答錯打怪！" />
+  <meta property="og:image" content="https://clarebox123jp-art.github.io/FF14_youjinchou/ox/preview.jpg" />
+  <meta property="og:image:width" content="1120" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;900&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="calendar/cal.css" />
+  <link rel="stylesheet" href="battle/battle.css" />
+  <link rel="stylesheet" href="battle/load.css" />
+  <link rel="stylesheet" href="ox/ox.css" />
+  <link rel="stylesheet" href="bookmarks.css?v=3" />
+</head>
+<body class="has-bg" data-bgm="quiz/assets/bgm.mp3">
+  <div class="page-bg" id="pageBg"><div class="pbg-slide is-on" style="background-image:url('images/page-bg-festival.webp')"></div></div>
+
+  <nav class="nav">
+    <a href="index.html" class="brand sfx">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#c9a45c" stroke-width="1.4">
+        <path d="M12 2 L18 12 L12 22 L6 12 Z" /><path d="M12 2 L12 22 M6 12 L18 12" stroke-width="0.8" />
+      </svg>
+      <span><small>FF14繁中版<span>鳳凰伺服器公會·</span></small>幻想友人帳</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="選單">☰</button>
+    <div class="nav-links" id="navLinks">
+      <a href="index.html" class="sfx">友帳扉頁</a>
+      <a href="about.html" class="sfx">公會緣起</a>
+      <a href="members.html" class="sfx">友人圖鑑</a>
+      <a href="gallery.html" class="sfx">光影相簿</a>
+      <a href="events.html" class="active sfx">祭典活動</a>
+      <a href="shop.html" class="sfx">茶屋小舖</a>
+    </div>
+  </nav>
+
+  <main class="ox" id="lobby">
+    <div class="cal-demo" id="demoNote" hidden>試玩版：資料只存在這個瀏覽器，電腦練習生會陪你玩。<a href="ox/index.html">回正式版</a></div>
+    <header><h1>跨年 OX 猜猜樂</h1><p>誰說的啦！跨年語錄猜猜樂，暨 FF14 知識王。帶著自己的小人站上舞台，最多 50 人同場。</p></header>
+    <section class="ox-box" id="room" aria-live="polite"></section>
+    <section class="ox-box ox-how"><h2>怎麼玩</h2>
+      <ol><li><b>選邊站</b>題目出現後倒數 10 秒，走到左邊的 ○ 或右邊的 ✕。時間到，中間會升起柵欄。</li>
+      <li><b>答對加分</b>地板發光，得 10 分；連續答對每題多 2 分，最多多 10 分。還可以撿天上掉下來的福袋，一個 1 分。</li>
+      <li><b>答錯打怪</b>答錯的那一邊會出現一堆小怪和 BOSS，45 秒內清光，每人補 3 分。倒下 10 秒會自己站起來。</li>
+      <li><b>頒獎</b>答對、答錯、造成傷害、造成治療、受到傷害、控場時間都有排名，還有稱號。</li></ol>
+      <p>移動 WASD 或方向鍵，空白鍵跳，Shift 翻滾，滑鼠左鍵攻擊、右鍵防禦，1、2、3 放招式，Enter 說話。所有人的能力一樣，不看等級。</p></section>
+    <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
+  </main>
+
+  <section class="bt-stage ox-stage quiz" id="stage" hidden aria-label="猜猜樂舞台">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="bt-fs" id="fsfx" aria-hidden="true"></div>
+    <div class="ox-card" id="oxCard" aria-live="polite"><div class="ox-ch"><span id="oxNo"></span><span id="oxKind"></span></div><p id="oxQ"></p><div class="ox-ca"><b id="oxAns"></b><span id="oxWhy"></span></div><i class="ox-bar"><i id="oxBar"></i></i></div>
+    <div class="ox-num" id="oxNum" role="timer" hidden></div>
+    <div class="ox-left"><div class="ox-me" id="oxMe"></div><div class="bt-team" id="team"></div></div>
+    <div class="bt-boss" id="boss" hidden><b></b> <small></small><i><i></i></i></div>
+    <div class="bt-top"><select id="fxSee" hidden aria-label="看招式特效"></select><button type="button" id="oxNames">名字：全部</button><button type="button" id="snd"></button><button type="button" id="oxLeave">離開</button></div>
+    <div class="ox-tip" id="oxTip" hidden></div>
+    <div class="bt-hint" id="hint" role="status"></div>
+    <div class="ox-host" id="oxHost" hidden></div>
+    <div class="ox-chat"><div id="oxLog" role="log"></div><form id="oxSay" autocomplete="off"><input type="text" id="oxIn" maxlength="40" placeholder="按 Enter 說話" aria-label="說話" /></form><div id="oxEmo" role="group" aria-label="快速說話"></div></div>
+    <div class="bt-joy" id="joy"><i></i></div>
+    <div class="bt-keys" id="keys"></div>
+    <div class="ox-end" id="oxEnd" hidden></div>
+  </section>
+
+  <dialog class="cal-dlg" id="dlg"></dialog>
+  <button class="audio-btn" id="audioBtn" aria-label="背景音樂開關"><span class="note">♪</span><span class="label">音樂：關</span></button>
+
+  <script src="main.js"></script>
+  <script src="scene-bg.js" defer></script>
+  <script src="fatcat.js" defer></script>
+  <script src="totop.js" defer></script>
+  <script src="battle/fx20/el9.js" defer></script>
+  <script src="battle/fx20/text.js" defer></script>
+  <script src="battle/fx20/warn.js" defer></script>
+  <script src="battle/fx20/hit.js" defer></script>
+  <script src="battle/fx20/area.js" defer></script>
+  <script src="battle/fx20/mzdetail.js" defer></script>
+  <script src="battle/fx20/mzboss.js" defer></script>
+  <script src="battle/fx20/herofx.js" defer></script>
+  <script src="battle/fx_elements.js" defer></script>
+  <script src="battle/lxsfx2.js" defer></script>
+  <script src="battle/grass.js" defer></script>
+  <script type="module" src="ox/app.js"></script>
+</body>
+</html>

@@ -60,8 +60,8 @@ export function createSigDraw(c, label) {
     },
     /* 天色：畫在人物上面、數字下面 */
     sky(b, cam, T, dt, still) {
-      if (b.night) { c.fillStyle = "rgba(12,14,74,.44)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); }
-      if (b.rain) { c.fillStyle = "rgba(30,50,80,.22)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); c.strokeStyle = "rgba(190,220,255,.5)"; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < 170; i++) { const s = (i * 97.3) % 1000 / 1000, x = cam.x + ((i * 61.7) % 101) / 101 * (cam.w + 60), y = cam.y + ((s + (still ? 0 : T * 1.6)) % 1) * (cam.h + 30) - 15; c.moveTo(x, y); c.lineTo(x - 5, y + 15); } c.stroke(); }
+      if (b.night && !b.crowd) { c.fillStyle = "rgba(12,14,74,.44)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); }
+      if (b.rain && !b.crowd) { c.fillStyle = "rgba(30,50,80,.22)"; c.fillRect(cam.x - 20, cam.y - 20, cam.w + 40, cam.h + 40); c.strokeStyle = "rgba(190,220,255,.5)"; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < 170; i++) { const s = (i * 97.3) % 1000 / 1000, x = cam.x + ((i * 61.7) % 101) / 101 * (cam.w + 60), y = cam.y + ((s + (still ? 0 : T * 1.6)) % 1) * (cam.h + 30) - 15; c.moveTo(x, y); c.lineTo(x - 5, y + 15); } c.stroke(); }
       for (const o of orbs) { o.t += dt / .4; const q = Math.min(1, o.t), X = o.to.x, Y = o.to.y - o.to.h * .5, x = o.x + (X - o.x) * q, y = o.y + (Y - o.y) * q - Math.sin(Math.PI * q) * (o.spr ? 14 : 46); if (o.spr) { more.fling(o, x, y, X, Y, q); continue; } const g = c.createRadialGradient(x, y, 0, x, y, 14); g.addColorStop(0, "#fff"); g.addColorStop(.45, o.col || "#fff6b0"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill(); }
       orbs = orbs.filter((o) => o.t < 1);
     },

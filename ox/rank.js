@@ -1,5 +1,5 @@
 /* 成績：累計的寫法、即時排行、頒獎 */
-export const COLS = [["pts", "總分", "分"], ["right", "答對", "題"], ["wrong", "答錯", "題"], ["dmg", "造成傷害", ""], ["heal", "造成治療", ""], ["taken", "受到傷害", ""], ["ctl", "控場時間", "秒"], ["bags", "福袋", "個"], ["falls", "倒地", "次"]];
+export const COLS = [["pts", "總分", "分"], ["right", "答對", "題"], ["wrong", "答錯", "題"], ["dmg", "造成傷害", ""], ["heal", "造成治療", ""], ["taken", "受到傷害", ""], ["ctl", "控場時間", "秒"], ["bags", "福袋元寶", "分"], ["falls", "倒地", "次"]];
 const F = ["pts", "right", "wrong", "dmg", "heal", "taken", "ctl", "bags", "falls", "streak", "best"];
 import { points } from "./round.js";
 export const zero = () => Object.fromEntries(F.map((k) => [k, 0]));
@@ -25,8 +25,8 @@ export function createBoard(data) {
 }
 
 /* 頒獎：每項第一名的稱號，數字是 0 就不發；一個人可以拿好幾個 */
-const TITLE = [["dmg", "最強輸出", "造成傷害"], ["heal", "神之治療", "造成治療"], ["taken", "銅牆鐵壁", "受到傷害"], ["ctl", "控場大師", "控場時間"], ["best", "連勝王", "最長連續答對"], ["bags", "福袋王", "撿到福袋"], ["wrong", "烏鴉嘴", "答錯題數"], ["falls", "最愛躺地板", "倒地次數"]];
-export const titles = (L) => TITLE.map(([k, n, d]) => { const x = sorted(L, k)[0]; return x && x[k] > 0 ? { k, n, d, x, v: num(x[k]) + ({ ctl: " 秒", best: " 題", bags: " 個", wrong: " 題", falls: " 次" }[k] || "") } : null; }).filter(Boolean);
+const TITLE = [["dmg", "最強輸出", "造成傷害"], ["heal", "神之治療", "造成治療"], ["taken", "銅牆鐵壁", "受到傷害"], ["ctl", "控場大師", "控場時間"], ["best", "連勝王", "最長連續答對"], ["bags", "福袋王", "福袋和元寶"], ["wrong", "烏鴉嘴", "答錯題數"], ["falls", "最愛躺地板", "倒地次數"]];
+export const titles = (L) => TITLE.map(([k, n, d]) => { const x = sorted(L, k)[0]; return x && x[k] > 0 ? { k, n, d, x, v: num(x[k]) + ({ ctl: " 秒", best: " 題", bags: " 分", wrong: " 題", falls: " 次" }[k] || "") } : null; }).filter(Boolean);
 export function table(L) {
   let k = "pts"; const t = el("table", "ox-table"), draw = () => { t.replaceChildren(el("thead", "", el("tr", "", el("th", "", "名次"), el("th", "", "友人"), ...COLS.map(([c, n]) => { const b = el("button", "", n), th = el("th", c === k ? "on" : "", b); b.type = "button"; b.onclick = () => { k = c; draw(); t.querySelectorAll("th button")[COLS.findIndex((x) => x[0] === c)].focus(); }; th.setAttribute("aria-sort", c === k ? "descending" : "none"); return th; }))), el("tbody", "", ...sorted(L, k).map((x, i) => el("tr", x.me ? "me" : "", el("td", "", String(i + 1)), el("th", "", x.name), ...COLS.map(([c]) => el("td", c === k ? "on" : "", num(x[c]))))))); }; draw(); return t;
 }

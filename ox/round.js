@@ -4,22 +4,22 @@
 import { createBattle } from "../battle/engine.js";
 import { DMath as Math } from "../battle/dmath.js";
 import { FOES } from "../battle/data/foes.js";
+import { createMech } from "./mech.js";
+import { PARTS } from "../battle/data/dragons.js";
 import { decode, seatNo, valid, ART } from "./wire.js";
 
 export const PER = 4, DT = 1 / 60, MID = 696, FENCE = [672, 720], ZONE = { O: [96, 300, 564, 360], X: [732, 300, 564, 360] };
 export const MIDY = 480, FENCEY = [470, 490], QUAD = { A: [96, 300, 564, 168], B: [732, 300, 564, 168], C: [96, 492, 564, 168], D: [732, 492, 564, 168] };
 export const zonesOf = (cfg) => (cfg.o ? QUAD : ZONE), zoneAt = (cfg, x, y) => (cfg.o ? (y < MIDY ? (x < MID ? "A" : "B") : x < MID ? "C" : "D") : x < MID ? "O" : "X");
-export const T = { count: 10, show: 2.6, fight: 45, party: 8, rest: 3, back: 10 };      // 倒數（使用者指定 10 秒）、公布、打鬥上限、全對時的福袋雨、收場、倒下多久自己站起來
+export const T = { count: 10, show: 2.6, fight: 60, party: 8, rest: 3, back: 10 };      // 倒數（使用者指定 10 秒）、公布、打鬥上限、全對時的福袋雨、收場、倒下多久自己站起來
 /* 得分（使用者只指定答對加分，數字由 Claude 訂） */
-export const PT = { right: 10, streak: 2, top: 10, clear: 3, bag: 1 };
-export const points = (r, streak) => (r.ok ? PT.right + Math.min(PT.top, PT.streak * (streak - 1)) : r.clear ? PT.clear : 0) + r.bags * PT.bag;
-/* 打怪的規則（使用者 2026-12-28 指定）：怪物每下固定扣 1 HP；小怪依強弱 20～50 HP；玩家被打到每下扣 20%，五下倒下；可以急救或用技能復活；
-   每答對一題得到 1 層免倒下，快倒下時用掉 1 層。BOSS 的 HP、急救 3 秒恢復四成、10 秒沒人救就自己站起來由 Claude 訂 */
-export const HP = { bat: 20, slime: 22, hornet: 25, fairy: 28, goblin: 30, mole: 34, shroom: 38, bamboo: 44, crab: 50 }, FLAT = .2, AID = { t: 3, hp: .4 };
-/* BOSS 輪流：原本的兩隻，加上巨大版的小怪 */
-const big = (code, n, h, x = {}) => ({ ...FOES[code], n, pic: code, hp: 460, h, rad: 34, boss: 1, heavy: 1, mv: Math.max(60, FOES[code].mv * .8), team: undefined, moves: [...FOES[code].moves, { k: "ring", w: 1, r: 110, wind: 1.1, mul: 1.3, jump: 1, cd: 2.6 }], ...x });
-Object.assign(FOES, { ox_slime: big("slime", "鏡餅史萊姆王", 150), ox_stag: big("stag", "鍬形蟲大將軍", 165), ox_crab: big("crab", "鎧甲蟹大名", 150), ox_goblin: big("goblin", "討債哥布林王", 160), ox_shroom: big("shroom", "松茸蘑菇王", 160) });
-export const BOSSES = ["ox_goblin", "ox_slime", "cat", "ox_crab", "ox_shroom", "tree", "ox_stag"], MOBS = ["goblin", "slime", "bat", "hornet", "mole", "bamboo", "shroom", "crab", "fairy"];
+export const PT = { right: 10, streak: 2, top: 10, clear: 3, bag: 1, gold: 2 };
+export const points = (r, streak) => (r.ok ? PT.right + Math.min(PT.top, PT.streak * (streak - 1)) : r.clear ? PT.clear : 0) + r.bags;
+/* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
+   龍王打到玩家每下扣 20%，五下倒下，站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
+   急救 3 秒恢復四成、10 秒沒人救就自己站起來由 Claude 訂 */
+export const PER_MAN = 50, FLAT = .2, AID = { t: 3, hp: .4 };
+export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length + o.join("").length) / 14) : globalThis.Math.min(8, 2.5 + q.length / 14));
 
@@ -30,7 +30,7 @@ export function createRound(cfg, on = () => {}) {
   const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT, aid: AID } });
   b.units = b.units.filter((u) => u.man); const men = b.units.slice(), say = (k, d = {}) => { if (!mute) on("ox", { k, ...d }); };
   b.waves = null; b.peace = true; b.skySaid = 1;
-  men.forEach((u, i) => { const s = cfg.seats[i]; u.no = i; u.bot = !!s.bot; u.en = s.en || 0; u.ward = s.w || 0; b.drive(i, !u.bot); u.res = { ok: null, clear: false, bags: 0, falls: 0 }; u.was = true; u.face = 1; if (u.bot) plan(u); });
+  men.forEach((u, i) => { const s = cfg.seats[i]; u.no = i; u.bot = !!s.bot; u.en = s.en || 0; u.ward = s.w || 0; b.drive(i, !u.bot); u.res = { ok: null, clear: false, bags: 0, falls: 0, slain: 0 }; u.was = true; u.face = 1; if (u.bot) plan(u); });
   /* 電腦隊友：選一邊，到最後幾秒有些人會改變主意 */
   function spotIn(z) { const [x, y, w, h] = Q[z]; return { x: x + 30 + own() * (w - 60), y: y + 30 + own() * (h - 60) }; }
   function plan(u) { u.pick = cfg.o ? KEYS[Math.floor(own() * 4)] : own() < .5 ? "O" : "X"; u.go = own() * 5; u.turn = own() < .22 ? T.count - 1.5 - own() * 3 : 99; u.goal = spotIn(u.pick); }
@@ -41,7 +41,7 @@ export function createRound(cfg, on = () => {}) {
       if (ph === "count" && t > u.turn) { u.turn = 99; u.pick = cfg.o ? KEYS[(KEYS.indexOf(u.pick) + 1 + Math.floor(own() * 3)) % 4] : u.pick === "O" ? "X" : "O"; u.goal = spotIn(u.pick); }
       return (ph === "read" ? t : t + read) < u.go || near(u, u.goal, 14) ? true : u.goal;
     }
-    if (!u.safe) return null;
+    if (!u.safe) return packs.find((k) => k.z === u.side1)?.mech?.goal(u) || null;
     let g = null; for (const o of bags) if (b.time >= o.land - .3 && (!g || (o.x - u.x) ** 2 + (o.y - u.y) ** 2 < (g.x - u.x) ** 2 + (g.y - u.y) ** 2)) g = o;
     return g || (u.kind === "melee" || !b.units.some((e) => e.side === "e" && e.alive) ? true : null);
   };
@@ -57,32 +57,32 @@ export function createRound(cfg, on = () => {}) {
   }
   const foes = () => b.units.filter((u) => u.side === "e" && u.alive), bad = () => men.filter((u) => !u.res.ok);
   const inPen = (k) => foes().filter((u) => !cfg.o || u.pen === k.z);
-  function put(k, c, x, y, hp) { const u = b.addFoe(c, x, y); if (cfg.o) u.pen = k.z; u.mh = u.hp = u.ox = hp; return u; }
-  /* 小怪：一題用四種，從弱到強輪著出，總血量用到 hp 為止 */
-  const kinds = [0, 1, 2, 3].map((i) => MOBS[(cfg.no * 2 + i) % MOBS.length]).sort((p, q) => HP[p] - HP[q]);
-  function horde(k, hp) { k.wave++; k.t = t; for (let n = 0; n < 1 || n < k.most && hp > 10; n++) { const p = spotIn(k.z), c = k.n < 3 ? kinds[n % 2] : kinds[n % 4]; put(k, c, p.x, p.y, HP[c]).rest = 1 + own() * 1.5; hp -= HP[c]; } k.left = Math.ceil(inPen(k).length * .35); }
+  /* 每個有人的答錯區各來一隻龍王，照題號輪流 */
+  function call(k, i) {
+    const [x, y, w, h] = Q[k.z], c = LORDS[(cfg.no + i) % LORDS.length], u = b.addFoe(c, x + w / 2, y + h * .5); if (cfg.o) u.pen = k.z; u.mh = u.hp = u.ox = k.n * PER_MAN; u.rest = 1.6; k.boss = u; boss ||= u;
+    u.dk = { en: 0, half: false, adds: 1, cd: { flight: b.time + 14, grab: b.time + 8 }, parts: PARTS.map(([p, n, px, py, seal, sn]) => ({ k: p, n, x: px, y: py, seal, sn, mh: u.mh * .12, hp: u.mh * .12, br: false })) };      // adds：不叫小怪
+    k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
+  }
+  /* 站錯機制：即死。舉盾和翻滾擋不掉，免倒下、無敵和「不會倒下」的招式可以 */
+  function slay(u, m) { if (!m.alive || m.st.invinc) return 0; m.guard = false; m.iv = 0; m.sh = 0; m.hp = Math.min(m.hp, 1); m.res.slain++; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, ig: 1 }); return 1; }
   function fight() {
-    b.peace = false; const n = bad().length, safe = men.length - n; phase("fight"); limit = n ? T.fight : T.party;
+    b.peace = false; const n = bad().length; phase("fight"); limit = n ? T.fight : T.party;
     if (!n) { say("allok"); return; }
-    /* 人越多，怪越多、也越耐打。四選一時有人的每一區各有一群 */
-    packs = b.wrong.map((z) => ({ z, n: bad().filter((u) => u.side1 === z).length, wave: 0, t: 0, done: false })).filter((k) => k.n);
-    for (const k of packs) { k.help = safe * k.n / n; k.most = packs.length > 1 ? 9 : 16; k.pow = HARD(k.n, k.help); horde(k, k.pow * 10); }
-    say("wave", { wave: 1 });
+    packs = b.wrong.map((z) => ({ z, n: bad().filter((u) => u.side1 === z).length, done: false })).filter((k) => k.n); packs.forEach(call);
   }
   function battle() {
     const n = bad().length;
-    for (const [i, k] of packs.entries()) {
-      if (k.done) continue; const F = inPen(k);
-      if (k.wave === 1 && (F.length <= k.left || t > 13)) { if (k.pow * 6 < 20) k.wave = 2; else { horde(k, k.pow * 6); say("wave", { wave: 2, z: k.z }); } }
-      else if (k.wave === 2 && (!F.length || t > 22)) { k.wave = 3; const z = Q[k.z], c = BOSSES[(cfg.no + i) % BOSSES.length]; k.boss = put(k, c, z[0] + z[2] / 2, z[1] + z[3] * (c === "tree" && !cfg.o ? .3 : .45), Math.max(12, Math.round(k.pow * 10))); k.boss.rest = 1.4; boss ||= k.boss; say("boss", { u: k.boss, z: k.z }); }
-      else if (k.wave === 3 && !F.length) { k.done = true; for (const u of bad()) if (u.side1 === k.z) u.res.clear = true; say("clear", { z: k.z }); if (packs.every((q) => q.done)) return rest(); }
+    for (const k of packs) {
+      if (k.done) continue; k.mech.step(DT, limit - t);
+      if (!k.boss.alive) { k.done = true; k.mech.stop(); for (const u of bad()) if (u.side1 === k.z) u.res.clear = true; say("clear", { z: k.z }); if (packs.every((q) => q.done)) return rest(); }
     }
     if (t >= limit) { if (n) say("timeup"); rest(); }
     /* 福袋落在答對的那一邊；全部答對時下得更多 */
-    if (men.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = men.length - n; bagT = Math.max(.35, (n ? 22 : 7) / (k + 2)); const p = spotIn(b.right); bags.push({ ...p, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
-    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of men) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags++; bags.splice(i, 1); say("bag", { u: w, x: o.x, y: o.y }); } }
+    if (men.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = men.length - n; bagT = Math.max(.25, (n ? 11 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
+    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of men) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags += o.gold ? PT.gold : PT.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
   }
   function rest() {
+    for (const k of packs) k.mech?.stop();
     b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); bags.length = 0; b.peace = true;
     for (const u of men) { if (!u.alive) b.revive(u, .5); u.hp = u.mh; u.safe = true; u.chg = null; } phase("rest");
   }
@@ -90,7 +90,6 @@ export function createRound(cfg, on = () => {}) {
   function wall() {
     if (!b.fence) return;
     for (const u of b.units) {
-      if (!u.man && !u.ox) u.mh = u.hp = u.ox = 20;
       if (cfg.o && !u.pen) { u.pen = zoneAt(cfg, u.x, u.y); if (!packs.some((k) => k.z === u.pen)) u.pen = packs[0]?.z || b.wrong?.[0] || u.pen; }      // 半路叫出來的怪
       const k = u.man ? u.side1 : cfg.o ? u.pen : b.wrong[0], L = k === "O" || k === "A" || k === "C"; if (L ? u.x > FENCE[0] : u.x < FENCE[1]) { u.x = L ? FENCE[0] - 1 : FENCE[1] + 1; u.dash = null; }
       if (cfg.o) { const up = k === "A" || k === "B"; if (up ? u.y > FENCEY[0] : u.y < FENCEY[1]) { u.y = up ? FENCEY[0] - 1 : FENCEY[1] + 1; u.dash = null; } }
@@ -122,5 +121,3 @@ export function createRound(cfg, on = () => {}) {
   };
   function result() { return men.map((u) => ({ ...u.res, dmg: Math.round(u.log.dmg), heal: Math.round(u.log.heal + u.log.hot + u.log.shield + u.log.rev), taken: Math.round(u.log.taken), ctl: Math.round(u.log.ctl * 10) / 10, x: Math.round(u.x), y: Math.round(u.y), en: Math.round(u.en * 10) / 10, w: u.ward })); }
 }
-/* 大家一秒大約打中幾下（人多時範圍招式打得到的怪也多；答對的人隔著柵欄也能幫忙），用 tests/sim.mjs 量的。第一波小怪是 10 秒份、第二波 6 秒份（不到一隻就不出）、BOSS 10 秒份 */
-export const HARD = (n, safe) => n * (1 + .5 * Math.min(1, n / 12)) + Math.min(safe, n * 2) * .25;

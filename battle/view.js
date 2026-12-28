@@ -70,7 +70,7 @@ export function createView(cv) {
      { wide 看整個場地, bars 要不要畫血條, name(u) 要不要寫名字, floor 腳步聲的地面, ground(c, T, dt)、things(T) → [{ y, draw }]、top(c, T, dt, cam) } */
   const far = (u) => !!b.crowd && u !== b.me, soft = (u) => (u?.ai || u && far(u) ? .4 : 1); let calmT = 0;
   const thin = (t, d) => {      // 回傳 true 就不畫
-    const a = d.src || d.by || d.u; if (!b.crowd || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
+    const a = d.src || d.by || d.u; if (!b?.crowd || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
     if (t === "hit" && Math.random() < .5 || t === "text" || t === "swing" || t === "buff" || t === "status" || t === "pop") return true; if (t === "cast" || t === "art") return d.slot !== "burst" && T < calmT || (calmT = T + .4, false);
     return sheets.length > 14 || rings.length > 30;
   };

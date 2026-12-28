@@ -1,4 +1,4 @@
-/* 跨年 OX 猜猜樂（只給 ox/index.html 用；戰鬥畫面沿用 battle/battle.css） */
+/* 腦內高難本：站錯就開打！（只給 ox/index.html 用；戰鬥畫面沿用 battle/battle.css） */
 .ox { width: min(100%, max(960px, 60rem), 100vw - 2 * var(--side, 0px)); margin: 0 auto; padding: 34px 20px 60px; display: grid; gap: 22px; }
 .ox h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); text-align: center; } .ox header p { text-align: center; max-width: 46em; margin: 0 auto; text-wrap: balance; } .ox h2 { font-size: 1.4rem; margin: 0 0 .5em; }
 .ox button, .ox input, .ox select, .ox-stage button, .ox-stage input, .ox-stage select { font: inherit; letter-spacing: 0; } .ox button, .ox-stage button { cursor: pointer; } .ox button:disabled, .ox-stage button:disabled { opacity: .5; cursor: default; }
@@ -21,7 +21,7 @@
 .ox-stage .bt-top { z-index: 3; } .ox-stage .bt-top button, .ox-host button { border: 1px solid rgba(251,243,224,.5); border-radius: 8px; background: rgba(28,24,20,.86); color: #fbf3e0; padding: .25em .8em; min-height: 2.2em; }
 .ox-left { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); display: grid; gap: 5px; justify-items: start; pointer-events: none; } .ox-left .bt-team { position: static; width: min(19em, 40vw); }
 .ox-me { padding: .15em .8em; border-radius: 6px; background: rgba(16,14,12,.78); color: #ffe9a8; font-weight: 700; } .ox-me:empty { display: none; }
-.quiz .bt-team, .quiz .bt-keys button:not([data-k=jump], [data-k=roll]) { display: none; } .ox-stage .bt-hint { top: 30%; z-index: 2; font-size: 1.15em; }
+.ox-stage.bt-watch .bt-team, .quiz .bt-team, .quiz .bt-keys button:not([data-k=jump], [data-k=roll]) { display: none; } .ox-stage .bt-hint { top: 30%; z-index: 2; font-size: 1.15em; }
 .ox-tip { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: .3em 1.2em; border-radius: 8px; background: rgba(16,14,12,.82); color: #fff3c0; font-weight: 700; white-space: nowrap; pointer-events: none; }
 
 /* 題目卡：掛在舞台上的捲軸；打鬥時縮成上方的小條 */
@@ -70,3 +70,5 @@
 .ox-card.four #oxQ { font-size: clamp(17px, 3vmin, 32px); } #oxPic { aspect-ratio: 16 / 9; border-radius: 6px; background: #2a1a14; object-fit: contain; }
 .ox-card.pic:not(.dock) { display: grid; grid-template-columns: minmax(0, 38%) 1fr; column-gap: 1em; align-items: center; } .ox-card.pic #oxPic { grid-row: 1 / span 5; width: 100%; }
 @media (orientation: portrait) and (max-width: 760px) { .ox-card.pic:not(.dock) { display: block; } .ox-card.pic #oxPic { width: 62%; } .four .ox-opts { gap: 3px 6px; font-size: .92em; } }
+.ox-set select { width: 100%; min-width: 0; }
+.ox h1 span { display: inline-block; }

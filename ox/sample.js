@@ -1,6 +1,6 @@
 /* 暖身題庫：取自網站上已經公開的「友人帳知識王」（quiz/data），是非題是改寫的，四選一照原題。正式活動的題庫由主持人匯入，不放在公開檔案裡。
    格式：{ v: 1, list: [{ id, k 分類, q 題目, o 四個選項（有這一欄就是四選一）, a 是非題 true／false、四選一 0～3, img 出題時的圖、img2 公布答案後的圖（都可省略，只寫 ox/q/ 裡的 WebP 檔名）, g 考同一件事的題目記號（同一場只抽一題，可省略）, why 解說, who 會員名（可省略）, lv 難度 1～3 }] } */
-export const KIND = { quote: "誰說的啦！", quest: "任務", item: "道具", look: "看外觀", duty: "副本機制", game: "FF14 常識", guild: "公會小事" };
+export const KIND = { quest: "任務", item: "道具", look: "看外觀", duty: "副本機制", game: "FF14 常識", guild: "公會小事" };
 export const SAMPLE = [
   ["game", "海德林母水晶對光之戰士說的開場白是「傾聽、感受、思考」。", 1, "Hear. Feel. Think. 光之戰士們的起點。", "a"],
   ["game", "召喚陸行鳥一起冒險，要準備的是「卡貝基野菜」。", 0, "要用的是「基沙爾野菜」。"],

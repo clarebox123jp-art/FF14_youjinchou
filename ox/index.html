@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <base href="../" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>跨年 OX 猜猜樂 | 幻想友人帳</title>
-  <meta name="description" content="誰說的啦！跨年語錄猜猜樂暨 FF14 知識王：帶著自己的像素小人站上日式舞台，10 秒內選 O 或 X。" />
+  <title>腦內高難本：站錯就開打！ | 幻想友人帳</title>
+  <meta name="description" content="腦內高難本：站錯就開打！帶著自己的像素小人站上日式舞台，10 秒內選好答案。" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="幻想友人帳" />
-  <meta property="og:title" content="誰說的啦！跨年語錄猜猜樂 暨 FF14 知識王" />
-  <meta property="og:description" content="最多 50 人同時上場：10 秒內站到 O 或 X，答對加分，答錯打怪！" />
-  <meta property="og:image" content="https://clarebox123jp-art.github.io/FF14_youjinchou/ox/preview.jpg" />
+  <meta property="og:title" content="腦內高難本：站錯就開打！" />
+  <meta property="og:description" content="最多 50 人同時上場：20 題 FF14 知識題，10 秒內站好位置，答對接福袋，答錯打龍王！" />
+  <meta property="og:image" content="https://clarebox123jp-art.github.io/FF14_youjinchou/ox/preview.jpg?v=2" />
   <meta property="og:image:width" content="1120" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -47,20 +47,21 @@
 
   <main class="ox" id="lobby">
     <div class="cal-demo" id="demoNote" hidden>試玩版：資料只存在這個瀏覽器，電腦練習生會陪你玩。<a href="ox/index.html">回正式版</a></div>
-    <header><h1>跨年 OX 猜猜樂</h1><p>誰說的啦！跨年語錄猜猜樂，暨 FF14 知識王。帶著自己的小人站上舞台，最多 50 人同場。</p></header>
+    <header><h1><span>腦內高難本：</span><span>站錯就開打！</span></h1><p>FF14 知識問答，答對接福袋，答錯打龍王。帶著自己的小人站上舞台，最多 50 人同場。</p></header>
     <section class="ox-box" id="room" aria-live="polite"></section>
     <section class="ox-box ox-how"><h2>怎麼玩</h2>
       <ol><li><b>選邊站</b>一場 20 題。前 10 題是非題，走到左邊的 ○ 或右邊的 ✕；後 10 題四選一，地板分成 A、B、C、D 四區。倒數 10 秒結束，中間會升起柵欄。</li>
-      <li><b>答對加分</b>地板發光，得 10 分；連續答對每題多 2 分，最多多 10 分。還可以撿天上掉下來的福袋，一個 1 分。</li>
-      <li><b>答錯打怪</b>答錯的區域會出現一堆小怪和 BOSS，45 秒內清光自己這一區，每人補 3 分。</li>
-      <li><b>打怪規則</b>每打中一下扣怪物 1 HP，小怪有 20～50 HP。被打到一下扣 20%，五下就倒下；舉盾和翻滾可以躲開。隊友倒下時靠近按 F 急救 3 秒，或用復活技能，沒人救的話 10 秒後自己站起來。</li>
+      <li><b>答對加分</b>地板發光，得 10 分；連續答對每題多 2 分，最多多 10 分。天上還會掉福袋（1 分）和元寶（2 分），走到落點就能接。</li>
+      <li><b>答錯打龍王</b>答錯的每一區各來一隻龍王，HP 是那一區的人數 × 50，60 秒內打倒，那一區每人補 3 分。</li>
+      <li><b>打龍王</b>普通攻擊一下扣 1，招式扣 1 × 倍率（四捨五入）；治療照原本的量。被龍王打到一下扣 20%，五下就倒下，舉盾和翻滾可以躲。隊友倒下時靠近按 F 急救 3 秒，或用復活技能，沒人救的話 10 秒後自己站起來。</li>
+      <li><b>副本機制</b>龍王會讀條放機制，站錯就即死。鋼鐵：離開圓圈。月環：躲進中間。分攤：到有箭頭的人身邊集合。散開：和別人拉開距離。擊退：先往反方向站，別被推到尖刺上。連線：和連著的人拉遠。踩塔：每座塔都要有人站，漏了全區扣 20%。</li>
       <li><b>免倒下</b>每答對一題多 1 層，快倒下時會用掉 1 層撐住。</li>
       <li><b>頒獎</b>答對、答錯、造成傷害、造成治療、受到傷害、控場時間都有排名，還有稱號。</li></ol>
       <p>移動 WASD 或方向鍵，空白鍵跳，Shift 翻滾，滑鼠左鍵攻擊、右鍵防禦，1、2、3 放招式，Enter 說話。所有人的能力一樣，不看等級。</p></section>
     <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
   </main>
 
-  <section class="bt-stage ox-stage quiz" id="stage" hidden aria-label="猜猜樂舞台">
+  <section class="bt-stage ox-stage quiz" id="stage" hidden aria-label="腦內高難本：站錯就開打！的舞台">
     <canvas id="cv" aria-hidden="true"></canvas>
     <div class="bt-fs" id="fsfx" aria-hidden="true"></div>
     <div class="ox-card" id="oxCard" aria-live="polite"><img id="oxPic" alt="題目示意圖" hidden /><div class="ox-ch"><span id="oxNo"></span><span id="oxKind"></span></div><p id="oxQ"></p><ol class="ox-opts" id="oxOpts"></ol><div class="ox-ca"><b id="oxAns"></b><span id="oxWhy"></span></div><i class="ox-bar"><i id="oxBar"></i></i></div>

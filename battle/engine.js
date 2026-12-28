@@ -31,7 +31,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng = Math.random, role = "man", humans = null, crowd = null }) {
   const emit = on, grid = MAPS[map], W = grid[0].length * TILE, H = grid.length * TILE;
-  /* crowd：很多人同場的活動（ox/round.js）。{ size 小人大小, foe 小怪大小, hp 和 atk(敵人代號) 敵人 HP、攻擊力再乘多少, flat 固定傷害（敵人每下扣 1 HP、玩家每下扣幾成 HP，持續傷害不扣玩家的 HP；舉盾擋下就不扣，只花耐力；u.ward 是免倒下的層數）, aid 急救的 { t 秒數, hp 幾成 }, at [[x, y]…] 每個人站哪裡 }
+  /* crowd：很多人同場的活動（ox/round.js）。{ size 小人大小, foe 小怪大小, hp 和 atk(敵人代號) 敵人 HP、攻擊力再乘多少, flat 固定傷害（敵人每下扣 1 × 招式倍率，四捨五入、最少 1；玩家每下扣幾成 HP，持續傷害不扣玩家的 HP；舉盾擋下就不扣，只花耐力；u.ward 是免倒下的層數）, aid 急救的 { t 秒數, hp 幾成 }, at [[x, y]…] 每個人站哪裡 }
      和副本不同的地方：極限爆發各放各的不排隊、隊友效果只給最近的 8 個人、不會自己結束、沒有戰場光球。
      外面可以設：b.peace 只能走跳翻滾；b.fence [左, 右]、b.fenceY [上, 下] 不能通過的柵欄；u.safe 敵人打不到；b.mind(u) 電腦要往哪走 */
   const b = { map, W, H, role, crowd, size: DRAGONS[map] ? CFG.manSizeDk : CFG.manSize * CFG.fieldSize, zoom: DRAGONS[map] ? 1 : CFG.fieldSize, time: 0, units: [], tele: [], proj: [], zones: [], sched: [], over: null, foeLv, input: { x: 0, y: 0, guard: false, atk: false, hold: null }, wave: 0, burstT: 0, line: [], dealt: 0, healed: 0 }; if (crowd) { b.size = crowd.size || 1; b.zoom = crowd.foe || .8; }
@@ -364,7 +364,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "teamThorn" && luck(x, t)) putSt(src, t[2], u);
       }
     }
-    if (flat && u.side === "e") a = 1; else if (flat && src && src.side !== u.side) { if (o.dot) return 0; a = Math.ceil(u.mh * flat); } else
+    const real = flat ? Math.max(1, Math.round(a)) : 0;      // 吸血照原本的傷害算，治療量才不會變少
+    if (flat && u.side === "e") a = o.dot || !src?.d || !o.skill && !o.heavy ? 1 : Math.max(1, Math.round(amt / power(src) / (o.skill ? CFG.skillMul : 1))); else if (flat && src && src.side !== u.side) { if (o.dot) return 0; a = Math.ceil(u.mh * flat); } else
     a = Math.max(1, Math.round(o.exact ? amt : a));   // exact：固定傷害，不受任何加減成
     if (u.sh > 0 && !o.ig && !o.dot) { const s = Math.min(u.sh, a); u.sh -= s; record(src, u, s, { soak: 1 }); const left = a - s; say(u, "盾 -" + s, "#9fd8ff"); if (u.sh <= 0) on("shieldBreak", { u }); if (left <= 0) { if (src?.alive && !o.skill && !o.fixed) pickpocket(src, u); return s; } a = left; }
     if (a >= u.hp && !u.post) {
@@ -397,8 +398,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (u.man && !u.guard && u.act?.k !== "cast" && a > u.mh * .06) { u.act = u.act?.k === "roll" ? u.act : null; u.hurt = .25; }
     }
     if (u.boss && !u.post && !o.dot && u.down <= 0 && u.act?.k !== "ult" && !u.act?.sig) { u.tough += a; if (u.tough > u.mh * CFG.tough) { u.tough = 0; stopAct(u, true); u.down = CFG.downTime; say(u, "倒地！", "#ffd54a", 1); on("down", { u }); } }
-    if (o.lif && src?.alive) heal(src, a * o.lif, { quiet: 1, by: src });
-    if (src?.st.blood && src.alive && !o.dot) heal(src, a * src.st.blood.v, { quiet: 1, by: src.st.blood.src || src });
+    if (o.lif && src?.alive) heal(src, (real || a) * o.lif, { quiet: 1, by: src });
+    if (src?.st.blood && src.alive && !o.dot) heal(src, (real || a) * src.st.blood.v, { quiet: 1, by: src.st.blood.src || src });
     if (src && src !== u && !o.dot && u.hp > 0) {
       if (u.st.fortune && !(u.forT > b.time)) { u.forT = b.time + CFG.mpBack.fortuneGap; say(u, "MP +" + gainMp(u, share(u.st.fortune.src || u, CFG.mpBack.fortune)), "#8fc8ff"); }
       suzaku(u);
@@ -412,7 +413,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         if (t[0] === "splash") near(u.x, u.y, 110, foesOf(src)).filter((x) => x !== u).forEach((x) => hit(src, x, a * t[1], { fixed: 1 }));
         if (t[0] === "quickcd" && (o.skill || o.fin) && !(src.qcT > b.time) && luck(src, t)) { src.qcT = b.time + t[3]; for (const k in src.cd) src.cd[k] -= t[2]; say(src, "冷卻縮短", "#8fd6ff"); }
         if (o.skill) continue;
-        if (t[0] === "drain") tell(src, "drain"), heal(src, a * t[1], { quiet: 1, by: src });
+        if (t[0] === "drain") tell(src, "drain"), heal(src, (real || a) * t[1], { quiet: 1, by: src });
         if (t[0] === "hitStrip" && luck(src, t)) strip(u, 1);
         if (t[0] === "trap" && !src.trap && !(src.trapT > b.time) && luck(src, t)) { src.trap = 1; src.trapT = b.time + t[2]; say(src, "佈陷阱", "#c8ffb0"); }
         if (t[0] === "nova" && luck(src, t)) { on("area", { x: u.x, y: u.y, r: 130, el: src.el, side: src.side }); near(u.x, u.y, 130, foesOf(src)).forEach((x) => hit(src, x, power(src) * t[2], { type: o.type, fixed: 1 })); }

@@ -82,7 +82,7 @@ function settings(cur, own) {
   const hint = h("input", { type: "checkbox", checked: s.hint }), refOn = h("input", { type: "checkbox", checked: G.hasRef(s) });
   const gmOn = h("input", { type: "checkbox", checked: cur ? !!evOf(R?.id) : true }), gmXp = xpInput(cur && evOf(R?.id)?.xp || undefined);     // 只有管理者看得到
   const xpF = field("每人經驗值（主辦場）", gmXp.el); gmOn.onchange = () => { xpF.hidden = !gmOn.checked; }; gmOn.onchange();
-  const picks = BANKS.map((x) => { const i = h("input", { type: "checkbox", value: x.id, checked: s.banks.includes(x.id), onchange: () => count() }); return { i, el: h("label", { title: x.note }, i, h("b", {}, x.name), h("small", {}, `${x.words.length} 題`)) }; });
+  const picks = BANKS.map((x) => { const i = h("input", { type: "checkbox", value: x.id, checked: s.banks.includes(x.id), onchange: () => count() }); return { i, el: h("label", { title: x.note, className: x.when ? "wide" : "" }, i, h("b", {}, x.name), h("small", {}, `${x.words.length} 題${x.when ? `・${x.when}` : ""}`)) }; });
   const chosen = () => picks.filter((p) => p.i.checked).map((p) => p.i.value), few = h("small", { className: "dg-few" }), listBtn = btn("", () => { const kids = [...dlg.childNodes], back = () => { dlg.replaceChildren(...kids); dlg.classList.replace("dg-wl", "dg-set"); count(); }; wordsDlg({ list, banks: chosen(), total: +total.i.value, back, done: (v) => { list = v; back(); } }); });
   const count = () => { const n = G.wordPool({ banks: chosen() }, list).length; listBtn.textContent = `題目清單：${n} 題（可新增、刪除）`; few.textContent = fewText(n, +total.i.value); };
   total.i.addEventListener("input", count); count();

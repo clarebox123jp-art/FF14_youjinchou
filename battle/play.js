@@ -11,6 +11,7 @@
      P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
+import { mpUse } from "./cost.js";
 import { createView } from "./view.js";
 import { foeFile } from "./dragondraw.js";
 import { createGate } from "./ready.js";
@@ -132,7 +133,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     if (!b.crowd) meter.tick(); paintReady();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : b.resc?.who === u ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : "倒下，等人急救"); }
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
-    for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(A.mp * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${mp}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < A.mp); }
+    for (const k of ["active1", "active2"]) { const A = m.arts[k], cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(mpUse(A, m.mm) * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); put(hud[k].s, A.p ? "自動" : `MP ${A.pct && mp ? Math.round(A.pct * 100) + "%" : mp}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < mpUse(A, m.mm)); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
     { const x = keys.querySelector(".k-t"); x.hidden = !m.alive || !!m.deck || !!b.over; put(x.querySelector("b"), m.sit ? "站起來" : "坐下"); }
     { const x = keys.querySelector(".k-r"), w = m.alive && !b.over && (b.saving(m)?.who || b.downed(m)); x.hidden = !w; if (w) put(x.querySelector("b"), b.saving(m) ? `急救中 ${Math.ceil((b.crowd?.aid?.t || CFG.rescue.t) - b.saving(m).t)} 秒` : `急救${w.name}`); }

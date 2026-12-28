@@ -6,6 +6,7 @@
        T.ask({ unit, onStart, onChange, onLater })  先列出四招讓玩家確認；onChange 是「換職業和招式」
        T.buddy(unit)                                      陪練隊友的名字（上場順序：玩家、隊友）
        T.start(b)、T.on(t, d)、T.tick()、T.stop()、T.live 同 lesson.js；地圖固定用 dojo，敵人由這裡放，要先下載 TEACH_FOES */
+import { cdUse, mpText, mpUse } from "./cost.js";
 import { CFG, SLOTS, MEN, chantText } from "./party.js";
 import { fromText, skillIcon, sigBox, sigOf, classIcon } from "./class.js";
 import { CLASSES } from "./data/classes.js";
@@ -51,7 +52,7 @@ export const TYPES = [
 export const typesOf = (a) => (a.p ? [["被動", null, "不用按，一直有效。"]] : TYPES.filter(([, f]) => f(a)));
 
 /* 上場的四招。tags：連種類一起列 */
-export const artList = (u, tags) => el("ul", "bt-arts", ...SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${a.mp}，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); if (tags && k !== "passive") t.append(el("small", "bt-ty", typesOf(a).slice(0, 3).map((x) => x[0]).join("、"))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; }));
+export const artList = (u, tags) => el("ul", "bt-arts", ...SLOTS.map((k) => { const a = u.arts[k], li = el("li", k, el("i", "", SN[k])), t = el("div", "", skillIcon(a), el("b", "", a.n), ...(a.by !== "class" ? [el("em", a.by, a.by === "own" ? "自創" : "套用")] : [])); if (a.p) t.append(el("small", "", "自動生效")); else if (k.startsWith("active")) t.append(el("small", "", `MP ${mpText(a)}${a.pct ? `（${mpUse(a, u.d.mp)}）` : ""}，冷卻 ${+cdUse(a.cd, u.d).toFixed(1)} 秒`)); if (a.chant) t.append(el("small", "bt-ch", chantText(a, u.d))); if (tags && k !== "passive") t.append(el("small", "bt-ty", typesOf(a).slice(0, 3).map((x) => x[0]).join("、"))); t.append(el("p", "", a.text || "沒有額外效果")); if (a.by === "move") t.append(el("p", "bt-from", fromText(a))); li.append(t); return li; }));
 
 /* ---------- 專屬玩法 ---------- */
 /* text 出現這段浮字就過關（或自己寫 on）；foe 放哪些敵人；go 開始時、tick 每格；need 次數；tries 機率型的，重擊幾次還沒中也過關；
@@ -187,7 +188,7 @@ function steps(b) {
   const art = (slot, name) => {
     const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return gift(a, title, name);
     const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
-    const cost = slot === "burst" ? "能量滿了才能放，每秒自動回 1%，打人和被打也會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.mp} MP，冷卻 ${+(a.cd * u.d.cdr).toFixed(1)} 秒，練習時會很快好。`;
+    const cost = slot === "burst" ? "能量滿了才能放，每秒自動回 1%，打人和被打也會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${a.pct ? `最大 MP 的 ${mpText(a)}（${mpUse(a, u.d.mp)}）` : `${a.mp} MP`}，冷卻 ${+cdUse(a.cd, u.d).toFixed(1)} 秒，練習時會很快好。`;
     const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
     return make({ t: title, n: name, key: slot, foe, x: `${a.text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
   };

@@ -62,4 +62,11 @@
 /* 遊戲中看不到網頁背景，收起來就不用一直重畫 */
 .bt-on .page-bg { display: none; }
 /* 手機直拿：血條和 BOSS 血條並排放在題卡下面，主持人的按鈕移到舞台上方，不擋操作鍵 */
-@media (orientation: portrait) and (max-width: 760px) { .ox-left .bt-team { margin-top: 3.6em; } .ox-stage .bt-boss { left: auto; right: 8px; width: 46vw; translate: none; transform: none; top: 7.2em; } .ox-host { top: 18.5em; bottom: auto; width: auto; flex-wrap: nowrap; font-size: .9em; } }
+@media (orientation: portrait) and (max-width: 760px) { .ox-left .bt-team { margin-top: 3.6em; } .ox-stage .bt-boss { left: auto; right: 8px; width: 46vw; translate: none; transform: none; top: 7.2em; } .ox-host { top: max(18.5em, var(--card, 0px)); bottom: auto; width: auto; flex-wrap: nowrap; font-size: .9em; } }
+/* 四選一的選項、示意圖 */
+.ox-opts { display: none; list-style: none; margin: .35em 0 0; padding: 0; } .four .ox-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; } .ox-opts li { display: flex; align-items: center; gap: .5em; padding: .12em .5em; border-radius: 6px; background: rgba(120,70,30,.12); text-align: left; font-weight: 700; line-height: 1.35; transition: opacity .3s; } .ox-opts b { flex: none; width: 1.6em; line-height: 1.6em; border-radius: 5px; color: #fff; text-align: center; }
+.ox-opts .A b, .ox-ca .A { background: #b8322c; } .ox-qs .A { color: #b8322c; } .ox-opts .B b, .ox-ca .B { background: #2d5a96; } .ox-qs .B { color: #2d5a96; } .ox-opts .C b, .ox-ca .C { background: #2f7a4a; } .ox-qs .C { color: #2f7a4a; } .ox-opts .D b, .ox-ca .D { background: #8a4a9a; } .ox-qs .D { color: #8a4a9a; }
+.told .ox-opts li { opacity: .4; } .told .ox-opts .yes { opacity: 1; box-shadow: inset 0 0 0 2px #d8a030; } .dock .ox-opts, .dock #oxPic { display: none; } .ox-qs em { display: block; font-style: normal; }
+.ox-card.four #oxQ { font-size: clamp(17px, 3vmin, 32px); } #oxPic { aspect-ratio: 16 / 9; border-radius: 6px; background: #2a1a14; object-fit: contain; }
+.ox-card.pic:not(.dock) { display: grid; grid-template-columns: minmax(0, 38%) 1fr; column-gap: 1em; align-items: center; } .ox-card.pic #oxPic { grid-row: 1 / span 5; width: 100%; }
+@media (orientation: portrait) and (max-width: 760px) { .ox-card.pic:not(.dock) { display: block; } .ox-card.pic #oxPic { width: 62%; } .four .ox-opts { gap: 3px 6px; font-size: .92em; } }

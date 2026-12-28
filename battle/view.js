@@ -256,9 +256,9 @@ export function createView(cv) {
   function label(t, x, y, col, size = 12) { c.font = `700 ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = "rgba(20,12,8,.85)"; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
   /* 倒下的隊友：綠色光圈、「倒下了」；急救時頭上是讀條（迷宮的 rsDraw） */
   function fallen(u) {
-    const r = b.resc?.who === u ? b.resc : null, k = still ? .5 : .5 + .5 * Math.sin(T * 5), y = u.y + 34; c.save(); c.strokeStyle = r ? "#fff0a8" : "#7fe27a"; c.globalAlpha = r ? .95 : .55 + .4 * k; c.lineWidth = 2.5; c.beginPath(); c.ellipse(u.x, u.y - 2, 44 + 3 * k, 17 + k, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
-    c.font = "700 13px 'Noto Sans TC', sans-serif"; c.textAlign = "center"; c.lineWidth = 3.5; c.strokeStyle = "rgba(0,0,0,.85)"; const t = r ? `急救中 ${Math.max(0, CFG.rescue.t - r.t).toFixed(1)} 秒` : `${u.name} 倒下了`; c.strokeText(t, u.x, y); c.fillStyle = r ? "#d8ffd0" : "#ffd9d9"; c.fillText(t, u.x, y);
-    if (r) { c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(u.x - 30, y + 5, 60, 7); c.fillStyle = "#7fe27a"; c.fillRect(u.x - 29, y + 6, 58 * Math.min(1, r.t / CFG.rescue.t), 5); }
+    const r = b.saved(u), k = still ? .5 : .5 + .5 * Math.sin(T * 5), y = u.y + 34; c.save(); c.strokeStyle = r ? "#fff0a8" : "#7fe27a"; c.globalAlpha = r ? .95 : .55 + .4 * k; c.lineWidth = 2.5; c.beginPath(); c.ellipse(u.x, u.y - 2, 44 + 3 * k, 17 + k, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
+    c.font = "700 13px 'Noto Sans TC', sans-serif"; c.textAlign = "center"; c.lineWidth = 3.5; c.strokeStyle = "rgba(0,0,0,.85)"; const t = r ? `急救中 ${Math.max(0, (b.crowd?.aid?.t || CFG.rescue.t) - r.t).toFixed(1)} 秒` : `${u.name} 倒下了`; c.strokeText(t, u.x, y); c.fillStyle = r ? "#d8ffd0" : "#ffd9d9"; c.fillText(t, u.x, y);
+    if (r) { c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(u.x - 30, y + 5, 60, 7); c.fillStyle = "#7fe27a"; c.fillRect(u.x - 29, y + 6, 58 * Math.min(1, r.t / (b.crowd?.aid?.t || CFG.rescue.t)), 5); }
     c.restore();
   }
   function bars(u) {

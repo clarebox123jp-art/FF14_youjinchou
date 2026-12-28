@@ -50,9 +50,11 @@
     <header><h1>跨年 OX 猜猜樂</h1><p>誰說的啦！跨年語錄猜猜樂，暨 FF14 知識王。帶著自己的小人站上舞台，最多 50 人同場。</p></header>
     <section class="ox-box" id="room" aria-live="polite"></section>
     <section class="ox-box ox-how"><h2>怎麼玩</h2>
-      <ol><li><b>選邊站</b>題目出現後倒數 10 秒，走到左邊的 ○ 或右邊的 ✕。時間到，中間會升起柵欄。</li>
+      <ol><li><b>選邊站</b>一場 20 題。前 10 題是非題，走到左邊的 ○ 或右邊的 ✕；後 10 題四選一，地板分成 A、B、C、D 四區。倒數 10 秒結束，中間會升起柵欄。</li>
       <li><b>答對加分</b>地板發光，得 10 分；連續答對每題多 2 分，最多多 10 分。還可以撿天上掉下來的福袋，一個 1 分。</li>
-      <li><b>答錯打怪</b>答錯的那一邊會出現一堆小怪和 BOSS，45 秒內清光，每人補 3 分。倒下 10 秒會自己站起來。</li>
+      <li><b>答錯打怪</b>答錯的區域會出現一堆小怪和 BOSS，45 秒內清光自己這一區，每人補 3 分。</li>
+      <li><b>打怪規則</b>每打中一下扣怪物 1 HP，小怪有 20～50 HP。被打到一下扣 20%，五下就倒下；舉盾和翻滾可以躲開。隊友倒下時靠近按 F 急救 3 秒，或用復活技能，沒人救的話 10 秒後自己站起來。</li>
+      <li><b>免倒下</b>每答對一題多 1 層，快倒下時會用掉 1 層撐住。</li>
       <li><b>頒獎</b>答對、答錯、造成傷害、造成治療、受到傷害、控場時間都有排名，還有稱號。</li></ol>
       <p>移動 WASD 或方向鍵，空白鍵跳，Shift 翻滾，滑鼠左鍵攻擊、右鍵防禦，1、2、3 放招式，Enter 說話。所有人的能力一樣，不看等級。</p></section>
     <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
@@ -61,7 +63,7 @@
   <section class="bt-stage ox-stage quiz" id="stage" hidden aria-label="猜猜樂舞台">
     <canvas id="cv" aria-hidden="true"></canvas>
     <div class="bt-fs" id="fsfx" aria-hidden="true"></div>
-    <div class="ox-card" id="oxCard" aria-live="polite"><div class="ox-ch"><span id="oxNo"></span><span id="oxKind"></span></div><p id="oxQ"></p><div class="ox-ca"><b id="oxAns"></b><span id="oxWhy"></span></div><i class="ox-bar"><i id="oxBar"></i></i></div>
+    <div class="ox-card" id="oxCard" aria-live="polite"><img id="oxPic" alt="題目示意圖" hidden /><div class="ox-ch"><span id="oxNo"></span><span id="oxKind"></span></div><p id="oxQ"></p><ol class="ox-opts" id="oxOpts"></ol><div class="ox-ca"><b id="oxAns"></b><span id="oxWhy"></span></div><i class="ox-bar"><i id="oxBar"></i></i></div>
     <div class="ox-num" id="oxNum" role="timer" hidden></div>
     <div class="ox-left"><div class="ox-me" id="oxMe"></div><div class="bt-team" id="team"></div></div>
     <div class="bt-boss" id="boss" hidden><b></b> <small></small><i><i></i></i></div>

@@ -1,5 +1,6 @@
 /* 舞台上另外畫的東西（battle/view.js 的 b.show）：O、X 地板的光、人數、竹柵欄、福袋、頭上的話和加分。座標是世界座標 */
-import { FENCE, MID, ZONE } from "./round.js";
+import { FENCE, FENCEY, QUAD } from "./round.js";
+const TINT = { O: ["255,120,100", "#ffc8bc"], X: ["110,170,255", "#c4dcff"], A: ["255,120,100", "#ffc8bc"], B: ["110,170,255", "#c4dcff"], C: ["110,230,150", "#c4f4d4"], D: ["220,140,255", "#ecd0ff"] };
 const FONT = '"Noto Sans TC","Microsoft JhengHei",sans-serif', still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* 像素圖：一個字一格 */
 const art = (rows, col, k = 2) => { const cv = document.createElement("canvas"); cv.width = rows[0].length * k; cv.height = rows.length * k; const c = cv.getContext("2d"); rows.forEach((r, y) => [...r].forEach((ch, x) => { if (col[ch]) { c.fillStyle = col[ch]; c.fillRect(x * k, y * k, k, k); } })); return cv; };
@@ -10,9 +11,9 @@ const pole = () => POLE ||= art(["..kkkk..", ".kLGGgk.", ".kLGGgk.", ".kLGGgk.",
 export function createShow(names) {
   let R = null, talk = new Map(), pops = [], up = 0, T = 0, sparks = [];
   const label = (c, t, x, y, col, size, line = "rgba(20,12,8,.88)") => { c.font = `900 ${size}px ${FONT}`; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = Math.max(3, size * .2); c.strokeStyle = line; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-  const count = (z) => R.men.filter((u) => (u.x < MID ? "O" : "X") === z).length;
+  const count = (z) => R.men.filter((u) => R.side(u) === z).length;
   function glow(c, z, k) {
-    const [x, y, w, h] = ZONE[z], p = still ? .7 : .5 + .5 * Math.sin(T * 4), cx = x + w / 2, cy = y + h / 2; c.save(); c.globalCompositeOperation = "lighter";
+    const [x, y, w, h] = R.Q[z], p = still ? .7 : .5 + .5 * Math.sin(T * 4), cx = x + w / 2, cy = y + h / 2; c.save(); c.globalCompositeOperation = "lighter";
     const g = c.createRadialGradient(cx, cy, 10, cx, cy, w * .62); g.addColorStop(0, `rgba(255,232,120,${(.34 + .2 * p) * k})`); g.addColorStop(1, `rgba(255,190,60,${.1 * k})`); c.fillStyle = g; c.fillRect(x, y, w, h);
     c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + (still ? 0 : T * .25); c.fillStyle = `rgba(255,240,170,${.09 * k})`; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * 700, cy + Math.sin(a) * 700); c.lineTo(cx + Math.cos(a + .2) * 700, cy + Math.sin(a + .2) * 700); c.fill(); }
     c.restore(); c.strokeStyle = `rgba(255,226,120,${.6 + .4 * p})`; c.lineWidth = 6; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
@@ -23,23 +24,25 @@ export function createShow(names) {
     say(u, text) { if (u) { u.talking = T + 5; talk.set(u.name + u.no, { no: u.no, text, t: T }); } }, pop(u, text, col = "#ffe27a", size = 22) { pops.push({ u, text, col, size, t: T }); },
     ground(c, t, dt) {
       CTX = c; T += dt; if (!R) return; const ph = R.ph, a = R.ans; up += ((R.b.fence ? 1 : 0) - up) * Math.min(1, dt * 9);
-      if (a && ph !== "done") { glow(c, a, ph === "show" ? Math.min(1, R.t * 3) : ph === "fight" ? .55 : .8); const [x, y, w, h] = ZONE[a === "O" ? "X" : "O"]; c.fillStyle = ph === "fight" ? "rgba(120,10,20,.16)" : "rgba(20,8,20,.34)"; c.fillRect(x, y, w, h); c.strokeStyle = "rgba(230,60,50,.8)"; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); }
-      else if (ph === "count" || ph === "read" || ph === "wait") { const me = R.b.watch ? null : R.b.me.x < MID ? "O" : "X"; for (const z of ["O", "X"]) { const [x, y, w, h] = ZONE[z]; if (z === me) { c.fillStyle = z === "O" ? "rgba(255,120,100,.13)" : "rgba(110,170,255,.15)"; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, z === "O" ? "#ffc8bc" : "#c4dcff", 24); } }
+      if (a && ph !== "done") { glow(c, a, ph === "show" ? Math.min(1, R.t * 3) : ph === "fight" ? .55 : .8); for (const z of Object.keys(R.Q)) { if (z === a) continue; const [x, y, w, h] = R.Q[z]; c.fillStyle = ph === "fight" ? "rgba(120,10,20,.16)" : "rgba(20,8,20,.34)"; c.fillRect(x, y, w, h); c.strokeStyle = "rgba(230,60,50,.8)"; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); } }
+      else if (ph === "count" || ph === "read" || ph === "wait") { const me = R.b.watch ? null : R.side(R.b.me); for (const z of Object.keys(R.Q)) { const [x, y, w, h] = R.Q[z]; if (z === me) { c.fillStyle = `rgba(${TINT[z][0]},.15)`; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, TINT[z][1], 24); } }
     },
     things() {
       if (!R) return []; const L = [];
-      if (up > .02) for (let y = 290; y <= 676; y += 15) L.push({ y: y - 2, draw: null, k: y });
+      if (up > .02) for (let y = 290; y <= 676; y += 15) L.push({ y: y - 2, draw: null, k: y }); if (up > .02 && R.Q === QUAD) L.push({ y: FENCEY[1], bar: 1 });
       for (const o of R.bags) L.push({ y: o.y, o });
-      return L.map((q) => ({ y: q.y, draw: q.o ? () => drawBag(q.o) : () => { const c = CTX, i = pole(), h = i.height * up; for (const x of [FENCE[0] + 10, FENCE[1] - 10]) { c.fillStyle = "rgba(10,14,6,.3)"; c.fillRect(x - 8, q.k - 3, 18, 5); c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, q.k - h, i.width, h); } } }));
+      return L.map((q) => ({ y: q.y, draw: q.o ? () => drawBag(q.o) : q.bar ? drawBar : () => { const c = CTX, i = pole(), h = i.height * up; for (const x of [FENCE[0] + 10, FENCE[1] - 10]) { c.fillStyle = "rgba(10,14,6,.3)"; c.fillRect(x - 8, q.k - 3, 18, 5); c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, q.k - h, i.width, h); } } }));
     },
     top(c, t, dt) {
       if (!R) return;
       for (const [k, s] of talk) { const u = R.men[s.no], d = T - s.t; if (d > 5 || !u) { talk.delete(k); continue; } bubble(c, s.text, u.x, u.y - (u.z || 0) - u.h - 22, Math.min(1, (5 - d) * 3, d * 8)); }
       for (const p of pops) { const d = T - p.t; c.globalAlpha = Math.max(0, Math.min(1, (1.8 - d) * 2)); label(c, p.text, p.u.x, p.u.y - p.u.h - 20 - 34 * Math.min(1, d * 2), p.col, p.size * (d < .12 ? 1.4 : 1)); } c.globalAlpha = 1; pops = pops.filter((p) => T - p.t < 1.8);
-      if (R.ans && R.ph === "show" && !still) for (let i = 0; i < 2; i++) { const [x, y, w, h] = ZONE[R.ans]; sparks.push({ x: x + Math.random() * w, y: y + h * Math.random(), v: 40 + Math.random() * 70, t: 0, c: ["#ffe27a", "#fff6cf", "#ffb84a"][i % 3] }); }
+      if (R.ans && R.ph === "show" && !still) for (let i = 0; i < 2; i++) { const [x, y, w, h] = R.Q[R.ans]; sparks.push({ x: x + Math.random() * w, y: y + h * Math.random(), v: 40 + Math.random() * 70, t: 0, c: ["#ffe27a", "#fff6cf", "#ffb84a"][i % 3] }); }
       for (const s of sparks) { s.t += dt; c.globalAlpha = Math.max(0, 1 - s.t / 1.2); c.fillStyle = s.c; c.fillRect(s.x, s.y - s.v * s.t, 4, 4); } c.globalAlpha = 1; sparks = sparks.filter((s) => s.t < 1.2);
     },
   };
+  /* 四選一的橫柵欄：矮一點，才不會擋住上面兩區的人 */
+  function drawBar() { const c = CTX, i = pole(), h = Math.round(i.height * .62 * up); c.fillStyle = "rgba(10,14,6,.3)"; for (const [a, b] of [[96, FENCE[0]], [FENCE[1], 1296]]) { c.fillRect(a, FENCEY[1] - 4, b - a, 5); for (let x = a + 6; x < b; x += 15) c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, FENCEY[1] - h, i.width, h); } }
   function drawBag(o) { const c = CTX, i = bag(), t = R.b.time, f = t < o.land ? ((o.land - t) / .9) ** 1.5 * 300 : 0, hop = f || still ? 0 : Math.abs(Math.sin(t * 5 + o.x)) * 4; if (o.end - t < 2 && Math.floor(t * 8) % 2) return; c.fillStyle = "rgba(20,10,0,.3)"; c.beginPath(); c.ellipse(o.x, o.y, 11, 4.5, 0, 0, 7); c.fill(); c.imageSmoothingEnabled = false; c.drawImage(i, o.x - i.width / 2, o.y - i.height - f - hop); }
   function bubble(c, text, x, y, a) {
     const s = 12; c.font = `700 ${s}px ${FONT}`; const max = 11, rows = []; for (let i = 0; i < text.length && rows.length < 3; i += max) rows.push(text.slice(i, i + max)); const w = Math.max(...rows.map((r) => c.measureText(r).width)) + 14, h = rows.length * 16 + 8, X = x - w / 2, Y = y - h;

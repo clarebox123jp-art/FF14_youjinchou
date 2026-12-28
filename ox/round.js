@@ -5,6 +5,7 @@ import { createBattle } from "../battle/engine.js";
 import { DMath as Math } from "../battle/dmath.js";
 import { CFG } from "../battle/config.js";
 import { FOES } from "../battle/data/foes.js";
+import { index, perf } from "./norm.js";
 import { createMech } from "./mech.js";
 import { PARTS } from "../battle/data/dragons.js";
 import { decode, seatNo, valid, ART } from "./wire.js";
@@ -13,9 +14,9 @@ export const PER = 4, DT = 1 / 60, MID = 696, FENCE = [672, 720], ZONE = { O: [9
 export const MIDY = 480, FENCEY = [470, 490], QUAD = { A: [96, 300, 564, 168], B: [732, 300, 564, 168], C: [96, 492, 564, 168], D: [732, 492, 564, 168] };
 export const zonesOf = (cfg) => (cfg.o ? QUAD : ZONE), zoneAt = (cfg, x, y) => (cfg.o ? (y < MIDY ? (x < MID ? "A" : "B") : x < MID ? "C" : "D") : x < MID ? "O" : "X");
 export const T = { count: 10, show: 2.6, fight: 60, party: 8, rest: 3, back: 10 };      // 倒數（使用者指定 10 秒）、公布、打鬥上限、全對時的福袋雨、收場、倒下多久自己站起來
-/* 得分（使用者只指定答對加分，數字由 Claude 訂） */
-export const PT = { right: 10, streak: 2, top: 10, clear: 3, bag: 1, gold: 2 };
-export const points = (r, streak) => (r.ok ? PT.right + Math.min(PT.top, PT.streak * (streak - 1)) : r.clear ? PT.clear : 0) + r.bags;
+/* 活動分（使用者 2026-12-28 選定的表）：答對 10、撿寶一題最多 5、打倒龍王全區 4、個人表現 0～3。答錯最多 7 分，一定比答對少 */
+export const PT = { right: 10, clear: 4, bag: 1, gold: 2, bags: 5 };
+export const points = (r) => (r.ok ? PT.right : (r.clear ? PT.clear : 0) + (r.perf || 0)) + globalThis.Math.min(PT.bags, r.bags);
 /* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
    龍王打到玩家每下扣 20%，五下倒下，站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
    急救 3 秒恢復四成、10 秒沒人救就自己站起來由 Claude 訂 */
@@ -130,5 +131,6 @@ export function createRound(cfg, on = () => {}) {
     /* 每個人這一題的成績 */
     get final() { return final; }, result,
   };
-  function result() { return men.map((u) => ({ ...u.res, dmg: Math.round(u.log.dmg), heal: Math.round(u.log.heal + u.log.hot + u.log.shield + u.log.rev), taken: Math.round(u.log.taken), ctl: Math.round(u.log.ctl * 10) / 10, x: Math.round(u.x), y: Math.round(u.y), en: Math.round(u.en * 10) / 10, w: u.ward })); }
+  function result() { return men.map((u, i) => { const o = one(u); if (u.res.ok === false && !cfg.tie) { o.ix = index(cfg.party[i].cls, o); o.perf = perf(o.ix); } return o; }); }
+  function one(u) { return { ...u.res, block: Math.round(u.log.block), rev: Math.round(u.log.rev), dmg: Math.round(u.log.dmg), heal: Math.round(u.log.heal + u.log.hot + u.log.shield + u.log.rev), taken: Math.round(u.log.taken), ctl: Math.round(u.log.ctl * 10) / 10, x: Math.round(u.x), y: Math.round(u.y), en: Math.round(u.en * 10) / 10, w: u.ward }; }
 }

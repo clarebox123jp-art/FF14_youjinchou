@@ -42,7 +42,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const chance = (p) => rng() < p, mix = (L) => L.map((x) => [rng(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   /* 每位會員的統計（u.log）。dmg 傷害（dot 是其中的持續傷害）；heal 直接治療、hot 持續治療、over 溢出、shield 護盾、rev 復活補的血；
      taken 承傷（soak 是其中護盾擋掉的、cover 是代替隊友承受的）；ctl 控場秒數（by 是每種狀態各幾秒） */
-  const newLog = () => ({ dmg: 0, dot: 0, heal: 0, hot: 0, over: 0, shield: 0, rev: 0, taken: 0, soak: 0, cover: 0, ctl: 0, by: {} });
+  const newLog = () => ({ dmg: 0, dot: 0, heal: 0, hot: 0, over: 0, shield: 0, rev: 0, taken: 0, soak: 0, cover: 0, block: 0, ctl: 0, by: {} });
   b.resetLog = () => { b.from = undefined; b.dealt = b.healed = 0; b.units.forEach((u) => { if (u.log) u.log = newLog(); }); };
   const note = (u, k, v) => { if (u?.log && v > 0) u.log[k] += v; };
   /* 一次實際造成的傷害：soak 是護盾擋掉的部分 */
@@ -359,10 +359,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         if (v >= 1) { a -= v; t.hp -= v; note(t, "taken", v); note(t, "cover", v); if (!(t.sayT > b.time)) { t.sayT = b.time + 1.5; say(t, "代擋 " + v, "#9eeaff"); } }
       }
       if (u.guard && src) {
-        if (u.guardT < CFG.perfect) { say(u, "完美防禦！", "#ffe27a", 1); on("guard", { u, perfect: 1 }); u.en = Math.min(CFG.energyMax, (u.en || 0) + 1); if (!src.boss && dist(u, src) < 90) addSt(src, "stun", .5, { src: u, old: 1 });
+        if (u.guardT < CFG.perfect) { say(u, "完美防禦！", "#ffe27a", 1); on("guard", { u, perfect: 1 }); if (flat && u.man) note(u, "block", u.mh * flat); u.en = Math.min(CFG.energyMax, (u.en || 0) + 1); if (!src.boss && dist(u, src) < 90) addSt(src, "stun", .5, { src: u, old: 1 });
           if (!u.parried && src !== u) { u.parried = true; const v = Math.min(power(u), a * CFG.counterMul); after(.05, () => { if (u.alive && src.alive) { on("counter", { u, t: src }); hit(u, src, v, { type: "p", fixed: 1 }); say(src, "反擊", "#9bfbff"); } }); } // 舉一次盾只反擊一次
           return 0; }
-        a *= 1 - CFG.guardCut; if (flat && u.man) { on("guard", { u }); drain(u, CFG.staBlock); return 0; } on("guard", { u }); drain(u, CFG.staBlock);
+        a *= 1 - CFG.guardCut; if (flat && u.man) { on("guard", { u }); drain(u, CFG.staBlock); note(u, "block", u.mh * flat); return 0; } on("guard", { u }); drain(u, CFG.staBlock);
       }
       if (src?.alive && src !== u && !o.fixed) {
         if (u.st.thorn) { const T = u.st.thorn; let v = a * (T.v ?? .5); if (T.cap && src.boss) { v = Math.min(v, src.mh * T.cap - (T.paid || 0)); T.paid = (T.paid || 0) + v; } if (v >= 1) after(.05, () => hit(u, src, v, { fixed: 1 })); }

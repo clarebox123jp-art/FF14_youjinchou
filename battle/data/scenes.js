@@ -7,7 +7,7 @@ import { FLORA } from "./flora.js";
 import { MAPS } from "./foes.js";
 export const SCENES = {
   snowtown: {"n": "雪國車站村", "no": 1, "w": 1152, "h": 528, "size": 1, "hd": 2, "spawn": [360, 270, 60], "fx": ["snow", "smoke"], "bgm": "scenes/bgm/island_sea_ice.m4a", "txt": "雪夜裡的小車站，蒸汽火車剛進站，往右走有松林小屋和結冰的小河。"},
-  maple: {"n": "紅楓湯谷", "no": 2, "w": 1680, "h": 528, "size": 1, "hd": 2, "spawn": [312, 222, 60], "fx": ["maple", "steam"], "bgm": "scenes/bgm/island_volcano.m4a", "txt": "楓紅的溫泉街，從點燈的村子一路走到露天溫泉和石階神社。"},
+  maple: {"n": "紅楓湯谷", "no": 2, "w": 1680, "h": 528, "size": 1, "hd": 2, "spawn": [312, 222, 60], "fx": ["maple", "steam"], "bgm": "audio/日本風格 感懷.m4a", "txt": "楓紅的溫泉街，從點燈的村子一路走到露天溫泉和石階神社。"},
   coral: {"n": "珊瑚海底", "no": 3, "w": 624, "h": 960, "size": 1, "hd": 2, "spawn": [312, 270, 60], "fx": ["bubble", "ray"], "bgm": "scenes/bgm/island_sea_deep.m4a", "txt": "四座巨蚌島和一大叢海藻，走在海底也不會濕。"},
   oasis: {"n": "沙漠綠洲市集", "no": 4, "w": 1152, "h": 528, "size": 1, "hd": 2, "spawn": [360, 222, 60], "fx": ["sand"], "bgm": "scenes/bgm/desert.m4a", "txt": "賣香料的攤子、獅身人面像和黑貓神像，中間有一池綠洲。"},
   garden: {"n": "玫瑰庭院", "no": 5, "w": 1152, "h": 528, "size": 1, "hd": 2, "spawn": [312, 414, 60], "fx": ["petal", "butterfly"], "bgm": "scenes/bgm/island_ruins.m4a", "txt": "噴泉、玫瑰拱門和護城河，過了石橋有一棵大柳樹。"},

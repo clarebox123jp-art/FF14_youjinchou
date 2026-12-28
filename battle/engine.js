@@ -663,7 +663,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   function jump(u) { if (u.z > 0) return air.jump(u) || sig.blink(u); if (!u.alive || busy(u) || u.st.root || u.z > 0 || !able(u, CFG.staJump)) return false; drain(u, CFG.staJump); u.low = u.man && u.sig !== "astron"; u.vz = CFG.jumpV / float(u) * (u.low ? CFG.jumpLow : 1); u.z = .1; on("jump", { u }); sig.cook(u, "jump"); return true; }
 
   /* 現在能走多快（每秒），不能走是 0。stride 也給連線的預先移動用（lead.js），所以只能讀、不能改狀態 */
-  const pace1 = (u) => u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u);
+  const pace1 = (u) => u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u) * (crowd?.wet && !(u.z > 0) && crowd.wet(u.x, u.y) ? .55 : 1);
   const walks = (u) => !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash;
   const stride = (u) => (!u.alive || u.hidden || u.held || b.over || b.halt && b.halt.u !== u ? 0 : u.foe?.dragon ? (u.act || stopped(u) || u.st.root ? 0 : dragons.pace(u)) : walks(u) ? pace1(u) : 0);
   function man(u, dt) {

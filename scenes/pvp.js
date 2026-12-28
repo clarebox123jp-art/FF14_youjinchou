@@ -116,7 +116,7 @@ export function createPvpMode(o) {
     for (let i = 0; i < 40 && !cfg.keys.every((k) => j.party[k]); i++) await new Promise((ok) => { j.wake = ok; setTimeout(ok, 150); }); if (J !== j || j.asked !== id) return;
     cfg.party = cfg.keys.map((k) => (j.party[k] ? JSON.parse(j.party[k]) : { ...unit, name: "？" })); cfg.map = s.code; cfg.size = s.size ||= stage.s.size; cfg.seats.forEach((a) => { a.bot = a[0]; }); if (!isHost()) j.bots = {}; cfg.keys.forEach((k, i) => { if (cfg.seats[i].bot) j.bots[k] ||= j.party[k]; });
     const back = j.line?.round.b.watch && j.eye; j.line?.stop();
-    const line = createLine({ net: s.net, base, room: s.base, uid: j.watch ? "" : s.uid, cfg, isHost, here: on, up: () => j.up, hint: (t, ms) => P.hint(t, ms), answer: () => null, onAnswer() {}, redo: () => J === j && j.asked === id && segment(n, q, line.frames), round: (c, f) => createPvp(c, (x, y) => stage.free(x, y), f) }), send = line.send;
+    const line = createLine({ net: s.net, base, room: s.base, uid: j.watch ? "" : s.uid, cfg, isHost, here: on, up: () => j.up, hint: (t, ms) => P.hint(t, ms), answer: () => null, onAnswer() {}, redo: () => J === j && j.asked === id && segment(n, q, line.frames), round: (c, f) => createPvp(c, (x, y) => stage.free(x, y), f, stage.wade.any ? (x, y) => stage.wade.inWater(x, y) : null) }), send = line.send;
     line.send = (i) => send({ ...i, aim: i.aim && { ...i.aim, x: i.aim.x * .8, y: i.aim.y * .8 } }); line.n = n; line.q = q; j.line = line;
     const b = P.fight({ net: line, on: tell }); b.show = show; show.full = cfg.keys.length <= SIZE; if (j.watch) { const i = cfg.keys.indexOf(back); b.me = line.round.men[Math.max(0, i)]; j.eye = b.me.key; } P.go(); line.go(frames); sync(); rank(); o.change(); setTimeout(arrange, 300);
   }
@@ -125,9 +125,10 @@ export function createPvpMode(o) {
   let ctx = null, air = null, rankT = 0; const inside = (m) => m.pvp;
   const show = {
     full: true, bars: true, floor: "grass", wide: false, name: () => true, zoom: (w, h) => Math.max(w / stage.s.w, h / stage.s.h, 1, Math.min(w / 800, h / 450)),
-    ground(c, T) { ctx = c; air ||= createAmbient(c, stage.still); air.ground(stage.s, P.view.cam, T); },
+    ground(c, T) { ctx = c; air ||= createAmbient(c, stage.still); air.ground(stage.s, P.view.cam, T); stage.wade.ground(c); },
+    wade: (c, u, T, pic, paint) => stage.wade.body(c, { x: u.x, y: u.y, z: u.z || 0, tall: u.h, size: stage.s.size, low: !u.alive }, T, pic, paint),
     things: () => [...stage.men.values()].filter((m) => !inside(m)).map((m) => ({ y: m.y, draw: () => stage.man(m, ctx) })),
-    top(c, T, dt, cam) { air.over(stage.s, cam, T); sync(); stage.cam = { ...cam }; stage.names(cam.x, cam.y, cam.z); },
+    top(c, T, dt, cam) { air.over(stage.s, cam, T); sync(); stage.wade.step(dt, [...(J?.line?.round?.men || []).filter((u) => !u.gone), ...[...stage.men.values()].filter((m) => !inside(m))]); stage.cam = { ...cam }; stage.names(cam.x, cam.y, cam.z); },
   };
   /* 正在 PVP 的人：場景裡的位置跟著對戰走（名牌、小地圖、別人看到的位置都用這個） */
   function sync() {

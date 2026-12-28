@@ -13,10 +13,10 @@ export const DMG = .4, HOLD = 2, CALM = 4;
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const r1 = (v) => globalThis.Math.round(v * 10) / 10;
 
-/* cfg：{ seed, map, size, keys, seats [[bot, x, y, HP 幾成, MP, 能量, 冷卻1, 冷卻2, 打倒幾人, 倒下幾次, 倒下多久了（-1 是站著）]], party }；free(x, y) 站不站得住 */
-export function createPvp(cfg, free, on = () => {}) {
+/* cfg：{ seed, map, size, keys, seats [[bot, x, y, HP 幾成, MP, 能量, 冷卻1, 冷卻2, 打倒幾人, 倒下幾次, 倒下多久了（-1 是站著）]], party }；free(x, y) 站不站得住；wet(x, y) 是不是水裡，走路變慢 */
+export function createPvp(cfg, free, on = () => {}, wet = null) {
   let mute = false, tick = 0; const marks = new Map(), want = {};
-  const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: 5, rng: random(cfg.seed), on: (k, d) => { if (k === "kill") score(d); if (!mute) on(k, d); }, crowd: { ffa: true, free, dmg: DMG, hold: HOLD, calm: CALM, size: cfg.size, at: cfg.seats.map((s) => [s[1], s[2]]), aid: { t: 3, hp: .4 } } });
+  const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: 5, rng: random(cfg.seed), on: (k, d) => { if (k === "kill") score(d); if (!mute) on(k, d); }, crowd: { ffa: true, free, wet, dmg: DMG, hold: HOLD, calm: CALM, size: cfg.size, at: cfg.seats.map((s) => [s[1], s[2]]), aid: { t: 3, hp: .4 } } });
   b.waves = null; b.skySaid = 1; const men = b.units.slice();
   men.forEach((u, i) => {
     const [bot, , , hp, mp, en, c1, c2, ko, out, dead] = cfg.seats[i]; u.no = i; u.key = cfg.keys[i]; u.bot = !!bot; u.face = 0; u.ko = ko; u.out = out; b.drive(i, !bot);

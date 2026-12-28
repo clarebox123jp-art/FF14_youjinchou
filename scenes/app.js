@@ -7,7 +7,7 @@ import { SCENES } from "../battle/data/scenes.js";
 import { MEN } from "../battle/data/men.js";
 import { checkName, waitText } from "../calendar/member.js";
 import { openNet, DEMO, TS, denied } from "../draw/net.js";
-import { Stage } from "./stage.js";
+import { Stage, canSit } from "./stage.js";
 import { createPvpMode } from "./pvp.js";
 
 const $ = (id) => document.getElementById(id), store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
@@ -19,7 +19,7 @@ const field = (label, el) => h("label", { className: "cal-f" }, h("span", {}, la
 const MAX = 50, SOLO = "yjcSceneMan";
 
 let net = null, user = null, netErr = null, seen = {}, here = null, turn = 0;     // here：目前的場景 { code, off:[], live }
-const stage = new Stage($("scene"), $("tags"), { onmove: (x, y, end) => here?.live && tellPos(x, y, end) }); stage.mini = $("mini");
+const stage = new Stage($("scene"), $("tags"), { onmove: (x, y, end) => here?.live && tellPos(x, y, end), onup: () => { tellAct("up"); paintSit(); } }); stage.mini = $("mini");
 const pvp = createPvpMode({ stage, toast, moved: () => here?.live && stage.me && tellPos(stage.me.x, stage.me.y), change: () => paintPvp(), busy: () => dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") });
 
 /* ---- 會員登記（和行事曆、你畫我猜共用） ---- */
@@ -63,7 +63,7 @@ async function enter(code, push) {
 }
 const solo1 = () => { if (here && !here.live) pvp.enter(here.code, SCENES[here.code], { uid: "me", name: stage.me.name, live: false }); };
 function addMe() { const name = user?.name || store(SOLO) || "小克瑞爾", p = stage.spawn(); stage.add(here.uid, name, ...p, true); }
-function leave(push) { ++turn; shut(); stage.close(); document.body.classList.remove("in-scene"); $("lobby").hidden = false; $("room").hidden = true; setMusic(null); document.title = "活動場景 | 幻想友人帳"; if (push) history.pushState(null, "", `scenes/index.html${DEMO ? "?demo" : ""}`); watchAll(); }
+function leave(push) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ++turn; shut(); stage.close(); document.body.classList.remove("in-scene"); $("lobby").hidden = false; $("room").hidden = true; setMusic(null); document.title = "活動場景 | 幻想友人帳"; if (push) history.pushState(null, "", `scenes/index.html${DEMO ? "?demo" : ""}`); watchAll(); }
 addEventListener("popstate", () => { const s = new URLSearchParams(location.search).get("s"); Object.hasOwn(SCENES, s || "") ? enter(s) : leave(); });
 /* 沒連線時自己挑小人；連線後就是自己的 */
 function pickMan() { openDlg("換一個小人", h("p", {}, "一個人逛的時候可以借用任何會員的小人。登記後會用你自己的。"), h("div", { className: "sc-pick" }, MEN.map(([name, code]) => h("button", { type: "button", onclick: () => { store(SOLO, name); const m = stage.me, p = [m.x, m.y]; stage.me = null; stage.drop("me"); pvp.exit(); stage.add("me", name, ...p, true); dlg.close(); paintRoom(); solo1(); } }, h("i", { style: `background-image:url("images/walk/${code}.webp")` }), name)))); }
@@ -101,19 +101,24 @@ async function online() {
     if (dead()) return void net.set(`${r}/players/${uid}`, null).catch(() => {});
     pvp.exit(); const old = stage.me; p.uid = uid; stage.me = null; stage.drop("me"); stage.add(uid, user.name, old.x, old.y, true); p.live = true; pvp.enter(p.code, SCENES[p.code], { uid, name: user.name, live: true }); posV = ""; tellPos(old.x, old.y, true);
     const from = net.now() - 6e5; let pos = {}, back = false;
-    p.off.push(net.onLink((on) => { $("room").classList.toggle("cut", !on); if (!on) { back = true; return; } net.bye(`${r}/pos/${uid}`, null); net.bye(`${r}/players/${uid}`, null); if (back && !dead()) { back = false; net.set(`${r}/players/${uid}`, me()).then(() => { posV = ""; tellPos(0, 0, true); }).catch(() => {}); } }));
+    p.off.push(net.onLink((on) => { $("room").classList.toggle("cut", !on); if (!on) { back = true; return; } net.bye(`${r}/pos/${uid}`, null); net.bye(`${r}/players/${uid}`, null); if (back && !dead()) { back = false; net.set(`${r}/players/${uid}`, me()).then(() => { posV = ""; tellPos(0, 0, true); if (stage.me?.sit) tellAct(sitCode()); }).catch(() => {}); } }));
+    let fx = {}, who = {}; const acts = () => { for (const [k, f] of Object.entries(fx)) { const m = k !== uid && stage.men.get(k); if (!m || !f || m.fxAt === f.at) continue; m.fxAt = f.at; if (net.now() - f.at < 5000 || /^sit/.test(f.e) && f.at >= (who[k]?.at || 0)) stage.play(k, f.e); } };     // 後來才進場的人也看得到誰坐著
     const place = () => { for (const [k, v] of Object.entries(pos)) if (k !== uid && typeof v?.x === "number" && typeof v?.y === "number") { const m = stage.men.get(k); if (!m) continue; const x = v.x * stage.s.w, y = v.y * stage.s.h; if (m.fresh) { m.x = x; m.y = y; m.fresh = false; } stage.put(k, x, y); } };
-    p.off.push(net.on(`${r}/players`, (v) => { if (dead()) return; v ||= {}; if (!v[uid]) net.set(`${r}/players/${uid}`, me()).then(() => { posV = ""; tellPos(0, 0, true); }).catch(() => {});     // 兩個人同時開場，後到的蓋掉先到的：補登記
-      for (const k of [...stage.men.keys()]) if (k !== uid && !v[k]) stage.drop(k); for (const [k, u] of Object.entries(v)) if (k !== uid && u?.name && !stage.men.has(k)) stage.add(k, u.name, stage.s.spawn[0], stage.s.spawn[1]).fresh = true; place(); pvp.mark(); paintRoom(); }));
+    p.off.push(net.on(`${r}/players`, (v) => { if (dead()) return; who = v ||= {}; if (!v[uid]) net.set(`${r}/players/${uid}`, me()).then(() => { posV = ""; tellPos(0, 0, true); }).catch(() => {});     // 兩個人同時開場，後到的蓋掉先到的：補登記
+      for (const k of [...stage.men.keys()]) if (k !== uid && !v[k]) stage.drop(k); for (const [k, u] of Object.entries(v)) if (k !== uid && u?.name && !stage.men.has(k)) stage.add(k, u.name, stage.s.spawn[0], stage.s.spawn[1]).fresh = true; place(); acts(); pvp.mark(); paintRoom(); }));
     p.off.push(net.on(`${r}/pos`, (v) => { if (!dead()) { pos = v || {}; place(); } }));
     p.off.push(net.onAdd(`${r}/chat`, 30, (k, v) => { if (dead() || !v || v.at < from) return; stage.say(v.u, v.t); line(stage.men.get(v.u)?.name || "有人", v.t); }));
-    const last = {}; p.off.push(net.on(`${r}/fx`, (v) => { if (dead()) return; for (const [k, f] of Object.entries(v || {})) if (f && f.at !== last[k]) { last[k] = f.at; if (k !== uid && net.now() - f.at < 5000) stage.play(k, f.e); } }));
+    p.off.push(net.on(`${r}/fx`, (v) => { if (!dead()) { fx = v || {}; acts(); } }));
     paintRoom();
   } catch (e) { console.error(e); if (!dead()) toast("連不上其他會員，先一個人逛。重新整理可以再試一次。"); }
 }
 const line = (name, text) => { const c = $("chat"); c.append(h("p", {}, h("b", {}, name), " " + text)); while (c.children.length > 30) c.firstChild.remove(); c.scrollTop = c.scrollHeight; };
-let actAt = 0;
-function act(e) { if (!here || !stage.me) return; stage.play(here.uid, e); if (here.live && performance.now() - actAt > 400) { actAt = performance.now(); net.set(`rooms/${rid(here.code)}/fx/${here.uid}`, { e, at: TS }).catch(() => {}); } }
+let actAt = 0, actT = 0;
+/* 動作告訴別人：太密集時只補送最後一個，坐下和站起來才不會漏掉 */
+function tellAct(e) { clearTimeout(actT); const p = here; if (!p?.live) return; const wait = 400 - (performance.now() - actAt); if (wait > 0) { if (/^(sit|up)/.test(e) || stage.me?.seen) actT = setTimeout(() => { if (here === p) tellAct(e); }, wait + 10); return; } actAt = performance.now(); if (stage.me) stage.me.seen = /^sit/.test(e); net.set(`rooms/${rid(p.code)}/fx/${p.uid}`, { e, at: TS }).catch(() => {}); }
+function act(e) { if (!here || !stage.me) return; stage.play(here.uid, e); tellAct(e); paintSit(); }
+const sitCode = () => `sit${stage.me.face}${stage.me.face === 2 && stage.me.dir < 0 ? "l" : ""}`, paintSit = () => { $("sitTxt").textContent = stage.me?.sit ? "站起來" : "坐下"; };
+function sit() { if (canSit && stage.me && !stage.me.jump) act(stage.me.sit ? "up" : sitCode()); }
 $("say").onsubmit = (e) => { e.preventDefault(); const t = $("sayIn").value.trim().slice(0, 60); $("scene").focus(); if (!t || !here?.live) return; $("sayIn").value = ""; net.push(`rooms/${rid(here.code)}/chat`, { u: here.uid, t, k: "g", at: TS }).catch(() => { $("sayIn").value = t; toast("沒有送出去，請再試一次。"); }); };
 
 /* ---- 操作 ---- */
@@ -122,14 +127,14 @@ const known = () => { if (store("yjcSceneHint") !== "1") { store("yjcSceneHint",
 addEventListener("keydown", (e) => {
   if (pvp.on) { if (e.code === "Enter" && here?.live && !typing(e) && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); } return; }      // PVP 開著時由 battle/play.js 管
   stage.run = e.shiftKey; if (!here || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "Enter" && here.live && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
+  if (KEY[e.code]) { e.preventDefault(); stage.keys.add(KEY[e.code]); known(); } else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) act("jump"); } else if (e.code === "KeyC" && !e.repeat) act("win"); else if (e.code === "KeyX" && !e.repeat) sit(); else if (e.code === "Enter" && here.live && e.target.tagName !== "BUTTON") { e.preventDefault(); $("sayIn").focus(); }
 });
 addEventListener("keyup", (e) => { stage.run = e.shiftKey; stage.keys.delete(KEY[e.code]); }); addEventListener("blur", () => { stage.keys.clear(); stage.run = false; stage.hold = null; });
 $("sayIn").onfocus = () => stage.keys.clear(); $("sayIn").onkeydown = (e) => { if (e.key === "Escape") $("scene").focus(); };
 $("scene").addEventListener("pointerdown", (e) => { if (!here || e.button) return; $("scene").focus({ preventScroll: true }); $("scene").setPointerCapture(e.pointerId); stage.go(...stage.at(e)); stage.hold = { e, t: 0 }; known(); });
 $("scene").addEventListener("pointermove", (e) => { if (stage.hold) stage.hold.e = e; }); for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) $("scene").addEventListener(k, () => { stage.hold = null; });
-$("pvpBtn").onclick = () => { $("pvpBtn").blur(); if (pvp.playing) return pvp.stop(); if (pvp.on) pvp.stop(); pvp.start(false); }; $("eyeBtn").onclick = () => { $("eyeBtn").blur(); pvp.on ? pvp.stop() : pvp.start(true); }; $("botBtn").onclick = () => { $("botBtn").blur(); pvp.bot(true); }; $("noBotBtn").onclick = () => { $("noBotBtn").blur(); pvp.bot(false); };
-$("jumpBtn").onclick = () => act("jump"); $("winBtn").onclick = () => act("win"); $("manBtn").onclick = pickMan; $("joinBtn").onclick = () => join(); $("outBtn").onclick = () => leave(true);
+$("pvpBtn").onclick = () => { $("pvpBtn").blur(); if (pvp.playing) return pvp.stop(); if (pvp.on) pvp.stop(); if (stage.me?.sit) act("up"); pvp.start(false); }; $("eyeBtn").onclick = () => { $("eyeBtn").blur(); pvp.on ? pvp.stop() : pvp.start(true); }; $("botBtn").onclick = () => { $("botBtn").blur(); pvp.bot(true); }; $("noBotBtn").onclick = () => { $("noBotBtn").blur(); pvp.bot(false); };
+$("jumpBtn").onclick = () => act("jump"); $("winBtn").onclick = () => act("win"); $("sitBtn").hidden = !canSit; $("sitBtn").onclick = () => { $("sitBtn").blur(); sit(); }; $("manBtn").onclick = pickMan; $("joinBtn").onclick = () => join(); $("outBtn").onclick = () => leave(true);
 $("linkBtn").onclick = async () => { const u = new URL(`scenes/index.html?s=${here.code}`, document.baseURI).href; try { await navigator.clipboard.writeText(u); toast("連結複製好了，貼到 Discord，大家點開就會進到這個場景。"); } catch { openDlg("邀請連結", h("p", {}, "把這個連結貼給大家，點開就會進到這個場景。"), h("input", { type: "text", readOnly: true, value: u, onfocus: (e) => e.target.select() })); } };
 const full = $("fullBtn"); full.hidden = !document.fullscreenEnabled; full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("room").requestFullscreen().catch(() => toast("這個瀏覽器不能全螢幕。")); document.addEventListener("fullscreenchange", () => { full.textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕"; const box = document.fullscreenElement || document.body; box.append(dlg, $("toast")); });
 

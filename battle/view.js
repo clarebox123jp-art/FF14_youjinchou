@@ -195,14 +195,17 @@ export function createView(cv) {
     const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), raw = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(raw)) return;
     const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
-    c.save(); c.translate(u.x, u.y - (u.z || 0)); if (dir < 0 && !front) c.scale(-1, 1);
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";      // 圖是兩倍大，縮小時要平滑才不會缺點
-    if (u.iv > 0 && u.act?.k !== "roll" && Math.floor(T * 16) % 2) c.globalAlpha = .55;
-    if (!u.alive) c.globalAlpha = .75;
-    if (u.st.evade) c.globalAlpha *= .75;
-    if (u.st.hide) c.globalAlpha *= .3;
-    if (u !== b.me && b.me.man && b.me.alive && u.alive && u.y > b.me.y && u.y - b.me.y < u.h * .8 && Math.abs(u.x - b.me.x) < u.h * .4) c.globalAlpha *= .5;   // 隊友擋在自己前面時變淡
-    const m = b.size; c.drawImage(i, col * 192, row * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore();
+    const flip = dir < 0 && !front, m = b.size, wade = b.show?.wade, paint = (k = 1) => {
+      c.save(); c.globalAlpha *= k; c.translate(u.x, u.y - (u.z || 0)); if (flip) c.scale(-1, 1);
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";      // 圖是兩倍大，縮小時要平滑才不會缺點
+      if (u.iv > 0 && u.act?.k !== "roll" && Math.floor(T * 16) % 2) c.globalAlpha *= .55;
+      if (!u.alive) c.globalAlpha *= .75;
+      if (u.st.evade) c.globalAlpha *= .75;
+      if (u.st.hide) c.globalAlpha *= .3;
+      if (u !== b.me && b.me.man && b.me.alive && u.alive && u.y > b.me.y && u.y - b.me.y < u.h * .8 && Math.abs(u.x - b.me.x) < u.h * .4) c.globalAlpha *= .5;   // 隊友擋在自己前面時變淡
+      c.drawImage(i, col * 192, row * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore();
+    };
+    wade ? wade(c, u, T, [i, col * 192, row * 192, flip], paint) : paint();      // 場景 PVP：走進水裡
   }
   function drawFoe(u) {
     if (u.foe.dragon) return dk.draw(u, T, b);

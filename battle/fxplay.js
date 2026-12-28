@@ -15,6 +15,7 @@ const CORE = new Set(["B06_enemy_all", "B15_enemy_all", "B20_ally_all", "B22_all
 const WHOLE = new Set(["B03_enemy_all"]);                                       // 整片夜空，本來就只有一張
 const parts = (k) => (!/_all/.test(k) || WHOLE.has(k) ? [SINGLE[k] || k] : CORE.has(k) ? [k + "_1", k + "_c"] : [k + "_1"]);
 
+const HALF = .5;                                                                 // 老師 12-28：出現在目標身上的特效一律縮小一半
 let kit = null;
 const loadKit = () => (kit ||= new Promise((ok) => { const s = document.createElement("script"); s.src = "battle/fsfx.js"; s.onload = () => ok(window.LXFS ? new Map(window.LXFS_RECIPES.map((r) => [r.id, r])) : null); s.onerror = () => { kit = null; ok(null); }; document.head.append(s); }));
 
@@ -36,12 +37,12 @@ export function createFx({ sheet, host }) {
   const later = (t, f) => (t > 0 ? line.push({ t, f }) : f());
   const sound = ([s, vol, fade]) => clip(SND[s], vol, fade);
   const avg = (L, k) => L.reduce((s, e) => s + e[k], 0) / L.length;
-  const onFoe = (k, e, s) => sheet(k, e.x, e.y - (e.z || 0) - e.h * .5, Math.max(190, Math.min(420, e.h * 2.6)), s, 0, e);
+  const onFoe = (k, e, s) => sheet(k, e.x, e.y - (e.z || 0) - e.h * .5, Math.max(190, Math.min(420, e.h * 2.6)) * HALF, s, 0, e);
   /* 每個目標各放一個，地上的光圈對齊腳底；直的那種（_1）高是寬的兩倍 */
   const onEach = (k, L, s, gap = .07) => {
     const [one, core] = parts(k), tall = one.endsWith("_1");
     if (core && L.length) sheet(core, avg(L, "x"), avg(L, "y") - 70, 280, s);
-    L.forEach((e, i) => later(Math.min(.35, i * gap), () => { const w = tall ? Math.max(110, Math.min(230, e.h * 1.5)) : Math.max(180, Math.min(420, e.h * 2.6)); sheet(one, e.x, e.y - (e.z || 0) - w * (tall ? .72 : .34), w, s, 0, e); }));
+    L.forEach((e, i) => later(Math.min(.35, i * gap), () => { const w = (tall ? Math.max(110, Math.min(230, e.h * 1.5)) : Math.max(180, Math.min(420, e.h * 2.6))) * HALF; sheet(one, e.x, e.y - (e.z || 0) - w * (tall ? .72 : .34), w, s, 0, e); }));
   };
 
   /* 全螢幕配方：畫布放在戰場和按鈕中間；太慢會自動降低解析度 */
@@ -63,7 +64,7 @@ export function createFx({ sheet, host }) {
       later(at, () => {
         sound(snd);
         // aid：這招真正幫到的人（被治療、救起、強化的隊友），one：其中只幫一兩位的那些。單體治療放在他們身上，不是放在施放者身上
-        if (pos === "s" || pos === "a1") return (one.length ? one : aid.length ? aid : [u]).forEach((e, j) => later(j * .09, () => sheet(parts(k)[0], e.x, e.y - (e.z || 0) - 44, 210, s, 0, e)));
+        if (pos === "s" || pos === "a1") return (one.length ? one : aid.length ? aid : [u]).forEach((e, j) => later(j * .09, () => sheet(parts(k)[0], e.x, e.y - (e.z || 0) - 44, 210 * HALF, s, 0, e)));
         if (pos === "az") return onEach(k, aid.length ? aid : pals(), s);
         const L = foes().slice(0, pos === "e1" ? 1 : pos === "ez" ? 8 : 4);
         if (pos === "ez" && L.length) return onEach(k, L, s);
@@ -86,7 +87,7 @@ export function createFx({ sheet, host }) {
         else if (who === "ta") { if (WHOLE.has(k) || !L.length) sheet(parts(k)[0], L.length ? avg(L, "x") : u.x + u.dir * 150, (L.length ? avg(L, "y") : u.y) - 40, WHOLE.has(k) ? 620 : 150, s); else onEach(k, L.slice(0, 8), s); }
         else if (n) for (let j = 0; j < n && L.length; j++) later(j * gap, () => onFoe(k, L[j % L.length], s));
         else if (who === "t1") L[0] ? onFoe(k, L[0], s) : sheet(k, u.x + u.dir * 140, u.y - 50, 260, s);
-        else sheet(k, u.x, u.y - 50, 260, s, 0, u);
+        else sheet(k, u.x, u.y - 50, 260 * HALF, s, 0, u);
       });
       at += Math.max(.5, (n ? (n - 1) * gap + s * .6 : s * .55));
     });

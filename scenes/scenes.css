@@ -1,0 +1,33 @@
+/* 活動場景（只給 scenes/index.html 用；對話框、按鈕沿用 calendar/cal.css） */
+.sc [hidden] { display: none !important; } .sc button, .sc input { font: inherit; letter-spacing: 0; } .sc :focus-visible { outline: 3px solid var(--aether); outline-offset: 2px; }
+.sc-lobby { width: min(100%, 1500px); margin: 0 auto; padding: 26px 24px 60px; } .sc-lobby h1 { font-size: clamp(2.1rem, 5vw, 3.1rem); text-align: center; } .sc-lead { text-align: center; }
+.sc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; margin: 14px 0 22px; }
+#list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; }
+.sc-card { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: baseline; gap: 2px 10px; padding-bottom: 14px; overflow: hidden; border-radius: 10px; background: var(--bg-2); color: var(--ink); text-decoration: none; box-shadow: 0 0 0 1px #d9b866, 0 10px 24px rgba(44,38,32,.16); transition: transform .2s ease, box-shadow .2s ease; }
+.sc-card:hover, .sc-card:focus-visible { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--shu), 0 14px 30px rgba(44,38,32,.24); }
+.sc-pic { grid-column: 1 / -1; position: relative; display: block; } .sc-pic img { display: block; width: 100%; height: auto; } .sc-pic i { position: absolute; right: 10px; bottom: 10px; padding: .15em .7em; border-radius: 99px; background: #24603f; color: #fff; font-style: normal; font-size: .92rem; }
+.sc-card b { padding-left: 16px; font: 700 1.3rem/1.6 var(--font-display); } .sc-card small { padding-right: 16px; color: #6a5230; font-size: .86rem; } .sc-card p { grid-column: 1 / -1; margin: 0; padding: 0 16px; font-size: .96rem; line-height: 1.6; }
+
+/* 進場後：場景鋪滿整個視窗 */
+.in-scene { overflow: hidden; } .in-scene .page-bg, .in-scene .bm-tabs { display: none; }
+#room { position: fixed; inset: 0; z-index: 60; background: #1d1714; overflow: hidden; color: #fdf6e3; font-size: 16px; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; image-rendering: pixelated; } #cv:focus-visible { outline: none; }
+#tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sc-man { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; } .sc-tag, .sc-talk { position: absolute; bottom: 0; left: 0; transform: translateX(-50%); width: max-content; }
+.sc-tag { padding: .02em .5em; border-radius: 4px; background: rgba(40,26,20,.78); color: #fdf6e3; font-size: 14px; line-height: 1.5; } .me .sc-tag { background: #f8dc80; color: #33201a; } .crowd .sc-man:not(.me, :has(.sc-talk)) .sc-tag { font-size: 12px; opacity: .85; }
+.sc-talk { bottom: 28px; max-width: 14em; padding: .3em .8em; border: 2px solid #33201a; border-radius: 9px; background: #fffdf7; color: #2c2620; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; } .sc-man:has(.sc-talk) { z-index: 2; }
+.sc-top { position: absolute; left: 16px; top: 14px; display: flex; align-items: baseline; gap: 12px; padding: 6px 16px; border-radius: 8px; background: rgba(40,26,20,.82); pointer-events: none; } .sc-top b { font: 700 1.35rem/1.5 var(--font-display); } .sc-top span { color: #f1d9a4; }
+.sc-btns { position: absolute; right: 16px; top: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 62%; } #room .cal-b { padding: .35em 1em; font-size: 16px; }
+#room .cal-b:not(.main) { background: rgba(40,26,20,.82); color: #fdf6e3; border-color: #b98a4a; } #room .cal-b:not(.main):hover { border-color: #f8dc80; }
+#mini { position: absolute; right: 16px; top: 70px; border: 2px solid #b98a4a; border-radius: 6px; opacity: .92; pointer-events: none; }
+.sc-foot { position: absolute; left: 16px; bottom: 16px; width: min(400px, calc(100% - 32px)); display: grid; gap: 8px; }
+#chat { max-height: 168px; overflow: auto; overscroll-behavior: contain; padding: 8px 12px; border-radius: 8px; background: rgba(40,26,20,.72); line-height: 1.5; } #chat:empty { display: none; } #chat p { margin: 0; overflow-wrap: anywhere; } #chat b { color: #f8dc80; font-weight: 500; }
+#say { display: flex; gap: 8px; } #say input { flex: 1; min-width: 0; padding: .4em .8em; border: 2px solid #b98a4a; border-radius: 8px; background: #fffdf7; color: #2c2620; }
+.sc-acts { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; } .sc-acts kbd { font: inherit; font-size: .84em; color: #f1d9a4; }
+#hint { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 18px; border-radius: 8px; background: rgba(40,26,20,.86); text-align: center; pointer-events: none; }
+#load { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 12px; background: #1d1714; font: 700 1.5rem var(--font-display); }
+#room.cut::after { content: "連線中斷，正在重新連線…"; position: absolute; left: 50%; top: 16px; transform: translateX(-50%); padding: .4em 1.2em; border-radius: 8px; background: #86202a; }
+.in-scene .audio-btn { z-index: 61; right: 16px !important; left: auto !important; bottom: 66px !important; } .in-scene .vol-wrap { z-index: 61; right: 16px !important; left: auto !important; bottom: 118px !important; } .in-scene .cal-toast { z-index: 70; } #room .cal-toast { z-index: 5; }
+.sc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .sc-pick button { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 1px solid rgba(44,38,32,.28); border-radius: 8px; background: #fffdf7; color: inherit; font: inherit; font-size: .9rem; cursor: pointer; } .sc-pick button:hover { border-color: var(--shu); } .sc-pick i { width: 64px; height: 64px; background-size: 256px 64px; background-position: -64px 0; image-rendering: pixelated; }
+@media (max-width: 720px) { .sc-btns { top: 66px; max-width: calc(100% - 32px); } #room .cal-b { font-size: 15px; padding: .3em .7em; } #mini { top: auto; bottom: 122px; } .sc-foot { bottom: 64px; } .sc-acts kbd { display: none; } #hint { top: 160px; } .in-scene .vol-wrap { display: none; } #chat { max-height: 96px; } }
+@media (prefers-reduced-motion: reduce) { .sc-card { transition: none; } }

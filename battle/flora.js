@@ -3,9 +3,10 @@
    ‧ 站在樹、石頭、牆後面時，用 62% 的濃度蓋上去，看得出被擋住，也看得到自己
    ‧ 每片的位置在 data/flora.js，圖在 map/fl_<地圖>.webp，都由 tools/flora.py 產生；座標是地圖原圖像素，K 是原圖和世界座標的倍數（副本 2、練功場 1.6） */
 import { FLORA } from "./data/flora.js";
+import { sceneFile } from "./data/scenes.js";
 
 const HIDE = .62, CELL = 3;
-export const floraFile = (map) => (FLORA[map] ? `map/fl_${map}.webp` : null);
+export const floraFile = (map) => sceneFile(map, "fl") || (FLORA[map] ? `map/fl_${map}.webp` : null);
 
 export function createFlora(c, img, still) {
   let K = 2, lag = 0, calm = still;                              // 電腦太慢（平均每格超過 1/25 秒）就讓草木停下來，只留遮擋和草葉

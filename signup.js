@@ -84,7 +84,7 @@ export async function openSignup(id) {
   const e = evOf(id); if (!e) return; await css();
   if (!dlg) { dlg = h("dialog", "cal-dlg su-dlg"); dlg.onclick = (x) => { if (x.target === dlg) dlg.close(); }; dlg.onclose = () => { cur = null; }; document.body.append(dlg); }
   cur = e; msg = good = shape = ""; const x = h("button", "cal-x", "×"); x.type = "button"; x.setAttribute("aria-label", "關閉"); x.onclick = () => dlg.close();
-  dlg.setAttribute("aria-label", "活動報名"); dlg.replaceChildren(h("div", "cal-dlg-in", x, h("h2", "", titleOf(e)), h("p", "cal-sub", `${P.date(e)}${e.time ? "" : "　時間請看 Discord 公告"}${e.cap ? `　名額 ${e.cap} 人` : ""}`), e.prize && h("p", "su-prize", `獎品：${e.prize}`), h("div", "su-body")));
+  dlg.setAttribute("aria-label", "活動報名"); dlg.replaceChildren(h("div", "cal-dlg-in", x, h("h2", "", titleOf(e)), h("p", "cal-sub", `${P.date(e)}${e.time ? "" : "　時間請看 Discord 公告"}${e.cap ? `　名額 ${e.cap} 人` : ""}`), e.prize && h("p", "su-prize", `獎品：${e.prize}`), e.rule && h("p", "cal-hint", e.rule), h("div", "su-body")));
   if (!dlg.open) dlg.showModal(); broken = false; paint(); await boot();
 }
 export const watchSignups = boot;

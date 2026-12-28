@@ -13,7 +13,7 @@ import { loadGame } from "../battle/load.js";
 import { prepare } from "../battle/cutin.js";
 import { loadIntros, build, MEN, BASE } from "../battle/party.js";
 import { loadPicks, pickOf, classOf } from "../battle/class.js";
-import { unlock, play, countBeep, setSound, soundOn } from "../battle/sound.js";
+import { unlock, play, countBeep, soundOn } from "../battle/sound.js";
 import { loadStage, MAP, MAP4 } from "./stage.js";
 import { wear } from "../battle/arms.js";
 import { MECH } from "./mech.js";
@@ -217,7 +217,7 @@ function music(go) { const a = bgm ||= Object.assign(new Audio("quiz/assets/bgm.
 function makeStage() {
   if (P) return; const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "");
   P = createPlay({ live: () => !$("stage").hidden && !typing() && !document.querySelector("dialog[open]") && $("oxEnd").hidden, keep: () => typing(), escape: () => { if (document.activeElement === $("oxIn")) { $("oxIn").blur(); return true; } return false; }, start: () => {}, tick });
-  $("snd").onclick = () => { setSound(!soundOn()); $("snd").textContent = soundOn() ? "音效：開" : "音效：關"; music(soundOn()); $("snd").blur(); };
+  $("snd").onclick = () => { music(soundOn()); $("snd").blur(); };      // 開關音效由 play.js 做，這裡只跟著開關音樂
   board = createBoard(rows); $("stage").append(board.box);
   $("oxNames").onclick = () => { show.all = !show.all; $("oxNames").textContent = show.all ? "名字：全部" : "名字：自己"; $("oxNames").blur(); }; $("oxLeave").onclick = () => { $("oxLeave").blur(); confirmBox("要離開這個房間嗎？成績會保留到這一場結束。", "離開房間", leave); };
   $("oxSay").onsubmit = (e) => { e.preventDefault(); const t = $("oxIn").value.trim(); $("oxIn").value = ""; $("oxIn").blur(); if (t) talk(t); };

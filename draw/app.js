@@ -1,7 +1,7 @@
 /* 你畫我猜的畫面與流程。規則計算在 game.js、畫板在 board.js、小人場景在 scene.js、連線在 net.js、題庫在 words.js。 */
 import { openNet, DEMO, TS, denied } from "./net.js";
 import { BANKS } from "./words.js";
-import { REF } from "./ref.js";
+import { REF, GUILD_PICS } from "./ref.js";
 import * as G from "./game.js";
 import { Board, pen } from "./board.js";
 import { Scene, LAY, CROWD } from "./scene.js";
@@ -97,7 +97,7 @@ function settings(cur, own) {
     if (cur) { await net.update({ [`rooms/${R.id}/set`]: v, [`rooms/${R.id}/own`]: o }); if (user.admin) await host(R.id, v.title, xp); } else await create(v, o, xp);
     dlg.close();
   }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el), field("人數上限", max.el)), about,
-    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), h("div", { className: "dg-lists" }, listBtn, few), h("div", { className: "dg-chks" }, user.admin && h("label", { className: "dg-chk" }, gmOn, "會長主辦場：每場結束時自動發經驗值給參加的人"), user.admin && xpF, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), h("label", { className: "dg-chk" }, refOn, "作畫參考：畫家的左邊會出現參考圖（只有遊戲內容的題目有）")), h("small", {}, "參考圖取自 ", h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "FF14 灰機 wiki"), "（CC BY-NC-SA 3.0），© SQUARE ENIX。"), msg, h("div", { className: "cal-bs" }, b)));
+    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), h("div", { className: "dg-lists" }, listBtn, few), h("div", { className: "dg-chks" }, user.admin && h("label", { className: "dg-chk" }, gmOn, "會長主辦場：每場結束時自動發經驗值給參加的人"), user.admin && xpF, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), h("label", { className: "dg-chk" }, refOn, "作畫參考：畫家的左邊會出現參考圖（只有遊戲內容的題目有）")), h("small", {}, "參考圖取自 ", h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "FF14 灰機 wiki"), "（CC BY-NC-SA 3.0）和公會相簿，© SQUARE ENIX。"), msg, h("div", { className: "cal-bs" }, b)));
   dlg.classList.add("dg-set");
 }
 /* ---- 題目清單：房主增刪這間房的題目（只有房主打得開） ---- */
@@ -366,7 +366,7 @@ function refer() {
   $("refNote").textContent = `作畫參考：${on ? "開" : "關"}`;
   if (!x || (!f && !mine)) return refBox.remove();
   const src = f ? new URL(`ref/${f}.webp`, import.meta.url).href : ""; if (f && refImg.src !== src) { refImg.hidden = false; refImg.src = src; }
-  if (!f) refImg.hidden = true; refBox.classList.toggle("none", !f); refBox.lastChild.replaceChildren(...(f ? [h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "圖：FF14 灰機 wiki")] : ["這題沒有參考圖"]));
+  if (!f) refImg.hidden = true; refBox.classList.toggle("none", !f); refBox.lastChild.replaceChildren(...(GUILD_PICS.includes(f) ? ["圖：公會相簿"] : f ? [h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "圖：FF14 灰機 wiki")] : ["這題沒有參考圖"]));
   const to = mine ? $("tools") : $("tip"); if (refBox.parentNode !== to) to.prepend(refBox);
 }
 function draw() {

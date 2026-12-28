@@ -27,7 +27,7 @@ import { KIND, SAMPLE } from "./sample.js";
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((x) => x || x === 0)); return e; };
 const btn = (n, f, cls = "") => { const x = el("button", "cal-b " + cls, n); x.type = "button"; x.onclick = f; return x; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const SEATS = 50, WARM = 4, MORE = 20, STAT = { ...BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 12 };      // 大家能力一樣，看臨場反應，不看等級
+const SEATS = 50, WARM = 4, MORE = 20, STAT = { ...BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 22 };      // 大家能力一樣，看臨場反應，不看等級
 const EMO = ["（歡呼）", "O！是 O！", "X！相信我", "我被騙了…", "救命啊！", "新年快樂！"];
 let net = null, user = null, err = null, lobby = null, offLobby = null, R = null, note = "", busy = false, intros = new Map(), loaded = false, P = null, line = null, NY = null, score = {}, board = null, last = {}, ended = 0;
 const LEAD = "小克瑞爾";      // 主辦人

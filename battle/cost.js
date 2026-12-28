@@ -35,7 +35,7 @@ function op([k, v, o = {}]) {
   }
 }
 export const mpOf = (ops, least = 0) => Math.max(least, Math.round(ops.reduce((s, x) => s + op(x), 0)));
-/* 一招要花的 MP：算出來超過 5 級 MP 上限的強招多一個 pct：MP 上限還不夠付時花最大 MP 的幾成，夠付以後固定花 mp 點（使用者 2026-12-28：「MP 10以上的技能只要MP足夠放，就不再增加」） */
+/* 一招要花的 MP：算出來超過 10 點的強招多一個 pct：MP 上限還不夠付時花最大 MP 的幾成，夠付以後固定花 mp 點（使用者 2026-12-28：「MP 10以上的技能只要MP足夠放，就不再增加」） */
 export const priceOf = (ops, least) => { const mp = mpOf(ops, least); return mp > M.limit ? { mp, pct: M.share.find(([n]) => mp <= n)[1] } : { mp }; };
 /* 最大 MP 是 mm 的人實際要花幾點（按鈕和個人說明用這個）；還不知道是誰要用時的寫法（轉職選單） */
 export const mpUse = (a, mm) => (a.pct ? Math.max(1, Math.min(a.mp, Math.round(a.pct * mm))) : a.mp);

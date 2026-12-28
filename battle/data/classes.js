@@ -46,7 +46,9 @@ const area = (ops, kind) => ops.map((op) => {
 });
 /* 燃燒固定燒 10 秒（迷宮） */
 const burn = (ops) => ops.map((op) => { const [k, v, o] = op, f = (s) => (s && Array.isArray(s[0]) ? s.map(f) : s && s[0] === "burn" && s[1] > 1 ? ["burn", 1, ...s.slice(2)] : s); return k === "D" ? [k, f(v), o || {}] : o?.st ? [k, v, { ...o, st: f(o.st) }] : op; });
-const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
+/* 重現：放出這幾秒內我方傷害最高的主動技能（規則在 engine.js 的 scene）；原本的 ops 是沒有可重現的招式時用的 */
+const REPLAY = { manga: { s2: { replay: 30 } } };
+const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ...(REPLAY[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
 export const CLASSES = new Map();
 const ALL = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
   const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: FIX[id]?.tal || h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };

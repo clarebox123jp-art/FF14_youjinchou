@@ -55,7 +55,7 @@ export function createPvpMode(o) {
     opening = true; o.change(); const s = S;
     try {
       const load = $("load"); load.hidden = false; load.textContent = "正在準備 PVP…"; try { K = await loadKit(); } finally { load.hidden = true; } if (S !== s) return;
-      STAT ||= { ...K.BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 12 };      // 和猜猜樂一樣，大家能力相同，不看等級
+      STAT ||= { ...K.BASE, lv: 5, str: 7, int: 7, dex: 7, mnd: 7, vit: 7, spd: 7, hp: 110, mp: 22 };      // 和猜猜樂一樣，大家能力相同，不看等級
       unit = make(s.name); stage.files.forEach(([f, i]) => K.adopt(f, i));
       const ok = await K.loadGame({ title: ["幻想友人帳", "場景 PVP"], code: unit.code, cls: unit.code === "moogle" ? undefined : unit.cls, back: "先不要", host: $("room"), stage: (p) => { K.prepare([unit], K.intros); return K.preload([unit], [], s.code, p); } });
       if (!ok || S !== s) return; await join(s, watch);

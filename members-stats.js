@@ -2,7 +2,7 @@
    ‧ BASE 是起始等級和基本能力（所有會員從 LV.5 開始）；STATS 是六項能力和說明，順序就是六維圖從正上方（12 點鐘）開始順時針的順序，由會長指定
    ‧ paintStats(卡片, 數值) 畫出 LV、HP、MP 和六維圖，可以重複呼叫；沒給的數值用 BASE
    ‧ 會員的實際數值由外部帶入：useStats((遊戲 ID) => ({ lv, hp, mp, str, … }))，資料更新後再呼叫一次就會重畫 */
-export const BASE = { lv: 5, hp: 100, mp: 10, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
+export const BASE = { lv: 5, hp: 100, mp: 20, str: 5, int: 5, dex: 5, mnd: 5, vit: 5, spd: 5 };
 export const MAX = 99;                   // 單項能力的上限
 export const STATS = [
   { id: "vit", name: "耐力", note: "影響物理防禦力、HP最大值、耐力條最大值和恢復速度" },

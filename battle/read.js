@@ -223,4 +223,4 @@ const TAL = {
   echo: ([, v, m]) => `每 10 秒第一次被打時，受到傷害 -15%、恢復 MP（自己精神值的 ${P(CFG.mpBack.echo)}），造成傷害 +${P(v)}（最多 ${P(m)}）`, strikeback: ([, p, v]) => `被打時 ${P(p)} 機率反擊，威力 ${P(v)}`, thrift: ([, m]) => `主動招式的 MP 少用 ${P(1 - m)}`,
   tick: ([, o]) => `每 10 秒自動${o.map(one).join("、")}`,
 };
-export const describe = (a, slot) => (slot === "passive" || a.p ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");
+export const describe = (a, slot) => (a.replay ? `重現 ${a.replay} 秒內我方單次傷害最高的主動技能，附加效果也一起放，威力照自己的能力算（極限爆發和這一招除外）；沒有可以重現的，就` : "") + (slot === "passive" || a.p ? a.ops.map((t) => TAL[t[0]]?.(t) || "") : a.ops.map(one)).filter(Boolean).join("；");

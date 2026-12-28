@@ -39,7 +39,7 @@ const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, 
 /* 職業的招式：MP 和冷卻照效果強弱算（cost.js），另外指定 cd 的（陰陽師、時間暫停）照指定；p 是被動招式，不用按 */
 export function classArt(c, slot) {
   const x = c.arts[slot], main = slot.startsWith("active") && !x.p, { mp, pct } = !main ? { mp: 0 } : x.mp ? { mp: x.mp } : priceOf(x.ops || [], Math.max(2, Math.min(6, x.c)));
-  const a = { n: x.n, ops: x.ops || [], el: c.el, mp, ...(pct ? { pct } : {}), cd: main ? (x.cd ? x.cd * CFG.cdMul : x.cool ?? cdOf(mp, x.c * 3.5 * CFG.cdMul)) : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
+  const a = { n: x.n, ops: x.ops || [], el: c.el, mp, ...(pct ? { pct } : {}), cd: main ? (x.cd ? x.cd * CFG.cdMul : x.cool ?? cdOf(mp, x.c * 3.5 * CFG.cdMul)) : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.replay ? { replay: x.replay } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
   a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */

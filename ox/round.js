@@ -26,7 +26,8 @@ export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length + o.join("").length) / 14) : globalThis.Math.min(8, 2.5 + q.length / 14));
 
-/* cfg：{ seed, no 第幾題（從 0）, map, q 題目文字, o 四選一的選項, lv, seats [{ bot, x, y, en 爆發能量, w 免倒下幾層 }], party 同順序的角色 } */
+/* 加賽（cfg.tie 是同分的人的代號）只比答對答錯，公布答案後直接收場，不打龍王也不掉福袋。
+   cfg：{ seed, no 第幾題（從 0）, map, q 題目文字, o 四選一的選項, lv, seats [{ bot, x, y, en 爆發能量, w 免倒下幾層 }], party 同順序的角色 } */
 export function createRound(cfg, on = () => {}) {
   const rng = random(cfg.seed), own = random(cfg.seed ^ 0x5bd1e995), n0 = cfg.seats.length, read = readTime(cfg.q, cfg.o), Q = zonesOf(cfg), KEYS = Object.keys(Q);
   let mute = false, tick = 0, ph = "read", t = 0, ans = null, boss = null, packs = [], limit = 0, bagT = 0; let final = null; const marks = new Map(), want = {}, bags = [];
@@ -123,7 +124,7 @@ export function createRound(cfg, on = () => {}) {
       for (const k in want) { const w = want[k], u = men[k]; if (u.ai || b.act(u, w.key) || (w.t -= DT) <= 0) delete want[k]; }
       if (mc) mc.en = mc.ai ? 0 : CFG.energyMax;      // 斷線由電腦代管時，不放極限爆發
       b.step(DT); wall();
-      if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
+      if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) cfg.tie ? rest() : fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
       if (tick % 240 === 0) { marks.set(tick, hash()); marks.delete(tick - 240 * 10); }
     },
     /* 每個人這一題的成績 */

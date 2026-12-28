@@ -42,8 +42,11 @@ export function createRound(cfg, on = () => {}) {
       return (ph === "read" ? t : t + read) < u.go || near(u, u.goal, 14) ? true : u.goal;
     }
     if (!u.safe) return packs.find((k) => k.z === u.side1)?.mech?.goal(u) || null;
-    let g = null; for (const o of bags) if (b.time >= o.land - .3 && (!g || (o.x - u.x) ** 2 + (o.y - u.y) ** 2 < (g.x - u.x) ** 2 + (g.y - u.y) ** 2)) g = o;
-    return g || (u.kind === "melee" || !b.units.some((e) => e.side === "e" && e.alive) ? true : null);
+    // 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動
+    let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of men) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d) n++; if (n < 2) { g = o; gd = d; } }
+    if (g) return g;
+    if (side(u) !== side(u.goal || (u.goal = spotIn(ans))) || near(u, u.goal, 14) && own() < .02) u.goal = spotIn(ans);
+    return near(u, u.goal, 14) ? true : u.goal;
   };
 
   const phase = (k) => { ph = k; t = 0; say("ph", { ph: k }); }, side = (u) => zoneAt(cfg, u.x, u.y);
@@ -78,7 +81,7 @@ export function createRound(cfg, on = () => {}) {
     }
     if (t >= limit) { if (n) say("timeup"); rest(); }
     /* 福袋落在答對的那一邊；全部答對時下得更多 */
-    if (men.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = men.length - n; bagT = Math.max(.25, (n ? 11 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
+    if (men.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = men.length - n; bagT = Math.max(.25, (n ? 8 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
     for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of men) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags += o.gold ? PT.gold : PT.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
   }
   function rest() {

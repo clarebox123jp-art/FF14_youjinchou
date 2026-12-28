@@ -213,7 +213,7 @@ function rows() {
 }
 /* 每一段開始時換樣子 */
 function look() {
-  const S = line.round, ph = S.ph, st = $("stage"), quiz = ["read", "count", "wait", "show", "done"].includes(ph) || ph === "rest", fight = ph === "fight"; show.wide = quiz || S.b.watch || fight && !!S.men[line.me]?.res.ok; show.bars = fight; st.classList.toggle("quiz", !fight); st.classList.toggle("bt-watch", !!S.b.watch); st.dataset.ph = ph; board?.now(); paintHost();
+  const S = line.round, ph = S.ph, st = $("stage"), quiz = ["read", "count", "wait", "show", "done"].includes(ph) || ph === "rest", fight = ph === "fight"; show.wide = quiz || S.b.watch || fight && !!S.men[line.me]?.res.ok; show.bars = fight; st.classList.toggle("quiz", !fight); st.classList.toggle("ox-watch", !!S.b.watch); st.dataset.ph = ph; board?.now(); paintHost();
 }
 let hudT = 0, shown = 0, picOf = "", cardLow = 0;
 function pic(f) { picOf = f || ""; const i = $("oxPic"); i.hidden = !f; if (f) i.src = "ox/q/" + f; else i.removeAttribute("src"); i.onerror = () => { i.hidden = true; $("oxCard").classList.remove("pic"); }; }

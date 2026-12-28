@@ -3,6 +3,7 @@
    站在哪一邊只看 x 在中線的左邊（O）還是右邊（X），沒有模糊地帶。四選一（cfg.o 有四個選項）再用 y 分上下，成為 A、B、C、D 四區，柵欄是十字形，答錯的三區各打各的怪。這裡不可以用 Math.random 和內建的 sin、atan2（用 battle/dmath.js） */
 import { createBattle } from "../battle/engine.js";
 import { DMath as Math } from "../battle/dmath.js";
+import { CFG } from "../battle/config.js";
 import { FOES } from "../battle/data/foes.js";
 import { createMech } from "./mech.js";
 import { PARTS } from "../battle/data/dragons.js";
@@ -18,6 +19,8 @@ export const points = (r, streak) => (r.ok ? PT.right + Math.min(PT.top, PT.stre
 /* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
    龍王打到玩家每下扣 20%，五下倒下，站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
    急救 3 秒恢復四成、10 秒沒人救就自己站起來由 Claude 訂 */
+/* 主辦人（seats 的 mc）：站在舞台上，不答題、不計分、龍王打不到；能量永遠是滿的，極限爆發補到全場、救起所有人（使用者指定，只有登記過的小克瑞爾） */
+export const DECK = [396, 216, 996, 256];
 export const PER_MAN = 50, FLAT = .2, AID = { t: 3, hp: .4 };
 export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -30,12 +33,14 @@ export function createRound(cfg, on = () => {}) {
   const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT, aid: AID } });
   b.units = b.units.filter((u) => u.man); const men = b.units.slice(), say = (k, d = {}) => { if (!mute) on("ox", { k, ...d }); };
   b.waves = null; b.peace = true; b.skySaid = 1;
-  men.forEach((u, i) => { const s = cfg.seats[i]; u.no = i; u.bot = !!s.bot; u.en = s.en || 0; u.ward = s.w || 0; b.drive(i, !u.bot); u.res = { ok: null, clear: false, bags: 0, falls: 0, slain: 0 }; u.was = true; u.face = 1; if (u.bot) plan(u); });
+  men.forEach((u, i) => { const s = cfg.seats[i]; u.no = i; u.bot = !!s.bot; u.en = s.en || 0; u.ward = s.w || 0; b.drive(i, !u.bot); u.res = { ok: null, clear: false, bags: 0, falls: 0, slain: 0 }; u.was = true; u.face = 1; if (s.mc) { u.deck = DECK; u.safe = true; u.side1 = u.pen = "M"; u.face = 0; u.x = Math.max(DECK[0] + 8, Math.min(DECK[2] - 8, s.x)); u.y = Math.max(DECK[1] + 4, Math.min(DECK[3] - 4, s.y)); } if (u.bot) plan(u); });
+  const play = men.filter((u) => !u.deck), mc = men.find((u) => u.deck);
   /* 電腦隊友：選一邊，到最後幾秒有些人會改變主意 */
   function spotIn(z) { const [x, y, w, h] = Q[z]; return { x: x + 30 + own() * (w - 60), y: y + 30 + own() * (h - 60) }; }
   function plan(u) { u.pick = cfg.o ? KEYS[Math.floor(own() * 4)] : own() < .5 ? "O" : "X"; u.go = own() * 5; u.turn = own() < .22 ? T.count - 1.5 - own() * 3 : 99; u.goal = spotIn(u.pick); }
   const near = (p, q, r) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < r * r;
   b.mind = (u) => {
+    if (u.deck) return true;
     if (b.peace) {
       if (!u.bot || ph !== "read" && ph !== "count") return true;
       if (ph === "count" && t > u.turn) { u.turn = 99; u.pick = cfg.o ? KEYS[(KEYS.indexOf(u.pick) + 1 + Math.floor(own() * 3)) % 4] : u.pick === "O" ? "X" : "O"; u.goal = spotIn(u.pick); }
@@ -43,7 +48,7 @@ export function createRound(cfg, on = () => {}) {
     }
     if (!u.safe) return packs.find((k) => k.z === u.side1)?.mech?.goal(u) || null;
     // 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動
-    let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of men) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d) n++; if (n < 2) { g = o; gd = d; } }
+    let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of play) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d) n++; if (n < 2) { g = o; gd = d; } }
     if (g) return g;
     if (side(u) !== side(u.goal || (u.goal = spotIn(ans))) || near(u, u.goal, 14) && own() < .02) u.goal = spotIn(ans);
     return near(u, u.goal, 14) ? true : u.goal;
@@ -51,14 +56,14 @@ export function createRound(cfg, on = () => {}) {
 
   const phase = (k) => { ph = k; t = 0; say("ph", { ph: k }); }, side = (u) => zoneAt(cfg, u.x, u.y);
   function shut() {      // 柵欄升起：站在中間的人往近的那邊推
-    for (const u of men) { u.side1 = side(u); if (cfg.o) u.pen = u.side1; if (u.x > FENCE[0] - 8 && u.x < FENCE[1] + 8) u.x = u.x < MID ? FENCE[0] - 9 : FENCE[1] + 9; if (cfg.o && u.y > FENCEY[0] - 4 && u.y < FENCEY[1] + 4) u.y = u.y < MIDY ? FENCEY[0] - 5 : FENCEY[1] + 5; }
+    for (const u of play) { u.side1 = side(u); if (cfg.o) u.pen = u.side1; if (u.x > FENCE[0] - 8 && u.x < FENCE[1] + 8) u.x = u.x < MID ? FENCE[0] - 9 : FENCE[1] + 9; if (cfg.o && u.y > FENCEY[0] - 4 && u.y < FENCEY[1] + 4) u.y = u.y < MIDY ? FENCEY[0] - 5 : FENCEY[1] + 5; }
     b.fence = FENCE; if (cfg.o) b.fenceY = FENCEY; say("fence");
   }
   function show(a) {
-    ans = a; for (const u of men) { u.res.ok = u.side1 === a; u.safe = u.res.ok; if (u.safe) u.ward++; }
+    ans = a; for (const u of play) { u.res.ok = u.side1 === a; u.safe = u.res.ok; if (u.safe) u.ward++; }
     b.right = a; b.wrong = KEYS.filter((k) => k !== a); phase("show"); say("show", { a });
   }
-  const foes = () => b.units.filter((u) => u.side === "e" && u.alive), bad = () => men.filter((u) => !u.res.ok);
+  const foes = () => b.units.filter((u) => u.side === "e" && u.alive), bad = () => play.filter((u) => !u.res.ok);
   const inPen = (k) => foes().filter((u) => !cfg.o || u.pen === k.z);
   /* 每個有人的答錯區各來一隻龍王，照題號輪流 */
   function call(k, i) {
@@ -81,8 +86,8 @@ export function createRound(cfg, on = () => {}) {
     }
     if (t >= limit) { if (n) say("timeup"); rest(); }
     /* 福袋落在答對的那一邊；全部答對時下得更多 */
-    if (men.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = men.length - n; bagT = Math.max(.25, (n ? 8 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
-    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of men) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags += o.gold ? PT.gold : PT.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
+    if (play.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = play.length - n; bagT = Math.max(.25, (n ? 8 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
+    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of play) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags += o.gold ? PT.gold : PT.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
   }
   function rest() {
     for (const k of packs) k.mech?.stop();
@@ -93,6 +98,7 @@ export function createRound(cfg, on = () => {}) {
   function wall() {
     if (!b.fence) return;
     for (const u of b.units) {
+      if (u.deck) continue;
       if (cfg.o && !u.pen) { u.pen = zoneAt(cfg, u.x, u.y); if (!packs.some((k) => k.z === u.pen)) u.pen = packs[0]?.z || b.wrong?.[0] || u.pen; }      // 半路叫出來的怪
       const k = u.man ? u.side1 : cfg.o ? u.pen : b.wrong[0], L = k === "O" || k === "A" || k === "C"; if (L ? u.x > FENCE[0] : u.x < FENCE[1]) { u.x = L ? FENCE[0] - 1 : FENCE[1] + 1; u.dash = null; }
       if (cfg.o) { const up = k === "A" || k === "B"; if (up ? u.y > FENCEY[0] : u.y < FENCEY[1]) { u.y = up ? FENCEY[0] - 1 : FENCEY[1] + 1; u.dash = null; } }
@@ -115,8 +121,9 @@ export function createRound(cfg, on = () => {}) {
     step(f) {
       if (f) readFrame(f); t += DT; tick++;
       for (const k in want) { const w = want[k], u = men[k]; if (u.ai || b.act(u, w.key) || (w.t -= DT) <= 0) delete want[k]; }
+      if (mc) mc.en = mc.ai ? 0 : CFG.energyMax;      // 斷線由電腦代管時，不放極限爆發
       b.step(DT); wall();
-      if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of men) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
+      if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
       if (tick % 240 === 0) { marks.set(tick, hash()); marks.delete(tick - 240 * 10); }
     },
     /* 每個人這一題的成績 */

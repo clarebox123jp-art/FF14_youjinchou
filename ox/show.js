@@ -13,7 +13,7 @@ const pole = () => POLE ||= art(["..kkkk..", ".kLGGgk.", ".kLGGgk.", ".kLGGgk.",
 export function createShow(names) {
   let R = null, talk = new Map(), pops = [], up = 0, T = 0, sparks = [];
   const label = (c, t, x, y, col, size, line = "rgba(20,12,8,.88)") => { c.font = `900 ${size}px ${FONT}`; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = Math.max(3, size * .2); c.strokeStyle = line; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-  const count = (z) => R.men.filter((u) => R.side(u) === z).length;
+  const count = (z) => R.men.filter((u) => !u.deck && R.side(u) === z).length;
   function glow(c, z, k) {
     const [x, y, w, h] = R.Q[z], p = still ? .7 : .5 + .5 * Math.sin(T * 4), cx = x + w / 2, cy = y + h / 2; c.save(); c.globalCompositeOperation = "lighter";
     const g = c.createRadialGradient(cx, cy, 10, cx, cy, w * .62); g.addColorStop(0, `rgba(255,232,120,${(.34 + .2 * p) * k})`); g.addColorStop(1, `rgba(255,190,60,${.1 * k})`); c.fillStyle = g; c.fillRect(x, y, w, h);
@@ -27,8 +27,9 @@ export function createShow(names) {
     ground(c, t, dt) {
       CTX = c; T += dt; if (!R) return; const ph = R.ph, a = R.ans; up += ((R.b.fence ? 1 : 0) - up) * Math.min(1, dt * 9);
       if (a && ph !== "done") { glow(c, a, ph === "show" ? Math.min(1, R.t * 3) : ph === "fight" ? .55 : .8); for (const z of Object.keys(R.Q)) { if (z === a) continue; const [x, y, w, h] = R.Q[z]; c.fillStyle = ph === "fight" ? "rgba(120,10,20,.16)" : "rgba(20,8,20,.34)"; c.fillRect(x, y, w, h); c.strokeStyle = "rgba(230,60,50,.8)"; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); } }
+      const host = R.men.find((u) => u.deck); if (host) { const g = c.createRadialGradient(host.x, host.y, 4, host.x, host.y, 66); g.addColorStop(0, "rgba(255,240,170,.6)"); g.addColorStop(1, "rgba(255,220,120,0)"); c.save(); c.translate(0, host.y * .62); c.scale(1, .38); c.fillStyle = g; c.fillRect(host.x - 70, host.y - 70, 140, 140); c.restore(); }      // 主辦人腳下的聚光燈
       if (ph === "fight") for (const k of R.packs) if (k.mech?.cur) mech(c, k, k.mech.cur);
-      if (!a && (ph === "count" || ph === "read" || ph === "wait")) { const me = R.b.watch ? null : R.side(R.b.me); for (const z of Object.keys(R.Q)) { const [x, y, w, h] = R.Q[z]; if (z === me) { c.fillStyle = `rgba(${TINT[z][0]},.15)`; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, TINT[z][1], 24); } }
+      if (!a && (ph === "count" || ph === "read" || ph === "wait")) { const me = R.b.watch || R.b.me.deck ? null : R.side(R.b.me); for (const z of Object.keys(R.Q)) { const [x, y, w, h] = R.Q[z]; if (z === me) { c.fillStyle = `rgba(${TINT[z][0]},.15)`; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, TINT[z][1], 24); } }
     },
     things() {
       if (!R) return []; const L = [];
@@ -38,6 +39,7 @@ export function createShow(names) {
     },
     top(c, t, dt) {
       if (!R) return;
+      const host = R.men.find((u) => u.deck); if (host && !talk.has(host.name + host.no)) { const y = host.y - (host.z || 0) - host.h - 34; c.fillStyle = "#7a1f1a"; c.strokeStyle = "#ffd98a"; c.lineWidth = 2; c.beginPath(); c.roundRect(host.x - 27, y - 14, 54, 19, 4); c.fill(); c.stroke(); label(c, "主辦人", host.x, y, "#ffe9b0", 13); }
       for (const [k, s] of talk) { const u = R.men[s.no], d = T - s.t; if (d > 5 || !u) { talk.delete(k); continue; } bubble(c, s.text, u.x, u.y - (u.z || 0) - u.h - 22, Math.min(1, (5 - d) * 3, d * 8)); }
       for (const p of pops) { const d = T - p.t; c.globalAlpha = Math.max(0, Math.min(1, (1.8 - d) * 2)); label(c, p.text, p.u.x, p.u.y - p.u.h - 20 - 34 * Math.min(1, d * 2), p.col, p.size * (d < .12 ? 1.4 : 1)); } c.globalAlpha = 1; pops = pops.filter((p) => T - p.t < 1.8);
       if (R.ans && R.ph === "show" && !still) for (let i = 0; i < 2; i++) { const [x, y, w, h] = R.Q[R.ans]; sparks.push({ x: x + Math.random() * w, y: y + h * Math.random(), v: 40 + Math.random() * 70, t: 0, c: ["#ffe27a", "#fff6cf", "#ffb84a"][i % 3] }); }

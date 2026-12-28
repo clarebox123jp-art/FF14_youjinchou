@@ -10,7 +10,7 @@
    ‧ openPicker({ name, intro, member, onChange })  打開選單；intro 是 { jobs, skills }，member 是 openMember() 的結果，沒給就自己載入
    選單最後一類「浮空招式」（data/classes.js 的 FLYERS）是會飛、二段跳、機關彈簧的 13 位英雄：只能一招一招套用，不能轉職。
    存放：登記過的本人存 Firestore memberClass/<完整 ID>（換裝置也在），其他情況只存在這台裝置。會員自己寫的技能文字不會被改動。 */
-import { mpText } from "./cost.js";
+import { mpFull, mpText } from "./cost.js";
 import { sayKeys } from "./keyname.js";
 import { bondNames, bondOf, dropMove, halves, putMove, sigLost } from "./data/bonds.js";
 import { CLASSES, FILTERS, FLYERS, GROUPS, moveSource } from "./data/classes.js";
@@ -126,7 +126,7 @@ export function openPicker({ name, intro = {}, member, onChange = () => {} }) {
       ...(c.air ? [el("p", "cls-tip", `浮空招式只能套用，不會改變職業。${AIR_TIP[c.tags[0]]}`)] : hasOwn ? [el("p", "cls-tip", "轉職只會換掉沒有自己寫的那幾招。想連自己寫的也換，按「四招都換成這個職業的」，自己寫的內容會留著，隨時可以改回來。")] : []),
       el("ul", "", ...moves.map(([s, a]) => {
         const to = s.startsWith("active") ? ["active1", "active2"] : [s], use = to.map((t) => { const on = P[t]?.split("|")[0] === `${see}.${s}`, b = btn("cls-use", on ? `${KIND[t]}已套用` : `套用到${KIND[t]}`); b.disabled = on; b.onclick = () => put(t, see, s); if (bondOf(see, s) && !on) b.prepend("整組"); return b; });
-        return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${mpText(a)}，冷卻 ${+a.cd.toFixed(1)} 秒`)] : []), el("p", "", a.text), ...bondTag(see, s), el("div", "cls-uses", ...use));
+        return row(s, s.startsWith("active") ? "主動" : KIND[s], skillIcon(a), el("b", "", a.n), ...(a.p ? [el("small", "", "自動生效")] : a.cd ? [el("small", "", `MP ${mpText(a)}，冷卻 ${+a.cd.toFixed(1)} 秒${a.pct ? `。MP 上限不到 ${mpFull(a)} 時效果打折` : ""}`)] : []), el("p", "", a.text), ...bondTag(see, s), el("div", "cls-uses", ...use));
       })), el("div", "cls-act", go, all));
   }
   function paintMine() {

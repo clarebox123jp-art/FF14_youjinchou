@@ -3,7 +3,7 @@
    ‧ 雙方都是同一種「單位」，所以隊友、敵人、會員共用同一套傷害、狀態和招式。
    ‧ 數值在 config.js，敵人在 data/foes.js，招式的動作清單（ops）見最下面的 OPS。 */
 import { CFG, hopZ } from "./config.js";
-import { cdUse, mpUse } from "./cost.js";
+import { cdUse, mpRate, mpUse, weaken } from "./cost.js";
 import { DMath as Math } from "./dmath.js";
 import { AFFIX, FOES, MAPS, TILE } from "./data/foes.js";
 import { createSig } from "./sig.js";
@@ -525,14 +525,14 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         let was = null; // hop：在敵人之間彈跳，下一下優先跳到別的敵人
         for (let i = 0; i < n; i++) after(.1 + i * .16, () => { const L = (P ? near(P.x, P.y, (o.rng ? 260 : 200) * wide, foesOf(u)) : near(u.x, u.y, (o.rng || 300) * wide, foesOf(u))).filter((e) => can(u, e)); if (!L.length) return; let e = L[Math.floor(rng() * L.length)]; if (o.hop) { e = was ? L.filter((x) => x !== was && (!o.jump || dist(x, was) < o.jump * wide)).sort((x, y) => dist(x, was) - dist(y, was))[0] || was : t?.alive ? t : e; if (was && was !== e) on("chain", { a: was, b: e }); was = e; if (!e.alive) return; } const p = pet || flock; if (p) pets.act(u, p, e, "hit"); on("strike", { u, t: e, el: el2, wide: 0, small: 1 }); strike(u, e, v, o, slot, m); });
       } else if (k === "H") {
-        if (o.rev) fallen().slice(0, o.t === "low" ? 1 : o.t === "low2" ? 2 : u.whole ? 99 : 9).forEach((x) => { emit("aid", { L: [x], u }); revive(x, clamp(o.of === "m" ? v : .3, .1, 1), u); });
+        if (o.rev) fallen().slice(0, o.t === "low" ? 1 : o.t === "low2" ? 2 : u.whole ? 99 : 9).forEach((x) => { emit("aid", { L: [x], u }); revive(x, o.rv ?? clamp(o.of === "m" ? v : .3, .1, 1), u); });
         const L = who(u, o.t); on("buff", { L, k: o.rev ? "revive" : "heal", all: L.length > 1, u });
         L.forEach((x) => heal(x, (o.of === "m" ? x.mh * v : u.d.heal * v * CFG.healMul) * m, { over: o.over, by: u }));
       } else if (k === "M") { const L = who(u, o.t); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { if (x.mm) { const g = Math.min(x.mm - x.mp, o.of === "m" ? x.mm * v : o.of === "s" ? share(u, v) : v); x.mp += g; say(x, "MP +" + Math.round(g), "#8fc8ff"); } }); }
       else if (k === "B") { const L = who(u, o.t); on("buff", { L, k: v === "dr" || v === "invinc" ? "shield" : "buff", all: L.length > 1, u, st: v }); L.forEach((x) => { if (addSt(x, v, o.r || 2, { v: o.v, src: u, m, abs: 1, cap: o.cap }) && o.int) x.st[v].flat = u.d.magic * o.v * m / 5; if (beast(v) && x.st[v]) { x.st[v].pet = 1; if (x !== u) say(x, `${PETS[BEAST[v]].n}護身`, PETS[BEAST[v]].col); } }); if (beast(v)) pets.call(u, BEAST[v], secs(v, o.r)); }
       else if (k === "Y") sig.grow(v);
-      else if (k === "A") { const L = who(u, o.t); on("buff", { L, k: "buff", all: L.length > 1, u, st: "atkup" }); L.forEach((x) => sig.boon(u, x, v, o.r, o.strong, m)); }
-      else if (k === "X") sig.dart(u, v, { slot, m, wide, P });
+      else if (k === "A") { const L = who(u, o.t); on("buff", { L, k: "buff", all: L.length > 1, u, st: "atkup" }); L.forEach((x) => sig.boon(u, x, v, o.r, o.strong, m, o.k)); }
+      else if (k === "X") sig.dart(u, v, { slot, m: m * (o.k || 1), last: o.k, wide, P });
       else if (k === "S") { const L = who(u, o.t); on("buff", { L, k: "shield", all: L.length > 1, u }); L.forEach((x) => shield(x, (o.of === "m" ? x.mh * v : (o.s ? u.d.heal : u.d.melee) * v * CFG.shieldMul) * m, u)); }
       else if (k === "C") { const L = who(u, o.t); emit("aid", { L, u }); L.forEach((x) => cleanse(x, v)); }
       else if (k === "R") { const L = dead(u); if (L.length) { on("buff", { L, k: "revive", all: L.length > 1, u }); L.forEach((x) => revive(x, v, u)); } else { const L = who(u, "low"); on("buff", { L, k: "shield", u }); L.forEach((x) => addSt(x, "deathless", 1, { src: u })); } }
@@ -543,7 +543,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       else if (k === "Q") { const L = alliesOf(u); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { x.cd = {}; }); say(u, "冷卻歸零", "#c9a2ff", 1); }
       else if (k === "Z") { const L = v.filter(([, x]) => t || !"hax".includes(x[0])), z = L[Math.floor(rng() * L.length)]; say(u, "抽到「" + z[0] + "」", "#c9a2ff", 1); run(u, z.slice(1), { slot, target: t, at, quiet: 1, el: E, m, wide, fx }); }
       else if (k === "U") who(u, o.t).forEach((x) => { if (!x.grown && !x.post) { x.grown = 1; x.mh = Math.round(x.mh * (1 + v)); say(x, "HP 上限提高", "#8fe07a"); } });
-      else if (k === "W") { say(t, "死亡宣告 " + v, "#b09aff", 1); on("debuff", { u: t, st: "magic", el: el2 }); b.dooms.push({ u, t, end: b.time + v, go: (t) => { if (t.hidden) return; if (t.boss || t.foe?.dummy || o.elite && t.afx) hit(u, t, t.afx && !t.boss ? t.mh * o.elite : Math.min(t.mh * o.boss, u.d.magic * o.cap * CFG.skillMul * m), { skill: 1, fixed: 1, ig: 1, slot }); else if (flat) hit(u, t, 1, { skill: 1, fixed: 1, slot }); else { record(u, t, t.hp - 1); t.hp = 1; say(t, "宣告成真", "#b09aff", 1); } } }); }
+      else if (k === "W") { say(t, "死亡宣告 " + v, "#b09aff", 1); on("debuff", { u: t, st: "magic", el: el2 }); b.dooms.push({ u, t, end: b.time + v, go: (t) => { if (t.hidden) return; if (t.boss || t.foe?.dummy || o.elite && t.afx) hit(u, t, t.afx && !t.boss ? t.mh * o.elite : Math.min(t.mh * o.boss, u.d.magic * o.cap * CFG.skillMul * m), { skill: 1, fixed: 1, ig: 1, slot }); else if (flat) hit(u, t, 1, { skill: 1, fixed: 1, slot }); else { const cut = Math.round((t.hp - 1) * (o.k || 1)); record(u, t, cut); t.hp -= cut; say(t, "宣告成真", "#b09aff", 1); } } }); }
       else if (k === "T") { near(u.x, u.y, o.rad || 330, foesOf(u)).forEach((e) => addSt(e, "taunt", o.r || 1, { src: u, abs: 1 })); on("taunt", { u, r: o.rad || 330 }); }
       else if (k === "O") who(u, o.t).forEach((x) => { if (x.man) { x.sta = Math.min(x.sm, x.sta + v); x.tired = false; if (human(x)) say(x, "耐力 +" + Math.min(v, x.sm), "#ffe08a"); } });
       else if (k === "I") hurtBy(u, t, v, o, slot);                                                      // 最大 HP 的幾成，固定傷害
@@ -648,6 +648,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const A = u.arts[slot], now = full && pointer(u); if (now) { at = now; target = aim(u, reach(A.ops)); }   // 唸完放出去時，看滑鼠現在指哪裡
     const S = sig.cast(u, slot, A); reveal(u);
     if (A.solo && !human(u)) S.ops = A.solo;       // 時間暫停會把大家定住，電腦隊友用原本的暈眩
+    if (slot !== "burst") S.ops = weaken(S.ops, mpRate(A, u.mm));   // MP 上限不夠付的強招，效果打折
     u.act = { k: "skill", slot, t: 0, dur: slot === "burst" ? .6 : .38 };
     if (full) on("chantDone", { u, T: full, el: A.el || u.el, n: A.n }); else on("castEnd", { u });
     u.whole = !!u.deck && slot === "burst"; const done = run(u, S.ops, { slot, target, at, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx }); u.whole = false; if (!done) { u.act = null; return; }

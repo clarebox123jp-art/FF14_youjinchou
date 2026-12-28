@@ -43,7 +43,7 @@ export const CFG = {
   mpBack: { fortune: 0.1, fortuneGap: 1, astro: 0.2, alchem: 0.4, echo: 0.4, beauty: 0.3, thief: { v: 1, t: 15 }, viking: { v: 0.5, t: 10 } },
   /* 主動招式的 MP 和冷卻（cost.js）。使用者 2026-12-28 訂的：power 威力每 100% 對 1 個目標、state 每個有利或不利狀態、minCd 冷卻最短幾秒，「復活、無敵、控制效果追加 MP，越強的技能冷卻時間要越長」。
      其他是 Claude 訂的：wide 打一片或給全隊算幾個目標；hp 補（或護盾）100% 最大 HP 算幾倍威力；ctl 控制（control 那幾種）、revive、invinc、deathless 各加多少；misc 解除狀態、恢復耐力或 MP 等；
-     darts 飛鏢平均算幾枚；share 算出來超過 limit（5 級的 MP 上限）的強招改花最大 MP 的幾成（使用者 2026-12-28：「這種強招可以改成 固定MP比例」）：[算出來到幾點, 幾成]；doom 死亡宣告、stop 時間暫停；cd 每 1 MP 冷卻幾秒 */
+     darts 飛鏢平均算幾枚；share 算出來超過 limit（5 級的 MP 上限）的強招改花最大 MP 的幾成（使用者 2026-12-28：「這種強招可以改成 固定MP比例」），上限夠付算出來的點數以後就固定扣那個點數：[算出來到幾點, 幾成]；doom 死亡宣告、stop 時間暫停；cd 每 1 MP 冷卻幾秒 */
   cost: { power: 4, state: 2, minCd: 3, limit: 10, share: [[12, 0.7], [14, 0.75], [16, 0.8], [19, 0.9], [99, 1]], wide: 2, hp: 2, ctl: 4, revive: 4, invinc: 6, deathless: 4, misc: 1, darts: 4, doom: 16, stop: 20, cd: 0.75,
     control: ["stun", "freeze", "sleep", "para", "charm", "confuse"] },
   burstZoom: 0.3,                                  // 極限爆發時鏡頭拉近幾成（以施放的人為中心，之後歸位）

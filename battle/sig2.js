@@ -67,11 +67,11 @@ export function createMore(b, api) {
   }
   /* 有鏢匣的人鏢不夠就不能放；從別的職業套用來的人沒有鏢匣，不看數量 */
   const noDart = (u, ops) => box(u) && ops.some(([k, v]) => k === "X" && (v === "throw" && u.darts < 1 || v === "sky" && u.darts < 2));
-  function dart(u, v, { slot, m = 1, wide = 1, P }) {
+  function dart(u, v, { slot, m = 1, last = 1, wide = 1, P }) {
     const own = box(u), all = (r) => (P ? near(P.x, P.y, 260 * wide, foesOf(u)) : near(u.x, u.y, r * wide, foesOf(u))), any = (L) => L[Math.floor(rng() * L.length)];
     if (v === "laser") { refill(u, D.max); after(.4, () => near(u.x, u.y, 420 * wide, foesOf(u)).forEach((e) => { if (addSt(e, "wet", D.wet, { src: u, m })) e.wetT = b.time + D.wet * CFG.round; })); if (own) say(u, `星鏢補滿 ★×${D.max}`, "#9fe8ff", 1); return; }
     if (v === "sky") {
-      const n = own ? Math.floor(u.darts) : D.max; if (own) u.darts -= n; u.dartSky = { n, t0: b.time, end: b.time + D.sky }; addSt(u, "evade", 0, { sec: D.evT, v: D.ev, src: u }); say(u, `星鏢朝天！${n} 枚`, "#ffe27a", 1);
+      const n = own ? Math.floor(u.darts) : D.max; if (own) u.darts -= n; u.dartSky = { n, t0: b.time, end: b.time + D.sky }; addSt(u, "evade", 0, { sec: D.evT * last, v: D.ev, src: u }); say(u, `星鏢朝天！${n} 枚`, "#ffe27a", 1);
       after(D.sky, () => { u.dartSky = null; if (!u.alive) return; refill(u, n); const L = near(u.x, u.y, 480 * wide, foesOf(u)); if (!L.length) return; say(u, "鏢雨落下！", "#ffe27a", 1); for (let i = 0; i < n; i++) { const e = any(L); after(i * .07, () => { if (!e.alive) return; on("orb", { a: { x: e.x, y: e.y - 150, h: 0 }, b: e, spr: "dart" }); fling(u, e, D.skyHit, { slot, m, ig: 1 }); }); } });
       return;
     }
@@ -95,9 +95,9 @@ export function createMore(b, api) {
   }
 
   /* ---------- 隨機強化：攻擊、加速、持續恢復、減傷、護盾，同一次不重複 ---------- */
-  function boon(u, x, n, r = 2, strong = 0, m = 1) {
+  function boon(u, x, n, r = 2, strong = 0, m = 1, k2 = 1) {
     const L = ["atkup", "haste", "regen", "dr", "shield"], k = strong ? C.boon.strong : 1, got = [];
-    for (let i = 0; i < n; i++) { const ty = L.splice(Math.floor(rng() * L.length), 1)[0]; if (ty === "shield") shield(x, u.d.heal * C.boon.sh[strong ? 1 : 0] * CFG.shieldMul * m, u); else addSt(x, ty, r, { src: u, m, ...(ty === "atkup" ? { v: C.boon.atk * k } : ty === "dr" ? { v: C.boon.dr * k } : {}) }); got.push({ atkup: "攻擊", haste: "加速", regen: "恢復", dr: "減傷", shield: "護盾" }[ty]); }
+    for (let i = 0; i < n; i++) { const ty = L.splice(Math.floor(rng() * L.length), 1)[0]; if (ty === "shield") shield(x, u.d.heal * C.boon.sh[strong ? 1 : 0] * CFG.shieldMul * m * k2, u); else addSt(x, ty, r, { src: u, m, ...(ty === "atkup" ? { v: C.boon.atk * k } : ty === "dr" ? { v: C.boon.dr * k } : {}) }); got.push({ atkup: "攻擊", haste: "加速", regen: "恢復", dr: "減傷", shield: "護盾" }[ty]); }
     say(x, "籤：" + got.join("、"), "#ffd0e0", 1);
   }
   const GOODS = ["atkup", "haste", "dr", "evade", "regen", "invinc"];

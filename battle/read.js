@@ -177,7 +177,7 @@ function one([k, v, o = {}]) {
   if (k === "H") return `${w}恢復 ${o.of === "m" ? P(v) + " HP" : "HP（治療威力 " + P(v) + "）"}${o.rev ? "，倒下的也能站起來" : ""}${o.over ? "，多出來的變護盾" : ""}`;
   if (k === "M") return `${w}恢復 ${o.of === "s" ? `MP（自己精神值的 ${P(v)}）` : `${o.of === "m" ? P(v) : v} MP`}`;
   if (k === "A") return `${w}各得到 ${v} 種隨機${o.strong ? "強效" : ""}強化（攻擊、加速、持續恢復、減傷或護盾），${S("atkup", o.r)}`;
-  if (k === "X") return { throw: `丟出 3 到 5 枚星鏢，每枚隨機打附近敵人 ${P(DT.hit)} 雷屬性傷害；同一個敵人中第 2 枚起，會彈到旁邊的敵人，造成 ${P(DT.ric)} 傷害`, sky: `星鏢全部丟上天（至少 2 枚），${DT.evT} 秒內 ${P(DT.ev)} 閃避攻擊，落下時每枚隨機打附近敵人 ${P(DT.skyHit)} 雷屬性傷害（無視護盾），星鏢會回到手上`, laser: `打中的敵人濕身 ${S("wet", DT.wet)}，被星鏢打中就導電，旁邊濕身的敵人也受到 ${P(DT.cond)} 傷害；星鏢補滿 ${DT.max} 枚` }[v];
+  if (k === "X") return { throw: `丟出 3 到 5 枚星鏢，每枚隨機打附近敵人 ${P(DT.hit * (o.k || 1))} 雷屬性傷害；同一個敵人中第 2 枚起，會彈到旁邊的敵人，造成 ${P(DT.ric * (o.k || 1))} 傷害`, sky: `星鏢全部丟上天（至少 2 枚），${+(DT.evT * (o.k || 1)).toFixed(1)} 秒內 ${P(DT.ev)} 閃避攻擊，落下時每枚隨機打附近敵人 ${P(DT.skyHit * (o.k || 1))} 雷屬性傷害（無視護盾），星鏢會回到手上`, laser: `打中的敵人濕身 ${S("wet", DT.wet)}，被星鏢打中就導電，旁邊濕身的敵人也受到 ${P(DT.cond)} 傷害；星鏢補滿 ${DT.max} 枚` }[v];
   if (k === "Y") return `場上立刻長滿 ${v} 株隨機草藥`;
   if (k === "B" && o.int) return `${w}持續恢復 HP，每 5 秒恢復魔法攻擊力的 ${P(o.v)}，共 ${S("regen", o.r)}`;
   if (k === "B") return `${w}${ST[v]}${BUFF[v] ? BUFF[v](o.v) : v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}${o.cap ? `（BOSS 一次最多反彈最大 HP 的 ${P(o.cap)}）` : ""}，${S(v, o.r || 2)}`;
@@ -191,7 +191,7 @@ function one([k, v, o = {}]) {
   if (k === "Q") return "全隊技能冷卻立刻歸零";
   if (k === "U") return `${w} HP 上限 +${P(v)}（一場一次）`;
   if (k === "Z") return "隨機抽 1 張牌：" + v.map(([n, ...x]) => `${n}（${x.map(one).join("、")}）`).join("、");
-  if (k === "W") return `宣告 1 名敵人，${v} 秒後小怪只剩 1 HP；BOSS 受到最大 HP ${P(o.boss)} 的傷害（最多威力 ${P(o.cap)}）`;
+  if (k === "W") return `宣告 1 名敵人，${v} 秒後小怪${o.k < 1 ? `少掉 ${P(o.k)} 的 HP` : "只剩 1 HP"}；BOSS 受到最大 HP ${P(o.boss)} 的傷害（最多威力 ${P(o.cap)}）`;
   if (k === "T") return `讓附近敵人都來打自己，${S("taunt", o.r || 1)}`;
   if (k === "O") return `${w}恢復${v >= 100 ? "全部" : ` ${v} `}耐力`;
   if (k === "I") return `打 1 名敵人最大 HP ${P(v)} 的傷害（最多威力 ${P(o.cap)}）`;

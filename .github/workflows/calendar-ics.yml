@@ -19,7 +19,7 @@ jobs:
       - run: node calendar/build-ics.mjs
       - name: 有變動才提交
         run: |
-          git add calendar/events.ics
+          git add calendar/events.ics calendar/party.json
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

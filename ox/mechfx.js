@@ -64,7 +64,7 @@ export function floorFx(c, [x, y, w, h], m, men, T) {
     else { put(c, omen(m.r), m.x, m.y, a); put(c, wave(m.r), m.x, m.y, (1 - beat) * .7, .12 + .88 * ease(beat)); rim(c, m.x, m.y, m.r, T, 22); }
   }
   if (m.k === "donut") {
-    const far = Math.max(m.x - x, x + w - m.x, m.y - y, y + h - m.y) + 40, hole = () => { c.beginPath(); c.rect(x, y, w, h); c.arc(m.x, m.y, m.r, 0, 7, true); };
+    const far = Math.max(m.x - x, x + w - m.x, m.y - y, y + h - m.y) + 40, hole = () => { c.beginPath(); c.rect(x, y, w, h); c.moveTo(m.x + m.r, m.y); c.arc(m.x, m.y, m.r, 0, 7, true); };      // 先移到圓上再畫，不然會從左上角拉一條線過來，地板缺一塊三角形
     if (m.over) { const d = Math.min(1, m.t / .75); c.save(); hole(); c.clip("evenodd"); c.fillStyle = `rgba(255,${d < .2 ? 240 : 130},${d < .2 ? 190 : 40},${.72 * (1 - d) ** 2})`; c.fillRect(x, y, w, h); for (let i = 0; i < 3; i++) ring(c, m.x, m.y, m.r + (far - m.r) * Math.max(0, ease(d) - i * .13), `rgba(255,246,206,${1 - d})`, 10 * (1 - d) + 1); c.restore(); }
     else {
       const g = c.createRadialGradient(m.x, m.y, m.r, m.x, m.y, far); g.addColorStop(0, "rgba(255,120,20,1)"); g.addColorStop(.07, "rgba(255,130,40,.78)"); g.addColorStop(.3, "rgba(255,160,70,.5)"); g.addColorStop(1, "rgba(255,170,80,.44)"); c.save(); hole(); c.clip("evenodd"); c.globalAlpha = a; c.fillStyle = g; c.fillRect(x, y, w, h);

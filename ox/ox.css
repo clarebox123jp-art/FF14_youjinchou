@@ -91,3 +91,9 @@
 
 .quiz .bt-keys .k-t { left: calc(var(--k) + 8px); bottom: calc(var(--k) + 8px); }
 .quiz .bt-keys .k-run { left: calc(var(--k) * 2 + 16px); }
+
+/* ---- 發獎清單（管理者） ---- */
+.ox-gift { margin: 14px 0; padding: 12px; border: 2px dashed #d9b866; border-radius: 10px; text-align: left; color: #fbf3e0; } .ox-gift h3 { margin: 0 0 4px; color: #ffe27a; font-size: 1.15em; text-align: center; } .ox-gift p { margin: 0 0 6px; text-align: center; } .ox-gift-n { color: #ffe27a; font-weight: 700; }
+.ox-gift .ox-table th:first-child { text-align: left; } .ox-gift .ox-table th:nth-child(2) { text-align: right; } .ox-gift .ox-table :is(.ck, thead .ck) { text-align: center; padding: 0; } .ox-gift .ck label { display: flex; gap: .4em; justify-content: center; align-items: center; min-height: 34px; padding: 0 .8em; cursor: pointer; } .ox-gift .ck input { width: 20px; height: 20px; margin: 0; accent-color: #d8483a; } .ox-gift tbody tr:hover { background: rgba(255,226,122,.12); } .ox-gift small { margin-left: .6em; font-weight: 400; color: #e8c8a8; } .ox-gift .top { color: #ffe27a; }
+.ox-dlg-gift { width: min(94vw, 56em); } .ox-dlg-gift .ox-gift { background: #2a1220; }
+.ox-draw { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin: 14px 0; font-size: 1.1em; } .ox-draw[hidden], .ox-draw:empty { display: none; }

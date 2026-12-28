@@ -1,4 +1,5 @@
-/* 會員小人：[遊戲 ID, 圖檔代號, 身高（遊戲裡的點數，圖是兩倍）]。圖在 men/<代號>_<動作>.webp（768×576，4×3 格，每格 192）；動作：walk run jump roll atk hit chant win */
+/* 會員小人：[遊戲 ID, 圖檔代號, 身高（遊戲裡的點數，圖是兩倍）]。圖在 men/<代號>_<動作>.webp（768×576，4×3 格，每格 192）；動作：walk run jump roll atk hit chant win。
+   坐下是 men/<代號>_sit.webp（192×576，直的三格：正面、背面、側面朝右），高度看下面的 sitTop */
 export const MEN = [
   ["小克瑞爾", "clair", 32], ["九里斯蒂安", "christian", 56], ["Izumi澄", "izumi", 42], ["豐川奏", "toyokawa", 42], ["狂月巴", "kyogetsuba", 42], ["水母·苦拉給", "jellyfish", 49], ["九尾焱狐", "kitsune", 42],
   ["Yumu", "yumu", 42], ["拉可歐", "rakopa", 44], ["骸梅十穗", "shiho", 42], ["珈納希亞", "gaenasia", 45], ["榛果布朗尼", "hazel", 57], ["卡爾", "karl", 49], ["火烤就是美味", "hoyaki", 49], ["菲亞梅塔", "fiammetta", 44],
@@ -27,3 +28,7 @@ export function nextLook(name) {
   return i;
 }
 for (const [name, code] of Object.entries(read())) use(name, code);
+
+/* 坐下時頭頂離地幾點（和 MEN 的身高同單位），名牌和對話泡泡用；沒有坐姿圖的回傳 0 */
+const SIT = { bubu: 34, cangxiang: 38, chameleon: 48, christian: 52, clair: 30, duck: 41, dujier: 40, emil2: 42, emil: 41, ernula: 36, fiammetta: 38, gaenasia: 36, harud: 38, hazel: 46, hoyaki: 40, izumi: 40, jellyfish: 43, kabi: 36, kakuko: 36, karl: 40, kitsune: 35, kyogetsuba: 39, longxu: 38, nana: 36, nichiyo: 35, nivia: 45, rakopa: 36, rugada: 46, shenyan: 37, shiho: 36, shuoxue: 37, starburst: 40, taitailang: 28, toyokawa: 36, ujirin: 27, xiaogui: 36, xiaolu: 26, yumu: 34 };
+export const sitTop = (code) => SIT[code] || 0;

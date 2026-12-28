@@ -39,6 +39,7 @@
 - 練功場：`dojo.html`、`dojo.js`、`dojo.css`，由會員圖鑑個人頁的木樁人（`../members-dojo.js`）用視窗打開，網址帶 `?m=會員ID`。木樁種類、失血速度、位置在 `data/foes.js` 的 `post_…` 和 `POSTS`，圖在 `dojo/`（左格完好、右格壞掉），修復秒數是 `config.js` 的 `mend`，規則在 `engine.js` 的 `addPost`。
 - 加敵人：圖放 `foe/<代號>.webp`（512×512，4×4 格，像素風：每格實際畫 64×64 再放大兩倍，腳底在第 123 列），在 `data/foes.js` 加一筆。
 - 加會員：小人圖放 `men/`，在 `data/men.js` 加一行；作法和工具在專案檔 `site/pixel-q/`（`act.py`、`hands.py`、`compose.py`），手的位置和拿武器的攻擊圖一起產生。
+- 坐下的圖：`men/<代號>_sit.webp`（192×576，直的三格：正面、背面、側面朝右，朝左用鏡像），每人依個性不同坐姿；坐著的高度在 `data/men.js` 的 `sitTop`。加會員或加造型時也要補一張，作法在專案檔 `site/pixel-sit/`（`poses.py` 坐姿、`sit.py` 切圖）。
 - 加職業：`arms.js` 的 `ARMS` 加一筆武器。
 - `fx_elements.js`、`lxsfx2.js` 直接取自小英雄，沒有修改。
 - 蓄力：按住攻擊 `heavyShow` 秒後停在舉武器、拉弓的姿勢（`arms.js` 的 `windup`），移動速度乘 `heavyMove`（減半），隊友也一樣。

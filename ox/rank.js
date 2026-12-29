@@ -43,7 +43,7 @@ export function createBoard(data) {
     while (ol.children.length > top.length) ol.lastChild.remove(); while (ol.children.length < top.length) ol.append(el("li", "", el("i"), el("em"), el("span"), el("b")));
     top.forEach((x, j) => { const li = ol.children[j], [bar, em, name, v] = li.children, r = rankOf(L, x, k); li.className = x.me ? "me" : ""; bar.style.transform = `scaleX(${x[k] / max})`; em.textContent = r; name.textContent = x.name; v.textContent = num(x[k]) + unit; });
   }
-  return { box, paint, now() { next = 0; paint(); } };
+  return { box, paint, now() { next = 0; paint(); }, see(v) { k = sel.value = v; next = 0; } };
 }
 
 /* 頒獎：每項第一名的稱號，數字是 0 就不發；一個人可以拿好幾個 */

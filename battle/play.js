@@ -33,7 +33,7 @@ const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, shiver = (x) => calm || x.animate([0, 3, -3, 2, 0].map((v) => ({ transform: `translateX(${v}px)` })), 220);
 const ART = ["active1", "active2", "burst"];
 const MOVE = { KeyW: "u", ArrowUp: "u", KeyS: "d", ArrowDown: "d", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
-const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyF: "rescue", KeyX: "sit", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst" };
+const ACT = { KeyJ: "atk", Space: "jump", ShiftLeft: "roll", ShiftRight: "roll", KeyL: "roll", KeyF: "rescue", KeyX: "sit", KeyK: "guard", Digit1: "active1", KeyU: "active1", Numpad1: "active1", Digit2: "active2", KeyI: "active2", Numpad2: "active2", Digit3: "burst", KeyO: "burst", Numpad3: "burst", Digit4: "fast", Numpad4: "fast", Digit5: "shell", Numpad5: "shell" };      // 4、5 只有頁面給了額外指令（b.kit）才有作用
 /* 操作龍王時的鍵盤；左鍵和右鍵按住會連續出招（dragon.js 的 drive） */
 const DACT = { KeyJ: "claw", KeyK: "breath", KeyQ: "tail", KeyE: "ripple", KeyR: "roar", Digit1: "homing", Numpad1: "homing", KeyU: "homing", Digit2: "grab", Numpad2: "grab", KeyI: "grab", Digit3: "sig", Numpad3: "sig", KeyO: "sig", ShiftLeft: "dash", ShiftRight: "dash", KeyL: "dash", Space: "flight" }, HOLD = { claw: "atk", breath: "guard" };
 /* 畫面上的按鈕：代號、樣式、字、快捷鍵 */
@@ -46,7 +46,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   const dragonKeys = (u) => keys.replaceChildren(...DRAGON_KEYS.map(({ k, n, key, row }) => { const sig = k === "sig", r = ROWS[row || ({ stomp: "ripple" })[u.foe.dragon.sig] || u.foe.dragon.sig], i = el("i", "dk-i"), x = el("button", sig ? "k-b" : "k-d", i, el("b", "", sig ? u.foe.dragon.title : n), el("small"), el("kbd", "", key), el("i")); i.style.cssText = `background-image:url(battle/${foeFile(u.code)});background-position:${3 / 5 * 100}% ${r / 15 * 100}%`; x.type = "button"; x.dataset.k = k; return x; }));
   manKeys();
   const view = createView(cv), meter = createMeter(stage), hud = {}, input = { keys: new Set(), joy: { x: 0, y: 0 }, pad: { x: 0, y: 0 }, atk: 0, guard: 0, hold: null };
-  let b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null, using = false;   // using：正在用滑鼠瞄準（按 J、U、I、O、T 或拿手把就換回自動瞄準）
+  let kit = null, b = null, net = null, dragon = false, mouse = null, raf = 0, last = 0, paused = false, hintT = 0, want = null, joyId = null, jx = 0, jy = 0, lock = null, point = null, using = false;   // using：正在用滑鼠瞄準（按 J、U、I、O、T 或拿手把就換回自動瞄準）
   const pushed = runner(), tap = createTap();
   /* 開戰前的準備確認：按下後送出；連線時房主還沒開始收按鍵就會漏掉，所以沒收到之前每秒再送一次 */
   let gate = null, said = 0; const held0 = () => !!gate && gate.ph !== "go", sure = () => (net ? net.sure() : gate.ok.has("me")), asking = () => gate?.ph === "check" && !b.watch && !said && !sure();
@@ -85,7 +85,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   }
   function press(k) {
     if (held0()) return;
-    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press)) return; b.input.aim = aiming(); if (net) return void net.press(k); if (b.press[k]()) return;
+    if (dragon && k === "atk") k = "claw"; if (ART.includes(k)) input.hold = k; if (!b || paused || b.over || !(k in b.press) && !kit?.more[k]) return; b.input.aim = aiming(); if (net) return void net.press(k); if (b.press[k]()) return;
     if (!ART.includes(k)) want = { k, t: .25 }; else if (b.me.act || b.me.hurt > .1) want = { k, t: .4 };
   }
 
@@ -118,14 +118,21 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
   /* ---------- 隊伍血條、技能按鈕 ---------- */
   const bar = (cls) => el("i", cls, el("i"));
   function paintHud() {
-    dragon = !!b.me.foe?.dragon; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
+    dragon = !!b.me.foe?.dragon; kit = null; stage.classList.toggle("dragon", dragon); dragon ? dragonKeys(b.me) : manKeys();
     hud.p = b.units.filter((u) => u.man && (!b.crowd || u === b.me)).sort((p, q) => (q === b.me) - (p === b.me)).map((u, i) => { const hp = bar("hp"); hp.prepend(el("i", "tr")); hp.append(el("i", "sh")); const n = el("span"), en = bar("en"); en.append(el("em", "", "Limit Break !")); const box = el("div", "bt-p" + (i || dragon ? " sub" : ""), el("b", "", u.name), n, hp, bar("mp"), en); return { u, box, n, hp: hp.children[1], tr: hp.firstChild, last: 1, sh: hp.lastChild, mp: box.querySelector(".mp > i"), en: box.querySelector(".en") }; });
     hud.lb = null; if (dragon) { const en = bar("en"); en.append(el("em", "", "Limit Break !")); hud.lb = { en, box: el("div", "bt-p", el("b", "", `招牌技「${b.me.foe.dragon.title}」`), el("span"), en) }; }
     $("team").classList.toggle("many", hud.p.length > 5); $("team").replaceChildren(...(hud.lb ? [hud.lb.box] : []), ...hud.p.map((x) => x.box));
     if (dragon) for (const x of keys.children) hud[x.dataset.k] = { x, s: x.querySelector("small"), i: x.lastElementChild, of: -1 };
-    else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; }
+    else if (kit = b.kit?.(b.me) || null) kitHud(); else for (const k of ART) { const x = keys.querySelector(`[data-k=${k}]`); x.querySelector("b").textContent = b.me.arts[k].n; x.querySelector(".sk-i")?.remove(); x.prepend(skillIcon(b.me.arts[k])); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; }
     sound(); labels();
   }
+  /* 頁面把 1、2、3 換成別的招式，再加幾個額外指令（ox/war.js 的福袋爭奪戰）：b.kit(u) 傳回 null，或 { arts: { active1: { n, s, i, c }… }, more: { 代號: { n, s, i, key } }, cd(k), has(k) } */
+  const face = (x, a) => { x.querySelector(".sk-i")?.remove(); const i = skillIcon({}); i.firstChild.textContent = a.i; i.style.background = a.c || "#4a3a20"; i.style.boxShadow = "inset 0 0 0 2px rgba(255,240,200,.7)"; x.prepend(i); };
+  function kitHud() {
+    for (const k of ART) { const a = kit.arts[k], x = keys.querySelector(`[data-k=${k}]`); put(x.querySelector("b"), a.n); face(x, a); hud[k] = { x, s: x.querySelector("small"), i: x.querySelector("i:last-child"), of: -1 }; put(hud[k].s, a.s); x.classList.remove("lack", "full"); }
+    Object.entries(kit.more).forEach(([k, a], n) => { const x = el("button", "k-w w" + n, el("b", "", a.n), el("small", "", a.s), el("kbd", "", a.key)); x.type = "button"; x.dataset.k = k; face(x, a); keys.append(x); hud[k] = { x }; });
+  }
+  function kitTick() { for (const k of ART) pie(hud[k], kit.cd(k)); for (const k in kit.more) { const h = kit.has(k), x = hud[k].x; if (x.disabled === h) { x.disabled = !h; if (h) shiver(x); } } }
   /* 冷卻：圓餅順時針轉開，中間是剩下的秒數。t 剩幾秒；一開始有多長記在 h.of（-1：剛換一場，先清掉上一場留下的） */
   function pie(h, t) {
     if (!(t > 0)) { if (h.of) { h.of = 0; h.x.classList.remove("cd"); put(h.i, ""); } return; }
@@ -136,8 +143,10 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     if (!b.crowd) meter.tick(); paintReady();
     for (const h of hud.p) { const u = h.u; const p = u.hp / u.mh; h.hp.style.transform = `scaleX(${p})`; h.tr.style.transform = `scaleX(${u.hpT ?? p})`; if (p < h.last - .02) shiver(h.box); h.last = p; h.sh.style.transform = `scaleX(${Math.min(1, u.sh / u.mh)})`; h.mp.style.transform = `scaleX(${u.mp / u.mm})`; h.en.firstChild.style.transform = `scaleX(${Math.max(0, u.en / CFG.energyMax)})`; h.en.classList.toggle("full", u.en >= CFG.energyMax); h.box.classList.toggle("out", !u.alive); put(h.n, u.alive ? (u.ai ? `${Math.ceil(u.hp)}` : `HP ${Math.ceil(u.hp)}/${u.mh}　MP ${Math.floor(u.mp)}/${u.mm}`) : b.resc?.who === u ? `急救中 ${Math.ceil(CFG.rescue.t - b.resc.t)} 秒` : "倒下，等人急救"); }
     const m = b.me; if (dragon) { dragonTick(m); extra(b); return; }
+    if (!!b.kit?.(m) !== !!kit) paintHud(); if (kit) kitTick(); else {
     for (const k of ["active1", "active2"]) { const A = m.arts[k], S = A.replay && b.scene(m, A), cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick ? 0 : Math.round(mpUse(A, m.mm) * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); if (A.replay) put(hud[k].x.querySelector("b"), S ? `重現 ${S.A.n}` : A.n); put(hud[k].s, A.p ? "自動" : `MP ${mp}${mpRate(A, m.mm) < 1 ? `\u2009(${Math.round(mpRate(A, m.mm) * 100)}%)` : ""}`); hud[k].x.classList.toggle("lack", !A.p && !m.st.quick && m.mp < mpUse(A, m.mm)); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
+    }
     { const x = keys.querySelector(".k-t"); x.hidden = !m.alive || !!m.deck || !!b.over; put(x.querySelector("b"), m.sit ? "站起來" : "坐下"); }
     { const x = keys.querySelector(".k-r"), w = m.alive && !b.over && (b.saving(m)?.who || b.downed(m)); x.hidden = !w; if (w) put(x.querySelector("b"), b.saving(m) ? `急救中 ${Math.ceil((b.crowd?.aid?.t || CFG.rescue.t) - b.saving(m).t)} 秒` : `急救${w.name}`); }
     extra(b);

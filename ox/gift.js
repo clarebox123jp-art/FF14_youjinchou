@@ -16,7 +16,7 @@ export const dueOf = (S, r) => (r.c || 0) + (r.luck || 0) + (picked(S, r, 0) ? G
 export const eachText = (S) => ["每人合計（名次獎、鬥士獎、參加獎、福袋獎金，不含福引）：", ...S.rows.map((r) => [r, dueOf(S, r)]).filter(([, n]) => n).sort((p, q) => q[1] - p[1]).map(([r, n]) => `${r.n}　${gil(n)} gil`)].join("\n");
 export function cashText(S) {
   const no = S.rows.filter((r) => !r.top && !picked(S, r, 0)), n = chosen(S, 0).length, K = S.rows.filter((r) => r.luck).sort((p, q) => q.luck - p.luck), lucky = K.reduce((s, r) => s + r.luck, 0);
-  return [`🎍 腦內高難本：站錯就開打！　得獎名單${DEMO ? "（試玩）" : ""}`, ...S.head, ...(n ? ["", joinText(S)] : []), ...(no.length ? ["", `沒有參加獎：${no.map((r) => `${r.n}（答 ${r.done} 題）`).join("、")}`] : []), ...(K.length ? ["", `福袋獎金（另外加發），共 ${K.length} 人：`, ...K.map((r) => `${r.n}　${gil(r.luck)} gil`)] : []), "", `總共 ${wan(S.base + n * GIFT + lucky)}（不含福引）`].join("\n");
+  return [`🎍 知識就是力量之福袋與龍王爭奪戰　得獎名單${DEMO ? "（試玩）" : ""}`, ...S.head, ...(n ? ["", joinText(S)] : []), ...(no.length ? ["", `沒有參加獎：${no.map((r) => `${r.n}（答 ${r.done} 題）`).join("、")}`] : []), ...(K.length ? ["", `福袋獎金（另外加發），共 ${K.length} 人：`, ...K.map((r) => `${r.n}　${gil(r.luck)} gil`)] : []), "", `總共 ${wan(S.base + n * GIFT + lucky)}（不含福引）`].join("\n");
 }
 
 /* save(S) 每次勾選後呼叫；buttons(S) 是下面的按鈕 */

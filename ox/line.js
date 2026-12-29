@@ -28,7 +28,7 @@ export function createLine(o) {
   /* 主持人：收大家的按鍵、包格子 */
   function compose() {
     const ins = {}, had = {}, live = cfg.keys.map((k, i) => !cfg.seats[i].bot); let k = last + 1, due = performance.now(), mark = 0, first = true, sentA = -1;
-    const read = (u, s) => { const [a, b = ""] = String(s).split("~"); if (!valid(a)) return; const x = (ins[u] ||= { id: -1, press: "" }), L = b.split(",").filter(Boolean).map((q) => q.split(".")); x.now = a; if (first) x.id = Math.max(-1, ...L.map((q) => +q[0])); for (const [id, c] of L) if (+id > x.id && /^[0-6]$/.test(c)) { x.id = +id; if (x.press.length < 5) x.press += c; } };
+    const read = (u, s) => { const [a, b = ""] = String(s).split("~"); if (!valid(a)) return; const x = (ins[u] ||= { id: -1, press: "" }), L = b.split(",").filter(Boolean).map((q) => q.split(".")); x.now = a; if (first) x.id = Math.max(-1, ...L.map((q) => +q[0])); for (const [id, c] of L) if (+id > x.id && /^[0-9]$/.test(c)) { x.id = +id; if (x.press.length < 5) x.press += c; } };
     const offIn = net.on(`${o.room}/in`, (v) => { for (const [u, s] of Object.entries(v || {})) read(u, s); first = false; });
     const end = ticker(() => {
       const now = performance.now(); if (now - seen > 300) advance(0, true); if (!o.up()) { due = now; return; } if (now - due > 1000) due = now - STEP;

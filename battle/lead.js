@@ -32,7 +32,7 @@ export function createLead() {
     show(b) {
       const u = b.me; if (u !== me || !at) return () => {};
       const was = { x: u.x, y: u.y, moving: u.moving, walk: u.walk, face: u.face, dir: u.dir }, free = !u.act && b.stride(u) > 0; u.x = at.x; u.y = at.y;
-      if (free) { u.moving = go ? (go > 100 && !u.tired && !u.foe?.dragon ? "run" : "walk") : false; u.walk = walk; if (face && T - moved < lag + .1) Object.assign(u, face); }
+      if (free) { u.moving = go ? (go > 100 * (u.swift || 1) && !u.tired && !u.foe?.dragon ? "run" : "walk") : false; u.walk = walk; if (face && T - moved < lag + .1) Object.assign(u, face); }
       return () => Object.assign(u, was);
     },
   };

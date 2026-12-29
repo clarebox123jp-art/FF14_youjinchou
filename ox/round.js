@@ -9,6 +9,7 @@ import { index, perf } from "./norm.js";
 import { createMech } from "./mech.js";
 import { PARTS } from "../battle/data/dragons.js";
 import { decode, seatNo, valid, ART } from "./wire.js";
+import { createWar } from "./war.js";
 
 export const PER = 4, DT = 1 / 60, MID = 696, FENCE = [672, 720], ZONE = { O: [96, 300, 564, 360], X: [732, 300, 564, 360] };
 export const MIDY = 480, FENCEY = [470, 490], QUAD = { A: [96, 300, 564, 168], B: [732, 300, 564, 168], C: [96, 492, 564, 168], D: [732, 492, 564, 168] };
@@ -35,7 +36,8 @@ export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length +
 /* 加賽（cfg.tie 是同分的人的代號）只比答對答錯，公布答案後直接收場，不打龍王也不掉福袋。
    cfg：{ seed, no 第幾題（從 0）, map, q 題目文字, o 四選一的選項, lv, seats [{ bot, x, y, en 爆發能量, w 免倒下幾層 }], party 同順序的角色 } */
 export function createRound(cfg, on = () => {}) {
-  const rng = random(cfg.seed), own = random(cfg.seed ^ 0x5bd1e995), n0 = cfg.seats.length, read = readTime(cfg.q, cfg.o), Q = zonesOf(cfg), KEYS = Object.keys(Q);
+  if (cfg.trial) cfg = { ...cfg, seats: cfg.seats.map((s, i) => ({ ...s, x: 150 + i % 8 * 62, y: 350 + (i >> 3) * 60 % 270 })) };      // 爭奪戰試玩：不答題，大家都站在 ○ 這邊
+  const rng = random(cfg.seed), own = random(cfg.seed ^ 0x5bd1e995), n0 = cfg.seats.length, read = cfg.trial ? 4 : readTime(cfg.q, cfg.o), Q = zonesOf(cfg), KEYS = Object.keys(Q);
   let mute = false, tick = 0, ph = "read", t = 0, ans = null, boss = null, packs = [], limit = 0, bagT = 0, fell = 0; let final = null; const marks = new Map(), want = {}, bags = [];
   const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT } });
   b.units = b.units.filter((u) => u.man); const men = b.units.slice(), say = (k, d = {}) => { if (!mute) on("ox", { k, ...d }); };
@@ -46,8 +48,10 @@ export function createRound(cfg, on = () => {}) {
   function spotIn(z) { const [x, y, w, h] = Q[z]; return { x: x + 30 + own() * (w - 60), y: y + 30 + own() * (h - 60) }; }
   function plan(u) { u.pick = cfg.o ? KEYS[Math.floor(own() * 4)] : own() < .5 ? "O" : "X"; u.go = own() * 5; u.turn = own() < .22 ? T.count - 1.5 - own() * 3 : 99; u.goal = spotIn(u.pick); }
   const near = (p, q, r) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < r * r;
+  const goodies = (u) => u.res.ok && !u.deck && u.alive && ["fight", "rest", "done"].includes(ph), war = cfg.war && !cfg.tie ? createWar({ b, men: play, spot: () => spotIn(ans), own, bags, on: goodies, say: (e, d) => say("war", { e, ...d }) }) : null;
   /* 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動 */
   function grab(u) {
+    const w = war?.goal(u); if (w) return w;
     let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of play) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d && ++n > 1) break; if (n < 2) { g = o; gd = d; } }
     return g;
   }
@@ -87,19 +91,19 @@ export function createRound(cfg, on = () => {}) {
   /* 死刑：很重的一下。翻滾躲不掉，坦克、防禦、減傷、護盾、無敵都有效。傳回有沒有撐住（倒下或用掉免倒下就是沒撐住） */
   function bust(u, m, load) { const w = m.ward; m.iv = 0; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, load }); return m.alive && m.ward === w; }
   function fight() {
-    b.peace = false; const n = bad().length; phase("fight"); limit = n ? T.fight : T.party;
-    if (!n) { say("allok"); return; }
+    b.peace = false; const n = bad().length; phase("fight"); limit = n || cfg.trial ? T.fight : T.party;
+    if (!n) { if (!cfg.trial) say("allok"); return; }
     packs = b.wrong.map((z) => ({ z, n: bad().filter((u) => u.side1 === z).length, done: false })).filter((k) => k.n); packs.forEach(call); b.dropIn = packs.map((k) => ({ z: k.z, r: Q[k.z] }));
   }
   function battle() {
-    const n = bad().length;
+    const n = bad().length || +!!cfg.trial;
     for (const k of packs) {
       if (k.done) continue; k.mech.step(DT, limit - t);
       if (!k.boss.alive) { k.done = true; k.mech.stop(); for (const u of bad()) if (u.side1 === k.z) u.res.clear = true; say("clear", { z: k.z }); if (packs.every((q) => q.done)) return rest(); }
     }
-    if (t >= limit) { if (n) say("timeup"); rest(); }
+    if (t >= limit) { if (n && !cfg.trial) say("timeup"); rest(); }
     /* 福袋落在答對的那一邊 */
-    const most = n ? DROP.max : DROP.rain; if (play.length > n && fell < most && ph === "fight" && (bagT -= DT) <= 0) { bagT += n ? DROP.every : (T.party - 1) / (most / DROP.n); for (let i = 0; i < DROP.n; i++, fell++) bags.push({ ...spotIn(b.right), gold: own() < .3 ? 1 : 0, land: b.time + .9 + i * .15 }); }
+    const most = n ? DROP.max : DROP.rain; if (play.length > bad().length && fell < most && ph === "fight" && (bagT -= DT) <= 0) { bagT += n ? DROP.every : (T.party - 1) / (most / DROP.n); for (let i = 0; i < DROP.n; i++, fell++) bags.push({ ...spotIn(b.right), gold: own() < .3 ? 1 : 0, land: b.time + .9 + i * .15 }); }
   }
   /* 撿福袋：答對的人才能撿。打完以後到下一題開始前，地上剩的還可以撿 */
   function gather() {
@@ -121,25 +125,26 @@ export function createRound(cfg, on = () => {}) {
     }
     for (const u of men) { if (u.alive !== u.was) { u.was = u.alive; if (!u.alive) u.res.falls++; } if (!u.alive && b.time - u.deadT > T.back) { b.revive(u, CFG.rescue.hp); u.st.frail = { t: CFG.rescue.weak }; } } }
 
-  function press(u, key) { if (u.ai || b.act(u, key)) return; if (!ART.includes(key)) want[u.no] = { key, t: .25 }; else if (u.act || u.hurt > .1) want[u.no] = { key, t: .4 }; }
+  const act = (u, k) => (war?.on(u) && (ART.includes(k) || k === "fast" || k === "shell") ? war.use(u, k) : b.act(u, k));      // 爭奪戰：撿福袋的人換成三招和道具
+  function press(u, key) { if (u.ai || act(u, key)) return; if (!ART.includes(key)) want[u.no] = { key, t: .25 }; else if (u.act || u.hurt > .1) want[u.no] = { key, t: .4 }; }
   function readFrame(f) {
     for (const s of f.split(";")) {
       const c = s[0]; if (c === "!") { if (ph === "wait" && KEYS.includes(s[1])) show(s[1]); continue; }
       if (c === "-" || c === "+") { const u = men[seatNo(s[1])]; if (u && !u.bot) { b.drive(u.no, c === "+"); delete want[u.no]; } continue; }
-      const u = men[seatNo(c)], v = s.slice(1); if (!u || u.ai || !valid(v)) continue; const d = decode(v); Object.assign(u.input, { x: d.x, y: d.y, guard: d.guard, atk: d.atk, hold: d.hold, aim: d.aim }); for (const k of d.keys) press(u, k);
+      const u = men[seatNo(c)], v = s.slice(1); if (!u || u.ai || !valid(v)) continue; const d = decode(v); Object.assign(u.input, { x: d.x, y: d.y, guard: d.guard, atk: d.atk, hold: war?.on(u) ? null : d.hold, aim: d.aim }); for (const k of d.keys) press(u, k);
     }
   }
   function hash() { const f = new Float64Array(2), v = new Uint32Array(f.buffer); let h = 2166136261; for (const u of b.units) { f[0] = u.x + u.y * 1024; f[1] = u.hp + (u.mp || 0) * 4096; for (const x of v) h = globalThis.Math.imul(h ^ x, 16777619); } return (h >>> 0).toString(36); }
   return {
-    b, men, bags, marks, get tick() { return tick; }, get ph() { return ph; }, get t() { return t; }, get ans() { return ans; }, get boss() { return boss; }, get packs() { return packs; }, Q, side, get mute() { return mute; }, set mute(v) { mute = v; },
+    b, men, bags, war, marks, get tick() { return tick; }, get ph() { return ph; }, get t() { return t; }, get ans() { return ans; }, get boss() { return boss; }, get packs() { return packs; }, Q, side, get mute() { return mute; }, set mute(v) { mute = v; },
     /* 這一段還剩幾秒 */
     get left() { return ph === "read" ? read - t : ph === "count" ? T.count - t : ph === "fight" ? limit - t : 0; }, read,
     step(f) {
       if (f) readFrame(f); t += DT; tick++;
-      for (const k in want) { const w = want[k], u = men[k]; if (u.ai || b.act(u, w.key) || (w.t -= DT) <= 0) delete want[k]; }
+      for (const k in want) { const w = want[k], u = men[k]; if (u.ai || act(u, w.key) || (w.t -= DT) <= 0) delete want[k]; }
       if (mc) mc.en = mc.ai ? 0 : CFG.energyMax;      // 斷線由電腦代管時，不放極限爆發
-      b.step(DT); wall(); if (bags.length) gather();
-      if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) cfg.tie ? rest() : fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
+      b.step(DT); if (war && ["fight", "rest", "done"].includes(ph)) war.step(DT, ph !== "fight" || play.length === bad().length ? 0 : packs.length || cfg.trial ? 1 : 2); wall(); if (bags.length) gather();
+      if (ph === "read" && t >= read) phase(cfg.trial ? "wait" : "count"); else if (cfg.trial && ph === "wait") { shut(); for (const u of play) u.side1 = "O"; show("O"); } else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) cfg.tie ? rest() : fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
       if (tick % 240 === 0) { marks.set(tick, hash()); marks.delete(tick - 240 * 10); }
     },
     /* 每個人這一題的成績 */

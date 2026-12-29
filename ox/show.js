@@ -2,6 +2,7 @@
 import { FENCE, FENCEY, QUAD } from "./round.js";
 import { MECH, SHARE } from "./mech.js";
 import { floorFx, overFx } from "./mechfx.js";
+import { addWar, clearWar, drawOrb, warFloor, warOver } from "./warfx.js";
 const TINT = { O: ["255,120,100", "#ffc8bc"], X: ["110,170,255", "#c4dcff"], A: ["255,120,100", "#ffc8bc"], B: ["110,170,255", "#c4dcff"], C: ["110,230,150", "#c4f4d4"], D: ["220,140,255", "#ecd0ff"] };
 const FONT = '"Noto Sans TC","Microsoft JhengHei",sans-serif', still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* 像素圖：一個字一格 */
@@ -22,26 +23,28 @@ export function createShow(names) {
     c.restore(); c.strokeStyle = `rgba(255,226,120,${.6 + .4 * p})`; c.lineWidth = 6; c.strokeRect(x + 3, y + 3, w - 6, h - 6);
   }
   return {
-    wide: true, bars: false, floor: "stone", all: true, bind(r) { R = r; this.wide = true; this.bars = false; up = 0; sparks = []; }, hush() { talk.clear(); pops = []; },
+    wide: true, bars: false, floor: "stone", all: true, bind(r) { R = r; this.wide = true; this.bars = false; up = 0; sparks = []; clearWar(); }, war(k, d) { addWar(k, d, T); }, hush() { talk.clear(); pops = []; },
     name(u) { return u === R?.b.me || this.all || u.talking > T; },
-    say(u, text) { if (u) { u.talking = T + 5; talk.set(u.name + u.no, { no: u.no, text, t: T }); } }, pop(u, text, col = "#ffe27a", size = 22) { pops.push({ u, text, col, size, t: T }); },
+    say(u, text, auto = 0) { if (u) { const k = u.name + u.no, o = talk.get(k); if (auto && o && !o.auto && T - o.t < 5) return; u.talking = T + 5; talk.set(k, { no: u.no, text, auto, t: auto ? T - 2 : T }); } }, pop(u, text, col = "#ffe27a", size = 22) { pops.push({ u, text, col, size, t: T }); },
     ground(c, t, dt) {
       CTX = c; T += dt; if (!R) return; const ph = R.ph, a = R.ans; up += ((R.b.fence ? 1 : 0) - up) * Math.min(1, dt * 9);
       if (a && ph !== "done") { glow(c, a, ph === "show" ? Math.min(1, R.t * 3) : ph === "fight" ? .55 : .8); for (const z of Object.keys(R.Q)) { if (z === a) continue; const [x, y, w, h] = R.Q[z]; c.fillStyle = ph === "fight" ? "rgba(120,10,20,.16)" : "rgba(20,8,20,.34)"; c.fillRect(x, y, w, h); c.strokeStyle = "rgba(230,60,50,.8)"; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); } }
       const host = R.men.find((u) => u.deck); if (host) { const g = c.createRadialGradient(host.x, host.y, 4, host.x, host.y, 66); g.addColorStop(0, "rgba(255,240,170,.6)"); g.addColorStop(1, "rgba(255,220,120,0)"); c.save(); c.translate(0, host.y * .62); c.scale(1, .38); c.fillStyle = g; c.fillRect(host.x - 70, host.y - 70, 140, 140); c.restore(); }      // 主辦人腳下的聚光燈
       if (ph === "fight") for (const k of R.packs) if (k.mech?.cur) floorFx(c, R.Q[k.z], k.mech.cur, R.men, T);
+      if (R.war) warFloor(c, R, T);
       if (!a && (ph === "count" || ph === "read" || ph === "wait")) { const me = R.b.watch || R.b.me.deck ? null : R.side(R.b.me); for (const z of Object.keys(R.Q)) { const [x, y, w, h] = R.Q[z]; if (z === me) { c.fillStyle = `rgba(${TINT[z][0]},.15)`; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, TINT[z][1], 24); } }
     },
     things() {
       if (!R) return []; const L = [];
       if (up > .02) for (let y = 290; y <= 676; y += 15) L.push({ y: y - 2, draw: null, k: y }); if (up > .02 && R.Q === QUAD) L.push({ y: FENCEY[1], bar: 1 });
-      for (const o of R.bags) L.push({ y: o.y, o });
-      return L.map((q) => ({ y: q.y, draw: q.o ? () => drawBag(q.o) : q.bar ? drawBar : () => { const c = CTX, i = pole(), h = i.height * up; for (const x of [FENCE[0] + 10, FENCE[1] - 10]) { c.fillStyle = "rgba(10,14,6,.3)"; c.fillRect(x - 8, q.k - 3, 18, 5); c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, q.k - h, i.width, h); } } }));
+      for (const o of R.bags) L.push({ y: o.y, o }); if (R.war) for (const o of R.war.orbs) L.push({ y: o.y, orb: o });
+      return L.map((q) => ({ y: q.y, draw: q.orb ? () => drawOrb(CTX, q.orb, R.b.time, T) : q.o ? () => drawBag(q.o) : q.bar ? drawBar : () => { const c = CTX, i = pole(), h = i.height * up; for (const x of [FENCE[0] + 10, FENCE[1] - 10]) { c.fillStyle = "rgba(10,14,6,.3)"; c.fillRect(x - 8, q.k - 3, 18, 5); c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, q.k - h, i.width, h); } } }));
     },
     top(c, t, dt) {
       if (!R) return;
       const host = R.men.find((u) => u.deck); if (host && !talk.has(host.name + host.no)) { const y = host.y - (host.z || 0) - host.h - 34; c.fillStyle = "#7a1f1a"; c.strokeStyle = "#ffd98a"; c.lineWidth = 2; c.beginPath(); c.roundRect(host.x - 27, y - 14, 54, 19, 4); c.fill(); c.stroke(); label(c, "主辦人", host.x, y, "#ffe9b0", 13); }
-      for (const [k, s] of talk) { const u = R.men[s.no], d = T - s.t; if (d > 5 || !u) { talk.delete(k); continue; } bubble(c, s.text, u.x, u.y - (u.z || 0) - u.h - 22, Math.min(1, (5 - d) * 3, d * 8)); }
+      for (const [k, s] of talk) { const u = R.men[s.no], d = T - s.t; if (d > 5 || !u) { talk.delete(k); continue; } bubble(c, s.text, u.x, u.y - (u.z || 0) - u.h - (u.war?.bomb ? 66 : 22), Math.min(1, (5 - d) * 3, d * 8), s.auto); }
+      if (R.war) warOver(c, R, T, label);
       for (const p of pops) { const d = T - p.t; c.globalAlpha = Math.max(0, Math.min(1, (1.8 - d) * 2)); label(c, p.text, p.u.x, p.u.y - p.u.h - 20 - 34 * Math.min(1, d * 2), p.col, p.size * (d < .12 ? 1.4 : 1)); } c.globalAlpha = 1; pops = pops.filter((p) => T - p.t < 1.8);
       if (R.ans && R.ph === "show" && !still) for (let i = 0; i < 2; i++) { const [x, y, w, h] = R.Q[R.ans]; sparks.push({ x: x + Math.random() * w, y: y + h * Math.random(), v: 40 + Math.random() * 70, t: 0, c: ["#ffe27a", "#fff6cf", "#ffb84a"][i % 3] }); }
       if (R.ph === "fight") for (const k of R.packs) if (k.mech?.cur) marks(c, k, k.mech.cur);
@@ -57,9 +60,9 @@ export function createShow(names) {
   /* 四選一的橫柵欄：矮一點，才不會擋住上面兩區的人 */
   function drawBar() { const c = CTX, i = pole(), h = Math.round(i.height * .62 * up); c.fillStyle = "rgba(10,14,6,.3)"; for (const [a, b] of [[96, FENCE[0]], [FENCE[1], 1296]]) { c.fillRect(a, FENCEY[1] - 4, b - a, 5); for (let x = a + 6; x < b; x += 15) c.drawImage(i, 0, 0, i.width, h, x - i.width / 2, FENCEY[1] - h, i.width, h); } }
   function drawBag(o) { const c = CTX, i = o.gold ? gold() : bag(), t = R.b.time, f = t < o.land ? ((o.land - t) / .9) ** 1.5 * 300 : 0, hop = f || still ? 0 : Math.abs(Math.sin(t * 5 + o.x)) * 4; c.fillStyle = "rgba(20,10,0,.3)"; c.beginPath(); c.ellipse(o.x, o.y, 11, 4.5, 0, 0, 7); c.fill(); c.imageSmoothingEnabled = false; c.drawImage(i, o.x - i.width / 2, o.y - i.height - f - hop); }
-  function bubble(c, text, x, y, a) {
+  function bubble(c, text, x, y, a, auto = 0) {      // auto：自動對白是綠色，左上角標「自動」，和本人打的字分開
     const s = 12; c.font = `700 ${s}px ${FONT}`; const max = 11, rows = []; for (let i = 0; i < text.length && rows.length < 3; i += max) rows.push(text.slice(i, i + max)); const w = Math.max(...rows.map((r) => c.measureText(r).width)) + 14, h = rows.length * 16 + 8, X = x - w / 2, Y = y - h;
-    c.globalAlpha = a; c.fillStyle = "#fffaf0"; c.strokeStyle = "#4a3420"; c.lineWidth = 2; c.beginPath(); c.roundRect(X, Y, w, h, 6); c.moveTo(x - 5, Y + h); c.lineTo(x, Y + h + 7); c.lineTo(x + 5, Y + h); c.fill(); c.stroke(); c.fillStyle = "#fffaf0"; c.fillRect(x - 4, Y + h - 2, 8, 3); c.fillStyle = "#2c2017"; c.textAlign = "center"; rows.forEach((r, i) => c.fillText(r, x, Y + 17 + i * 16)); c.globalAlpha = 1;
+    const paper = auto ? "#e4f8dc" : "#fffaf0"; c.globalAlpha = a; c.fillStyle = paper; c.strokeStyle = auto ? "#3f7a3a" : "#4a3420"; c.lineWidth = 2; c.beginPath(); c.roundRect(X, Y, w, h, 6); c.moveTo(x - 5, Y + h); c.lineTo(x, Y + h + 7); c.lineTo(x + 5, Y + h); c.fill(); c.stroke(); c.fillStyle = paper; c.fillRect(x - 4, Y + h - 2, 8, 3); if (auto) { c.fillStyle = "#3f7a3a"; c.beginPath(); c.roundRect(X - 4, Y - 9, 26, 13, 4); c.fill(); c.fillStyle = "#fff"; c.font = `700 9.5px ${FONT}`; c.textAlign = "center"; c.fillText("自動", X + 9, Y + 1); c.font = `700 ${s}px ${FONT}`; } c.fillStyle = "#2c2017"; c.textAlign = "center"; rows.forEach((r, i) => c.fillText(r, x, Y + 17 + i * 16)); c.globalAlpha = 1;
   }
 }
 let CTX = null;

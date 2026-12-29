@@ -1,4 +1,4 @@
-/* 腦內高難本：站錯就開打！（只給 ox/index.html 用；戰鬥畫面沿用 battle/battle.css） */
+/* 知識就是力量之福袋與龍王爭奪戰（只給 ox/index.html 用；戰鬥畫面沿用 battle/battle.css） */
 .ox { width: min(100%, max(960px, 60rem), 100vw - 2 * var(--side, 0px)); margin: 0 auto; padding: 34px 20px 60px; display: grid; gap: 22px; }
 .ox h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); text-align: center; } .ox header p { text-align: center; max-width: 46em; margin: 0 auto; text-wrap: balance; } .ox h2 { font-size: 1.4rem; margin: 0 0 .5em; }
 .ox button, .ox input, .ox select, .ox-stage button, .ox-stage input, .ox-stage select { font: inherit; letter-spacing: 0; } .ox button, .ox-stage button { cursor: pointer; } .ox button:disabled, .ox-stage button:disabled { opacity: .5; cursor: default; }

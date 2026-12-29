@@ -1,9 +1,9 @@
-/* 管理選單的「待審核」：裝置放行、自創技能、會員照片，在同一個視窗處理完
+/* 管理選單的「待審核」：裝置放行、自創技能、會員照片、新造型申請，在同一個視窗處理完
    ‧ firebase-app.js 的管理選單載入，用管理模式的登入，不必再登入一次
    ‧ 讀寫和各頁共用：裝置在 calendar/member.js 的 deviceTools（行事曆「GM 管理」），技能和照片在 members-review.js（會員頁「審核技能」「審核照片」）
    ‧ 之後有新的審核項目，在 KINDS 加一項，load() 讀清單、card() 畫一件 */
 import { deviceTools } from "./calendar/member.js";
-import { REASON, reviewTools } from "./members-review.js";
+import { REASON, SIDES, reviewTools } from "./members-review.js";
 import { SLOTS, readSkills } from "./members-skills.js";
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
@@ -47,6 +47,20 @@ export async function mountReview(button, db, user) {
         pic.then((url) => { im.src = url; }, () => { bad.hidden = false; });
         return h("article", { className: "ar-photo" }, im, h("div", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出`), bad),
           h("div", { className: "ar-bs" }, act("通過，公開", async () => { const url = await pic; await tools.judge(p, "ok"); return { photo: p, url }; }, { main: true })), h("div", { className: "ar-bs" }, no, act("退回", async () => { await tools.judge(p, "no", no.value.trim()); return {}; }))));
+      } },
+    { id: "look", title: "新造型申請", none: "沒有新造型申請。", hint: "按「接受，開始製作」後，申請會留在這裡。小人做好放上網站再按「已完成」，會員就會看到做好了。",
+      load: () => tools.looks(),
+      card: (p, act) => {
+        const no = reason(), making = p.state === "ok", bad = h("small", { hidden: true }, "照片讀不到，請重新打開這個視窗。");
+        const pics = SIDES.map(([side, text]) => {
+          const im = h("img", { alt: `${p.name} 的${text}全身照` }), a = h("a", { download: `${p.name}_${text}` }, im, `下載${text}`);
+          tools.lookImage(p.name, side).then((url) => { im.src = a.href = url; a.download += url.startsWith("data:image/webp") ? ".webp" : ".jpg"; }, () => { bad.hidden = false; });
+          return a;
+        });
+        const card = h("article", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出${making ? "　製作中" : ""}`), bad), h("div", { className: "ar-looks" }, pics), p.note && h("p", {}, `備註：${p.note}`),
+          h("div", { className: "ar-bs" }, making ? act("已完成", () => tools.lookJudge(p, "done"), { main: true, all: true, sure: "再按一次，確定小人已經放上網站" }) : act("接受，開始製作", () => tools.lookJudge(p, "ok"), { main: true, all: true }), no, act("退回", () => tools.lookJudge(p, "no", no.value.trim()), { all: true })));
+        if (making) card.dataset.idle = "1";      // 已經看過，不算進待審件數
+        return card;
       } }
   ];
   function reason() { const i = h("input", { type: "text", maxLength: REASON, placeholder: "退回的原因（本人看得到）" }); i.setAttribute("aria-label", "退回的原因"); return i; }
@@ -61,7 +75,7 @@ export async function mountReview(button, db, user) {
   }
   async function recount() {
     at = Date.now(); const my = ++turn;
-    const n = await Promise.all([tools.devices().then((l) => l.filter((d) => !d.held).length), tools.asks().then((l) => l.length), tools.queue().then((l) => l.length)].map((p) => p.catch((e) => { console.error(e); return null; })));
+    const n = await Promise.all([tools.devices().then((l) => l.filter((d) => !d.held).length), tools.asks().then((l) => l.length), tools.queue().then((l) => l.length), tools.looks().then((l) => l.filter((p) => p.state === "wait").length)].map((p) => p.catch((e) => { console.error(e); return null; })));
     if (my !== turn) return;
     KINDS.forEach((k, i) => { count[k.id] = n[i]; }); label();
   }
@@ -73,7 +87,8 @@ export async function mountReview(button, db, user) {
   const sections = KINDS.map((k) => {
     const hd = h("h3", {}, k.title), list = h("div"), say = h("p", { className: "ar-msg" }); say.setAttribute("role", "status");
     const el = h("section", {}, hd, k.hint && h("p", { className: "ar-hint" }, k.hint), list, say);
-    const paint = (n) => { turn++; count[k.id] = n; label(); hd.textContent = n ? `${k.title}（${n}）` : k.title; if (n === 0) list.replaceChildren(h("p", { className: "ar-none" }, k.none)); };
+    const todo = () => list.querySelectorAll("article:not([data-idle])").length;
+    const paint = (n) => { turn++; count[k.id] = n; label(); hd.textContent = n ? `${k.title}（${n}）` : k.title; if (!list.querySelector("article")) list.replaceChildren(h("p", { className: "ar-none" }, k.none)); };
     /* 一顆按鈕：sure 要按兩次；all 做完整份重讀（換裝置會影響其他列），其他的只收掉這一件 */
     const act = (text, run, { main, sure, all } = {}) => {
       const b = h("button", { type: "button", className: "ar-b" + (main ? " main" : "") }, text); let armed = 0;
@@ -82,8 +97,8 @@ export async function mountReview(button, db, user) {
         clearTimeout(armed); armed = 0;
         const card = b.closest("article"), bs = [...card.querySelectorAll("button")]; bs.forEach((x) => { x.disabled = true; }); say.className = "ar-msg"; say.textContent = "處理中…";
         try {
-          const detail = await run(); say.textContent = `${card.querySelector("h4").textContent}：${text === "全部通過，公開" || text === "通過，公開" ? "已通過，大家看得到了" : { 放行: "已放行", 換成這台: "已換成這台裝置", 拒絕: "已移除登記", 退回: "已退回" }[text]}。`;
-          if (all) await load(true); else { card.remove(); paint(list.querySelectorAll("article").length); document.dispatchEvent(new CustomEvent("yjc-admin-judged", { detail })); }
+          const detail = await run(); say.textContent = `${card.querySelector("h4").textContent}：${text === "全部通過，公開" || text === "通過，公開" ? "已通過，大家看得到了" : { 放行: "已放行", 換成這台: "已換成這台裝置", 拒絕: "已移除登記", 退回: "已退回", "接受，開始製作": "已接受，會員會看到製作中", 已完成: "已完成，會員會看到做好了" }[text]}。`;
+          if (all) await load(true); else { card.remove(); paint(todo()); document.dispatchEvent(new CustomEvent("yjc-admin-judged", { detail })); }
         } catch (e) {
           console.error(e); if (e?.show) await load(true);      // 會員剛改過或撤回：換成最新的內容
           say.className = "ar-msg bad"; say.textContent = why(e).replace("請重新整理清單", "清單已更新，請再看一次");
@@ -94,7 +109,7 @@ export async function mountReview(button, db, user) {
     };
     async function load(keep) {
       if (!keep) { say.className = "ar-msg"; say.textContent = "讀取中…"; }
-      try { const q = await k.load(); list.replaceChildren(...q.map((x) => k.card(x, act))); paint(q.length); if (!keep) say.textContent = ""; }
+      try { const q = await k.load(); list.replaceChildren(...q.map((x) => k.card(x, act))); paint(todo()); if (!keep) say.textContent = ""; }
       catch (e) { console.error(e); say.className = "ar-msg bad"; say.textContent = "讀不到清單，請檢查網路後重新打開這個視窗。"; }
     }
     body.append(el); return { load };

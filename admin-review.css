@@ -36,6 +36,9 @@
 .ar-skill b { color: var(--tone); }
 .ar-photo { display: grid; grid-template-columns: minmax(120px, 15rem) 1fr; gap: 18px; }
 .ar-photo img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: #efe5d2; }
+.ar-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 13rem)); gap: 12px; margin-top: 8px; }
+.ar-looks a { display: block; color: var(--aether); text-align: center; text-decoration: underline; }
+.ar-looks img { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: contain; background: #efe5d2; }
 .ar-msg { min-height: 1.8em; }
 .ar-msg.bad { color: #a8362e; }
 .ar-more { padding-top: 12px; border-top: 1px solid rgba(176, 141, 63, .55); }

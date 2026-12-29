@@ -39,7 +39,7 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-box .me-msg.bad { color: #a8362e; }
 .me-admin { border-top: 1px solid rgba(44, 38, 32, 0.25); margin-top: 18px; }
 .me-c { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-.me-c input { width: 1.2em; height: 1.2em; flex: none; }
+.me-c input { width: 1.2em; height: 1.2em; flex: none; font-size: inherit; accent-color: #a8362e; }
 .me-log { list-style: none; margin: 0 0 12px; padding: 0; }
 .me-log li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid rgba(44, 38, 32, 0.16); }
 .me-log div { flex: 1 1 14rem; min-width: 0; }
@@ -197,3 +197,17 @@ a.me-b { display: inline-block; box-sizing: border-box; text-decoration: none; }
 .me-shot img { -webkit-user-drag: none; pointer-events: none; }
 .me-shot.first { border: 2px solid #b08d3f; padding: 3px; }
 .me-shot.first span { color: #a8362e; }
+
+/* 新造型申請（members-apply.js） */
+.ma-rules { margin: 0 0 14px; padding: 10px 14px 10px 32px; border: 1px solid #b08d3f; border-radius: 6px; background: #fffaf0; line-height: 1.7; }
+.ma-rules b { color: #a8362e; }
+.ma-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.ma-shots figure { margin: 0; text-align: center; }
+.ma-shots img { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: contain; background: #efe5d2; }
+.ma-shots img[hidden] { display: none; }
+.ma-slot { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 210px; padding: 6px; text-align: center; cursor: pointer; background: #fffdf8; border: 2px dashed #b08d3f; border-radius: 6px; }
+.ma-slot:is(:hover, .over) { border-color: #a8362e; background: #fff3d6; }
+.ma-slot:has(:focus-visible) { outline: 3px solid #2f4b6e; outline-offset: 2px; }
+.ma-slot input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ma-slot span { margin: auto 0; color: #5f5446; font-size: 0.9rem; line-height: 1.4; }
+.ma-slot span b { display: block; font-size: 30px; line-height: 1.2; color: #a8362e; }

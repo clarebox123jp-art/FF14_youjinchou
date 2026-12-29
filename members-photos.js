@@ -111,14 +111,14 @@ document.addEventListener("yjc-photo", (e) => { const card = e.target.closest(".
 /* ---------- 上傳前裁切：固定 4:5，重新輸出後不含原檔的拍攝地點等資訊 ---------- */
 const make = (tag, className, ...kids) => { const e = document.createElement(tag); e.className = className; e.append(...kids); return e; };
 const button = (text, className, onclick) => { const b = make("button", `me-b ${className}`, text); b.type = "button"; b.onclick = onclick; return b; };
-async function decode(file) {
+export async function decode(file) {
   const url = URL.createObjectURL(file), im = new Image();
   im.src = url;
   try { await im.decode(); } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
   return im;
 }
 const blobOf = (canvas, type, q) => new Promise((ok) => canvas.toBlob(ok, type, q));
-async function encode(canvas) {
+export async function encode(canvas) {
   for (const q of [0.86, 0.76, 0.64, 0.5]) {
     let b = await blobOf(canvas, "image/webp", q);
     if (b?.type !== "image/webp") b = await blobOf(canvas, "image/jpeg", q);      // 舊款 Safari 不能輸出 webp

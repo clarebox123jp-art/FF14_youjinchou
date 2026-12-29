@@ -50,15 +50,27 @@ export function playFight(card, name) {
   lane.classList.add("fight"); lane.style.setProperty("--rows", rows);
   now = { hero, code, tick: 0 }; run();
 }
-/* 有兩套以上造型的會員，小人下方放「切換造型」，按一次換下一套，最後一套再按回到第一套（造型名單在 battle/data/men.js） */
+/* 小人下方的兩個按鈕
+   ‧ 更換造型：按一次換下一套，最後一套再按回到第一套（造型名單在 battle/data/men.js）；只有一套時按了會說明
+   ‧ 新造型申請：交給 members-edit.js 開申請視窗（members-apply.js）。還沒有小人的會員只放這一個，排在對話泡泡下面 */
 export function placeLook(card, name) {
-  const lane = card.querySelector(":scope > .walk-lane"), n = looksOf(name).length;
-  if (!lane || n < 2 || lane.querySelector(".look-go")) return;
-  const b = document.createElement("button"), at = document.createElement("small");
-  const show = (i) => { at.textContent = `${i + 1}／${n}`; b.setAttribute("aria-label", `切換造型，現在是第 ${i + 1} 套，共 ${n} 套`); };
-  b.type = "button"; b.className = "look-go"; b.append("切換造型", at); show(lookAt(name));
-  b.onclick = () => { const i = nextLook(name), tick = now?.tick || 0; show(i); playFight(card, name); if (now) { now.tick = tick; draw(); } };
-  lane.append(b);
+  if (card.querySelector(".look-bar")) return;
+  const lane = card.querySelector(":scope > .walk-lane"), n = looksOf(name).length, bar = document.createElement("div");
+  const button = (text) => { const b = document.createElement("button"); b.type = "button"; b.className = "look-go"; b.append(text); bar.append(b); return b; };
+  bar.className = lane ? "look-bar" : "look-bar alone";
+  if (lane && n) {
+    const b = button("更換造型"), at = document.createElement("small"); b.append(at);
+    const show = (i) => { at.textContent = `${i + 1}／${n}`; b.setAttribute("aria-label", `更換造型，現在是第 ${i + 1} 套，共 ${n} 套`); };
+    show(lookAt(name));
+    let back = 0;
+    b.onclick = () => {
+      if (n < 2) { at.textContent = "目前只有 1 套"; clearTimeout(back); back = setTimeout(() => show(0), 2500); return; }
+      const i = nextLook(name), tick = now?.tick || 0; show(i); playFight(card, name); if (now) { now.tick = tick; draw(); }
+    };
+  }
+  const ask = button("新造型申請"); ask.classList.add("look-ask");
+  ask.onclick = () => document.dispatchEvent(new CustomEvent("yjc-look-ask", { detail: name }));
+  if (lane) { lane.removeAttribute("aria-hidden"); lane.append(bar); } else card.append(bar);
 }
 export function stopFight() { now = null; run(); }
 document.addEventListener("visibilitychange", run);

@@ -1,9 +1,12 @@
-/* 會員送審的技能和照片：讀清單、通過、退回。會員頁（members-edit.js）和管理選單的「待審核」（admin-review.js）共用這一份
+/* 會員送審的技能、照片和新造型申請：讀清單、通過、退回。會員頁（members-edit.js）和管理選單的「待審核」（admin-review.js）共用這一份
    ‧ 技能：memberSkillReview/<完整 ID>，通過後寫進 memberIntros 的 skills；照片：memberPhotos/<完整 ID>_<1～5>
+   ‧ 新造型申請：memberLookAsk/<完整 ID> 存狀態（wait 等管理者看、ok 製作中、done 做好了、no 退回），memberLookData/<完整 ID>_<front、back、side> 存照片，只有本人和管理者讀得到
+     送出後滿 LOOK_WAIT 天、而且上一套做好了，才能再申請；退回或自己撤回的不用等。天數改了，資料庫規則的 lookFree() 要一起改
    ‧ 真正的把關在 Firestore 規則，只有管理者能通過或退回 */
 import { readSkills, skillText } from "./members-skills.js";
 
 export const REASON = 60;
+export const LOOK_WAIT = 30, SIDES = [["front", "正面"], ["back", "背面"], ["side", "側面"]];
 const fail = (text) => Object.assign(new Error(text), { show: text });
 const CHANGED = "這份技能剛剛被會員改過或撤回了，請重新整理清單。";
 
@@ -40,6 +43,24 @@ export const reviewTools = (F, db, me) => ({
   judge: ({ name, slot, key }, state, reason = "") => F.runTransaction(db, async (t) => {
     const r = F.doc(db, "memberPhotos", `${name}_${slot}`), s = await t.get(r);
     if (s.data()?.key !== key) throw fail("這張照片剛剛被會員換掉或刪除了，請重新整理清單。");
+    t.update(r, { state, reason });
+  }),
+  /* ---- 新造型申請 ---- */
+  async lookAsk(name) { const s = await F.getDoc(F.doc(db, "memberLookAsk", name)); return s.exists() ? { name, ...s.data(), at: s.data().at.toMillis() } : null; },
+  /* files：{ front, back, side } 三張處理好的圖 */
+  async lookSend(name, note, files) {
+    const b = F.writeBatch(db), at = F.serverTimestamp();
+    b.set(F.doc(db, "memberLookAsk", name), { note, state: "wait", reason: "", uid: me().uid, at });
+    for (const [side] of SIDES) b.set(F.doc(db, "memberLookData", `${name}_${side}`), { name, type: files[side].type, data: F.Bytes.fromUint8Array(new Uint8Array(await files[side].arrayBuffer())), at });
+    await b.commit();
+  },
+  async lookUndo(name) { const b = F.writeBatch(db); b.delete(F.doc(db, "memberLookAsk", name)); for (const [side] of SIDES) b.delete(F.doc(db, "memberLookData", `${name}_${side}`)); await b.commit(); },
+  async lookImage(name, side) { const d = (await F.getDoc(F.doc(db, "memberLookData", `${name}_${side}`))).data(); return `data:${d.type};base64,${d.data.toBase64()}`; },
+  /* 等管理者看的和製作中的，由舊到新 */
+  looks: async () => (await F.getDocs(F.query(F.collection(db, "memberLookAsk"), F.where("state", "in", ["wait", "ok"])))).docs.map((x) => ({ name: x.id, ...x.data(), at: x.data().at.toMillis() })).sort((a, b) => a.at - b.at),
+  lookJudge: (p, state, reason = "") => F.runTransaction(db, async (t) => {
+    const r = F.doc(db, "memberLookAsk", p.name), s = await t.get(r);
+    if (s.data()?.at.toMillis() !== p.at || s.data().state !== p.state) throw fail("這份申請剛剛被會員改過或撤回了，請重新整理清單。");
     t.update(r, { state, reason });
   })
 });

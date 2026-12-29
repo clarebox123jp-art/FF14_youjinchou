@@ -12,6 +12,7 @@ import { GROUPS, MAX_JOBS, cleanJobs, firstJobs, jobIcon, jobName, jobNames } fr
 import { SHAPES, isShape, setShape, shapeName, shapeOf } from "./members-say.js";
 import { BACKS, COLORS, FRAMES, backUrl, lookName, paintLook, readLook, writeLook } from "./members-look.js";
 import { previewPage } from "./members-page.js";
+import { applyLook } from "./members-apply.js";
 import { MAX_PHOTOS, byOrder, cropPhoto, imagesOf, keepPicture, keyOf, loadPhotos, newKey, paintShown, picture, readPins, setPhotos, setPins, toUrl, writePins } from "./members-photos.js";
 import { REASON, accepted, extras, reviewTools } from "./members-review.js";
 import { EFFECT, NAME, OPEN, SLOTS, paintSkills, readSkills, skillText } from "./members-skills.js";
@@ -30,7 +31,7 @@ const denied = (e) => /permission/i.test(e?.code || "");
 const sameLook = (a, b) => JSON.stringify(extras(a)) === JSON.stringify(extras(b));
 
 /* ---------- 資料 ---------- */
-let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0, asking = 0, moves = null, kitView = null, member = null;      // photos：會員上傳、已公開的照片；pending、asking：待審的照片張數、技能份數（管理者）；moves：battle/class.js，載入後才有；member：給轉職選單用的登入狀態
+let user = null, waited = false, ready = null, intros = new Map(), photos = new Map(), pending = 0, asking = 0, moves = null, kitView = null, member = null, asked = false;      // photos：會員上傳、已公開的照片；pending、asking：待審的照片張數、技能份數（管理者）；moves：battle/class.js，載入後才有；member：給轉職選單用的登入狀態；asked：登記完要接著開的是新造型申請，不是編輯
 
 async function open() {
   const cal = await openStore(), db = cal.demo ? demoDb() : await fireDb();
@@ -79,7 +80,7 @@ async function fireDb() {
   };
 }
 function demoDb() {
-  const K = "yjcIntroDemo", tries = [], read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
+  const K = "yjcIntroDemo", tries = [], looks = {}, read = () => JSON.parse(localStorage.getItem(K) || '{"now":{},"log":[]}');
   return {
     get: async (name) => read().now[name] || null,
     async put(name, d, ask) { const s = read(); s.now[name] = d; s.log.push({ name, ...d, uid: user.uid, at: Date.now() }); s.ask ??= {}; if (ask) s.ask[name] = { name, skills: ask, state: "wait", reason: "", at: Date.now() }; else if (ask === false) delete s.ask[name]; localStorage.setItem(K, JSON.stringify(s)); },
@@ -91,6 +92,8 @@ function demoDb() {
     async addPhoto(p, blob) { tries.push({ ...p, reason: "", at: Date.now(), url: await toUrl(blob) }); },
     async dropPhoto(p) { tries.splice(tries.findIndex((x) => x.key === p.key), 1); },
     async judge(p, state, reason = "") { Object.assign(tries.find((x) => x.key === p.key), { state, reason }); },
+    lookAsk: async (name) => looks[name] || null, async lookUndo(name) { delete looks[name]; },
+    async lookSend(name, note, files) { looks[name] = { name, note, state: "wait", reason: "", at: Date.now(), urls: Object.fromEntries(await Promise.all(Object.entries(files).map(async ([k, b]) => [k, await toUrl(b)]))) }; }, lookImage: async (name, side) => looks[name].urls[side],
     saveOrder: async () => {}, all: () => Object.entries(read().now)
   };
 }
@@ -190,7 +193,7 @@ const original = (name) => {
 function marks() {               // 自己的卡片（管理者是全部卡片）才有編輯鈕
   for (const { el, name } of cards()) {
     const on = user && (user.admin || user.name === name), b = el.querySelector(".me-mark");
-    if (on && !b) { const m = btn("✎ 編輯圖鑑", () => begin(name), "me-mark"); m.setAttribute("aria-label", `編輯 ${name} 的圖鑑`); el.querySelector(".info").append(m); }
+    if (on && !b) { const m = btn("✎ 編輯圖鑑", () => edit(name), "me-mark"); m.setAttribute("aria-label", `編輯 ${name} 的圖鑑`); el.querySelector(".info").append(m); }
     else if (!on && b) b.remove();
   }
   const q = document.getElementById("mePhotoQueue"), n = user?.admin ? pending : 0;
@@ -563,16 +566,19 @@ function guess(name) {
   return hit || (near.length === 1 ? near[0] : "");
 }
 
+const edit = (target) => { asked = false; return begin(target); };
+document.addEventListener("yjc-look-ask", (e) => { asked = true; begin(e.detail); });      // 小人下方的「新造型申請」（members-fight.js）
+const kit = { show, message, work, btn, h, counted, clean, fail, when, close: () => dlg.close(), toast };      // 申請視窗借用這裡的小工具
 async function begin(target) {
   const msg = message();
-  show("編輯我的圖鑑", msg); msg.textContent = "讀取中…";
+  show(asked ? "新造型申請" : "編輯我的圖鑑", msg); msg.textContent = "讀取中…";
   try {
     const db = await store();
     if (!user) return db.cal.wait ? waiting(db.cal.wait, target) : joinForm(target);
-    if (user.admin) return target ? await editor(db, target) : pickAny();
+    if (user.admin) return target ? await (asked ? applyLook(db, target, kit) : editor(db, target)) : pickAny();
     const name = user.name;
     if (!names().includes(name)) return fixName(db);
-    await editor(db, name);
+    await (asked ? applyLook(db, name, kit) : editor(db, name));
   } catch (e) { msg.classList.add("bad"); msg.textContent = "讀不到資料，請檢查網路後再試一次。"; }
 }
 
@@ -592,7 +598,7 @@ function joinForm(target) {
   name.setAttribute("list", "meIds");
   try { name.value = localStorage.getItem("yjcCalName") || ""; } catch {}
   const b = h("button", { type: "submit", className: "me-b main" }, "登記並繼續");
-  show("會員登記", h("p", {}, "登記後就能改自己卡片上的一句話和介紹。這台裝置登記一次就好，行事曆和投票專區也通用。通行碼請問管理者。"),
+  show("會員登記", h("p", {}, `登記後就能${asked ? "申請新造型，也能" : ""}改自己卡片上的一句話和介紹。這台裝置登記一次就好，行事曆和投票專區也通用。通行碼請問管理者。`),
     h("form", { onsubmit: (e) => { e.preventDefault(); work(b, msg, async () => {
       const n = clean(name.value);
       if (!code.value.trim() || !n) throw fail("通行碼和遊戲 ID 都要填。");
@@ -754,7 +760,7 @@ async function reviewSkills() {
 }
 
 /* ---------- 啟動 ---------- */
-document.getElementById("memberEdit")?.append(btn("✎ 編輯我的圖鑑", () => begin(), "main"));
+document.getElementById("memberEdit")?.append(btn("✎ 編輯我的圖鑑", () => edit(), "main"));
 const grid = document.getElementById("officerGrid");
 if (grid) new MutationObserver(applyAll).observe(grid, { childList: true });   // 幹部卡由後台資料重畫時再套用一次
 loadPhotos().then((m) => { for (const [k, v] of m) if (!photos.has(k)) photos.set(k, v); applyAll(); }).catch(() => {});

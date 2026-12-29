@@ -41,7 +41,7 @@ function fitText(room) {
 function fitWalk(room) {
   const c = room.querySelector(":scope > .member"), say = c?.querySelector(":scope > .say"), lane = c?.querySelector(":scope > .walk-lane");
   if (!say || !lane) return;
-  const top = say.offsetTop + say.offsetHeight, look = lane.querySelector(".look-go"), bar = look ? look.offsetHeight + 8 : 0, floor = room.clientWidth > 760 ? room.clientHeight - 20 - bar : 0;      // bar：留給「切換造型」按鈕
+  const top = say.offsetTop + say.offsetHeight, look = lane.querySelector(".look-bar"), bar = look ? look.offsetHeight + 8 : 0, floor = room.clientWidth > 760 ? room.clientHeight - 20 - bar : 0;      // bar：留給「更換造型」「新造型申請」按鈕
   const rows = Math.max(+lane.style.getPropertyValue("--rows"), 44) + 5, u = Math.min(4.5, Math.max(2.5, Math.floor((floor - top) / Math.max(rows, 53) * 4) / 4)), tall = Math.round(rows * u);
   c.style.setProperty("--u", u); c.style.setProperty("--stand", tall + bar + "px");
   c.style.setProperty("--foot", Math.max(top + tall, floor) - lane.offsetHeight + "px");

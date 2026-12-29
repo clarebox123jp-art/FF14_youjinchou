@@ -27,15 +27,21 @@
 .walk-lane.fight { overflow: visible; height: calc((var(--rows) + 10) * 1px * var(--u)); }
 .walk-lane.fight .walk-path { display: none; }
 .walk-fight { position: absolute; left: 50%; bottom: calc(-5px * var(--u)); width: calc(96px * var(--u)); aspect-ratio: 1; margin-left: calc(-48px * var(--u)); background: 0 0 / 400% 300% no-repeat; }
-/* 小人下方的「切換造型」：對齊小人的中心，高度由 members-page.js 的 fitWalk 留好 */
-.look-go { position: absolute; left: 50%; top: calc(100% + 5px); translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 1px solid #b08d3f; border-radius: 5px; background: #fffdf4; color: #2b2320; box-shadow: 0 2px 5px rgba(40, 24, 8, 0.25); font: 700 16px/1 var(--font-display); white-space: nowrap; cursor: pointer; pointer-events: auto; }
-.has-dojo .look-go { left: 31%; }
+/* 小人下方的「更換造型」「新造型申請」：排在小人和木樁人下面，高度由 members-page.js 的 fitWalk 留好 */
+.look-bar { position: absolute; left: 50%; top: calc(100% + 5px); translate: -50% 0; display: flex; justify-content: center; gap: 8px; width: max-content; pointer-events: auto; }
+.look-go { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 9px; border: 1px solid #b08d3f; border-radius: 5px; background: #fffdf4; color: #2b2320; box-shadow: 0 2px 5px rgba(40, 24, 8, 0.25); font: 700 16px/1 var(--font-display); white-space: nowrap; cursor: pointer; }
 .look-go small { color: #a8362e; font-size: 15px; }
 .look-go:is(:hover, :focus-visible) { background: #2f4b6e; color: #fffaf0; }
 .look-go:is(:hover, :focus-visible) small { color: inherit; }
-.fixed-size .look-go { height: 44px; padding: 0 18px; font-size: 22px; }      /* 整頁等比縮小的版面，字要先放大 */
+.fixed-size .look-bar { gap: 12px; }
+.fixed-size .look-go { height: 44px; padding: 0 16px; font-size: 22px; }      /* 整頁等比縮小的版面，字要先放大 */
 .fixed-size .look-go small { font-size: 20px; }
-.look-go:active { translate: -50% 2px; }
+.look-go:active { translate: 0 2px; }
+/* 還沒有小人的會員：按鈕排在照片和對話泡泡下面 */
+.look-bar.alone { position: relative; z-index: 2; left: auto; top: auto; translate: none; }
+:is(#officerGrid, .grid-roster) > .member > .look-bar { display: none; }
+.mp-view > .member > .look-bar { grid-area: 1 / 1 / 3 / 2; align-self: end; justify-self: center; margin-top: calc(var(--pw) * 1.25 + 30px); }
+.mp-view > .member:has(> .look-bar) > .say { margin-bottom: 64px; }
 .look-dark .walk-fight { filter: drop-shadow(1px 0 #fbf5e9) drop-shadow(-1px 0 #fbf5e9) drop-shadow(0 1px #fbf5e9) drop-shadow(0 -1px #fbf5e9); }
 /* 原圖面向左，往右走時翻面 */
 @keyframes walk-path { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(100%); } }

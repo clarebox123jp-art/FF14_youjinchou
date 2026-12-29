@@ -2,6 +2,7 @@
    ‧ firebase-app.js 的管理選單載入，用管理模式的登入，不必再登入一次
    ‧ 讀寫和各頁共用：裝置在 calendar/member.js 的 deviceTools（行事曆「GM 管理」），技能和照片在 members-review.js（會員頁「審核技能」「審核照片」）
    ‧ 之後有新的審核項目，在 KINDS 加一項，load() 讀清單、card() 畫一件 */
+import { lookBrief } from "./admin-look.js";
 import { deviceTools } from "./calendar/member.js";
 import { REASON, SIDES, reviewTools } from "./members-review.js";
 import { SLOTS, readSkills } from "./members-skills.js";
@@ -48,16 +49,17 @@ export async function mountReview(button, db, user) {
         return h("article", { className: "ar-photo" }, im, h("div", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出`), bad),
           h("div", { className: "ar-bs" }, act("通過，公開", async () => { const url = await pic; await tools.judge(p, "ok"); return { photo: p, url }; }, { main: true })), h("div", { className: "ar-bs" }, no, act("退回", async () => { await tools.judge(p, "no", no.value.trim()); return {}; }))));
       } },
-    { id: "look", title: "新造型申請", none: "沒有新造型申請。", hint: "按「接受，開始製作」後，申請會留在這裡。小人做好放上網站再按「已完成」，會員就會看到做好了。",
+    { id: "look", title: "新造型申請", none: "沒有新造型申請。", hint: "按「接受，開始製作」後，照「GPT 製作需求」的順序複製、貼到 GPT。成果交給 Claude 審核、放上網站後再按「已完成」，會員就會看到做好了。",
       load: () => tools.looks(),
       card: (p, act) => {
         const no = reason(), making = p.state === "ok", bad = h("small", { hidden: true }, "照片讀不到，請重新打開這個視窗。");
-        const pics = SIDES.map(([side, text]) => {
+        const urls = SIDES.map(([side]) => tools.lookImage(p.name, side));
+        const pics = SIDES.map(([side, text], i) => {
           const im = h("img", { alt: `${p.name} 的${text}全身照` }), a = h("a", { download: `${p.name}_${text}` }, im, `下載${text}`);
-          tools.lookImage(p.name, side).then((url) => { im.src = a.href = url; a.download += url.startsWith("data:image/webp") ? ".webp" : ".jpg"; }, () => { bad.hidden = false; });
+          urls[i].then((url) => { im.src = a.href = url; a.download += url.startsWith("data:image/webp") ? ".webp" : ".jpg"; }, () => { bad.hidden = false; });
           return a;
         });
-        const card = h("article", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出${making ? "　製作中" : ""}`), bad), h("div", { className: "ar-looks" }, pics), p.note && h("p", {}, `備註：${p.note}`),
+        const card = h("article", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出${making ? "　製作中" : ""}`), bad), h("div", { className: "ar-looks" }, pics), p.note && h("p", {}, `備註：${p.note}`), lookBrief(p, urls, h),
           h("div", { className: "ar-bs" }, making ? act("已完成", () => tools.lookJudge(p, "done"), { main: true, all: true, sure: "再按一次，確定小人已經放上網站" }) : act("接受，開始製作", () => tools.lookJudge(p, "ok"), { main: true, all: true }), no, act("退回", () => tools.lookJudge(p, "no", no.value.trim()), { all: true })));
         if (making) card.dataset.idle = "1";      // 已經看過，不算進待審件數
         return card;

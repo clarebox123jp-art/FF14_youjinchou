@@ -17,6 +17,8 @@ jobs:
       DISCORD_NOTIFY_WEBHOOKS: ${{ secrets.DISCORD_NOTIFY_WEBHOOKS }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # 排隊等待的執行也要讀到最新的發送記錄
       - uses: actions/setup-node@v4
         with:
           node-version: 22

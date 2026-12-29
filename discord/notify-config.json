@@ -6,7 +6,7 @@
   "lateLimitHours": 2,
   "skipCats": ["map"],
   "maxPingsPerDay": 3,
-  "pingUids": ["cwDQivd73zZ9AJcoOFTVmVDNisQ2"],
+  "pingUids": ["cwDQivd73zZ9AJcoOFTVmVDNisQ2", "MmvzQODOWTgCC6PQAsHCYtOM5GS2"],
   "defaultChannel": "1586235462480171078",
   "routes": [
     { "event": "xX94i4H8q0jKqdCkE6sG", "name": "漸進式高難本團", "channel": "1451795221707886726", "thread": "1465339340875104309" },

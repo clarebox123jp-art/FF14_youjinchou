@@ -49,7 +49,7 @@ export async function mountReview(button, db, user) {
         return h("article", { className: "ar-photo" }, im, h("div", {}, h("div", { className: "ar-who" }, h("h4", {}, p.name), h("small", {}, `${when(p.at)} 送出`), bad),
           h("div", { className: "ar-bs" }, act("通過，公開", async () => { const url = await pic; await tools.judge(p, "ok"); return { photo: p, url }; }, { main: true })), h("div", { className: "ar-bs" }, no, act("退回", async () => { await tools.judge(p, "no", no.value.trim()); return {}; }))));
       } },
-    { id: "look", title: "新造型申請", none: "沒有新造型申請。", hint: "按「接受，開始製作」後，照「GPT 製作需求」的順序複製、貼到 GPT。成果交給 Claude 審核、放上網站後再按「已完成」，會員就會看到做好了。",
+    { id: "look", title: "新造型申請", none: "沒有新造型申請。", hint: "按「接受，開始製作」後，在「GPT 製作需求」按「一鍵複製」，到 GPT 貼一次送出。成果交給 Claude 審核、放上網站後再按「已完成」，會員就會看到做好了。",
       load: () => tools.looks(),
       card: (p, act) => {
         const no = reason(), making = p.state === "ok", bad = h("small", { hidden: true }, "照片讀不到，請重新打開這個視窗。");

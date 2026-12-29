@@ -507,7 +507,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (o.exec && !t.boss && !t.foe?.dummy && t.hp < t.mh * o.exec) { say(t, "收割", "#ff7a90", 1); hit(u, t, t.hp + 1, { skill: 1, fixed: 1, ig: 1, slot }); return; }
     const was = t.hp, a = hit(u, t, amt, { type: typeOf(u, o), skill: 1, el, ig: o.ig, kb: o.kb, slot, single: o.one, ...(o.sure ? { sure: 1 } : {}), ...(o.crit ? { crit: true } : {}) });
     if (!a) return;
-    if (o.spill && !t.alive && a > was) { const e = nearest(u, 330); if (e) after(.2, () => { if (e.alive) { on("strike", { u, t: e, el, wide: 0 }); hit(u, e, a - was, { skill: 1, fixed: 1, ig: 1, slot }); } }); }
+    if (o.spill && !t.alive && a > was) { const e = near(u.x, u.y, 460, foesOf(u)).sort((p, q) => p.hp - q.hp)[0]; if (e) after(.2, () => { if (e.alive) { on("strike", { u, t: e, el, wide: 0 }); hit(u, e, a - was, { skill: 1, fixed: 1, ig: 1, slot }); } }); }
     if (o.strip) strip(t, o.strip); if (o.loot) loot(u, t, "art");
     if (o.echo) u.echo = 0;
     if (o.lag && !t.boss && !t.act) t.rest = Math.max(t.rest || 0, o.lag);

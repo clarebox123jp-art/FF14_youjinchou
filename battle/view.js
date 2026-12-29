@@ -26,7 +26,7 @@ import { createAirDraw } from "./airdraw.js";
 import { sitTop } from "./data/men.js";
 import { drawStamina, drawSweat } from "./stamina.js";
 import { suit } from "./suit.js";
-import { armFile, dress, windup } from "./arms.js";
+import { armFile, dress, thrown, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
 
 const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0", thunder: "#ffe14a", light: "#fff3a8", dark: "#b08cff", grass: "#8fe07a", earth: "#d8b07a", "": "#ffffff" };
@@ -95,6 +95,13 @@ export function createView(cv) {
   };
   /* 從天上射出來、或射向天上的東西：高度跟著飛過去慢慢變（只影響畫面） */
   const from = new WeakMap(), rise = (p) => { let o = from.get(p); if (!o) from.set(p, o = { x: p.x, y: p.y, z: p.src.z || 0 }); const q = Math.min(1, Math.hypot(p.x - o.x, p.y - o.y) / (p.t ? p.d || 1 : 200)); return o.z + ((p.t ? p.t.z || 0 : 0) - o.z) * q; };
+  /* 投擲武器：丟出去的就是手上那一把，邊飛邊轉；炸彈和藥瓶是拋物線 */
+  const tossed = (p) => {
+    const S = CFG.toss[p.o.toss], i = thrown(p.o.toss), k = .5 * b.size * (p.big ? 1.7 : 1.15), z = rise(p), o = from.get(p), q = Math.hypot(p.x - o.x, p.y - o.y), all = p.t ? q + Math.max(0, Math.hypot(p.t.x - p.x, p.t.y - p.y) - p.t.rad - 12) : p.o.len, t = Math.min(1, q / (all || 1)), left = Math.cos(p.a) < 0;
+    if (p.o.pierce) streak(p);
+    c.save(); c.translate(p.x, p.y - p.z - z - (S.up && !p.big ? Math.sin(t * Math.PI) * S.up * Math.min(1, all / 160) : 0)); if (left) c.scale(-1, 1); c.rotate((p.o.life - p.life) * S.spin); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    c.drawImage(i, -i.width * k / 2, -i.height * k / 2, i.width * k, i.height * k); c.restore();
+  };
   const ring = (x, y, r, col, o = {}) => rings.push({ x, y, r, col, t: 0, dur: .35, ...o });
   /* 聲音跟著人物在畫面的左右 */
   const say = (id, vol, u, gap) => play(id, vol, gap, Math.max(-.6, Math.min(.6, ((u.x - cam.x) / (cam.w || 1) * 2 - 1) * .6)));
@@ -131,6 +138,12 @@ export function createView(cv) {
     shoot: ({ u, foe }) => say(foe ? "mz_throw" : u.snd?.[0] || "mz_bolt3", foe ? .8 : soft(u), u),
     counter: ({ t }) => { if (!F.swing(t.x, mid(t), -.55, 32, "ice")) rings.push({ arc: 1, x: t.x, y: mid(t), a: -.55, r: 30, col: "#b2f6ff", t: 0, w: 1.4, dur: .22, s: 1 }); say("mz_hblade", .7, t); },
     dodge: ({ u }) => { ring(u.x, u.y - 8, 56, "#83eaff", { dur: .3 }); say("evade", 1, u); if (u === b.me) slow = [.235, .42]; }, tired: ({ u }) => { if (u === b.me) say("evade", .5, u); },
+    /* 普攻丟出去的炸彈爆炸、藥瓶摔破 */
+    splash: ({ u, x, y, t, k, r }) => {
+      const v = soft(u), Y = t ? mid(t) : y - 6;
+      if (k === "bomb") { if (!F.area("area", x, y, { r, el: "fire", life: .45 })) ring(x, y, r, "#ff8a3c", { ground: 1 }); if (!far(u)) fx(ONE.fire, x, Y - 8, 96, { dur: .6 }); ring(x, Y, 34, "#ffd27a", { dur: .22 }); say("explode", .55 * v, { x }, .08); if (u === b.me) shake = Math.max(shake, 3); }
+      else { ring(x, Y, 24, "#b8ffa8", { dur: .3 }); FE.hit("water", x, Y, { foot: 10 }); say("mz_water", .5 * v, { x }, .08); }
+    },
     pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
     strike: ({ u, t, el, small, fx: mine }) => { if (robot(mine)) { pets.on.petAct({ p: botOf(u), t, how: "shoot" }); say("gun", .8 * soft(u), t, .05); return; } if (hasFx(mine)) return; fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 52 : 75, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
     area: ({ x, y, r, el, slot, side = "p", fx: mine }) => { if (!F.area("area", x, y, { r, el, life: .7 })) ring(x, y, r, COL[el], { dur: .55, ground: 1 }); if (hasFx(mine)) { shake = Math.max(shake, slot === "burst" ? 7 : 3); return; } if (slot === "burst") fx("B_" + (el || "star"), x, y - 40, r * 2.5, { dur: 1.1 }); else { const L = b.units.filter((e) => e.side !== side && e.alive && !e.hidden && Math.hypot(e.x - x, e.y - y) < r + (e.rad || 0)).slice(0, 8); if (!L.length || !el) fx(el ? ONE[el] : "B_slash", x, y - 40, el ? 220 : r * 2.3, { dur: 1.1 }); else L.forEach((e, i) => fx(ONE[el], e.x, mid(e), Math.max(85, e.h * 1.15), { dur: 1.1, wait: i * .06 })); } play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
@@ -210,7 +223,7 @@ export function createView(cv) {
     if (sit) { const worn = u.st.armor && suit(sit, u.code, "sit") || sit, m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(worn, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [worn, 0, u.face * 192, flip], paint) : paint()); }
     const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), bare = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(bare)) return;
     const raw = u.st.armor && suit(bare, u.code, bare === pic ? a : "walk") || bare;      // 血紅戰甲：整個人換成戰甲的樣子
-    const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
+    const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a === "atk" && u.act?.toss ? "toss" : a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
     const flip = dir < 0 && !front, m = b.size, wade = b.show?.wade, paint = (k = 1) => {
       c.save(); c.globalAlpha *= k; c.translate(u.x, u.y - (u.z || 0)); if (flip) c.scale(-1, 1);
@@ -368,7 +381,7 @@ export function createView(cv) {
     if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * b.size : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); const now = T; T = airs.clock(b, u, now); airs.back(u, T); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); T = now; if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }
     things.forEach((o) => o.draw()); if (b.halt) { airs.veil(b, cam); const u = b.halt.u; airs.back(u, T); if (u.man) drawMan(u); else drawFoe(u); } airs.front(dt, T); dk.front(b); dk.sky(b, T);
-    for (const p of b.proj) { const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z - rise(p)); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
+    for (const p of b.proj) { if (p.o.toss) { tossed(p); continue; } const i = img(`pj/${p.img || (p.src.kind === "ranged" ? "arrow" : PJ[p.el] || "star")}.webp`), s = p.big ? 46 : 28; if (p.o.pierce) streak(p); if (ok(i)) { c.save(); c.translate(p.x, p.y - p.z - rise(p)); c.rotate(p.a); c.imageSmoothingEnabled = true; const h = s * i.naturalHeight / i.naturalWidth; c.drawImage(i, -s / 2, -h / 2, s, h); c.restore(); } }
     rings.forEach((r) => { if (!r.ground) drawRing(r); }); rings = rings.filter((r) => r.t < r.dur);
     for (const s of sheets) { if (s.t < 0 || !ok(s.i) || !META[s.k]) continue; const [w, h, , n = 16] = META[s.k], f = Math.min(n - 1, Math.floor(s.t / s.dur * n)); if (s.on?.alive) { s.x = s.on.x + s.dx; s.y = s.on.y + s.dy; } if (s.all) { s.w = Math.max(cam.w, Math.min(cam.w * 1.6, cam.h * w / h)); s.x = cam.x + cam.w / 2; s.y = cam.y + cam.h / 2; } const H2 = s.w * h / w; c.imageSmoothingEnabled = true; c.globalAlpha = s.t > s.dur * .85 ? Math.max(0, (s.dur - s.t) / (s.dur * .15)) : .95; c.drawImage(s.i, f % 4 * w, Math.floor(f / 4) * h, w, h, s.x - s.w / 2, s.y - H2 / 2, s.w, H2); c.globalAlpha = 1; }
     sheets = sheets.filter((s) => s.t < s.dur);

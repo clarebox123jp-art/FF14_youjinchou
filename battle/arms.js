@@ -133,6 +133,7 @@ const bow = ([c, d, e], pull) => { const w = 10.5, x = pull ? -4.6 : -3.4, q = p
 
 /* 純像素運算：src 是 768×576 的 RGBA，回傳新的一份。測試也用這個函式 */
 export function dressPixels(src, code, act, cls, note) {
+  const toss = act === "toss"; if (toss) act = "atk";      // toss：把右手的武器丟出去的攻擊圖，出手後（第三格起）右手是空的
   const H = HANDS[code], A = ARMS[cls]; if (!H || !A) return null;
   const fam = act === "atk" && A.fam, str = H[fam || act], k = SMALL.has(code) ? 1.44 : 2, half = (H.w - 1) / 2, out = new Uint8ClampedArray(src), T = HOLD[A.hold];
   for (let i = 0; i < 12; i++) {
@@ -188,6 +189,7 @@ export function dressPixels(src, code, act, cls, note) {
         return;
       }
       if (A.dual) { const [map, x, y] = fit(cls, A.s, front ? 180 - deg : fam ? [140, 112, 20, 60][col] : deg, 1, LH); paint(map, x, y, near("L"), LH); }
+      if (toss && col > 1) return;
       const [map, x, y] = fit(cls, A.s, deg, edge, RH); paint(map, x, y, near("R"), RH);
     };
     const drawL = () => {
@@ -221,6 +223,16 @@ export function dress(im, code, act, cls, many) {
   c.putImageData(new ImageData(dressPixels(d.data, code, act, cls), WIDE, HIGH), 0, 0);
   if (done.size > (many ? 170 : 60)) done.delete(done.keys().next().value);
   done.set(id, cv); return cv;
+}
+/* 丟出去的武器：單獨一把，32 格見方的倍數，中心是武器的正中間 */
+const flying = new Map();
+export function thrown(cls) {
+  if (flying.has(cls)) return flying.get(cls);
+  const map = weapon(cls, ARMS[cls].s, 0, 2, 1), P = [...map].map(([q, c]) => { const y = Math.round(q / 256); return [q - y * 256, y, c]; }), X = P.map((v) => v[0]), Y = P.map((v) => v[1]), x0 = Math.min(...X) - 1, y0 = Math.min(...Y) - 1;
+  const cv = document.createElement("canvas"); cv.width = Math.max(...X) - x0 + 2; cv.height = Math.max(...Y) - y0 + 2; const c = cv.getContext("2d");
+  c.fillStyle = "#060608"; for (const [x, y] of P) { c.fillRect(x - x0 - 1, y - y0, 3, 1); c.fillRect(x - x0, y - y0 - 1, 1, 3); }
+  for (const [x, y, col] of P) { c.fillStyle = col; c.fillRect(x - x0, y - y0, 1, 1); }
+  flying.set(cls, cv); return cv;
 }
 const urls = new Map();
 export function armedUrl(im, code, act, cls) {

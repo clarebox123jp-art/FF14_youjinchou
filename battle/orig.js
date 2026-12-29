@@ -58,7 +58,7 @@ export function createOrig(b, api) {
     reap(u, v, o, c) { const e = prey(u, ["reap", v, o], c.at); if (!e) return; on("strike", { u, t: e, el: c.el, wide: 0 }); const big = e.boss || e.afx || e.man || e.foe?.dummy, a = big ? cutOf(u, e, o.boss, { now: 1, lv: o.lv }, c.m) : e.hp + 1; if (!big) say(e, "靈魂收割", "#ff7a90", 1); if (exact(u, e, a, c.slot)) heal(u, a, { by: u }); },
     lull(u, v, o, c) { for (let i = 1; i <= o.n; i++) after(CFG.control * i - .1, () => { if (foesOf(u).some((e) => e.st.sleep)) alliesOf(u).forEach((x) => heal(x, x.mh * v * c.m, { by: u })); }); },
     rewind(u) {
-      for (const [x, s] of old) { if (!b.units.includes(x) || !x.man && !x.alive || !yard(x, u)) continue; const was = x.alive; Object.assign(x, { hp: s.hp, mp: s.mp, sh: s.sh, alive: s.alive, st: Object.fromEntries(Object.entries(s.st).map(([k, y]) => [k, { ...y }])) }); if (!s.alive && was) Object.assign(x, { alive: true, hp: Math.max(1, x.hp) }); if (!was && x.alive) { x.act = null; x.iv = 1.5; on("revive", { u: x }); } say(x, "⏳", "#cfe0ff"); }
+      for (const [x, s] of old) { if (!b.units.includes(x) || !x.man && !x.alive || !u.deck && !yard(x, u)) continue; const was = x.alive; Object.assign(x, { hp: s.hp, mp: s.mp, sh: s.sh, alive: s.alive, st: Object.fromEntries(Object.entries(s.st).map(([k, y]) => [k, { ...y }])) }); if (!s.alive && was) Object.assign(x, { alive: true, hp: Math.max(1, x.hp) }); if (!was && x.alive) { x.act = null; x.iv = 1.5; on("revive", { u: x }); } say(x, "⏳", "#cfe0ff"); }
       say(u, "時間倒轉！", "#cfe0ff", 1); old = cur = null; snapT = 0;
     },
     lesson(u, v, o, c) { const e = c.t, n = v - strip(e, v); on("strike", { u, t: e, el: c.el, wide: 0 }); if (n > 0) after(.15, () => strike(u, e, n, { s: 1 }, c.slot, c.m)); },

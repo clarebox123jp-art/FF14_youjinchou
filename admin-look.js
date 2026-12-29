@@ -6,7 +6,7 @@
 import { looksOf } from "./battle/data/men.js";
 import { SIDES } from "./members-review.js";
 
-const SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "ernula"]), BIG = new Set(["rugada", "hazel", "nivia"]);
+const SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "taitailang2", "ernula"]), BIG = new Set(["rugada", "hazel", "nivia"]);
 const BODY = {
   normal: ["一般體型", "三頭身的 Q 版比例：頭大身體小，頭約占全身三分之一，手小、手臂短。"],
   small: ["拉拉菲爾", "拉拉菲爾體型：頭占全身的一半，桶狀的小身體，臉頰圓鼓，眼睛圓大、間距寬，鼻子像小圓鈕扣，兩條短腿上粗下細像小蘿蔔。"],

@@ -8,7 +8,7 @@
    加新職業：ARMS 加一筆。改形狀或角度後用專案檔 site/pixel-weapons/tools/ 的 sheet.mjs 看圖、audit.mjs 檢查全部。 */
 import { HANDS } from "./data/hands.js";
 
-const N = 192, FOOT = 181, WIDE = N * 4, HIGH = N * 3, SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "ernula"]);     // 拉拉菲爾的武器按身高縮小
+const N = 192, FOOT = 181, WIDE = N * 4, HIGH = N * 3, SMALL = new Set(["clair", "ujirin", "xiaolu", "taitailang", "taitailang2", "ernula"]);     // 拉拉菲爾的武器按身高縮小
 const l = (c, a, b, x, y, w = .8) => ["l", c, a, b, x, y, w], p = (c, ...v) => ["p", c, v], o = (c, x, y, r) => ["c", c, x, y, r], r = (c, x, y, R, w = .7) => ["r", c, x, y, R, w];
 const W = "#f6fbff", S = "#c9d6e4", D = "#8496ac", G = "#f4c84a", g = "#b9822a", B = "#8a5a34", b = "#5f3b22";
 const pole = (c, d, top = 17, end = -12) => [l(c, end, -.3, top, -.3, .9), l(d, end, .7, top, .7, .5)];

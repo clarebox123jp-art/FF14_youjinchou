@@ -14,7 +14,7 @@ export function createLine(o) {
   const left = () => (all.length - at) * PER - sub;
   function one() {
     const f = sub ? null : all[at] || " "; if (f) { const c = f.match(/#(\d+)=(\w+)/); if (c && S.marks.has(+c[1]) && S.marks.get(+c[1]) !== c[2] && !redone) { redone = true; console.warn("ox sync", c[1]); return void setTimeout(o.redo); } }
-    S.step(f); if (f && me >= 0) for (const t of f.split(";")) if (t[0] === seatCh(me) && t.length > 6) { const v = parse(t.slice(1)); lead.heard(v[0], v[1]); }
+    const u = me >= 0 && S.men[me], ux = u.x, uy = u.y; S.step(f); if (f && me >= 0) for (const t of f.split(";")) if (t[0] === seatCh(me) && t.length > 6) { const v = parse(t.slice(1)); lead.heard(v[0], v[1], ux, uy); }
     if (++sub === PER) { sub = 0; at++; }
   }
   const N = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", parse = (s) => { const d = N.indexOf(s[0]) * 62 + N.indexOf(s[1]); return [(Math.floor(d / 17) - 8) / 8, (d % 17 - 8) / 8]; };

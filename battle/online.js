@@ -186,7 +186,7 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     }
     function one() {
       let f; if (!sub) { f = Q[0]; const c = f.match(/#(\d+)=(\w+)/); if (c && S.marks.has(+c[1]) && S.marks.get(+c[1]) !== c[2] && !odd) { odd = true; console.warn("sync", c[1]); redo(); } }
-      S.step(f); if (f) for (const t of f.split(";")) if (t[1] === "@") handOver(t[0], t.slice(2)); else if (t[1] === ":" && no !== null && t[0] === String(no)) { const [x, y] = t.slice(2).split(","); lead.heard(x / 8, y / 8); } if (++sub === PER) { sub = 0; Q.shift(); }
+      const ux = S.b.me.x, uy = S.b.me.y; S.step(f); if (f) for (const t of f.split(";")) if (t[1] === "@") handOver(t[0], t.slice(2)); else if (t[1] === ":" && no !== null && t[0] === String(no)) { const [x, y] = t.slice(2).split(","); lead.heard(x / 8, y / 8, ux, uy); } if (++sub === PER) { sub = 0; Q.shift(); }
     }
     /* 每一格最早能到的時間（base）和最近會晚到多少（jit）：剛好留這麼多存量，網路穩就幾乎不用等 */
     function arrive(k) { const t = performance.now() - k * STEP; if (base === null || t < base || t - base > 400) base = t; else base += .2; jit = Math.max(8, Math.min(200, t - base), jit * .985); }

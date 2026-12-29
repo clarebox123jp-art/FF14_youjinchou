@@ -31,6 +31,8 @@ export const DECK = [396, 216, 996, 256];
 export const PER_MAN = 50, FLAT = .5;
 /* ★ 易傷：每層受傷多幾成、幾秒、最多幾層（每層 25% 是使用者指定，秒數和上限 Claude 訂） */
 export const VULN = { v: .25, t: 20, most: 4 };
+/* ★ 龍王身形放大幾倍（使用者 2026-12-29 19:03：「龍王尺寸放大至150%」）。打得到牠的範圍（rad）跟著身體變大，牠的招式範圍和傷害不變 */
+export const BIG = 1.5;
 export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length + o.join("").length) / 14) : globalThis.Math.min(8, 2.5 + q.length / 14));
@@ -84,7 +86,7 @@ export function createRound(cfg, on = () => {}) {
   const inPen = (k) => foes().filter((u) => !cfg.o || u.pen === k.z);
   /* 每個有人的答錯區各來一隻龍王，照題號輪流 */
   function call(k, i) {
-    const [x, y, w, h] = Q[k.z], c = LORDS[(cfg.no + i) % LORDS.length], u = b.addFoe(c, x + w / 2, y + h * .5); if (cfg.o) u.pen = k.z; u.mh = u.hp = u.ox = k.n * PER_MAN; u.rest = 1.6; k.boss = u; boss ||= u;
+    const [x, y, w, h] = Q[k.z], c = LORDS[(cfg.no + i) % LORDS.length], u = b.addFoe(c, x + w / 2, y + h * .5); if (cfg.o) u.pen = k.z; u.h *= BIG; u.rad *= BIG; u.mh = u.hp = u.ox = k.n * PER_MAN; u.rest = 1.6; k.boss = u; boss ||= u;
     u.dk = { en: 0, half: false, adds: 1, cd: { flight: b.time + 14, grab: b.time + 8 }, parts: PARTS.map(([p, n, px, py, seal, sn]) => ({ k: p, n, x: px, y: py, seal, sn, mh: u.mh * .12, hp: u.mh * .12, br: false })) };      // adds：不叫小怪
     k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), sear: (m) => sear(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), bust: (m, load) => bust(u, m, load), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
   }

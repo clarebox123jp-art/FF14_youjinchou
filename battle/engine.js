@@ -234,7 +234,9 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
   /* 回 MP：share 是施放的人精神值的幾成（最少 1 點）。自然回 MP 的加成＝被動 mpUp、巫女的 boon、狀態 mpup 加起來 */
   const gainMp = (x, v) => { if (x.mm) x.mp = Math.min(x.mm, x.mp + v); return v; }, share = (u, v) => Math.max(1, Math.round((u?.d.mnd || 0) * v));
-  const fee = (u, A) => (u.st.quick || u.free1 ? 0 : Math.ceil(A.mp * (u.st.cheap ? .5 : 1)));   // 這一招現在要付幾點 MP
+  /* 機械師：機器人還在冷卻，這一招不會召喚，就不收變身那部分的 MP（剛剛才召喚的那一刻照收） */
+  const plain = (u, A) => (u.armT > b.time && u.armT < b.time + CFG.armor.cd - .001 && A.ops?.some(([k]) => k === "armor") ? CFG.armor.mp : 0);
+  const fee = (u, A) => (u.st.quick || u.free1 ? 0 : Math.ceil((A.mp - plain(u, A)) * (u.st.cheap ? .5 : 1)));   // 這一招現在要付幾點 MP
   const mpFast = (u) => u.tal.reduce((s, t) => s + (t[0] === "mpUp" || t[0] === "boon" ? t[1] : 0), (u.st.mpup?.v || 0) + (crowd ? 0 : alliesOf(u).reduce((s, x) => s + x.tal.reduce((n, t) => n + (t[0] === "teamMpUp" ? t[1] : 0), 0), 0)));
   /* 爆發能量：造成傷害、受到傷害各自每 energyGap 秒最多算一次 */
   const charge = (u, k, v) => { if (u[k] > b.time) return; u[k] = b.time + CFG.energyGap; u.en = Math.min(CFG.energyMax, u.en + v); };
@@ -662,7 +664,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (k !== "burst") for (let i = b.shots.length - 1; i >= 0; i--) { const x = b.shots[i]; if (x.side === u.side && x.by !== u && good(x.A)) return x.A; }
     return L[0] ? of(L[0]) : null;
   }
-  b.now = (u, slot) => { const A = played(u, u.arts[slot]); return A && { A, mp: fee(u, A), left: u.arts[slot].uses ? u.arts[slot].uses - (u.used?.[slot] || 0) : null }; };   // 按鈕顯示：現在會放哪一招、花多少、剩幾次
+  b.now = (u, slot) => { const A = played(u, u.arts[slot]); return A && { A, mp: fee(u, A), calls: A.ops?.some(([k]) => k === "armor") && !(u.armT > b.time), left: u.arts[slot].uses ? u.arts[slot].uses - (u.used?.[slot] || 0) : null }; };   // 按鈕顯示：現在會放哪一招、花多少、剩幾次
   function art(u, slot) {
     const A = played(u, u.arts[slot] || {});
     if (!A.ops || !u.alive || stopped(u) || (u.act && u.act.k !== "atk")) return false;
@@ -703,7 +705,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (A.show) say(u, `${A.how || "重現"}「${A.show}」！`, "#ffe27a", 1);
     if (slot !== "burst") { b.shots = b.shots.filter((x) => b.time - x.t <= 60); (u.shot ||= {})[slot] = null; if (!A.replay) b.shots.push(u.shot[slot] = { side: u.side, by: u, t: b.time, dmg: 0, A: A.mimic ? { ...A, mimic: null } : u.arts[slot] }); }
     (u.used ||= {})[slot] = (u.used[slot] || 0) + 1; orig.spark(); if (slot === "burst") orig.mend(u, 1e9);
-    if (slot === "burst") { u.en = full ? CFG.chantEnergy : 0; u.iv = Math.max(u.iv, .9); } else { if (!S.free && !u.tal.some((t) => t[0] === "save" && luck(u, t) && (say(u, "節省！", "#8fc8ff"), 1))) u.mp -= Math.min(u.mp, Math.round(fee(u, A) * (u.tal.find((t) => t[0] === "thrift")?.[1] || 1))); u.cd[slot] = S.now ? 0 : (A.solo && human(u) ? A.cd : cdUse(A.solo ? A.cdSolo : A.cd, u.d)) * (full ? CFG.chantCd : 1); u.free1 = 0; }
+    if (slot === "burst") { u.en = full ? CFG.chantEnergy : 0; u.iv = Math.max(u.iv, .9); } else { if (!S.free && !u.tal.some((t) => t[0] === "save" && luck(u, t) && (say(u, "節省！", "#8fc8ff"), 1))) u.mp -= Math.min(u.mp, Math.round(fee(u, A) * (u.tal.find((t) => t[0] === "thrift")?.[1] || 1))); u.cd[slot] = S.now ? 0 : (A.solo && human(u) ? A.cd : cdUse((A.solo ? A.cdSolo : A.cd) - plain(u, A) * CFG.cost.cd, u.d)) * (full ? CFG.chantCd : 1); u.free1 = 0; }
     on("art", { u, slot, art: A, full, t: target?.alive ? target : nearest(u, 330), at: at && (target?.alive ? target : within(u, at, 330)) });
     for (const x of alliesOf(u)) for (const t of x.tal) if (t[0] === "castHeal" && !(t[3] && x.chT > b.time) && luck(x, t)) x.chT = b.time + (t[3] || 0), heal(low(u)[0], x.d.heal * t[2] * CFG.healMul, { by: x });
     for (const t of u.tal) if (t[0] === "again" && slot !== "active1" && luck(u, t)) after(.5, () => { const e = nearest(u, 330); if (e) { say(u, "追加一擊", "#b08cff"); strike(u, e, 1.5, {}, slot); } });
@@ -803,6 +805,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         if (A.ops.some(([k]) => k === "invent")) { if (orig.wantMake(u) && t && dist(u, t) < 400 && art(u, s)) return [0, 0]; continue; }
         if (A.ops.some(([k]) => k === "raise") && !down || A.ops.some(([k]) => k === "rewind") && !down && worst > .3) continue;
         const helps = A.ops.some(([k]) => "HRC".includes(k) || k === "rewind" || k === "raise"), hurts = A.ops.some(([k]) => "haxDPWX".includes(k) || MORE[k]?.foe);
+        if (A.ops.some(([k]) => k === "gift") && down) { if (art(u, s)) return [0, 0]; continue; }      // 六種發明裡有救人的
         if (helps && !hurts ? worst < (u.heals ? TM.healAt : .6) || down : t && dist(u, t) < 300) { if (art(u, s)) return [0, 0]; }
       }
     }

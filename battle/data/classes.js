@@ -49,7 +49,7 @@ const FIX = {
   puppet: { tal: [["doll", 1.5]], s1: [["hard", 100, {}]], bu: [["wall", 1, {}]] },
   gunner: { tal: [["open", [["S", 30, { of: "n", t: "all" }], ["nimble", .03, {}]]], ["tick", [["top", 30, {}]]], ["cover", .3, .5]], bu: [["x", 2.2, { n: 4, ig: 1, el: "fire", sure: 1, st: [["blind", 2], ["burn", 1]] }]] },
   bomber: { tal: [["skillHit", .3, ["crack", 1]]], s1: [["hpcut", .15, { add: 20, lv: 50 }]], s2: [["hpcut", .15, { add: 20, lv: 50, n: 2 }]], bu: [["hpcut", .3, { add: 200, lv: 50, all: 1, self: 1, rad: 300 }], ["K", .9]] },
-  inventor: { tal: [["keen", .75]], s1: [["invent", 3, {}]], bu: [["sell", 1, {}], ["H", 1, { of: "m", t: "all", rev: 1, rv: 1 }], ["B", "invinc", { r: 1 }], ["mate", "atkup", { r: 1, v: .2 }]] },
+  inventor: { tal: [["keen", .75]], s1: [["invent", 3, {}]], bu: [["gift", 6, {}]] },
   necro: { tal: [["ghoul", 2]], s1: [["B", "hide", { r: 2, t: "self" }], ["H", 1.5, { s: 1, t: "self" }], ["B", "aegis", { r: 2, v: 1.5 }]], s2: [["raise", 2, { up: .5 }]], bu: [["grudge", 3, {}]] },
   windmage: { tal: [["teamEvade", .06], ["breeze", .15]], s1: [["B", "regen", { r: 3, v: .3, int: 1 }], ["H", 1, { s: 1, t: "low" }]], s2: [["extend", 1, {}], ["B", "evade", { r: 2, v: .3 }]], bu: [["x", 1, { n: 4, s: 1 }], ["H", 2, { s: 1, t: "low", rev: 1 }], ["B", "regen", { r: 2, v: .25, int: 1 }], ["B", "evade", { r: 2, v: .4 }], ["extend", 2, {}]] },
   magician: { tal: [["tick", [["trick", 1, {}]], .6]], s1: [["hpcut", .2, { now: 1, lv: 50 }], ["B", "invinc", { r: 1, t: "self" }], ["B", "idle", { r: .3, t: "self" }], ["H", .2, { of: "m", t: "self" }]], s2: [["D", ["stun", 1], { all: 1, half: 1 }]], bu: [["cage", 3, { hit: 5 }]] },

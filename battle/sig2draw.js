@@ -52,6 +52,7 @@ export function createMoreDraw(c, put, label, fade, top) {
     /* 丟出去的星鏢、船錨 */
     fling(o, x, y, X, Y, q) {
       if (o.spr === "anchor") { c.strokeStyle = "#8d98a8"; c.lineWidth = 3; c.setLineDash([5, 3]); c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(x, y); c.stroke(); c.setLineDash([]); put("anchor", x, y + 16, 2.8); return; }
+      if (o.spr.startsWith("g_")) return put(o.spr, x, y + 12, 2.6);
       turn("dart", x, y, 2.4, 1, q * 14);
     },
     marks(b, T) {

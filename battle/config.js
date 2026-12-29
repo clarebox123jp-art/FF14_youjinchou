@@ -47,7 +47,7 @@ export const CFG = {
   cost: { power: 4, state: 2, minCd: 3, max: 20, wide: 2, hp: 2, ctl: 4, revive: 4, invinc: 6, deathless: 4, misc: 1, darts: 4, doom: 16, stop: 20, cd: 0.75,
     control: ["stun", "freeze", "sleep", "para", "charm", "confuse"] },
   /* 機械師的血紅戰甲（使用者 2026-12-29：「攻擊+50%、受傷減少50%持續20秒」）；秒數寫在 data/classes.js 的 armor（2 回合＝20 秒） */
-  armor: { up: 0.5, dr: 0.5 },
+  armor: { up: 0.5, dr: 0.5, cd: 40, mp: 4 },      // cd：從召喚那一刻起幾秒內不會再召喚（使用者 2026-12-29）；mp：沒有召喚時這一招少扣幾點（變身的兩個有利狀態）
   /* 科學發明家掉在地上的發明（數字是 Claude 訂的）：max 一個人最多幾件、near 到 far 掉在多遠、last 留幾秒、wait 落地後幾秒才能撿、pick 走多近算撿到、go 電腦隊友從多遠會去撿 */
   gear: { max: 6, near: 48, far: 100, last: 20, wait: 0.6, pick: 30, go: 260 },
   burstZoom: 0.3,                                  // 極限爆發時鏡頭拉近幾成（以施放的人為中心，之後歸位）

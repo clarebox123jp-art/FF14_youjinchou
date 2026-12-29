@@ -4,7 +4,7 @@ const S = 96, DUR = .5;
 export const petFile = (k) => `pet/${PETS[k].file || k}.webp`;
 export function createPetDraw(c, { img, ring, text, say, mid, still }) {
   const ok = (i) => i?.complete && i.naturalWidth, beams = [], shows = [];      // shows：機械師的機器人正在做的事（亂槍、丟炸彈、能量罩）
-  const size = (p, b) => (PETS[p.k].man ? b.size : b.zoom), muzzle = (p, dir, b) => ({ x: p.x + dir * PETS[p.k].h * .42 * size(p, b), y: p.y - PETS[p.k].h * .42 * size(p, b) });
+  const size = (p, b) => (PETS[p.k].man ? b.size : b.zoom), muzzle = (p, dir, b) => ({ x: p.x + dir * PETS[p.k].h * .42 * size(p, b), y: p.y - PETS[p.k].h * .42 * size(p, b) * (p.self ? .75 : 1) });
   const sprite = (k, row, col, x, foot, h, a = 1) => { const i = img(petFile(k)); if (!ok(i)) return; const z = h / S; c.save(); c.globalAlpha *= a; c.imageSmoothingEnabled = h < 30; c.drawImage(i, col * S, row * S, S, S, x - h / 2, foot - PETS[k].base * z, h, h); c.restore(); };
   /* 現在畫在哪裡：平常在召喚者旁邊，做動作時去目標那裡再回來 */
   const where = (p, b) => {

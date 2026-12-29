@@ -114,9 +114,13 @@ export function createOrig(b, api) {
     top(u, v) { const x = low(u)[0]; if (x && x.sh < v) shield(x, v - Math.max(0, x.sh), u); },
     nimble(u, v) { alliesOf(u).forEach((x) => { if (x.man && !x.nim) { x.nim = 1; x.mv *= 1 + v; } }); },
     invent(u, v, o, c) { const L = Object.keys(INVENT).sort((p, q) => score(u, q) - score(u, p)).slice(0, v); for (const id of L) drop(u, id, c.m); say(u, "🔧 " + L.map((id) => INVENT[id].i).join(""), "#9fe8ff", 1); },
-    sell(u) { const x = mine(u).reduce((m, g) => (!m || score(u, g.id) < score(u, m.id) ? g : m), null); if (x) b.gears.splice(b.gears.indexOf(x), 1); say(u, `${x ? `回收 ${INVENT[x.id].i}，` : ""}MP +${gainMp(u, share(u, x ? 1 : .6))}`, "#8fc8ff"); },
-    /* 機械師：召喚血紅戰甲機器人，自己也穿上戰甲；再放招就重新計時，不疊加 */
-    armor(u, v) { const sec = v * R; if (addSt(u, "armor", v, { src: u })) pets.call(u, "redmech", sec); },
+    /* 極限爆發：六種發明各做一件，輪流分給隊友（自己以外），不用撿，直接生效；身邊沒有隊友就全部自己用。攻擊類先給攻擊最高的人 */
+    gift(u, v, o, c) {
+      const pow = (x) => Math.max(x.d.melee, x.d.ranged, x.d.magic), L = alliesOf(u).filter((x) => x !== u && x.man && !x.hidden).sort((x, y) => pow(y) - pow(x) || b.units.indexOf(x) - b.units.indexOf(y)), T = L.length ? L : [u];
+      ["beam", "boost", "smoke", "field", "purify", "heal"].forEach((id, i) => { const x = T[i % T.length]; if (x !== u) on("orb", { a: u, b: x, spr: "g_" + id }); after(.4 + i * .12, () => { const y = x.alive ? x : alliesOf(u).find((z) => z.man && z.alive); if (y) take(y, { id, m: c.m, by: u, x: y.x, y: y.y }); }); });
+    },
+    /* 機械師：召喚血紅戰甲機器人，自己也穿上戰甲；冷卻中放招不會再召喚，也不會重新計時 */
+    armor(u, v) { if (u.armT > b.time) return; const sec = v * R; u.armT = b.time + CFG.armor.cd; if (addSt(u, "armor", v, { src: u })) pets.call(u, "redmech", sec); },
     mate(u, v, o, c) { const x = mate(u, c.at, o.low); if (x) { on("buff", { L: [x], k: v === "guarded" ? "shield" : "buff", u, st: v }); addSt(x, v, o.r, { v: o.v, src: u, m: c.m }); } },
   };
   const op = (u, k, v, o, c) => { const { m } = c; OP[k]?.(u, v, o, { ...c, m, ctx: { ...c.ctx, m } }); };

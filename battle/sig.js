@@ -103,16 +103,17 @@ export function createSig(b, api) {
     return false;
   }
   /* 打中之後 */
+  /* 武鬥家：金鐘罩每發動一次「噹！」一聲，響滿 5 聲放出震波，再從頭算 */
+  function ring(u) {
+    if (u.sig !== "monk") return; const n = u.bell1 = (u.bell1 || 0) + 1; over(u, `噹！${n}`, "#ffd54a"); mark(u.x, u.y, 30 + n * 6, "#ffd54a", "parry");
+    if (n >= 5) { u.bell1 = 0; over(u, "金鐘震波！", "#ffd54a"); mark(u.x, u.y, C.bell, "#ffd54a", "gong", { dur: .6 }); near(u.x, u.y, C.bell, foesOf(u)).filter(small).forEach((e) => { const d = dist(e, u) || 1; e.kx += (e.x - u.x) / d * 1100; e.ky += (e.y - u.y) / d * 1100; e.hurt = .3; }); }
+  }
   function after1(src, u, a, o) {
     if (o.dot) return; more.hurt(src, u, o);
     if (src?.man && (ffa ? u.side !== src.side : u.side === "e") && posts()) fight();
     /* 吸血鬼：打出的傷害有兩成變成自己的 HP；武士：被打就反擊一刀（迷宮的特殊能力） */
     if (src?.sig === "vamp" && src.alive && src.side !== u.side) heal(src, a * C.suck, { quiet: 1, by: src });
     if (u.sig === "samurai" && u.alive && src?.alive && src.side !== u.side && !o.fixed && !(u.ctT > b.time) && !api.stopped(u) && dist(src, u) - src.rad < C.backR) { u.ctT = b.time + C.backCd; after(.12, () => { if (!u.alive || !src.alive) return; on("counter", { u, t: src }); say(u, "反擊！", "#e0f0ff"); hit(u, src, power(u) * .9, { type: "p", fixed: 1 }); }); }
-    const bell = u.st.thorn; if (bell?.src?.sig === "monk" && src && src !== u && src.side !== u.side && !bell.rung) {
-      bell.bell = (bell.bell || 0) + 1; over(u, `噹！${bell.bell}`, "#ffd54a"); mark(u.x, u.y, 30 + bell.bell * 6, "#ffd54a", "parry");
-      if (bell.bell >= 5) { bell.rung = true; over(u, "金鐘震波！", "#ffd54a"); mark(u.x, u.y, C.bell, "#ffd54a", "gong", { dur: .6 }); near(u.x, u.y, C.bell, foesOf(u)).filter(small).forEach((e) => { const d = dist(e, u) || 1; e.kx += (e.x - u.x) / d * 1100; e.ky += (e.y - u.y) / d * 1100; e.hurt = .3; }); }
-    }
     if (!src?.man || src.side === u.side || !u.alive && src.sig !== "tmage") return;
     if (src.sig === "tmage" && b.rain && !o.cond && !(src.condT > b.time)) { const L = foesOf(src).filter((e) => e !== u); if (L.length) { src.condT = b.time + .6; over(u, "⚡ 雨水導電！", "#ffe86a"); L.forEach((e) => { on("chain", { a: u, b: e }); hit(src, e, a * .5, { type: "m", fixed: 1, chain: 1, cond: 1, el: "thunder" }); }); } }
     if (src.sig === "archer" && !o.skill && !o.fixed && src.lock !== u) { src.lock = u; if (self(src)) say(u, "鎖定", "#ff6a5a"); }
@@ -276,5 +277,5 @@ export function createSig(b, api) {
     }
     carry(dt);
   }
-  return { point, raise, throwNow, begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick, dartAtk: more.dartAtk, noDart: more.noDart, dart: more.dart, boon: more.boon, pray: more.pray };
+  return { ring, point, raise, throwNow, begin, done, heavy, mul, block, spear, reach, hurt: after1, react, third, fourth, flash, rolled, blink, cook, cast, push, lockOn, foe, slow, walled, killed, proj, speed, want, herb, grow, tick, dartAtk: more.dartAtk, noDart: more.noDart, dart: more.dart, boon: more.boon, pray: more.pray };
 }

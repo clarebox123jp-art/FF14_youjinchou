@@ -1,11 +1,12 @@
 /* 要一起用才有完整效果的招式：套用或換掉其中一招時，整組一起處理（使用者 2026-12-27）。畫面在 class.js。
-   做法：data/classes.js 的 51 個職業和 13 位浮空英雄逐招查過，只有下面四組的招式互相用到；加職業或改招式時要一起檢查。 */
+   做法：data/classes.js 的 51 個職業和 13 位浮空英雄逐招查過，只有下面五組的招式互相用到；加職業或改招式時要一起檢查。 */
 import { moveSource } from "./classes.js";
 
 export const BONDS = {
   onmyo: { slots: ["passive", "active1", "active2"], why: "「替身」要有朱雀或青龍在場才會代擋，朱雀和青龍也是輪流召喚" },
   dartman: { slots: ["passive", "active1", "active2", "burst"], why: "四招共用「七星鏢匣」的星鏢：閃射和朝天會用掉，雷射會補滿，還會讓星鏢導電" },
   alchboy: { slots: ["passive", "burst"], why: "「神農百寶囊」長出來的草藥，要有「藥童巧手」才採得到" },
+  inventor: { slots: ["passive", "active1", "active2"], why: "「即刻發明」和「發明家的靈感」做出新發明，「發明家的堅持」在用掉發明時補血" },
   mjj: { slots: ["active1", "active2"], why: "「魔皇鬥氣」累積的加成，由「神魔滅殺」一次用掉" },
 };
 const parse = (v) => String(v || "").split("|")[0].split("."), ACT = ["active1", "active2"];
@@ -56,7 +57,7 @@ export function halves(P, own, cls) {
 /* 專屬玩法要靠哪些招式才會發動：[是不是這種效果, 說明, 職業原本的哪幾格有]。換掉後只提醒，不強制 */
 const B = (...k) => ([op, v]) => op === "B" && k.includes(v);
 const NEED = {
-  monk: [B("thorn"), "「金鐘罩」", ["active1"]], assn: [B("ambush"), "「隱身療傷」", ["active2"]], dmage: [([k]) => k === "W", "「死亡宣告」", ["active1"]], priest: [([k]) => k === "lowHeal", "「聖癒」", ["passive"]],
+  monk: [([k]) => k === "bell", "「金鐘罩」", ["active1"]], assn: [B("ambush"), "「隱身療傷」", ["active2"]], dmage: [([k]) => k === "W", "「死亡宣告」", ["active1"]], priest: [([k]) => k === "lowHeal", "「聖癒」", ["passive"]],
   alchboy: [([k]) => k === "herbs", "「藥童巧手」", ["passive"]], onmyo: [B("suzaku", "seiryu"), "朱雀或青龍", ["active1", "active2"]], smith: [B("atkup", "dr"), "強化攻擊或減傷的招式", ["active1", "active2"]], chef: [([k]) => k === "H", "補血的招式", ["active2", "burst"]],
 };
 /* arts：上場的四招（party.js 的 build）。專屬玩法發動不了時回傳 { text, slots } */

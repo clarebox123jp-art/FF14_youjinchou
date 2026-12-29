@@ -1,5 +1,6 @@
 /* 後來加的 13 位職業專屬玩法的畫面：亡魂、炸彈、驚喜盒、小車、結界符、星鏢、兔耳朵、順風。規則在 sig2.js，由 sigdraw.js 呼叫 */
 import { CFG } from "./config.js";
+import { INVENT } from "./data/orig.js";
 
 export const MORE_PAL = { a: "#a8b8ff", A: "#e6ecff", n: "#33334a", N: "#5a5a78", o: "#ff8a2c", i: "#3fa9f5", I: "#a8dcff", q: "#f4c84a", Q: "#fff0a8", u: "#c0283c", U: "#ff6a7a", v: "#8a3cc8" };
 /* 像素小圖：一個字母一格，顏色在 sigdraw.js 的 PAL 和上面 */
@@ -44,6 +45,8 @@ export function createMoreDraw(c, put, label, fade, top) {
         if (!u.alive || u.hidden) continue;
         if (u.bunny > b.time && u.st.stun) put("ears", u.x, top(u) + 10, 3);
         if (u.dartSky) { const s = u.dartSky, q = Math.min(1, (b.time - s.t0) / (s.end - s.t0)); for (let i = 0; i < Math.min(5, s.n); i++) turn("dart", u.x + (i - 2) * 22, u.y - u.h - 34 - 90 * Math.sin(q * Math.PI) + i % 2 * 8, 2, .85, T * 10 + i); }
+        if (u.inv?.length) { c.save(); c.font = "15px sans-serif"; c.textAlign = "center"; u.inv.forEach((x, i) => c.fillText(INVENT[x.id].i, u.x + (i - (u.inv.length - 1) / 2) * 18, top(u) - 40)); c.restore(); }
+        for (const [v, m, col] of [[u.pup, u.mh, "#c8b8ff"], [u.wall, u.mh * 10, "#aaccff"]]) if (v > 0) { const y = top(u) - (col === "#aaccff" ? 16 : 11); c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(u.x - 19, y, 38, 4); c.fillStyle = col; c.fillRect(u.x - 18, y + 1, 36 * Math.min(1, v / m), 2); }
         if (u.darts != null && u === b.me) for (let i = 0; i < C.dart.max; i++) put("dart", u.x + (i - 3) * 13, u.y - u.h - (u.z || 0) - 28, 1.1, i < u.darts ? 1 : .22);
       }
       if (b.tail) { c.fillStyle = "rgba(190,250,210,.8)"; for (const u of b.units) if (u.alive && u.side === b.tail.side) { c.beginPath(); for (let i = 0; i < 3; i++) { const x = u.x - 26 + ((T * 90 + i * 19) % 52), y = u.y - 12 - i * 18; c.moveTo(x - 11, y); c.quadraticCurveTo(x, y - 6.5, x + 11, y); c.quadraticCurveTo(x, y - 2.5, x - 11, y); } c.fill(); } }

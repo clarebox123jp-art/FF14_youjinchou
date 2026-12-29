@@ -3,6 +3,7 @@
    kind：melee 近戰、ranged 遠程物理、magic 魔法；healer＝自創招式沒寫對象時，補血給隊友。 */
 import { ARTS } from "./arts.js";
 import { AIR, PASSIVE, SR, WINGS } from "./sr.js";
+import { OPS } from "./orig.js";
 
 const LIST = [
   ["近戰", "melee", "sword samurai monk strong paladin guard vamp thief assn smith chef mortal alchboy"],
@@ -14,27 +15,54 @@ const LIST = [
   ["治療輔助", "magic", "miko inventor necro windmage", 1],
   ["魔法", "magic", "magician hacker clown"],
 ];
-/* arts.js 是工具產生的，浮空等照迷宮補回來的寫在這裡（說明見 sr.js 最上面和 read.js） */
+/* arts.js 是工具產生的迷宮版；使用者 2026-12-29 要「跟小英雄版不一樣的技能都更新改好」，所以這裡照主遊戲的效果蓋過去，規則在 orig.js（說明見 data/orig.js、sr.js 最上面和 read.js）。
+   換算：物理職業的「特技」用自己的主要攻擊力；固定數字和「等級×50」照原文；攻擊強化是傷害和治療 +50%（主遊戲的數字） */
+const UP = (r, t, h = 1) => ["B", "atkup", { r, v: .5, ...(h ? { h: 1 } : {}), ...(t ? { t } : {}) }], me = { t: "self" }, all = { t: "all" }, wide = { all: 1, me: 1, rad: 320 };
 const FIX = {
-  monk: { s1: [["B", "thorn", { r: 2, v: 1, t: "pick", cap: .03 }], ["B", "dr", { r: 2, v: .3, t: "pick" }]] },
-  strong: { s1: [["L", 3, { rng: 300, fall: 2, way: 1.5, st: ["stun", 1], alt: [["h", 2, { st: ["stun", 1] }]] }]] },
-  astron: { s1: [["F", 1.8, { s: 1, rad: 330 }]], s2: [["B", "float", { r: 1, t: "pick" }]] },
-  strat: { s2: [["B", "boost", { r: 2, t: "pick" }]] },
-  chef: { s2: [["H", .6, { s: 1, t: "all" }], ["B", "atkup", { r: 2, v: .2 }], ["B", "tireless", { r: 2, t: "pick" }]] },
-  timemage: { s1: [["J", 10]] },
-  astro: { bu: [["Q", 1, {}], ["B", "quick", { r: 2 }]] },
-  bard: { bu: [["D", ["sleep", 3], { all: 1 }], ["B", "regen", { r: 3, v: .015 }]] },
-  magician: { bu: [["D", ["stun", 3], {}], ["D", ["nobuff", 3], {}], ["D", ["noheal", 3], {}], ["h", 3, { s: 1 }]] },
-  bomber: { bu: [["a", 8, { ig: 1, rad: 300, self: 1 }], ["K", .9]] },
-  inventor: { tal: [["castHeal", .2, .75, 5]] },
-  pastry: { s2: [["H", .8, { s: 1, t: "all" }], ["B", "regen", { r: 2, v: .015 }]], bu: [["H", 1.5, { s: 1, t: "all", rev: 1 }], ["B", "regen", { r: 3, v: .015 }], ["B", "atkup", { r: 2, v: .2 }]] },
+  monk: {},
+  strong: { tal: [["ire", .4, .25]], s1: [["L", 3, { rng: 300, fall: 2, way: 1.5, st: ["stun", 1], alt: [["h", 2, { st: ["stun", 1] }]] }]], bu: [["h", 7, { ig: 1, sure: 1, st: ["stun", 2] }]] },
+  paladin: { tal: [["blk", .6, .5], ["cover", .3, 1, 0, 1]], s1: [["hpcut", .2, { boss: .05, lv: 50 }], ["H", .2, { of: "m", t: "low" }]] },
+  thief: { s2: [["B", "evade", { r: 2, v: .7, cap: 1, t: "self" }]], bu: [["h", 4.9, {}], ["B", "haste", { r: 2, t: "self" }], ["nab", 1]] },
+  chef: { tal: [["in", .8, "low"], ["inEl", .5, "fire"]], s1: [["S", 1.5, { of: "a", t: "self" }], ["mate", "guarded", { r: 2 }], ["B", "dr", { r: 2, v: .3, t: "self" }]], s2: [["H", 1.2, { of: "a", t: "all" }], ["later", [UP(2)], { at: 10, n: "主菜" }], ["later", [["C", 1, all], ["S", 1, { of: "a", t: "all" }]], { at: 20, n: "甜點" }], ["B", "tireless", { r: 2, t: "pick" }]], bu: [["S", 3, { of: "a", t: "self" }], ["T", 1, { r: 2, rad: 480 }], ["S", 1.5, { of: "a", t: "others" }], ["H", .5, { of: "u", t: "all" }]] },
+  mortal: { tal: [["save", .4]] },
+  mech: { tal: [["thorn", .2, ["para", 1]]], s1: [["bomb", .05, { at: 10, add: 30 }]], s2: [["x", 1, { n: 4, upto: 6 }]], bu: [["B", "overload", { r: 2 }]] },
+  bard: { tal: [["hitHeal", .6, .1], ["softSong"]], s1: [["D", ["sleep", 2, .6], { all: 1 }]], s2: [["H", .75, { s: 1, t: "all", rev: 1, one: 1 }], ["S", 20, { of: "n", t: "all" }]], bu: [["D", ["sleep", 3], { all: 1, sure: 1, wake: .25 }], ["lull", .1, { n: 3 }]] },
+  dancer: { tal: [["onHit", .6, ["weak", 1, null, .25]]], s1: [UP(1), ["B", "cheap", { r: 1 }]], s2: [["D", ["charm", 2], { sure: 1 }]], bu: [UP(2), ["B", "cheap", { r: 2 }], ["E", 99, { all: 1 }], ["D", ["nobuff", 2], { all: 1 }]] },
+  sheriff: { tal: [["onLag", .6]], s1: [["D", ["magic", 1, .7], { all: 1 }]], bu: [["D", ["magic", 2], { all: 1, sure: 1 }], ["B", "thorn", { r: 2, v: 1 }]] },
+  lmage: { tal: [["onHit", .6, ["blind", 1]]], s1: [["a", .5, { s: 1, el: "light" }], ["H", .5, { s: 1, t: "all" }]], s2: [["D", ["blind", 1], { rand: 3 }]], bu: [["a", 6, { s: 1, split: 1, el: "light", sure: 1, st: ["blind", 1, .75] }], ["H", 1, { s: 1, t: "all" }]] },
+  alchem: { s2: [["H", 1, { of: "m", t: "low", rev: 1 }], ["save1", 1, { t: "low" }]] },
+  pastry: { tal: [["teamHealAmp", 1.15], ["teamMpUp", .3]], s1: [["H", 1.8, { s: 1, t: "low" }], ["C", 1, { t: "low" }], ["A", 1, { r: 2, t: "low" }]], s2: [["H", .8, { s: 1, t: "all" }], ["B", "regen", { r: 2, v: .015 }]], bu: [["H", 1.5, { s: 1, t: "all", rev: 1, rv: .25 }], ["B", "regen", { r: 3, v: .15, int: 1 }], ["A", 1, { r: 2, t: "all" }]] },
+  beauty: { tal: [["open", [["S", .08, { of: "m", t: "all" }], ["A", 1, { r: 2, t: "all" }]]]], s1: [["C", 99, { t: "low" }], ["H", 1, { of: "m", t: "low" }]], s2: [["H", .6, { s: 1, t: "low" }], ["tint", 3, { t: "low" }]], bu: [["H", 1.2, { s: 1, t: "all" }], ["C", 99, all], ["B", "pure", { r: 2 }], ["tint", 3, { t: "ace" }]] },
+  idol: { tal: [["tick", [["M", .6, { of: "s", t: "all" }]], .25]], s1: [["H", .4, { s: 1, t: "all" }], UP(2)], s2: [["mate", "duet", { r: 2 }]], bu: [["H", 1, { s: 1, t: "all" }], ["B", "haste", { r: 3 }], UP(3), ["D", ["charm", 1], { all: 1, half: 1 }]] },
+  strat: { tal: [["onHit", .6, ["mute", 1]]], s2: [["act", 1, {}]], bu: [["nab", 1], ["pass", 1, {}], ["act", 1, { t: "all" }], ["M", .8, { of: "s", t: "all" }], ["B", "atkup", { r: 3, v: .25 }]] },
+  image: { tal: [["onHit", .6, ["slow", 1]]], s1: [["h", 1, { s: 1, el: "ice", st: ["freeze", 1] }]], bu: [["a", 8, { s: 1, split: 1, el: "ice", sure: 1, st: ["freeze", 1, .85] }]] },
+  timemage: { tal: [["onHit", .6, [["nobuff", 1], ["noheal", 1]]]], s1: [["J", 10]], s2: [["rewind", 1, {}]], bu: [["h", 8, { s: 1, ig: 1, norev: 3 }]] },
+  scholar: { tal: [["sip", .6]], s2: [["lesson", 3, {}]], bu: [["h", 1, { s: 1, ig: 1, sure: 1, kinds: 1, lif: .5, steal: .5 }]] },
+  mgirl: { tal: [["open", [["B", "shine", { r: 3, v: .2, t: "self" }], ["S", .1, { of: "m", t: "self" }]]]], s1: [["h", 2.6, { s: 1, glow: ["blind", 1] }]], s2: [["wish", 1, {}]], bu: [["h", 6.5, { s: 1, st: ["blind", 2] }], ["B", "shine", { r: 3, v: .2, t: "self" }], ["wish", 1, {}]] },
+  manga: { tal: [["tick", [["delay", 1, {}]], .3]], s1: [["h", 2.2, { s: 1, half: 1, st: ["stun", 1, .8] }]], bu: [["a", 8, { s: 1, split: 1, half: 1, st: ["magic", 2] }]] },
+  detect: { tal: [["teamThorn", .3, ["mute", 1]]], s2: [["gaze", .5, { r: 2 }]], bu: [["accuse", 1, {}]] },
+  astron: { tal: [["evade", .15], ["noStun"]], s1: [["F", 1.8, { s: 1, rad: 330 }]], s2: [["B", "invinc", { r: 2, t: "pick" }], ["B", "float", { r: 1, t: "pick" }]] },
+  blade: { tal: [["grow", .08, 1.2]] },
+  viking: { s2: [["D", [["vuln", 1, null, 1], ["mute", 1]], { sure: 1 }]], bu: [["D", ["magic", 2], { all: 1, sure: 1 }], ["B", "atkup", { r: 2, v: .4, t: "self" }], ["B", "critup", { r: 2, v: .4, t: "self" }], ["B", "twin", { r: 2, t: "self" }]] },
+  puppet: { tal: [["doll", 1.5]], s1: [["hard", 100, {}]], bu: [["wall", 1, {}]] },
+  gunner: { tal: [["open", [["S", 30, { of: "n", t: "all" }], ["nimble", .03, {}]]], ["tick", [["top", 30, {}]]], ["cover", .3, .5]], bu: [["x", 2.2, { n: 4, ig: 1, el: "fire", sure: 1, st: [["blind", 2], ["burn", 1]] }]] },
+  bomber: { tal: [["skillHit", .3, ["crack", 1]]], s1: [["hpcut", .15, { add: 20, lv: 50 }]], s2: [["hpcut", .15, { add: 20, lv: 50, n: 2 }]], bu: [["hpcut", .3, { add: 200, lv: 50, all: 1, self: 1, rad: 300 }], ["K", .9]] },
+  inventor: { tal: [["keen", .75]], s1: [["invent", 3, {}]], bu: [["sell", 1, {}], ["H", 1, { of: "m", t: "all", rev: 1, rv: 1 }], ["B", "invinc", { r: 1 }], ["mate", "atkup", { r: 1, v: .2 }]] },
+  necro: { tal: [["ghoul", 2]], s1: [["B", "hide", { r: 2, t: "self" }], ["H", 1.5, { s: 1, t: "self" }], ["B", "aegis", { r: 2, v: 1.5 }]], s2: [["raise", 2, { up: .5 }]], bu: [["grudge", 3, {}]] },
+  windmage: { tal: [["teamEvade", .06], ["breeze", .15]], s1: [["B", "regen", { r: 3, v: .3, int: 1 }], ["H", 1, { s: 1, t: "low" }]], s2: [["extend", 1, {}], ["B", "evade", { r: 2, v: .3 }]], bu: [["x", 1, { n: 4, s: 1 }], ["H", 2, { s: 1, t: "low", rev: 1 }], ["B", "regen", { r: 2, v: .25, int: 1 }], ["B", "evade", { r: 2, v: .4 }], ["extend", 2, {}]] },
+  magician: { tal: [["tick", [["trick", 1, {}]], .6]], s1: [["hpcut", .2, { now: 1, lv: 50 }], ["B", "invinc", { r: 1, t: "self" }], ["B", "idle", { r: .3, t: "self" }], ["H", .2, { of: "m", t: "self" }]], s2: [["D", ["stun", 1], { all: 1, half: 1 }]], bu: [["cage", 3, { hit: 5 }]] },
+  hacker: { tal: [["open", [["copybest", 4, {}]]], ["tick", [["badluck", 1, {}]]]], s1: [["crack", 3, { sh: 20 }]], s2: [["worsen", 3, {}]], bu: [["rob", 1, {}], ["x", 1.5, { n: 3, s: 1, lif: 1, asc: 1 }]] },
+  clown: { tal: [["tick", [["mask", 1, {}]]]], s1: [["h", 1.8, { s: 1, st: [["burn", 1], ["fear", 2, .6]] }]], bu: [["h", 5.5, { s: 1, ig: 1, sure: 1, boss: 1.5 }], ["boom", 40, {}]] },
 };
+/* 一場只能用幾次（uses）、學別人的招式（mimic）、操偶壞掉就不能用（doll） */
+const EXTRA = { alchem: { s2: { uses: 1 } }, timemage: { s2: { uses: 1 } }, astron: { s2: { uses: 2 } }, mortal: { s2: { mimic: "active" }, bu: { mimic: "burst" } }, puppet: { s1: { doll: 1 }, s2: { doll: 1 } } };
 /* 時間暫停：電腦隊友改用原本的範圍暈眩，才不會把玩家定住；冷卻也照原本的 */
 const SOLO = { timemage: { s1: { cd: 120, cdSolo: 21, solo: [["D", ["stun", 1], { all: 1, me: 1, rad: 320 }]] } } };
 /* 沒有特別寫範圍的招式，補上迷宮的共通範圍：範圍攻擊 260、全體弱化和拆有利 320（自己周圍）、隨機連打 460、單體近戰 300 遠程 460 */
 const near = (kind) => (kind === "melee" ? 300 : 460);
 const area = (ops, kind) => ops.map((op) => {
   const [k, v, o] = op; if (o?.far) return op;
+  if (OPS[k]) return OPS[k].foe && !o.rng && !o.all ? [k, v, { ...o, rng: near(kind) }] : op;
   if (k === "a" && !o?.rad) return [k, v, { ...o, rad: 260 }];
   if ("DE".includes(k) && o?.all && !o.rad) return [k, v, { ...o, me: 1, rad: 320 }];
   if (k === "x" && !o?.rng) return [k, v, { ...o, rng: 460 }];
@@ -48,7 +76,7 @@ const area = (ops, kind) => ops.map((op) => {
 const burn = (ops) => ops.map((op) => { const [k, v, o] = op, f = (s) => (s && Array.isArray(s[0]) ? s.map(f) : s && s[0] === "burn" && s[1] > 1 ? ["burn", 1, ...s.slice(2)] : s); return k === "D" ? [k, f(v), o || {}] : o?.st ? [k, v, { ...o, st: f(o.st) }] : op; });
 /* 重現：放出這幾秒內我方傷害最高的主動技能（規則在 engine.js 的 scene）；原本的 ops 是沒有可重現的招式時用的 */
 const REPLAY = { manga: { s2: { replay: 30 } } };
-const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ...(REPLAY[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
+const tidy = (x, kind, id, k) => (x.p || !x.ops ? x : { ...x, ...(SOLO[id]?.[k] || {}), ...(REPLAY[id]?.[k] || {}), ...(EXTRA[id]?.[k] || {}), ops: burn(area(FIX[id]?.[k] || x.ops, kind)) });
 export const CLASSES = new Map();
 const ALL = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
   const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: FIX[id]?.tal || h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };

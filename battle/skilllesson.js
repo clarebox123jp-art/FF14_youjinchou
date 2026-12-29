@@ -23,29 +23,33 @@ export const TEACH_FOES = ["dummy", "goblin", "slime", "fairy"];
 const flat = (ops) => ops.flatMap((x) => (x[0] === "Z" ? x[1].flatMap((z) => flat(z.slice(1))) : x[0] === "P" ? [x, ...flat(x[1])] : [x]));
 const any = (a, f) => flat(a.ops).some(([k, v, o]) => f(k, v, o || {})), has = (a, ks, f = () => true) => any(a, (k, v, o) => ks.includes(k) && f(v, o));
 const stOf = (v, o) => [Array.isArray(v) ? v : null, o.st].filter(Boolean).flatMap((s) => (Array.isArray(s[0]) ? s.map((x) => x[0]) : [s[0]]));
-const HOLD = ["stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow"], HURT = ["burn", "poison", "bleed"], SOFT = ["weak", "vuln", "nobuff", "noheal"], GUARD = ["hide", "float", "dr", "invinc", "evade", "deathless", "thorn", "pure"];
+const HOLD = ["fear", "stun", "freeze", "sleep", "para", "charm", "confuse", "root", "magic", "blind", "slow"], HURT = ["venom", "burn", "poison", "bleed"], SOFT = ["mute", "crack", "seal", "weak", "vuln", "nobuff", "noheal"], GUARD = ["nio", "solid", "overload", "aegis", "hide", "float", "dr", "invinc", "evade", "deathless", "thorn", "pure"];
 const gives = (a, L) => any(a, (k, v, o) => k !== "B" && stOf(v, o).some((s) => L.includes(s)));
 /* [種類, 判斷, 什麼時候用] 依重要順序 */
 export const TYPES = [
+  ["新發明", (a) => has(a, ["invent"]), "先按一次做出 3 件新發明，之後每按一次就用掉 1 件，會自動挑現在最需要的。用完再做。"],
+  ["模仿", (a) => !!a.mimic, "用滑鼠指著隊友再放，就學他的招式；沒有指就學隊友最近放過的。"],
+  ["時間倒轉", (a) => has(a, ["rewind"]), "剛受了重傷或有人倒下時用，一場只有一次。"],
+  ["許願", (a) => has(a, ["wish"]), "會自動許最需要的願望，10 秒後實現。這段時間不要讓隊友倒下，效果會加倍。"],
   ["時間暫停", (a) => has(a, "J"), "敵人準備放大招，或想一口氣輸出時用。停住的時候只有你能動，走到敵人背後慢慢打。"],
   ["舉起來丟", (a) => has(a, "L"), "先走近小怪再放，舉起來以後按普通攻擊，往牆壁或敵人堆裡丟。"],
   ["浮空", (a) => has(a, "F"), "敵人分散在四周時用，牠們會飄起來，再撞在一起。"],
   ["飄浮", (a) => has(a, "B", (v) => v === "float"), "想越過障礙物，或被近戰敵人包圍時用，也可以指著隊友放。"],
   ["隱身", (a) => has(a, "B", (v) => v === "hide"), "被追著打時用，敵人會找不到你。一出手就現形。"],
-  ["復活", (a) => has(a, "R") || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
+  ["復活", (a) => has(a, ["R", "raise", "grudge"]) || has(a, "H", (v, o) => o.rev), "隊友倒下時用，能把他救起來。"],
   ["治療", (a) => has(a, "H") || has(a, "B", (v) => v === "regen"), "看左上角的血條，有人剩一半以下就用。會自動選該補的人；用滑鼠指著隊友再放，就補那一位。"],
-  ["護盾", (a) => has(a, "S"), "敵人放大招前先開，護盾會先替血條擋傷害。"],
+  ["護盾", (a) => has(a, ["S", "hard", "wall"]), "敵人放大招前先開，護盾會先替血條擋傷害。"],
   ["飛鏢", (a) => has(a, "X"), "先看頭上的星星，知道手上有幾枚星鏢；敵人聚在一起時最划算。"],
   ["召喚", (a) => has(a, "V") || has(a, "P", (v, o) => o.pet) || has(a, "B", (v) => v === "suzaku" || v === "seiryu"), "開打先叫出來，牠在場的時間越長越划算。"],
   ["嘲諷", (a) => has(a, "T"), "敵人追著隊友打時用，把牠們引到自己身上，再舉盾防禦。"],
   ["控場", (a) => gives(a, HOLD), "敵人準備出招時用，讓牠停下來。BOSS 被控場的時間比較短。"],
-  ["範圍傷害", (a) => has(a, "aGF") || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
-  ["傷害", (a) => has(a, "hxPIL"), "用滑鼠指著想打的敵人再放；沒用滑鼠時打最近的。"],
+  ["範圍傷害", (a) => has(a, ["a", "G", "F", "grudge"]) || has(a, ["hpcut"], (v, o) => o.all) || has(a, "x", (v, o) => o.n > 1), "敵人聚在一起時用，最好先讓牠們靠過來。"],
+  ["傷害", (a) => has(a, ["h", "x", "P", "I", "L", "hpcut", "bomb", "reap", "lesson", "accuse"]), "用滑鼠指著想打的敵人再放；沒用滑鼠時打最近的。"],
   ["死亡宣告", (a) => has(a, "W"), "倒數結束才生效，對 HP 最多的敵人最划算。"],
   ["持續傷害", (a) => gives(a, HURT), "會慢慢扣血，早點放就多扣一點。"],
-  ["弱化敵人", (a) => gives(a, SOFT) || has(a, "E"), "先放這招，再接傷害高的招式。"],
+  ["弱化敵人", (a) => gives(a, SOFT) || has(a, ["E", "crack", "worsen", "gaze", "cage", "nab"]), "先放這招，再接傷害高的招式。"],
   ["防護", (a) => has(a, "B", (v) => GUARD.includes(v)), "快要被打到，或 BOSS 放大招前用。"],
-  ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, "UA"), "開打時先放，再接傷害高的招式。"],
+  ["強化", (a) => has(a, "B", (v) => !GUARD.includes(v) && !["regen", "suzaku", "seiryu"].includes(v)) || has(a, ["U", "A", "mate", "act", "tint", "extend", "save1"]), "開打時先放，再接傷害高的招式。"],
   ["解除異常", (a) => has(a, "C"), "自己或隊友中毒、被控場時用，會一起解掉。"],
   ["回復資源", (a) => has(a, "MQO"), "MP 或耐力快用完、或全隊的招式都在冷卻時用。"],
   ["種草藥", (a) => has(a, "Y"), "草藥要走過去採，先看清楚位置再放。"],
@@ -66,7 +70,7 @@ const SIGS = {
   sword: { key: "atk", text: /第 4 斬/, x: "連按三下普通攻擊，看到「再按！」馬上補第四下。" },
   /* 武士被打就自動反擊，練習時只看翻滾 */
   samurai: { key: "guard roll", foe: ["goblin"], text: /^⚔️ 完美閃避/, x: "站在哥布林旁邊按住防禦，看到「⚡ 閃！」馬上翻滾。" },
-  monk: { late: 1, foe: ["goblin", "goblin", "goblin", "goblin"], if: skill((a) => has(a, "B", (v) => v === "thorn")), lack: "金鐘罩", tick: (b) => { if (b.me.st.thorn) b.me.cd.active1 = b.me.cd.active2 = 1.5; }, text: /金鐘震波/, x: "放金鐘罩，站在哥布林中間讓牠們打，響滿 5 聲就會震開。" },
+  monk: { late: 1, foe: ["goblin", "goblin", "goblin", "goblin"], if: (u) => SLOTS.some((s) => u.arts[s].ops.some((t) => t[0] === "bell")), lack: "金鐘罩", tick: (b) => { b.me.mp = b.me.mm; b.me.bellT = Math.min(b.me.bellT || 0, b.time + .5); }, text: /金鐘震波/, x: "站在哥布林中間讓牠們打，不用按，響滿 5 聲就會震開。" },
   strong: { key: "heavy", foe: ["goblin", "goblin"], text: /撞牆|摔落/, x: "走到哥布林旁邊放重擊把牠舉起來，再重擊一次丟出去。" },
   paladin: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "走到史萊姆旁邊，按住防禦，再往牠的方向走。" },
   guard: { key: "guard move", foe: ["slime"], text: /舉盾推進/, x: "先用普通攻擊刺牠看看擊退，再按住防禦往牠的方向走。" },
@@ -76,7 +80,7 @@ const SIGS = {
   assn: { late: 1, if: skill((a) => has(a, "B", (v) => v === "ambush")), lack: "隱身療傷", text: /暗殺！/, x: "先放隱身療傷，再打木樁。" },
   smith: { late: 1, if: skill((a) => has(a, "B", (v) => v === "atkup" || v === "dr")), lack: "加攻擊或減傷", art: (a) => has(a, "B", (v) => v === "atkup" || v === "dr"), x: "放一次強化的招式。30% 是機率，沒中也算過關。" },
   chef: { late: 1, if: skill((a) => has(a, "H")), lack: "補血", text: /極品料理/, x: "放補血的招式，再照頭上的圖示按三下。" },
-  mortal: { x: "放招之前看一下 MP：用別人的招式時，按鈕上的數字已經少 1 了。" },
+  mortal: { x: "放招之前看一下 MP：用別人的招式會少花 1 點。" },
   alchboy: { key: "move", if: (u) => u.arts.passive.ops.some((t) => t[0] === "herbs"), lack: "會長草藥的被動", go: (b) => { b.herbs = []; b.run(b.me, [["Y", 3]], { quiet: 1 }); }, tick: (b) => { if (!b.herbs.some((h) => h.k !== "bomb")) b.run(b.me, [["Y", 3]], { quiet: 1 }); }, text: /採到/, x: "幫你長出三株了，走過去碰到就採。" },
   archer: { key: "atk", go: (b) => { b.me.lock = null; }, text: /^鎖定$/, x: "對木樁射一箭，準星會出現在牠頭上。" },
   mech: { key: "guard", foe: ["fairy"], text: /反彈！/, x: "跟小妖精保持距離，按住防禦等牠射過來。" },
@@ -129,9 +133,14 @@ const PROC = [
   [["loot"], "敵人身上有攻擊提高，用普通攻擊把它偷過來。", { key: "atk", tick: (b) => foesIn(b).forEach((e) => { if (!e.st.atkup) b.addSt(e, "atkup", 2, {}); }) }],
   [["hitStrip"], "敵人身上有攻擊提高，用普通攻擊把它拆掉。", { key: "atk", tick: (b) => foesIn(b).forEach((e) => { if (!e.st.atkup) b.addSt(e, "atkup", 2, {}); }) }],
   [["drain"], "用普通攻擊打木樁，看自己的血補回來。", { key: "atk", tick: (b) => { b.me.hp = Math.min(b.me.hp, Math.round(b.me.mh * .8)); } }],
-  [["quickcd", "onHit", "poisonOut", "nova", "trap", "double"], "用普通攻擊連打木樁，照機率發動。", { key: "atk", foe: ["dummy", "dummy"] }],
-  [["counter", "strikeback", "revenge", "ref", "thorn", "teamThorn", "blk", "evade", "teamEvade", "echo"], HITME, { foe: ["goblin", "goblin"] }],
-  [["share"], "敵人現在會打隊友，看你幫他分擔傷害。", { foe: ["goblin", "goblin"], tick: (b, m) => { for (const e of foesIn(b)) e.keep = m; } }],
+  [["quickcd", "onHit", "onLag", "extra", "sip", "poisonOut", "nova", "trap", "double"], "用普通攻擊連打木樁，照機率發動。", { key: "atk", foe: ["dummy", "dummy"] }],
+  [["counter", "bell", "warn", "breeze", "strikeback", "revenge", "ref", "thorn", "teamThorn", "blk", "evade", "teamEvade", "echo"], HITME, { foe: ["goblin", "goblin"] }],
+  [["avenge"], "隊友受傷時你會自動反擊。敵人現在會打隊友，靠近一點看看。", { foe: ["goblin", "goblin"], tick: (b, m) => { b.me.mp = b.me.mm; for (const e of foesIn(b)) e.keep = m; } }],
+  [["skillHit", "save"], "一直放主動招式，照機率發動。", { key: "active1", tick: (b) => { b.me.mp = b.me.mm; for (const k in b.me.cd) b.me.cd[k] = Math.min(b.me.cd[k], .5); } }],
+  [["keen"], "先按主動招式做出新發明，再按一次用掉 1 件，就會幫隊友補血。", { key: "active1", tick: (b, m) => { b.me.cd = {}; b.me.mp = b.me.mm; weakMate(b, m); } }],
+  [["spark"], "站在旁邊看隊友放招式，照機率得到新發明。", { tick: (b, m) => { b.drill.still = false; m.cd = {}; m.mp = m.mm; if (b.me.inv?.length > 2) b.me.inv.length = 0; }, off: (b) => { b.drill.still = true; } }],
+  [["ire", "steady"], "等一下看你中了不利狀態會怎樣。", { tick: (b) => { const u = b.me; u.mp = u.mm; if (!(u.wardT > b.time)) { u.wardT = b.time + 1; delete u.st.slow; b.addSt(u, "slow", 1, {}); } } }],
+  [["share", "cover"], "敵人現在會打隊友，看你幫他分擔傷害。", { foe: ["goblin", "goblin"], tick: (b, m) => { for (const e of foesIn(b)) e.keep = m; } }],
   [["pursue"], "隊友打中敵人時，你會跟著追擊。站在旁邊看隊友打。", { tick: (b) => { b.drill.still = false; }, off: (b) => { b.drill.still = true; } }],
   [["castHeal"], "放主動招式，發動時會幫血最少的隊友補血。", { key: "active1", tick: weakMate }],
   [["again"], "放第二個主動招式，發動時會多打一下。", { key: "active2" }],
@@ -139,10 +148,10 @@ const PROC = [
   [["herbs"], "幫你長出三株了，走過去碰到就採。", { key: "move", tick: (b) => { if (!b.herbs.some((h) => h.k !== "bomb")) b.run(b.me, [["Y", 3]], { quiet: 1 }); }, on: () => (t, d) => t === "text" && /採到/.test(d.text) }],
   [["darts"], "用普通攻擊射出星鏢，打中 3 下。", { key: "atk", need: 3, on: byMe }],
   [["mpUp"], "現在 MP 沒有滿，等幾秒，看 MP 比平常多回一些。", { tick: (b) => { b.me.mp = Math.min(b.me.mp, b.me.mm * .8); } }],
-  timed("tick"), timed("boon"), timed("startShield"), timed("teamHealTick"), timed("teamRegen"), timed("teamCleanse"), timed("selfCleanse"), timed("regen"),
+  timed("tick"), timed("grow"), timed("boon"), timed("startShield"), timed("teamHealTick"), timed("teamRegen"), timed("teamCleanse"), timed("selfCleanse"), timed("regen"),
   [["out"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe, tick: (b) => { if (b.me.tal.some((t) => t[0] === "out" && t[2] === "low")) b.me.hp = Math.min(b.me.hp, Math.round(b.me.mh * .4)); } }],
   [["ampAll", "sharp", "stack"], "打中 3 下，加成已經算在傷害裡。", { key: "atk", need: 3, on: byMe }],
-  [["in", "teamDr"], `${HITME}被打中 2 下，減傷已經算在裡面。`, { foe: ["goblin", "goblin"], need: 2, on: onMe }],
+  [["in", "inEl", "teamDr"], `${HITME}被打中 2 下，減傷已經算在裡面。`, { foe: ["goblin", "goblin"], need: 2, on: onMe }],
 ];
 
 /* ---------- 步驟 ---------- */
@@ -152,14 +161,14 @@ function steps(b) {
   const clean = () => { b.units = b.units.filter((x) => x.man); b.tele = []; b.proj = b.proj.filter((p) => p.src.man); };
   /* 放敵人：木樁站前面，會動的從兩邊過來 */
   function put(L) { clean(); foes = L; L.forEach((c, i) => { const n = L.length, e = b.addFoe(c, b.W / 2 + (i - (n - 1) / 2) * 150, 300); if (u.x === undefined) return; if (Math.hypot(e.x - u.x, e.y - u.y) < 60) u.y = Math.min(b.H - 120, u.y + 90); }); }
-  const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = u.sm; u.tired = false; u.once = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
+  const ready = () => { u.cd = {}; u.mp = u.mm; u.sta = u.sm; u.tired = false; u.once = {}; u.used = {}; for (const m of [u, mate]) if (!m.alive) Object.assign(m, { alive: true, hp: m.mh, st: {}, act: null, up: 0 }); };
   const hurt = () => { if (mate.alive) mate.hp = Math.round(mate.mh * .3); u.hp = Math.min(u.hp, Math.round(u.mh * .7)); };
   const down = () => Object.assign(mate, { alive: false, deadT: b.time, hp: 0, act: null, up: 0, st: {}, sh: 0 });
   /* 每一步共用：進來時換敵人、補滿 MP 和耐力、清冷卻；沒過關前一直維持 */
   const make = ({ foe = ["dummy"], go, tick, off, on, ...s }) => ({
     ...s, off, go() { if (foe.join() !== foes.join() || foe[0] !== "dummy") put(foe); ready(); redo = b.time + 5; go?.(); },
     on: on && ((t, d) => {
-      if (t === "tick") { /* 敵人不會倒，都來找玩家，隊友不搶 */ if (!b.units.some((x) => x.side === "e" && x.alive)) put(foe); for (const e of b.units) if (e.side === "e") { e.hp = e.mh; e.keep = u; e.keepT = b.time + 9; } u.mp = Math.max(u.mp, u.mm * .8); if (u.sta < 30) u.sta = u.sm; for (const k in u.cd) u.cd[k] = Math.min(u.cd[k], 1.5); tick?.(b); if (b.time > redo) { redo = b.time + 5; s.again?.(); } }
+      if (t === "tick") { /* 敵人不會倒，都來找玩家，隊友不搶 */ if (!b.units.some((x) => x.side === "e" && x.alive)) put(foe); for (const e of b.units) if (e.side === "e") { e.hp = e.mh; e.keep = u; e.keepT = b.time + 9; } u.mp = Math.max(u.mp, u.mm * .8); if (u.sta < 30) u.sta = u.sm; for (const k in u.cd) u.cd[k] = Math.min(u.cd[k], 1.5); if (u.pup === 0) b.orig.mend(u, 1e9); tick?.(b); if (b.time > redo) { redo = b.time + 5; s.again?.(); } }
       return on(t, d);
     }),
   });
@@ -179,7 +188,7 @@ function steps(b) {
     const has = a.ops.map((o) => o[0]), L = PROC.filter(([k]) => k.some((x) => has.includes(x))), x = `${a.text || "沒有額外效果"}。這是被動，不用按，一直有效。`;
     if (!L.length) return make({ t, n, x: `${x}這個練習時不用做，看完按「下一步」。` });
     const o = L[0][2], own = o.on?.(b), evs = L.filter(([, , q]) => !q.on).flatMap(([k, , q]) => (q.ev ? [q.ev] : k.filter((v) => has.includes(v))));
-    return make({ t, n, key: o.key, foe: o.foe, need: o.need || 1, x: `${x}${L[0][1]}`, go: () => o.tick?.(b, mate), tick: () => o.tick?.(b, mate), off: () => { ready(); o.off?.(b); }, on: (t, d) => t === "tal" && d.u === u && evs.includes(d.k) || !!own?.(t, d) });
+    return make({ t, n, key: o.key === "active1" && S.active1.p ? "active2" : o.key, foe: o.foe, need: o.need || 1, x: `${x}${L[0][1]}`, go: () => o.tick?.(b, mate), tick: () => o.tick?.(b, mate), off: () => { ready(); o.off?.(b); }, on: (t, d) => t === "tal" && d.u === u && evs.includes(d.k) || !!own?.(t, d) });
   };
   const talent = gift(S.passive, `被動　${S.passive.n}`, "被動");
 

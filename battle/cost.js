@@ -4,6 +4,7 @@
    party.js 的 classArt（職業招式）、read.js 的 readArt（會員自己寫、沒寫 MP 或冷卻的招式）都用這裡。
    想單獨指定某一招，在 data/classes.js 或 data/sr.js 那一招加 mp: 數字、cool: 秒數。 */
 import { CFG } from "./config.js";
+import { OPS } from "./data/orig.js";
 
 const M = CFG.cost;
 /* 給隊友的效果算幾個目標：全隊、兩位算 wide 個，其他算 1 個 */
@@ -13,6 +14,7 @@ const bad = (st, k = 1) => (!st ? 0 : Array.isArray(st[0]) ? st.reduce((s, x) =>
 const good = (n, t) => (n === "invinc" ? M.invinc : n === "deathless" ? M.deathless : M.state) * who(t);
 
 function op([k, v, o = {}]) {
+  if (OPS[k]) return OPS[k].mp(v, o, M, op);
   const plus = (o.lif || o.exec ? M.state : 0) + (o.loot ? M.state : 0) + (o.strip ? M.misc : 0);
   switch (k) {
     case "h": case "x": return v * (o.n || 1) * M.power + plus + bad(o.st);
@@ -22,7 +24,7 @@ function op([k, v, o = {}]) {
     case "X": return M.darts * (v === "sky" ? CFG.sig2.dart.skyHit : CFG.sig2.dart.hit) * M.power + (v === "sky" ? M.state : 0);
     case "P": return v.reduce((s, x) => s + op(x), 0) * (o.n || 1);
     case "Z": return v.reduce((s, c) => s + c.slice(1).reduce((a, x) => a + op(x), 0), 0) / v.length;
-    case "H": case "S": return v * (o.of === "m" ? M.hp : 1) * M.power * who(o.t) + (o.rev ? M.revive : 0);
+    case "H": case "S": return (o.of === "n" ? v / 30 : v) * (o.of === "m" ? M.hp : 1) * M.power * who(o.t) + (o.rev ? M.revive : 0);
     case "R": return M.revive;
     case "B": return good(v, o.t);
     case "D": return bad(v, o.all || o.far || o.rand > 1 ? M.wide : 1);
@@ -50,6 +52,7 @@ const less = (st, k) => (!st ? st : Array.isArray(st[0]) ? st.map((x) => less(x,
 export function weaken(ops, k) {
   if (k >= 1) return ops;
   return ops.map(([op, v, o]) => {
+    if (OPS[op]) return [op, v, { ...o, k: (o?.k || 1) * k }];
     const p = { ...o }; if (p.st) p.st = less(p.st, k);
     switch (op) {
       case "H": return [op, v * k, p.rev ? { ...p, rv: (p.of === "m" ? v : .3) * k } : p];

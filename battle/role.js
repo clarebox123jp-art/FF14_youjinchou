@@ -4,11 +4,12 @@
    class.js 的 roleOf(名字, intro) 直接用會員目前的四招算。只看招式，不看六維和等級；不影響戰鬥，選單的職業篩選也不受影響。
    算法：一招有「一整招的份量」就是 1 點（例如 2.5 倍的單體攻擊、全隊補一次）。冷卻長的主動招式打折，爆發、被動也各有折扣，四招加起來再換成分數 */
 export const ROLES = { tank: "坦克", heal: "治療", dps: "輸出", support: "輔助" };
+import { OPS as MORE, TAL as GIFT } from "./data/orig.js";
 /* 每種招式的比重；FULL 是滿分的點數；NEAR：第二名要有第一名的幾成才並列，而且至少 MIN 分 */
 const SLOT = { passive: .8, active1: 1, active2: 1, burst: 1 }, FULL = 4, NEAR = .6, MIN = 25;
 const D = "dps", H = "heal", T = "tank", S = "support";
 /* 讓敵人不能動或變弱：一回合算幾點輔助；burn 等持續傷害算輸出 */
-const BAD = { stun: .5, freeze: .5, sleep: .45, para: .4, charm: .45, confuse: .4, root: .35, magic: .35, blind: .3, slow: .25, nobuff: .25, noheal: .2, wet: .1 }, HURT = { burn: .2, poison: .15, bleed: .2 };
+const BAD = { stun: .5, freeze: .5, sleep: .45, para: .4, charm: .45, confuse: .4, root: .35, magic: .35, blind: .3, slow: .25, nobuff: .25, noheal: .2, wet: .1, mute: .3, crack: .2, fear: .5, seal: .4 }, HURT = { venom: .5, burn: .2, poison: .15, bleed: .2 };
 /* 一整招的傷害倍率、補血倍率（攻擊力、治療力的倍數）；補最大 HP 幾成的另外算 */
 const HIT = (burst) => (burst ? 7 : 2.5), ALLY = (t) => !["self", "selflow"].includes(t);
 const wide = (t) => (["low", "pick", "rand"].includes(t) ? .6 : t === "low2" ? .8 : 1);
@@ -35,17 +36,20 @@ function good(add, n, o) {
   if (n === "pure") return ally ? add(S, .25 * w) : add(T, .5);
   if (n === "blood") return add(D, .8);
   if (n === "ambush" || n === "critup") return add(ally ? S : D, .3);
+  if (n === "nio" || n === "solid") return add(T, 1); if (n === "overload") return add(H, .7), add(T, .5), add(D, .4); if (n === "aegis") return add(H, .9);
   if (n === "hide") return add(D, .1);
-  const V = { haste: .5, boost: .9, quick: .8, staup: .2, tireless: .2, float: .5 }[n] ?? .2;
+  const V = { haste: .5, boost: .9, quick: .8, staup: .2, tireless: .2, float: .5, shine: .4, cheap: .6, twin: .8, aegis: .9, nio: 1, solid: .8, atkmp: .5, overload: 1.2 }[n] ?? .2;
   return ally ? add(S, V * long * w) : add(D, V * .3);
 }
 /* 被動招式 */
 function gift(add, [k, v, p, ...x]) {
+  if (GIFT[k]) return GIFT[k].role(add, [k, v, p, ...x], act);
+  if (k === "tick") return v.forEach((o) => act(add, o, 0, 2 * (p ?? 1)));
   const G = {
     out: () => add(D, p === "low" ? .5 : (v - 1) * 4), ampAll: () => (add(D, .2), add(S, .2)), sharp: () => add(D, .4), quickcd: () => add(D, .5), pursue: () => add(D, .6), stack: () => add(D, .7), poisonOut: () => add(D, .6), nova: () => add(D, .5), double: () => add(D, .6), echo: () => add(D, .4), darts: () => add(D, .8),
     drain: () => (add(D, .3), add(T, .2)), loot: () => (add(D, .3), add(S, .2)), trap: () => (add(D, .3), add(S, .2)), hitStrip: () => (add(D, .2), add(S, .2)), dive: () => add(D, .4),
     counter: () => (add(D, .5), add(T, .3)), revenge: () => (add(D, .5), add(T, .3)), strikeback: () => (add(D, .4), add(T, .4)), thorn: () => (add(T, .4), bad(add, p, .5 * v)), ref: () => add(T, .5),
-    blk: () => add(T, v * (typeof p === "number" ? p : .5) * 3), in: () => add(T, (1 - v) * 2.5), share: () => add(T, 1), guts: () => add(T, .3 + .2 * v), evade: () => add(T, v * 2), pure: () => add(T, .2), startShield: () => (add(T, Math.min(.8, v * 2.5)), add(S, Math.min(.3, v))), proxy: () => add(S, .4),
+    blk: () => add(T, v * (typeof p === "number" ? p : .5) * 3), in: () => add(T, (1 - v) * (p === "low" ? 1.5 : 2.5)), share: () => add(T, 1), guts: () => add(T, .3 + .2 * v), evade: () => add(T, v * 2), pure: () => add(T, .2), startShield: () => (add(T, Math.min(.8, v * 2.5)), add(S, Math.min(.3, v))), proxy: () => add(S, .4),
     lowHeal: () => add(H, 1), hitHeal: () => add(H, .5), castHeal: () => add(H, .6), teamHealAmp: () => add(H, .7), regen: () => (add(H, .2), add(T, .3)), herbs: () => (add(H, .7), add(S, .3), add(D, .2)), halo: () => (add(H, .4), add(S, .3)),
     ward: () => (add(H, .4), add(S, .4)), legacy: () => (add(H, .3), add(S, .5)), teamGuts: () => (add(H, .3), add(S, .5)), boon: () => add(S, .7), mpUp: () => add(S, .3), teamEvade: () => add(S, .6), teamDr: () => (add(T, .4), add(S, .4)), teamThorn: () => (add(S, .3), bad(add, p, v)),
     noRepeat: () => (add(D, .3), add(S, .2)), onHit: () => bad(add, p, v * 2), tick: () => v.forEach((o) => act(add, o, 0, 2)),
@@ -53,6 +57,7 @@ function gift(add, [k, v, p, ...x]) {
 }
 /* 按下去才有的招式 */
 function act(add, [k, v, o = {}], burst, m = 1) {
+  if (MORE[k]) return MORE[k].role(add, v, o, m, (a, x, b, n) => act(a, x, b ?? burst, n));
   const n = Math.min(10, o.n || 1), t = o.t, w = wide(t), ally = ALLY(t);
   const dmg = (x) => { add(D, Math.min(1.6, x / HIT(burst)) * m); if (o.lif) add(o.own ? T : H, .25 * m); };
   if ("hxaFL".includes(k)) {
@@ -65,11 +70,11 @@ function act(add, [k, v, o = {}], burst, m = 1) {
   else if (k === "E") add(S, (o.all ? .7 : .3) * m);
   else if (k === "G") add(S, .4 * m);
   else if (k === "T") add(T, .7 * m);
-  else if (k === "H") { const x = o.of === "m" ? v / .35 : v / (["low", "low2"].includes(t) ? 2 : 1); ally ? add(H, (Math.min(1.5, x) * (t === "low" ? .8 : 1) + (o.rev ? .3 : 0)) * m) : (add(T, .15 * m), add(H, .15 * m)); }
+  else if (k === "H") { const x = o.of === "m" || o.of === "u" ? v / .35 : v / (["low", "low2"].includes(t) ? 2 : 1); ally ? add(H, (Math.min(1.5, x) * (t === "low" ? .8 : 1) + (o.rev ? .3 : 0)) * m) : (add(T, .15 * m), add(H, .15 * m)); }
   else if (k === "R") add(H, .8 * m);
   else if (k === "U") add(H, .2 * m), add(S, .2 * m);
   else if (k === "C") ally && add(H, .25 * w * m);
-  else if (k === "S") { const x = Math.min(1.1, o.of === "m" ? v / .5 : v / (o.s ? 1 : 2)); ally ? (o.s ? add(H, .6 * x * m) : (add(T, .8 * x * m), add(S, .5 * x * m))) : add(T, .7 * x * m); }
+  else if (k === "S") { const x = Math.min(1.1, o.of === "n" ? v / 60 : o.of === "m" ? v / .5 : v / (o.s ? 1 : 2)); ally ? (o.s ? add(H, .6 * x * m) : (add(T, .8 * x * m), add(S, .5 * x * m))) : add(T, .7 * x * m); }
   else if (k === "B") good((r, x) => add(r, x * m), v, o);
   else if (k === "A") add(S, .4 * v * w * m);
   else if (k === "M") add(S, (ally ? .8 * w : .2) * m);

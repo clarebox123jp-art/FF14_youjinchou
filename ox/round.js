@@ -24,11 +24,13 @@ export const DROP = { every: 3, n: 3, max: 60, rain: 30 };
 export const LUCK = { bag: 1000, gold: 3000 };
 export const points = (r) => (r.ok ? PT.right : (r.clear ? PT.clear : 0) + (r.perf || 0));
 /* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
-   龍王打到玩家每下扣 50%（使用者 2026-12-28 21:29 從 20% 改），站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
+   龍王打到玩家每下扣 50%（使用者 2026-12-28 21:29 從 20% 改），站錯機制即死（鋼鐵、月環是扣 50% HP 加一層易傷）；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
    防禦、迴避、耐力、自動恢復、減傷、代擋、急救、光球都和幻想副本挑戰一樣（使用者 2026-12-28 21:29）。倒下太久自己站起來由 Claude 訂，效果和被急救一樣（HP 10%、虛弱） */
 /* 主辦人（seats 的 mc）：站在舞台上，不答題、不計分、龍王打不到；能量永遠是滿的，極限爆發補到全場、救起所有人（使用者指定，只有登記過的小克瑞爾） */
 export const DECK = [396, 216, 996, 256];
 export const PER_MAN = 50, FLAT = .5;
+/* ★ 易傷：每層受傷多幾成、幾秒、最多幾層（每層 25% 是使用者指定，秒數和上限 Claude 訂） */
+export const VULN = { v: .25, t: 20, most: 4 };
 export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length + o.join("").length) / 14) : globalThis.Math.min(8, 2.5 + q.length / 14));
@@ -84,10 +86,12 @@ export function createRound(cfg, on = () => {}) {
   function call(k, i) {
     const [x, y, w, h] = Q[k.z], c = LORDS[(cfg.no + i) % LORDS.length], u = b.addFoe(c, x + w / 2, y + h * .5); if (cfg.o) u.pen = k.z; u.mh = u.hp = u.ox = k.n * PER_MAN; u.rest = 1.6; k.boss = u; boss ||= u;
     u.dk = { en: 0, half: false, adds: 1, cd: { flight: b.time + 14, grab: b.time + 8 }, parts: PARTS.map(([p, n, px, py, seal, sn]) => ({ k: p, n, x: px, y: py, seal, sn, mh: u.mh * .12, hp: u.mh * .12, br: false })) };      // adds：不叫小怪
-    k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), bust: (m, load) => bust(u, m, load), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
+    k.mech = createMech({ zone: Q[k.z], own, men: () => men.filter((u) => u.alive && !u.hidden && !u.held && u.side1 === k.z && !u.safe), boss: u, hit: (m) => slay(u, m), sear: (m) => sear(u, m), slap: (m) => b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1 }), bust: (m, load) => bust(u, m, load), slide: (m, dx) => b.slide(m, dx, 0), say: (e, d) => say(e, { ...d, z: k.z }) }); say("boss", { u, z: k.z });
   }
   /* 站錯機制：即死。舉盾和翻滾擋不掉，免倒下、無敵和「不會倒下」的招式可以 */
   function slay(u, m) { if (!m.alive || m.st.invinc) return 0; m.guard = false; m.iv = 0; m.sh = 0; m.hp = Math.min(m.hp, 1); m.res.slain++; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, ig: 1 }); return 1; }
+  /* 鋼鐵、月環站錯：扣最大 HP 的 50%（易傷照乘），舉盾和翻滾擋不掉；再加一層易傷，每層受到的傷害 +25%，20 秒內沒再中就全部消失，最多 4 層，倒下或換題就清掉（使用者 2026-12-29 18:20，秒數和上限 Claude 訂） */
+  function sear(u, m) { if (!m.alive || m.st.invinc) return 0; m.guard = false; m.iv = 0; const w = m.st.vuln, n = Math.min(VULN.most, (w ? w.n || 1 : 0) + 1); b.hit(u, m, m.mh * .5 * (1 + (w ? w.v ?? .25 : 0)), { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, ig: 1, just: 1 }); if (m.alive && !m.st.pure) m.st.vuln = { t: VULN.t, v: VULN.v * n, n, src: u }; return 1; }
   /* 死刑：很重的一下。翻滾躲不掉，坦克、防禦、減傷、護盾、無敵都有效。傳回有沒有撐住（倒下或用掉免倒下就是沒撐住） */
   function bust(u, m, load) { const w = m.ward; m.iv = 0; b.hit(u, m, 1, { type: "m", skill: 1, fixed: 1, sure: 1, aim: 1, load }); return m.alive && m.ward === w; }
   function fight() {
@@ -136,6 +140,7 @@ export function createRound(cfg, on = () => {}) {
   }
   function hash() { const f = new Float64Array(2), v = new Uint32Array(f.buffer); let h = 2166136261; for (const u of b.units) { f[0] = u.x + u.y * 1024; f[1] = u.hp + (u.mp || 0) * 4096; for (const x of v) h = globalThis.Math.imul(h ^ x, 16777619); } return (h >>> 0).toString(36); }
   return {
+    sear,      // 給測試用
     b, men, bags, war, marks, get tick() { return tick; }, get ph() { return ph; }, get t() { return t; }, get ans() { return ans; }, get boss() { return boss; }, get packs() { return packs; }, Q, side, get mute() { return mute; }, set mute(v) { mute = v; },
     /* 這一段還剩幾秒 */
     get left() { return ph === "read" ? read - t : ph === "count" ? T.count - t : ph === "fight" ? limit - t : 0; }, read,

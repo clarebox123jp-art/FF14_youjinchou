@@ -50,15 +50,18 @@
     <div class="cal-demo" id="demoNote" hidden>試玩版：資料只存在這個瀏覽器，電腦練習生會陪你玩。<a href="ox/index.html">回正式版</a></div>
     <header><h1><span>知識就是力量之</span><span>福袋與龍王爭奪戰</span></h1><p>FF14 知識問答，答對接福袋，答錯打龍王。帶著自己的小人站上舞台，最多 50 人同場。</p></header>
     <section class="ox-box" id="room" aria-live="polite"></section>
+    <!-- 兩個試玩關放在一起（使用者 2026-12-29 18:25）；祭典活動頁 events.html 也有同樣兩張。封面用 ox/t/cover.cjs 重拍 -->
+    <section class="ox-box ox-tries" id="try"><h2>先試玩</h2><p>點一下就用自己的角色上場，電腦練習生陪你玩，不用等人。</p>
+      <div><a class="ox-t sfx" href="ox/index.html?demo"><img src="ox/try_lord.webp?v=1" alt="" width="800" height="450" /><span><b>OX 龍王戰</b><span>10 題 FF14 知識題，答對接福袋，答錯就和同區的人一起打龍王，看懂八種副本機制。</span><em>開始試玩</em></span></a>
+      <a class="ox-t sfx" href="ox/index.html?demo&amp;war"><img src="ox/try_war.webp?v=1" alt="" width="800" height="450" /><span><b>福袋爭奪戰</b><span>不用答題，直接搶 60 秒。用衝撞、無敵、招風搶福袋，小心頭上的炸彈。</span><em>開始試玩</em></span></a></div></section>
     <section class="ox-box ox-how"><h2>怎麼玩</h2>
-      <p class="ox-try"><a class="cal-b" href="ox/index.html?demo&amp;war">試玩福袋爭奪戰 60 秒</a></p>
       <div data-howto="ox"></div>
       <div data-howto-more="詳細規則" hidden>
         <details class="ht-d"><summary>選邊站</summary><p>一場 30 題。前 15 題是非題，走到左邊的 ○ 或右邊的 ✕；後 15 題四選一，地板分成 A、B、C、D 四區。倒數 10 秒結束，中間會升起柵欄。</p></details>
         <details class="ht-d"><summary>答對</summary><p>地板發光，答對題數加 1，並得到活動分 10 分。天上會掉福袋和元寶，走過去就能撿，撿到的都是獎金。</p></details>
         <details class="ht-d"><summary>答錯打龍王</summary><p>答錯的每一區各來一隻龍王，HP 是那一區的人數 × 50，60 秒內打倒，那一區每人得活動分 4 分，再看個人表現加 0～3 分。</p></details>
         <details class="ht-d"><summary>打龍王</summary><p>普通攻擊一下扣 1，招式扣 1 × 倍率（四捨五入）；治療照原本的量。被龍王打到一下扣 50% HP，兩下就會倒下。戰鬥操作和幻想副本挑戰一樣：右鍵防禦擋下七成，看準時機舉起來是完美防禦，完全不受傷還會反擊；翻滾可以閃開；坦克、減傷、護盾都有效。防禦、翻滾、跑步會用耐力，停下來會自己恢復；HP 和 MP 每 5 秒自動恢復一些。場上每 30 秒落下 HP、MP、耐力光球，龍王也會搶。隊友倒下時靠近按 F 急救 5 秒，或用復活技能，沒人救的話 10 秒後自己站起來。</p></details>
-        <details class="ht-d"><summary>副本機制</summary><p>龍王會讀條放機制，站錯就即死。鋼鐵（橘色大圓）：離開圓圈。月環（橘色地板中間有洞）：躲進洞裡。分攤（四組黃色箭頭往中間擠）：到那個人身邊集合。散開（粉紅圈和水晶）：和別人拉開距離，圈不要疊到人。擊退（滿地箭頭）：會往箭頭方向飛，先往反方向站，別被推到尖刺上。連線（橘色鎖鏈）：和連著的人拉遠，把鎖鏈扯斷。踩塔（天上打下來的光柱）：石柱落地前每座塔都要有人站，有人站就變藍色；漏了全區各被打一下（50%）。死刑（頭上的紅色條紋圈和往下的箭頭）：被點名的人會挨 150% HP 的重擊，翻滾躲不掉，快結束時舉盾就撐得住，看準時機的完美防禦完全不受傷。有坦克的區會點坦克，其他人離開紅圈；沒有坦克的區會出現四組紅色箭頭，隊友靠過去可以一起平分。</p></details>
+        <details class="ht-d"><summary>副本機制</summary><p>龍王會讀條放機制。鋼鐵（橘色大圓）：離開圓圈。月環（橘色地板中間有洞）：躲進洞裡。這兩種站錯會扣 50% HP，再加一層易傷，頭上會出現圖示和層數；每層受到的傷害多 25%，最多 4 層，20 秒內沒再中就消失，解除狀態的招式也能清掉。其他機制站錯就即死。分攤（四組黃色箭頭往中間擠）：到那個人身邊集合。散開（粉紅圈和水晶）：和別人拉開距離，圈不要疊到人。擊退（滿地箭頭）：會往箭頭方向飛，先往反方向站，別被推到尖刺上。連線（橘色鎖鏈）：和連著的人拉遠，把鎖鏈扯斷。踩塔（天上打下來的光柱）：石柱落地前每座塔都要有人站，有人站就變藍色；漏了全區各被打一下（50%）。死刑（頭上的紅色條紋圈和腳下的紅圈）：被點名的人會挨 150% HP 的重擊，翻滾躲不掉，快結束時舉盾就撐得住，看準時機的完美防禦完全不受傷。有坦克的區會點坦克，只有別的坦克能站進紅圈一起平分；坦克以外的人在紅圈裡就即死。沒有坦克的區會點一般人，沒有人能幫忙分攤。</p></details>
         <details class="ht-d"><summary>免倒下</summary><p>每答對一題多 1 層，快倒下時會用掉 1 層撐住。</p></details>
         <details class="ht-d"><summary>主辦人小克瑞爾</summary><p>站在舞台上，不用作答也不計分。他的極限爆發永遠是滿的，放出來全場補血，倒下的人不管在哪一區都會站起來。</p></details>
         <details class="ht-d"><summary>跨年</summary><p>舞台上方的牌子一直顯示現在時間和離跨年多久。最後 10 秒全場一起倒數，零點放煙火；快到零點時不會再出新題目。</p></details>

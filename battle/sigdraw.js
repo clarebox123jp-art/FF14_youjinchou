@@ -1,4 +1,5 @@
 /* 專屬玩法的畫面：陣法、火地板、小樹、藥瓶、草稿、蛋糕、頭上的提示、入夜和下雨。規則在 sig.js */
+import { draw as mark } from "./status.js";
 import { CFG } from "./config.js";
 import { MORE_ART, MORE_PAL, createMoreDraw } from "./sig2draw.js";
 const PAL = { k: "#2a1c14", w: "#ffffff", c: "#e8dcc4", b: "#7a4a28", g: "#3f8f3a", G: "#7fd46a", r: "#e8344a", p: "#ff9ec4", y: "#f6d7a7", t: "#58d0b8", T: "#c8fff0", s: "#9aa4b0", d: "#5a5a66" };
@@ -70,7 +71,7 @@ export function createSigDraw(c, label) {
       more.marks(b, T);
       const me = b.me, l = b.aimed || me.sig === "archer" && me.lock;
       if (l?.alive && !l.hidden) { const y = l.y - (l.z || 0) - (l.fly ? 14 : 0) - l.h * .5, r = 15 + Math.sin(T * 6) * 1.5; for (const [w, col] of [[4.5, "rgba(40,0,0,.6)"], [2.2, "#ff4a3a"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(l.x, y, r, 0, 7); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.moveTo(l.x + Math.cos(a) * (r - 5), y + Math.sin(a) * (r - 5)); c.lineTo(l.x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6)); } c.stroke(); } }
-      for (const q of b.dooms) if (q.t.alive && !q.t.hidden) label(`☠ ${Math.max(1, Math.ceil(q.end - b.time))}`, q.t.x, top(q.t) - 26, "#d4b4ff", 22);
+      for (const q of b.dooms) if (q.t.alive && !q.t.hidden) mark(c, "doom", q.t.x, top(q.t) - 22, 30, Math.max(1, Math.ceil(q.end - b.time)));
       for (const u of b.units) if (u.seen > b.time && u.alive && !u.hidden) label("🔍", u.x + u.h * .3, top(u) - 14, "#fff", 13);
       const g = me.s4 ? b.time - me.s4 : 9; if (g < .8) { const y = me.y - me.h * .5; c.save(); c.globalAlpha = 1 - g * .6; c.fillStyle = "#fff"; c.shadowColor = "#bfe8ff"; c.shadowBlur = 12; c.beginPath(); c.moveTo(me.x - 29, y + 19); c.lineTo(me.x - 1.6, y - 2.4); c.lineTo(me.x + 29, y - 19); c.lineTo(me.x + 1.6, y + 2.4); c.closePath(); c.fill(); c.restore(); label("再按！", me.x, me.y - me.h - 26, "#ffffff", 17); }
       const k = me.cook; if (k) { const x = me.x, y = me.y - me.h - (me.z || 0) - 40, w = 84; c.fillStyle = "rgba(24,14,8,.86)"; c.strokeStyle = "#ffd27a"; c.lineWidth = 1.5; c.beginPath(); c.roundRect(x - w / 2, y - 15, w, 25, 6); c.fill(); c.stroke(); c.fillStyle = "#ffd27a"; c.fillRect(x - w / 2 + 3, y + 6, (w - 6) * Math.max(0, (k.end - b.time) / 8), 2); k.seq.forEach((n, i) => { c.globalAlpha = i < k.i ? .3 : 1; label({ atk: "⚔", jump: "⬆", roll: "🌀" }[n], x + (i - 1) * 26, y + 1, i === k.i ? "#ffe27a" : "#fff", i === k.i ? 16 : 13); }); c.globalAlpha = 1; }

@@ -20,6 +20,7 @@ import { createChant } from "./chant.js";
 import { createPetDraw, petFile } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
+import * as mark from "./status.js";
 import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
 import { sitTop } from "./data/men.js";
@@ -287,7 +288,12 @@ export function createView(cv) {
     if (u.man && (!b.show || b.show.name(u))) label(u.name, u.x, y - 4, u === b.me ? "#fff3a8" : "#e8f4ff", 9.5);
     tags(u, u.x, y - (u.man || u.afx ? 14 : 3));
   }
-  function tags(u, x, y) { const L = Object.keys(u.st).filter((k) => TAG[k]).slice(0, 6); L.forEach((k, i) => { const X = x + (i - (L.length - 1) / 2) * 12; c.fillStyle = TAG[k][1]; c.beginPath(); c.roundRect(X - 5.5, y - 11, 11, 11, 2.5); c.fill(); c.fillStyle = "#24160c"; c.font = '700 9px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(TAG[k][0], X, y - 2.4); }); }
+  /* 頭上的狀態：不利的是盾牌圖示（status.js，易傷寫層數），有利的是小方塊字 */
+  function tags(u, x, y) {
+    const K = Object.keys(u.st).filter((k) => TAG[k] || mark.has(k)), bad = K.filter((k) => mark.has(k)).slice(0, 5), L = K.filter((k) => !mark.has(k)).slice(0, 6);
+    L.forEach((k, i) => { const X = x + (i - (L.length - 1) / 2) * 12; c.fillStyle = TAG[k][1]; c.beginPath(); c.roundRect(X - 5.5, y - 11, 11, 11, 2.5); c.fill(); c.fillStyle = "#24160c"; c.font = '700 9px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.fillText(TAG[k][0], X, y - 2.4); });
+    if (bad.length) { const w = 19, Y = y - (L.length ? 13 : 0); bad.forEach((k, i) => mark.draw(c, k, x + (i - (bad.length - 1) / 2) * (w + 2), Y, w, k === "vuln" ? u.st.vuln.n || 1 : null)); }
+  }
 
   /* 自己的腳步聲跟著走路動畫，一輪四格踩兩步；聲音照腳下的地面 */
   const GROUND = { p: "dirt", "+": "stone" }; // s05 的路是石板

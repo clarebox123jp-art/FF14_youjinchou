@@ -1,6 +1,8 @@
 /* 答錯區的副本機制（使用者 2026-12-28 要求「把 FF 副本中常見機制也放進去」）：鋼鐵、月環、分攤、散開、擊退、連線、踩塔，23:20 加上死刑。只用通用機制，不重現特定副本。
-   每一群怪各自輪流出，由龍王讀條施放，站錯的人即死（使用者指定）；踩塔有空塔時全區每人被打一下（50%）。
-   死刑不是即死，是一下很重的傷害（最大 HP 的 150% 起算，照樣被坦克減半、防禦、減傷、護盾往下減，翻滾躲不掉）：那一區有坦克就點坦克，旁邊的人要離開紅圈；沒有坦克就點一般人，舉盾撐住，或是隊友靠過去平分。這裡和 round.js 一樣要每台電腦算出相同結果：不可以用 Math.random、hypot、sin。畫面在 show.js */
+   每一群怪各自輪流出，由龍王讀條施放。分攤、散開、擊退、連線站錯即死（使用者指定）；鋼鐵、月環站錯扣 50% 最大 HP，加一層易傷（使用者 2026-12-29 18:20，每層受傷 +25%）；踩塔有空塔時全區每人被打一下（50%）。
+   死刑是一下很重的傷害（最大 HP 的 150% 起算，照樣被坦克減半、防禦、減傷、護盾往下減，翻滾躲不掉）。使用者 2026-12-29 18:18：「死刑的分攤只能坦克」「其它職業靠近會被秒殺」。
+   那一區有坦克就點坦克，別的坦克站進紅圈可以平分；沒有坦克就點一般人，只能自己舉盾，沒有人能分攤。除了被點名的人，不是坦克的人在紅圈裡就即死。
+   這裡和 round.js 一樣要每台電腦算出相同結果：不可以用 Math.random、hypot、sin。畫面在 mechfx.js */
 export const MECH = {
   iron: { n: "鋼鐵", tip: "快離開圓圈！" }, donut: { n: "月環", tip: "躲進中間的圈裡！" }, stack: { n: "分攤", tip: "到有箭頭的人身邊集合！", two: 1 }, spread: { n: "散開", tip: "和別人拉開距離！", two: 1 },
   knock: { n: "擊退", tip: "", }, tether: { n: "連線", tip: "和連著的人拉遠，把線扯斷！", two: 1 }, tower: { n: "踩塔", tip: "每座塔都要有人站！" }, bust: { n: "死刑", tip: "" },
@@ -8,8 +10,8 @@ export const MECH = {
 export const CAST = 4.2, REST = 4.5, FIRST = 4, PUSH = 220, SPIKE = 34, CUT = 200, SHARE = 62, APART = 44, TOWER = 40, BUST = 56, LOAD = 3;      // 讀條、間隔、第一個幾秒後出、擊退距離、尖刺寬、連線要拉多遠、分攤圈、散開圈、塔、死刑的紅圈、死刑算幾下
 const d2 = (p, q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/* zone [x, y, w, h]、men() 這一區還站著的人、own() 固定種子的亂數、hit(u) 即死、slap(u) 打一下、bust(u, load) 打很重的一下（傳回有沒有撐住）、slide(u, dx) 推人、boss 龍王、say(事件) */
-export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, bust, slide, boss, say }) {
+/* zone [x, y, w, h]、men() 這一區還站著的人、own() 固定種子的亂數、hit(u) 即死、sear(u) 扣 50% HP 加一層易傷、slap(u) 打一下、bust(u, load) 打很重的一下（傳回有沒有撐住）、slide(u, dx) 推人、boss 龍王、say(事件) */
+export function createMech({ zone: [X, Y, W, H], men, own, hit, sear, slap, bust, slide, boss, say }) {
   const list = Object.keys(MECH).map((k) => [own(), k]).sort((a, b) => a[0] - b[0]).map((p) => p[1]), mid = { x: X + W / 2, y: Y + H / 2 }, wide = H > 250; let i = 0, wait = FIRST, cur = null;
   const pick = (L, n) => L.map((u) => [own(), u]).sort((a, b) => a[0] - b[0] || a[1].no - b[1].no).slice(0, n).map((p) => p[1]);
   const inside = (p, m = 26) => ({ x: clamp(p.x, X + m, X + W - m), y: clamp(p.y, Y + m, Y + H - m) });
@@ -24,9 +26,8 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, bust, slid
     if (k === "tether") { const P = pick(L, 8); m.pairs = []; for (let j = 0; j + 1 < P.length; j += 2) m.pairs.push({ a: P[j], b: P[j + 1], cut: false }); }
     if (k === "tower") { const c = clamp(Math.round(n * .6), 1, 4); m.towers = Array.from({ length: c }, (_, j) => ({ x: X + W * (j + .5) / c + (own() - .5) * 50, y: Y + H * (wide ? .25 + own() * .5 : .35 + own() * .3) })); }
     if (k === "bust") {
-      const tanks = L.filter((u) => u.tank); m.share = !tanks.length; m.on = pick(tanks.length ? tanks : L, tanks.length > 1 && n >= 12 ? 2 : 1); const who = m.on.map((u) => u.name).join("、");
-      m.mine = m.share && n > 1 ? "你被點名了！快結束時舉盾，或等隊友來平分" : "你被點名了！快結束時舉盾"; m.tip = m.share ? `沒有坦克！靠過去幫 ${who} 平分` : `${who} 舉盾，其他人離開紅圈！`;
-      if (m.share) m.help = L.filter((u) => u !== m.on[0]).sort((p, q) => d2(p, m.on[0]) - d2(q, m.on[0]) || p.no - q.no).slice(0, 3);
+      const tanks = L.filter((u) => u.tank); m.tanks = tanks.length > 0; m.on = pick(m.tanks ? tanks : L, tanks.length > 1 && n >= 12 ? 2 : 1); const who = m.on.map((u) => u.name).join("、"), aid = tanks.length > m.on.length;
+      m.mine = aid ? "你被點名了！快結束時舉盾，別的坦克可以來平分" : "你被點名了！離開人群，快結束時舉盾"; m.tank = `坦克靠近 ${who} 一起平分！`; m.tip = `離開 ${who} 的紅圈，留在裡面會即死！`;
     }
     /* 電腦練習生要站哪裡；每次大約十二分之一的人會忘記做 */
     L.forEach((u, j) => { if (!u.ai) { own(); own(); return; } const lazy = own() < .08, r = own(); if (!lazy) m.plan.set(u, place(m, u, j, r)); }); say("mech", { m, ph: "start" });
@@ -40,7 +41,7 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, bust, slid
     if (m.k === "tether") { const p = m.pairs.find((p) => p.a === u || p.b === u); if (!p) return () => null; const o = p.a === u ? p.b : p.a, s = u.x < o.x || u.x === o.x && u.no < o.no ? -1 : 1; return () => (p.cut ? null : inside({ x: u.x + s * 90, y: u.y })); }
     if (m.k === "bust") {
       if (m.on.includes(u)) return () => (m.end - m.t > 1.2 ? null : m.end - m.t > (r < .3 ? .15 : .6) ? { stay: 1 } : { guard: 1 });      // 三成會抓到完美防禦
-      if (m.share) return () => (m.help.includes(u) ? { x: m.on[0].x + (r - .5) * 50, y: m.on[0].y + (j % 3 - 1) * 14 } : null);
+      if (u.tank && r < .7) return () => ({ x: m.on[0].x + (r - .35) * 60, y: m.on[0].y + (j % 3 - 1) * 14 });      // 沒被點名的坦克大多會去幫忙平分
       return () => { const o = m.on.find((o) => o.alive && d2(o, u) < (BUST + 16) ** 2); return o ? inside({ x: u.x + (u.x < o.x || u.x === o.x && j % 2 ? -1 : 1) * 60, y: u.y + (u.y < o.y ? -1 : 1) * 40 }) : null; };
     }
     const T = m.towers[j % m.towers.length]; return () => ({ x: T.x + (r - .5) * 30, y: T.y + 4 });
@@ -54,16 +55,14 @@ export function createMech({ zone: [X, Y, W, H], men, own, hit, slap, bust, slid
     if (m.k === "tether") for (const p of m.pairs) if (!p.cut && p.a.alive && p.b.alive) { bad.add(p.a); bad.add(p.b); }
     if (m.k === "tower") { m.towers.forEach((q) => { q.ok = L.some((u) => d2(u, q) <= TOWER ** 2); }); if (m.towers.some((q) => !q.ok)) { L.forEach((u) => { if (slap(u)) m.hurt.push(u); }); say("mech", { m, ph: "end", ok: false }); return; } }
     if (m.k === "bust") {
-      const on = m.on.filter((u) => u.alive); let ok = true;
-      for (const o of on) for (const u of L.filter((u) => u === o || !m.on.includes(u) && d2(u, o) <= (m.share ? SHARE : BUST) ** 2)) {
-        if (m.share) { const c = L.filter((v) => d2(v, o) <= SHARE ** 2).length; if (!bad.has(u)) { bad.add(u); if (!bust(u, LOAD / c)) { ok = false; m.hurt.push(u); } } }
-        else if (u === o) { if (!bust(u, LOAD)) { ok = false; m.hurt.push(u); } } else if (!bad.has(u)) { bad.add(u); if (slap(u)) { ok = false; m.hurt.push(u); } }
-      }
+      const load = new Map(); m.slain = [];      // 先算好每個坦克（和被點名的人）要扛幾下，兩個紅圈疊在一起就加起來
+      for (const o of m.on) if (o.alive) { const In = L.filter((u) => u === o || d2(u, o) <= BUST ** 2), T = In.filter((u) => u === o || u.tank); for (const u of T) load.set(u, (load.get(u) || 0) + LOAD / T.length); for (const u of In) if (!u.tank && !m.on.includes(u)) bad.add(u); }
+      for (const u of L) if (load.has(u)) { if (!bust(u, load.get(u))) m.hurt.push(u); } else if (bad.has(u) && hit(u)) { m.hurt.push(u); m.slain.push(u); } const ok = !m.hurt.length;
       say("mech", { m, ph: "end", ok }); return;
     }
     if (m.k === "knock") { m.push = L; return; } finish(m, bad);
   }
-  function finish(m, bad) { for (const u of men()) if (bad.has(u) && hit(u)) m.hurt.push(u); say("mech", { m, ph: "end", ok: !bad.size }); }
+  function finish(m, bad) { const f = m.k === "iron" || m.k === "donut" ? sear : hit; for (const u of men()) if (bad.has(u) && f(u)) m.hurt.push(u); say("mech", { m, ph: "end", ok: !bad.size }); }
   return {
     get cur() { return cur; }, stop() { cur = null; },
     step(dt, left) {

@@ -316,7 +316,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       if (t[0] === "counter" && !o.sure && luck(u, t)) { say(u, "迴避反擊", "#e0f0ff"); after(.05, () => hit(u, src, u.d.melee * t[2], { type: "p", fixed: 1 })); return 0; }
       if (t[0] === "proxy" && u.sig !== "onmyo" && (u.st.suzaku || u.st.seiryu) && luck(u, t)) { say(u, "式神替身", "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return 0; }
     }
-    const base = flat && !o.dot && src && src.side !== u.side && u.side === "p" ? u.mh * flat * (o.load || 1) : 0;      // 固定傷害：不管哪一招都從這個量起算；o.load 是死刑這種特別重的，算幾下
+    const base = flat && !o.dot && !o.just && src && src.side !== u.side && u.side === "p" ? u.mh * flat * (o.load || 1) : 0;      // 固定傷害：不管哪一招都從這個量起算；o.load 是死刑這種特別重的，算幾下
     let a = base || amt, crit = false, back = false, adv = 0;
     if (!o.dot && !o.fixed && src) {
       if (!o.sure && !o.skill && !chance(o.aim ? 1 - u.d.evade : clamp(src.d.hit - u.d.evade - (src.st.blind ? .5 : 0), .1, 1))) { say(u, "MISS", "#c8c8c8"); on("miss", { u }); return 0; }
@@ -376,8 +376,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       }
     }
     const real = flat ? Math.max(1, Math.round(a)) : 0;      // 吸血照原本的傷害算，治療量才不會變少
-    if (flat && u.side === "e") a = o.dot || !src?.d || !o.skill && !o.heavy ? 1 : Math.max(1, Math.round(amt / power(src) / (o.skill ? CFG.skillMul : 1))); else if (base) a = Math.max(1, Math.ceil(Math.min(a, base) - 1e-6)); else
-    a = Math.max(1, Math.round(o.exact ? amt : a));   // exact：固定傷害，不受任何加減成
+    if (flat && u.side === "e") a = o.dot || !src?.d || !o.skill && !o.heavy ? 1 : Math.max(1, Math.round(amt / power(src) / (o.skill ? CFG.skillMul : 1))); else if (base) a = Math.max(1, Math.ceil(Math.min(a, base * (1 + (u.st.vuln ? u.st.vuln.v ?? .25 : 0))) - 1e-6)); else      // 易傷可以超過起算值
+    a = Math.max(1, Math.round(o.exact || o.just ? amt : a));   // exact：固定傷害，不受任何加減成；just 也是，連固定傷害模式（flat）的起算值都不套，跨年問答的鋼鐵、月環用
     if (!o.dot) u.sit = false;      // 被打到就站起來；持續傷害不算
     if (u.sh > 0 && !o.ig && !o.dot) { const s = Math.min(u.sh, a); u.sh -= s; record(src, u, s, { ...o, soak: 1 }); const left = a - s; say(u, "盾 -" + s, "#9fd8ff"); if (u.sh <= 0) on("shieldBreak", { u }); if (left <= 0) { if (src?.alive && !o.skill && !o.fixed) pickpocket(src, u); return s; } a = left; }
     if (a >= u.hp && !u.post) {

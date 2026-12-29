@@ -39,7 +39,7 @@ export function createShow(names) {
       CTX = c; T += dt; if (!R) return; { const z = home(); if (z) my = z; veil += ((z ? 1 : 0) - veil) * (1 - Math.exp(-6 * dt)); } const ph = R.ph, a = R.ans; up += ((R.b.fence ? 1 : 0) - up) * Math.min(1, dt * 9);
       if (a && ph !== "done") { glow(c, a, ph === "show" ? Math.min(1, R.t * 3) : ph === "fight" ? .55 : .8); for (const z of Object.keys(R.Q)) { if (z === a) continue; const [x, y, w, h] = R.Q[z]; c.fillStyle = ph === "fight" ? "rgba(120,10,20,.16)" : "rgba(20,8,20,.34)"; c.fillRect(x, y, w, h); c.strokeStyle = "rgba(230,60,50,.8)"; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, w - 4, h - 4); } }
       const host = R.men.find((u) => u.deck); if (host) { const g = c.createRadialGradient(host.x, host.y, 4, host.x, host.y, 66); g.addColorStop(0, "rgba(255,240,170,.6)"); g.addColorStop(1, "rgba(255,220,120,0)"); c.save(); c.translate(0, host.y * .62); c.scale(1, .38); c.fillStyle = g; c.fillRect(host.x - 70, host.y - 70, 140, 140); c.restore(); }      // 主辦人腳下的聚光燈
-      if (ph === "fight") for (const k of R.packs) if (k.mech?.cur) floorFx(c, R.Q[k.z], k.mech.cur, R.men, T);
+      if (ph === "fight") for (const k of R.packs) if (k.mech?.cur && !far(k)) floorFx(c, R.Q[k.z], k.mech.cur, R.men, T);
       if (veil > .01) drape(c, 0);
       if (R.war) warFloor(c, R, T);
       if (!a && (ph === "count" || ph === "read" || ph === "wait")) { const me = R.b.watch || R.b.me.deck ? null : R.side(R.b.me); for (const z of Object.keys(R.Q)) { const [x, y, w, h] = R.Q[z]; if (z === me) { c.fillStyle = `rgba(${TINT[z][0]},.15)`; c.fillRect(x, y, w, h); } label(c, `${count(z)} 人`, x + w / 2, y + h - 10, TINT[z][1], 24); } }
@@ -57,11 +57,12 @@ export function createShow(names) {
       if (R.war) warOver(c, R, T, label); if (veil > .01) drape(c, 1);
       for (const p of pops) { if (this.away(p.u)) continue; const d = T - p.t; c.globalAlpha = Math.max(0, Math.min(1, (1.8 - d) * 2)); label(c, p.text, p.u.x, p.u.y - p.u.h - 20 - 34 * Math.min(1, d * 2), p.col, p.size * (d < .12 ? 1.4 : 1)); } c.globalAlpha = 1; pops = pops.filter((p) => T - p.t < 1.8);
       if (R.ans && R.ph === "show" && !still) for (let i = 0; i < 2; i++) { const [x, y, w, h] = R.Q[R.ans]; sparks.push({ x: x + Math.random() * w, y: y + h * Math.random(), v: 40 + Math.random() * 70, t: 0, c: ["#ffe27a", "#fff6cf", "#ffb84a"][i % 3] }); }
-      if (R.ph === "fight") for (const k of R.packs) if (k.mech?.cur) marks(c, k, k.mech.cur);
+      if (R.ph === "fight") for (const k of R.packs) if (k.mech?.cur && !far(k)) marks(c, k, k.mech.cur);
       for (const s of sparks) { s.t += dt; c.globalAlpha = Math.max(0, 1 - s.t / 1.2); c.fillStyle = s.c; c.fillRect(s.x, s.y - s.v * s.t, 4, 4); } c.globalAlpha = 1; sparks = sparks.filter((s) => s.t < 1.2);
     },
   };
   /* 現在要放大到哪一區；不用放大就傳回空字串 */
+  function far(k) { return veil > .5 && !!my && k.z !== my; }      // 布幕後面那一區的機制不畫，不然會透到布幕上
   function home() { const m = R?.b.me; return trial ? "O" : R && R.ans && !R.b.watch && m && !m.deck && m.side1 && R.Q[m.side1] && (R.ph !== "show" || R.t > 1.2) ? m.side1 : ""; }
   /* 布幕：把別的區蓋住。over=0 鋪在地上（自己這區的人站在前面的部分），1 蓋在最上面 */
   function cloth(c, x, y, w, h) {

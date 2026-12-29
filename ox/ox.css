@@ -99,7 +99,10 @@
 .ox-draw { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin: 14px 0; font-size: 1.1em; } .ox-draw[hidden], .ox-draw:empty { display: none; }
 .ox-cash .luck { grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); } .ox-cash .luck li { grid-template-columns: minmax(0, 1fr) auto; } .ox-cash .luck em { grid-column: 2; grid-row: 1; } .ox-gift .due { font-weight: 700; color: #ffe27a; }
 /* 圖文玩法教學（howto/） */
-.ox-how .ht li b { margin-right: .5em; } .ox-try { margin: .2em 0 .8em; }
+.ox-how .ht li b { margin-right: .5em; }
+/* 兩個試玩關 */
+.ox-tries > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .ox-tries > p { margin: 0 0 .8em; } .ox-t { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line, #cdb98f); border-radius: 12px; background: rgba(255,252,244,.9); color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s; } .ox-t:hover, .ox-t:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(44,38,32,.22); } .ox-t img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.ox-t > span { display: flex; flex: 1; flex-direction: column; gap: .3em; padding: .8em 1em 1em; } .ox-t b { font-size: 1.2em; } .ox-t em { align-self: flex-start; margin-top: auto; padding: .3em 1.1em; border-radius: 999px; background: var(--shu, #a8322a); color: #fff; font-style: normal; font-weight: 700; } @media (max-width: 560px) { .ox-tries > div { grid-template-columns: 1fr; } }
 /* 即時排行的福袋獎金、試玩關選角色 */
 .ox-rank.cash { width: min(18.5em, 44vw); } .ox-rank small { min-width: 5.6em; text-align: right; color: #ffd45a; font-size: .9em; line-height: 1.68; white-space: nowrap; } .ox-rank small[hidden] { display: none; }
 .ox-pick button { padding: 4px 4px 8px; border: 2px solid transparent; border-radius: 8px; background: #f3ead8; min-width: 0; line-height: 1.3; display: grid; justify-items: center; gap: 2px; font: inherit; color: inherit; cursor: pointer; } .ox-pick button:is(:hover, :focus-visible) { outline: 3px solid #b4341f; outline-offset: 1px; }

@@ -51,7 +51,7 @@ const arcs = () => cache("arcs", 110, 110, (c) => { c.shadowColor = "#ff1818"; c
 const doom = () => cache("doom", BUST * 2 + 16, BUST * 2 + 16, (c) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, BUST); g.addColorStop(0, "rgba(255,40,40,.12)"); g.addColorStop(.8, "rgba(255,40,40,.24)"); g.addColorStop(.88, "rgba(240,20,24,.6)"); g.addColorStop(1, "rgba(255,30,30,.95)"); c.fillStyle = g; circle(c, 0, 0, BUST); c.fill(); c.shadowColor = "#ff1010"; c.shadowBlur = 6; ring(c, 0, 0, BUST - 1, "#ff3a30", 3); c.shadowBlur = 0; ring(c, 0, 0, BUST - .5, "#ffb8a8", 1.1); });
 const fall = () => cache("fall", 90, 100, (c) => { const g = c.createRadialGradient(0, 6, 4, 0, 6, 44); g.addColorStop(0, "rgba(255,30,30,.75)"); g.addColorStop(1, "rgba(255,20,20,0)"); c.fillStyle = g; c.fillRect(-45, -50, 90, 100); c.rotate(PI / 2); for (const [x, a] of [[-26, .25], [-10, .6], [8, 1]]) { c.globalAlpha = a; c.shadowColor = "#ff2a2a"; c.shadowBlur = 8; arm(c, x, 11, 19, 16); c.fillStyle = "#fff"; c.fill(); } });
 const gather = () => cache("gather", 112, 92, (c) => { for (const [x, a] of [[-34, .3], [-18, .5], [-2, .75]]) { c.globalAlpha = a; c.shadowColor = "#ff2020"; c.shadowBlur = 9; arm(c, x, 13, 27, 20); c.fillStyle = "#ff4a48"; c.fill(); } c.globalAlpha = 1; arm(c, 14, 12, 32, 23); c.fillStyle = "#ff5a55"; c.fill(); c.fill(); c.shadowBlur = 0; arm(c, 21, 6, 32, 23); c.fillStyle = "#fff"; c.fill(); });
-const ball = () => cache("ball", 24, 24, (c) => { c.shadowColor = "#ff2020"; c.shadowBlur = 7; const g = c.createRadialGradient(-2.5, -3, .5, 0, 0, 7.5); g.addColorStop(0, "#ffd0c8"); g.addColorStop(.35, "#e8242c"); g.addColorStop(1, "#5a0410"); c.fillStyle = g; circle(c, 0, 0, 7); c.fill(); });
+const sign = (tank) => cache("sign" + !!tank, 150, 26, (c) => { c.font = '900 15px "Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = 5; c.strokeStyle = "#3a0208"; const t = tank ? "坦克以外快離開！" : "其他人快離開！"; c.strokeText(t, 0, 0); c.fillStyle = "#ffe0d8"; c.fillText(t, 0, 0); });      // 紅圈裡不是坦克會即死
 const spikes = (dir, h) => cache("spike" + dir + h, SPIKE + 4, h, (c) => {
   c.scale(-dir, 1); const w = SPIKE, y0 = -h / 2; c.translate(-w / 2, 0); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "rgba(150,10,20,.95)"); g.addColorStop(1, "rgba(255,50,30,.25)"); c.fillStyle = g; c.fillRect(-2, y0, w + 4, h);
   for (let y = y0; y < h / 2; y += 20) { for (const [d, col] of [[0, "#f4f6ff"], [10, "#8a90ae"]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, y + d); c.lineTo(w - 3, y + 10); c.lineTo(0, y + (d ? 20 : 10)); c.fill(); } c.strokeStyle = "#2a1020"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, y); c.lineTo(w - 3, y + 10); c.lineTo(0, y + 20); c.stroke(); }
@@ -103,10 +103,9 @@ export function floorFx(c, [x, y, w, h], m, men, T) {
     put(c, glyph(on), q.x, q.y, .75 + .25 * p, 1, still ? 0 : T * (on ? 1.3 : .5)); ring(c, q.x, q.y, TOWER * (1 - p) + 3, on ? "rgba(230,248,255,.95)" : "rgba(255,246,210,.95)", 2.5);
   }
   if (m.k === "bust") for (const u of m.on) {
-    if (m.over) { burst(c, u.x, u.y, m.share ? SHARE : BUST, m.t, "255,30,30", "255,226,214"); continue; } if (!u.alive) continue;
-    if (m.share) { c.fillStyle = "rgba(255,50,50,.14)"; circle(c, u.x, u.y, SHARE); c.fill(); ring(c, u.x, u.y, SHARE, "rgba(255,70,60,.8)", 2); ring(c, u.x, u.y, SHARE * (1 - beat * .7), `rgba(255,190,180,${.8 * (1 - beat)})`, 2.5); }
-    else { put(c, doom(), u.x, u.y, a); ring(c, u.x, u.y, BUST * (1 - p) + 2, "rgba(255,226,220,.95)", 2); }
-    if (!m.share) { put(c, band(false), u.x, u.y - u.h * .72, 1, 1 + .04 * sin(T * 9)); c.save(); c.translate(u.x, u.y); c.scale(1, .62); put(c, arcs(), 0, 0, 1, 1, still ? 0 : T * 2.2); c.restore(); }
+    if (m.over) { burst(c, u.x, u.y, BUST, m.t, "255,30,30", "255,226,214"); continue; } if (!u.alive) continue;
+    put(c, doom(), u.x, u.y, a); ring(c, u.x, u.y, BUST * (1 - p) + 2, "rgba(255,226,220,.95)", 2);
+    put(c, band(false), u.x, u.y - u.h * .72, 1, 1 + .04 * sin(T * 9)); c.save(); c.translate(u.x, u.y); c.scale(1, .62); put(c, arcs(), 0, 0, 1, 1, still ? 0 : T * 2.2); c.restore();
   }
   if (m.k === "tether" && !m.over) for (const q of m.pairs) if (!q.cut) for (const u of [q.a, q.b]) if (u.alive) { c.setLineDash([9, 6]); c.lineDashOffset = still ? 0 : -T * 30; ring(c, u.x, u.y, 20, "rgba(255,150,70,.95)", 3); c.setLineDash([]); }
   c.restore();
@@ -123,8 +122,9 @@ export function overFx(c, m, men, T) {
   }
   if (m.k === "bust") for (const u of m.on) {
     if (m.over) { const d = Math.min(1, m.t / .4); if (d < 1) { c.save(); c.globalCompositeOperation = "lighter"; const g = c.createLinearGradient(u.x - 26, 0, u.x + 26, 0); g.addColorStop(0, "rgba(255,30,20,0)"); g.addColorStop(.5, `rgba(255,190,170,${1 - d})`); g.addColorStop(1, "rgba(255,30,20,0)"); c.fillStyle = g; c.fillRect(u.x - 26, u.y - 230, 52, 230); c.restore(); } continue; } if (!u.alive) continue;
-    if (m.share) { const A = gather(), d = SHARE + 44 - 26 * ease(beat), f = beat < .15 ? beat / .15 : beat > .85 ? (1 - beat) / .15 : 1; for (let i = 0; i < 4; i++) { const q = i * PI / 2 + PI / 4; put(c, A, u.x + Math.cos(q) * d, u.y + Math.sin(q) * d, still ? 1 : .5 + .5 * f, .8, q + PI); } for (let i = 0; i < 3; i++) { const q = i * PI * 2 / 3 + (still ? 0 : T * 3); put(c, ball(), u.x + Math.cos(q) * 20, u.y - u.h - 24 + Math.sin(q) * 8, 1, 1.05); } }
-    else { const Y = u.y - u.h * .72; put(c, band(true), u.x, Y, 1, 1 + .04 * sin(T * 9)); put(c, fall(), u.x, u.y - u.h - 66 + 26 * ease(beat), 1 - beat * .45, 1); }
+    const A = gather(), d = BUST + 22 + 22 * ease(beat), f = beat < .15 ? beat / .15 : beat > .7 ? (1 - beat) / .3 : 1; for (let i = 0; i < 4; i++) { const q = i * PI / 2 + PI / 4; put(c, A, u.x + Math.cos(q) * d, u.y + Math.sin(q) * d, still ? 1 : .35 + .6 * f, .62, q); }      // 箭頭往外：離開
+    put(c, sign(m.tanks), u.x, u.y + BUST + 13, 1, 1 + (still ? 0 : .05 * sin(T * 9)));
+    { const Y = u.y - u.h * .72; put(c, band(true), u.x, Y, 1, 1 + .04 * sin(T * 9)); put(c, fall(), u.x, u.y - u.h - 66 + 26 * ease(beat), 1 - beat * .45, 1); }
   }
   if (m.k === "spread" && !m.over) for (const u of m.on) if (u.alive) { put(c, gem(), u.x, u.y - u.h - 26 + 4 * sin(T * 5), 1, 1.1); }
   if (m.k === "tower") for (const q of m.towers) {

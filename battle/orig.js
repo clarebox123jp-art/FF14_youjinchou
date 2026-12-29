@@ -116,8 +116,8 @@ export function createOrig(b, api) {
     invent(u, v, o, c) { const L = Object.keys(INVENT).sort((p, q) => score(u, q) - score(u, p)).slice(0, v); for (const id of L) drop(u, id, c.m); say(u, "🔧 " + L.map((id) => INVENT[id].i).join(""), "#9fe8ff", 1); },
     /* 極限爆發：六種發明各做一件，輪流分給隊友（自己以外），不用撿，直接生效；身邊沒有隊友就全部自己用。攻擊類先給攻擊最高的人 */
     gift(u, v, o, c) {
-      const pow = (x) => Math.max(x.d.melee, x.d.ranged, x.d.magic), L = alliesOf(u).filter((x) => x !== u && x.man && !x.hidden).sort((x, y) => pow(y) - pow(x) || b.units.indexOf(x) - b.units.indexOf(y)), T = L.length ? L : [u];
-      ["beam", "boost", "smoke", "field", "purify", "heal"].forEach((id, i) => { const x = T[i % T.length]; if (x !== u) on("orb", { a: u, b: x, spr: "g_" + id }); after(.4 + i * .12, () => { const y = x.alive ? x : alliesOf(u).find((z) => z.man && z.alive); if (y) take(y, { id, m: c.m, by: u, x: y.x, y: y.y }); }); });
+      const pow = (x) => Math.max(x.d.melee, x.d.ranged, x.d.magic), near1 = (x) => x.man && !x.hidden && (u.deck || yard(x, u)), L = alliesOf(u).filter((x) => x !== u && near1(x)).sort((x, y) => pow(y) - pow(x) || b.units.indexOf(x) - b.units.indexOf(y)), T = L.length ? L : [u];
+      ["beam", "boost", "smoke", "field", "purify", "heal"].forEach((id, i) => { const x = T[i % T.length]; if (x !== u) on("orb", { a: u, b: x, spr: "g_" + id }); after(.4 + i * .12, () => { const y = x.alive ? x : alliesOf(u).find((z) => near1(z) && z.alive); if (y) take(y, { id, m: c.m, by: u, x: y.x, y: y.y }); }); });
     },
     /* 機械師：召喚血紅戰甲機器人，自己也穿上戰甲；冷卻中放招不會再召喚，也不會重新計時 */
     armor(u, v) { if (u.armT > b.time) return; const sec = v * R; u.armT = b.time + CFG.armor.cd; if (addSt(u, "armor", v, { src: u })) pets.call(u, "redmech", sec); },

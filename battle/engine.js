@@ -497,7 +497,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const power = (u, o = {}) => (o.as ? (u.d.magic + Math.max(u.d.melee, u.d.ranged)) * .75 : o.s ? u.d.magic : u.kind === "ranged" ? u.d.ranged : u.kind === "magic" && !o.p ? u.d.magic : u.d.melee);
   const typeOf = (u, o = {}) => (o.s || o.as || (u.kind === "magic" && !o.p) ? "m" : "p");
   const low = (u, n = 1) => alliesOf(u).sort((x, y) => x.hp / x.mh - y.hp / y.mh).slice(0, n);
-  const dead = (u) => b.units.filter((x) => x.side === u.side && x.man && !x.alive);
+  const dead = (u) => b.units.filter((x) => x.side === u.side && x.man && !x.alive && (!flat || x.pen === u.pen));
   /* pick：選一位隊友；沒有用滑鼠指就給自己，電腦操作的人給由人操作的隊友 */
   const whom = (u, t) => (t === "pick" ? [human(u) ? u : live(u.side).find((x) => x.man && human(x) && x !== u) || u] : t === "rand" ? mix(alliesOf(u)).slice(0, 1) : t === "self" ? [u] : t === "others" ? alliesOf(u).filter((x) => x !== u) : t === "low" ? low(u) : t === "low2" ? low(u, 2) : t === "selflow" ? [u, ...low(u, 2).filter((x) => x !== u).slice(0, 1)] : alliesOf(u));
   function strike(u, t, mult, o, slot, m = 1) {

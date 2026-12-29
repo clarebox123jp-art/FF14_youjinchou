@@ -9,6 +9,7 @@ import { INVENT, OPS } from "./data/orig.js";
 export function createOrig(b, api) {
   const { rng, chance, say, tell, luck, live, foesOf, alliesOf, low, dead, dist, near, nearest, hit, heal, shield, revive, addSt, putSt, strip, cleanse, kill, after, on, power, run, strike, gainMp, share, secs, BAD, GOOD, stopped } = api;
   const flat = b.crowd?.flat || 0, R = CFG.round, pickOne = (L) => L[Math.floor(rng() * L.length)], lvOf = (u) => u.d.lv || b.foeLv;
+  const yard = (x, u) => !flat || x.pen === u.pen && !x.safe === !u.safe;      // 跨年問答：同一道柵欄裡的人才互相影響
   const pay = (u, k, mp, gap) => { if (u[k] > b.time || u.mp < mp) return false; u.mp -= mp; u[k] = b.time + gap; return true; };
   const best = (L) => L.reduce((m, x) => (!m || Math.max(x.d.melee, x.d.ranged, x.d.magic) > Math.max(m.d.melee, m.d.ranged, m.d.magic) ? x : m), null);
   /* 其他一位隊友：滑鼠指的人，沒有就是攻擊最高的（lo：HP 最少的） */
@@ -57,7 +58,7 @@ export function createOrig(b, api) {
     reap(u, v, o, c) { const e = prey(u, ["reap", v, o], c.at); if (!e) return; on("strike", { u, t: e, el: c.el, wide: 0 }); const big = e.boss || e.afx || e.man || e.foe?.dummy, a = big ? cutOf(u, e, o.boss, { now: 1, lv: o.lv }, c.m) : e.hp + 1; if (!big) say(e, "靈魂收割", "#ff7a90", 1); if (exact(u, e, a, c.slot)) heal(u, a, { by: u }); },
     lull(u, v, o, c) { for (let i = 1; i <= o.n; i++) after(CFG.control * i - .1, () => { if (foesOf(u).some((e) => e.st.sleep)) alliesOf(u).forEach((x) => heal(x, x.mh * v * c.m, { by: u })); }); },
     rewind(u) {
-      for (const [x, s] of old) { if (!b.units.includes(x) || !x.man && !x.alive) continue; const was = x.alive; Object.assign(x, { hp: s.hp, mp: s.mp, sh: s.sh, alive: s.alive, st: Object.fromEntries(Object.entries(s.st).map(([k, y]) => [k, { ...y }])) }); if (!s.alive && was) Object.assign(x, { alive: true, hp: Math.max(1, x.hp) }); if (!was && x.alive) { x.act = null; x.iv = 1.5; on("revive", { u: x }); } say(x, "⏳", "#cfe0ff"); }
+      for (const [x, s] of old) { if (!b.units.includes(x) || !x.man && !x.alive || !yard(x, u)) continue; const was = x.alive; Object.assign(x, { hp: s.hp, mp: s.mp, sh: s.sh, alive: s.alive, st: Object.fromEntries(Object.entries(s.st).map(([k, y]) => [k, { ...y }])) }); if (!s.alive && was) Object.assign(x, { alive: true, hp: Math.max(1, x.hp) }); if (!was && x.alive) { x.act = null; x.iv = 1.5; on("revive", { u: x }); } say(x, "⏳", "#cfe0ff"); }
       say(u, "時間倒轉！", "#cfe0ff", 1); old = cur = null; snapT = 0;
     },
     lesson(u, v, o, c) { const e = c.t, n = v - strip(e, v); on("strike", { u, t: e, el: c.el, wide: 0 }); if (n > 0) after(.15, () => strike(u, e, n, { s: 1 }, c.slot, c.m)); },
@@ -166,15 +167,15 @@ export function createOrig(b, api) {
   function risen(u) { for (const t of u.tal0 || u.tal) if (t[0] === "rise" && !u.risen) { u.risen = 1; tell(u, "rise"); const v = t[1], d = u.d; u.d = { ...d, melee: d.melee + v, ranged: d.ranged + v, magic: d.magic + v, heal: d.heal + v }; u.mh += v; u.hp += v; u.mv *= 1 + v / 100; say(u, "崛起鬥志！", "#ffd54a", 1); } }
   /* 死靈（死靈法師的天賦）：致命傷時化身，一場一次 */
   function undying(u) { for (const t of u.tal) if (t[0] === "ghoul" && !u.ghosted) { u.ghosted = 1; tell(u, "ghoul"); u.st = { ghoul: { t: t[1] * R, len: t[1] * R, v: 1, m: 1, n: 1 } }; say(u, "👻 化身死靈！", "#aaccff", 1); on("revive", { u }); return true; } return false; }
-  const wraith = (u) => !!u.st.ghoul && !u.st.ghoul.src, walled = (u) => b.units.some((x) => x.wall > 0 && x.side === u.side);
+  const wraith = (u) => !!u.st.ghoul && !u.st.ghoul.src, walled = (u) => b.units.some((x) => x.wall > 0 && x.side === u.side && yard(x, u));
   function begin() {
     old = cur = null; snapT = 0;
     for (const u of b.units) if (u.man && u.alive) { for (const t of u.tal) { if (t[0] === "open" && live(api.other(u)).length) run(u, t[1], { quiet: 1, el: u.el }), tell(u, "open"); if (t[0] === "doll") u.pup = u.mh * t[1]; } }
   }
   /* 警長：敵人要出招前鳴槍；回傳 true 表示他放棄這一招 */
-  function scared(e) { for (const x of live(e.side === "p" ? "e" : "p")) if (x.man && !stopped(x)) for (const t of x.tal) if (t[0] === "warn" && pay(x, "warnT", t[2], t[3])) { tell(x, "warn"); on("mark", { x: e.x, y: e.y, r: 50, col: "#ffe27a", snd: "gun" }); if (chance(t[1])) { say(e, "🔫 嚇得放棄了", "#ffe27a", 1); return true; } say(e, "🔫 沒嚇到", "#cccccc"); } return false; }
+  function scared(e) { for (const x of live(e.side === "p" ? "e" : "p")) if (x.man && !stopped(x) && yard(x, e)) for (const t of x.tal) if (t[0] === "warn" && pay(x, "warnT", t[2], t[3])) { tell(x, "warn"); on("mark", { x: e.x, y: e.y, r: 50, col: "#ffe27a", snd: "gun" }); if (chance(t[1])) { say(e, "🔫 嚇得放棄了", "#ffe27a", 1); return true; } say(e, "🔫 沒嚇到", "#cccccc"); } return false; }
   function tick() {
-    if (b.time >= snapT) { snapT = b.time + R; old = cur; cur = b.crowd ? null : new Map(b.units.filter((x) => x.man || x.alive).map((x) => [x, { hp: x.hp, mp: x.mp, sh: x.sh, alive: x.alive, st: Object.fromEntries(Object.entries(x.st).map(([k, s]) => [k, { ...s }])) }])); }
+    if (b.time >= snapT) { snapT = b.time + R; old = cur; cur = b.crowd && !flat ? null : new Map(b.units.filter((x) => x.man || x.alive).map((x) => [x, { hp: x.hp, mp: x.mp, sh: x.sh, alive: x.alive, st: Object.fromEntries(Object.entries(x.st).map(([k, s]) => [k, { ...s }])) }])); }
     for (const u of b.units) {
       if (u.pup === undefined && u.man) u.pup = hasDoll(u) ? u.mh * dollOf(u) : null;   // 練功場沒有開場，直接給操偶
       if (u.load && !b.units.some((x) => x.st.overload?.src === u)) { const L = u.alive ? near(u.x, u.y, 460, foesOf(u)) : [], v = u.load; u.load = 0; if (L.length) { say(u, "⚙️ 負荷釋放！", "#aaaaff", 1); on("area", { x: u.x, y: u.y, r: 300, el: u.el, side: u.side }); L.forEach((e) => exact(u, e, v / L.length, "burst")); } }

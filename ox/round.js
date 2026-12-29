@@ -134,6 +134,7 @@ export function createRound(cfg, on = () => {}) {
   function rest() {
     for (const k of packs) k.mech?.stop();
     b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); b.drops.length = 0; b.dropIn = []; b.peace = true;
+    for (const u of men) u.wall = 0;      // 傀儡城牆還在就站不起來，打完先收掉
     for (const u of men) { if (!u.alive) b.revive(u, .5); u.hp = u.mh; u.safe = true; u.chg = null; } phase("rest");
   }
   /* 誰都不能過柵欄（有些招式會瞬間移動） */
@@ -145,7 +146,7 @@ export function createRound(cfg, on = () => {}) {
       const k = u.man ? u.side1 : cfg.o ? u.pen : b.wrong[0], L = k === "O" || k === "A" || k === "C"; if (L ? u.x > FENCE[0] : u.x < FENCE[1]) { u.x = L ? FENCE[0] - 1 : FENCE[1] + 1; u.dash = null; }
       if (cfg.o) { const up = k === "A" || k === "B"; if (up ? u.y > FENCEY[0] : u.y < FENCEY[1]) { u.y = up ? FENCEY[0] - 1 : FENCEY[1] + 1; u.dash = null; } }
     }
-    for (const u of men) { if (u.alive !== u.was) { u.was = u.alive; if (!u.alive) u.res.falls++; } if (!u.alive && b.time - u.deadT > T.back) { b.revive(u, CFG.rescue.hp); u.st.frail = { t: CFG.rescue.weak }; } } }
+    for (const u of men) { if (u.alive !== u.was) { u.was = u.alive; if (!u.alive) u.res.falls++; } if (!u.alive && b.time - u.deadT > T.back) { b.revive(u, CFG.rescue.hp); if (u.alive) u.st.frail = { t: CFG.rescue.weak }; } } }
 
   const act = (u, k) => (war?.on(u) && (ART.includes(k) || k === "fast" || k === "shell") ? war.use(u, k) : b.act(u, k));      // 爭奪戰：撿福袋的人換成三招和道具
   function press(u, key) { if (u.ai || act(u, key)) return; if (!ART.includes(key)) want[u.no] = { key, t: .25 }; else if (u.act || u.hurt > .1) want[u.no] = { key, t: .4 }; }

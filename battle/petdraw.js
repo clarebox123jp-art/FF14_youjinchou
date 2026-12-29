@@ -1,5 +1,5 @@
-/* 召喚獸的畫面（規則在 pets.js）：本體、剩餘時間條、衝過去打／補血／代擋的動作，還有每位隊友身邊的小式神 */
-import { BEAST, PETS } from "./data/pets.js";
+/* 召喚獸的畫面（規則在 pets.js）：本體、剩餘時間條、衝過去打／補血／代擋的動作。本體只跟著召喚者，隊友身邊不畫（使用者 2026-12-29） */
+import { PETS } from "./data/pets.js";
 const S = 96, DUR = .5;
 export const petFile = (k) => `pet/${PETS[k].file || k}.webp`;
 export function createPetDraw(c, { img, ring, text, say, mid, still }) {
@@ -20,11 +20,10 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
   }
   return {
     things: (b, T) => b.pets.map((p) => ({ y: where(p, b).y, draw: () => one(p, b, T) })),
-    /* 召喚獸和目標之間的光、得到加持的人身邊的小式神 */
+    /* 召喚獸和目標之間的光 */
     sky(b, T, dt) {
       for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34 * b.zoom, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = W; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + X) / 2, Math.min(y, Y) - 30, X, Y); c.stroke(); } c.restore(); }
       for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t > .35) beams.splice(i, 1);
-      for (const u of b.units) { if (!u.alive || u.hidden) continue; const L = Object.keys(BEAST).filter((s) => u.st[s]?.pet); L.forEach((s, i) => { const a = i * Math.PI * 2 / L.length + (still ? 0 : T * 1.3), back = Math.sin(a) < 0; sprite(BEAST[s], 0, Math.floor(T * 6 + i) % 4, u.x + Math.cos(a) * 27, u.y - (u.z || 0) - u.h * .55 + Math.sin(a) * 9 + 10, 22, back ? .6 : 1); }); }
     },
     on: {
       petIn: ({ p }) => { ring(p.x, p.y, 44, PETS[p.k].col, { ground: 1, dur: .5 }); text({ x: p.x, y: p.y - 62, text: PETS[p.k].n, color: PETS[p.k].col, big: 1 }); say("up", .8, p.u, .2); },

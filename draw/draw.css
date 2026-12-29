@@ -116,3 +116,5 @@
   body:not(.in-room) .fatcat { --k: .36; bottom: 4px; } #lobby { padding-bottom: 0; grid-template-rows: auto auto minmax(0, 1fr) 92px; } .dg .back-home-wrap { align-self: center; }
   body:not(.in-room) .audio-btn { bottom: 8px; right: 14px; padding: 4px 12px; font-size: 14px; } body:not(.in-room) .vol-wrap { bottom: 48px; right: 14px; padding: 3px 12px; font-size: 14px; }
 }
+/* 圖文玩法教學（howto/） */
+.dg-how .ht { margin: .4em 0 .8em; } .dg-how .ht-t b { display: inline; } .dg-pts { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .5em; } .dg-pts b { display: block; font-size: 1.35em; color: #a02c22; }

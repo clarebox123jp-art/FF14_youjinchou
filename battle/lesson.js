@@ -3,15 +3,16 @@
      const L = createLesson(放面板的元素, { label, steps, done, doneText })
        steps(b) 回傳步驟；done() 是最後一步按下按鈕，doneText 是那顆按鈕的字
      開打後 L.start(b)，事件 L.on(t, d)，每格 L.tick()，離開 L.stop()；L.live 是不是正在教學
-   每一步：n 清單上的短名（沒寫就用 t）、t 標題、key 按鍵（動作代號，可以用空白隔開幾個，見 keyname.js；其他字照寫）、hold 要按住、x 說明（{動作代號} 會換成按鍵）、need 要做幾次、on(事件, 資料) 回傳 true 算做到一次、go 進到這一步時、off 離開這一步時、
+   每一步：n 清單上的短名（沒寫就用 t）、t 標題、key 按鍵（動作代號，可以用空白隔開幾個，見 keyname.js；其他字照寫）、hold 要按住、x 說明（{動作代號} 會換成按鍵）、need 要做幾次、pic 示範動圖的代號（howto/img）、on(事件, 資料) 回傳 true 算做到一次、go 進到這一步時、off 離開這一步時、
      stay 做到後不自動跳下一步；沒有 need 的是說明，按「下一步」。事件 "tick" 每格一次 */
 import { keyOf, onHow } from "./keyname.js";
+import { pic } from "../howto/howto.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const btn = (n, f) => { const x = el("button", "", n); x.type = "button"; x.onclick = () => { f(); x.blur(); }; return x; };
 
 export function createLesson(host, { label, steps, done, doneText }) {
-  const no = el("small"), t = el("b"), key = el("kbd"), x = el("p"), bar = el("div", "ls-n"), list = el("ol", "ls-l"), prev = btn("上一步", () => go(i - 1)), next = btn("下一步", () => (L[i].last ? done() : go(i + 1))), angel = el("i", "ls-a"), say = el("div", "ls-s", el("header", "", no, t, key), x);
+  const no = el("small"), t = el("b"), key = el("kbd"), x = el("p"), bar = el("div", "ls-n"), list = el("ol", "ls-l"), prev = btn("上一步", () => go(i - 1)), next = btn("下一步", () => (L[i].last ? done() : go(i + 1))), angel = el("i", "ls-a"), show9 = el("div", "ls-p"), say = el("div", "ls-s", el("header", "", no, t, key), show9, x);
   angel.setAttribute("aria-hidden", "true"); list.setAttribute("aria-label", "全部步驟"); say.setAttribute("aria-live", "polite");
   const box = el("section", "bt-ls", list, el("div", "ls-m", angel, say), el("footer", "", bar, prev, next)); box.hidden = true; box.setAttribute("aria-label", label); host.insertBefore(box, host.querySelector(".bt-over"));
   let b = null, L = [], i = 0, n = 0, wait = 0, did = new Set();
@@ -24,7 +25,7 @@ export function createLesson(host, { label, steps, done, doneText }) {
   const show = () => { const c = list.children[i]; if (c) { list.scrollLeft = c.offsetLeft - list.clientWidth / 2 + c.offsetWidth / 2; list.scrollTop = c.offsetTop - list.clientHeight / 2; } };
   function go(k) {
     if (L[i]?.off && k !== i) L[i].off(); if (k > i && !L[i].need) did.add(i); i = Math.max(0, Math.min(L.length - 1, k)); n = 0; wait = 0; const s = L[i]; s.go?.();
-    no.textContent = `${i + 1}／${L.length}`; t.textContent = s.t; keys(); prev.disabled = !i; next.textContent = s.last ? doneText : s.need ? "跳過" : "下一步"; next.className = s.need ? "" : "main"; paint(); show();
+    no.textContent = `${i + 1}／${L.length}`; t.textContent = s.t; show9.replaceChildren(...(s.pic ? [pic(s.pic)] : [])); keys(); prev.disabled = !i; next.textContent = s.last ? doneText : s.need ? "跳過" : "下一步"; next.className = s.need ? "" : "main"; paint(); show();
   }
   function on(type, d) {
     const s = L[i]; if (!b || !s?.need || n >= s.need || !s.on(type, d)) return;

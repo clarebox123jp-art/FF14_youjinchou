@@ -163,17 +163,17 @@ function steps(b) {
       return on(t, d);
     }),
   });
-  const mine = (t, d, k) => t === k && d.u === u, close = u.kind === "melee" ? "走近木樁" : "站在遠一點的地方也打得到。走到木樁前面";
+  const mine = (t, d, k) => t === k && d.u === u, close = u.kind === "melee" ? "走近木樁" : "遠一點也打得到";
   const base = [
-    make({ t: "移動", key: "move", x: "先走走看。" + (how() === "key" ? "連按兩次方向鍵就會奔跑，全部放開才停。" : "推到底 1 秒開始跑。") + "跑步會用耐力，角色右邊的黃色弧線就是耐力，停下來就會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
-    make({ t: "普通攻擊", n: "普攻", key: "atk", x: `${close}，打中 3 下。連續打時，第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
-    make({ t: "重擊", key: "heavy", x: `蓄滿時身上會發光，這時放開。${u.kind === "melee" ? "近戰的重擊會把身邊一圈的敵人都震開。" : "遠程和魔法的重擊會直線貫穿一整排敵人。"}蓄力時還可以走路。`, need: 1, on: heavyHit(b) }),
-    ...(how() === "key" ? [make({ t: "滑鼠瞄準", n: "瞄準", key: "aim", foe: ["dummy", "dummy", "dummy"], x: "滑鼠指哪裡，普通攻擊和招式就往那裡打。指著敵人就打他，指著空地就往那個方向，範圍招式以那裡為中心，太遠就落在打得到的最遠處。用滑鼠點兩個不同的木樁，各打中一次。不用滑鼠時，按 T 可以換鎖定的對象。", need: 2, go: () => { seen = new Set(); }, on: (t, d) => t === "hit" && d.src === u && !d.o.dot && !!b.input.aim && !seen.has(d.u) && !!seen.add(d.u) })] : how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。想打特定的那一個，就換鎖定的對象，被鎖定的頭上有紅色準星。手把也可以把右類比往他的方向撥一下。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
-    make({ t: "防禦", key: "guard", foe: ["goblin"], x: "地上的紅色範圍填滿時就會被打。站在裡面按住防禦，擋下 1 次。剛要被打到時才按下去是「完美防禦」，不會受傷，還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
-    make({ t: "翻滾閃避", n: "翻滾", key: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，翻滾有 0.3 秒無敵，抓準時間就是「完美閃避」。先往旁邊翻一次。", need: 1, on: (t, d) => mine(t, d, "roll") }),
-    make({ t: "跳", key: "jump", x: "橘黃色的地面攻擊跳起來就能躲。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
+    make({ t: "移動", key: "move", pic: "run", x: "先走走看。" + (how() === "key" ? "連按兩次方向鍵就會奔跑。" : "推到底 1 秒開始跑。") + "黃色弧線是耐力，停下來會恢復。", need: 1, on: (t) => { if (t !== "tick") return false; far += Math.hypot(u.x - x0, u.y - y0); x0 = u.x; y0 = u.y; return far > 160; } }),
+    make({ t: "普通攻擊", n: "普攻", key: "atk", pic: "atk", x: `${close}，打中 3 下。第三下最重。`, need: 3, on: (t, d) => t === "hit" && d.src === u && !d.o.skill && !d.o.heavy && !d.o.dot && !d.o.fixed }),
+    make({ t: "重擊", key: "heavy", pic: "heavy", x: `身上發光就放開。${u.kind === "melee" ? "震開身邊一圈敵人。" : "直線貫穿一整排敵人。"}可以邊走邊蓄。`, need: 1, on: heavyHit(b) }),
+    ...(how() === "key" ? [make({ t: "滑鼠瞄準", n: "瞄準", key: "aim", foe: ["dummy", "dummy", "dummy"], pic: "aim", x: "滑鼠指哪裡就打哪裡。點兩個不同的木樁，各打中一次。", need: 2, go: () => { seen = new Set(); }, on: (t, d) => t === "hit" && d.src === u && !d.o.dot && !!b.input.aim && !seen.has(d.u) && !!seen.add(d.u) })] : how() === "touch" ? [] : [make({ t: "鎖定對象", n: "鎖定", key: "next", foe: ["dummy", "dummy", "dummy"], x: "平常會自動打最近的敵人。換鎖定後，他頭上會有紅色準星。右類比往他撥一下也可以。", need: 1, on: (t) => t === "tick" && !!b.aimed })]),
+    make({ t: "防禦", key: "guard", pic: "guard", foe: ["goblin"], x: "站在紅色範圍裡按住防禦，擋下 1 次。快打到時才按是「完美防禦」，不受傷還會反擊。", need: 1, on: (t, d) => mine(t, d, "guard") }),
+    make({ t: "翻滾閃避", n: "翻滾", key: "roll", pic: "roll", foe: ["goblin"], x: "紅色範圍快填滿時翻滾，有 0.3 秒無敵。先翻一次看看。", need: 1, on: (t, d) => mine(t, d, "roll") }),
+    make({ t: "跳", key: "jump", pic: "jump", x: "跳起來躲橘黃色的地面攻擊。跳一下看看。", need: 1, on: (t, d) => mine(t, d, "jump") }),
   ];
-  const aid = make({ t: "急救隊友", n: "急救", key: "rescue", x: "隊友倒下時，走到他旁邊按急救，站著不動 5 秒就能救起來。移動、出手、被打到都會中斷。這樣救起來只有 10% HP，還會虛弱 30 秒，傷害、治療、速度都少 30%，受到的傷害多 30%。用復活的招式就不會虛弱。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });
+  const aid = make({ t: "急救隊友", n: "急救", key: "rescue", pic: "rescue", x: "走到倒下的隊友旁邊按急救，站著不動 5 秒。移動或被打到會中斷。救起來會虛弱 30 秒，用復活招式就不會。", need: 1, go: () => { down(); Object.assign(mate, { x: u.x + 70, y: u.y + 10 }); }, on: (t, d) => t === "rescue" && d.k === "done" && d.u === u, off: () => { ready(); delete mate.st.frail; } });
   /* 被動的招式：能發動的就等它真的發動，其他的只說明 */
   const gift = (a, t, n) => {
     const has = a.ops.map((o) => o[0]), L = PROC.filter(([k]) => k.some((x) => has.includes(x))), x = `${a.text || "沒有額外效果"}。這是被動，不用按，一直有效。`;
@@ -191,11 +191,11 @@ function steps(b) {
   const art = (slot, name) => {
     const a = S[slot], T = typesOf(a), P = T.map((x) => x[0]), title = `${name}　${a.n}`; if (a.p) return gift(a, title, name);
     const set = () => { if (P.includes("復活")) down(); if (P.includes("治療") || P.includes("護盾")) hurt(); if (P.includes("解除異常") && mate.alive) b.addSt(mate, "poison", 2, {}); if (slot === "burst") u.en = CFG.energyMax; };
-    const cost = slot === "burst" ? "能量滿了才能放，每秒自動回 1%，打人和被打也會累積。現在幫你加滿了，放的時候全場會停一下。" : `要 ${mpUse(a, u.d.mp)} MP，冷卻 ${+cdUse(a.cd, u.d).toFixed(1)} 秒，練習時會很快好。${rated(u, a, slot).tag && rated(u, a, slot).tag + "。"}`;
+    const cost = slot === "burst" ? "能量滿了才能放，現在幫你加滿了。" : `要 ${mpUse(a, u.d.mp)} MP，冷卻 ${+cdUse(a.cd, u.d).toFixed(1)} 秒，練習時會很快好。${rated(u, a, slot).tag && rated(u, a, slot).tag + "。"}`;
     const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
     return make({ t: title, n: name, key: slot, foe, x: `${rated(u, a, slot).text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
   };
-  const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, x: `魔法招式可以按住唸完。「${S[long].n}」${chantText(S[long], u.d)}，範圍也會變大。頭上的符文全部亮起來才放開。快被打到時先放開，就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
+  const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, pic: "chant", x: `按住唸完再放開。「${S[long].n}」${chantText(S[long], u.d)}，範圍也變大。提早放開就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
 
   /* 專屬玩法 */
   const G = SIGS[u.sig], I = sigOf(u.sig); let sig = null;
@@ -213,7 +213,7 @@ function steps(b) {
   }
   const after = G?.late;
   return [...base, talent, ...(flight ? [flight] : []), ...(gust ? [gust] : []), ...(sig && !after ? [sig] : []), art("active1", "主動一"), art("active2", "主動二"), ...(chant ? [chant] : []), art("burst", "爆發"), ...(sig && after ? [sig] : []), aid,
-    make({ t: "全部學會了", n: "自由練習", foe: ["dummy", "goblin"], x: "可以在這裡自由練習，練好再按「結束教學」。上面的清單每一格都能點，想複習哪一步就點哪一步。以後換了招式，教學內容也會跟著換。", last: 1 })];
+    make({ t: "全部學會了", n: "自由練習", foe: ["dummy", "goblin"], x: "自由練習吧。想複習哪一步，就點上面的清單。", last: 1 })];
 }
 
 /* ---------- 開始前確認、面板 ---------- */

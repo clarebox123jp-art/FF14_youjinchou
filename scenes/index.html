@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="style.css?v=20261227" />
   <link rel="stylesheet" href="calendar/cal.css" />
   <link rel="stylesheet" href="scenes/scenes.css" />
+  <link rel="stylesheet" href="howto/howto.css" />
 <link rel="stylesheet" href="bookmarks.css?v=3" />
 </head>
 <body class="has-bg" data-bgm="audio/活動專區BGM.m4a">
@@ -41,6 +42,8 @@
       <p class="sc-lead">選一個場景，帶著自己的小人走進去。</p>
       <div class="sc-bar"><span id="state"></span><button type="button" class="cal-b" id="whoBtn">會員登記</button></div>
       <div id="list"></div>
+      <h2 class="sc-how">怎麼玩</h2>
+      <div data-howto="scenes"></div>
       <div class="back-home-wrap"><a class="back-home sfx" href="events.html">回活動專區</a></div>
     </section>
     <section id="room" hidden>
@@ -54,7 +57,7 @@
         <form id="say" autocomplete="off"><input type="text" id="sayIn" maxlength="60" aria-label="說話" placeholder="按 Enter 說話" enterkeyhint="send" /><button type="submit" class="cal-b main">送出</button></form>
         <div class="sc-set"><button type="button" class="cal-b" id="meTalk" title="開啟後，你的小人會依會員介紹和戰況自動說話。台詞是網站擬的，會標「自動」。"></button><button type="button" class="cal-b" id="palTalk" hidden></button></div></div>
       <div class="sc-acts"><button type="button" class="cal-b" id="jumpBtn">跳 <kbd>空白鍵</kbd></button><button type="button" class="cal-b" id="winBtn">歡呼 <kbd>C</kbd></button><button type="button" class="cal-b" id="sitBtn" hidden><span id="sitTxt">坐下</span> <kbd>X</kbd></button></div>
-      <p id="walkHint">WASD 或方向鍵走路，連按兩次方向鍵（或按住 Shift）奔跑，X 坐下。也可以用滑鼠點地面，按住會一直跟著走。滾輪可以拉近拉遠。打開 PVP 後，Shift 是翻滾（有 0.3 秒無敵）。</p>
+      <p id="walkHint"><span><kbd>W A S D</kbd>或<kbd>滑鼠點地面</kbd>走路</span><span><kbd>方向鍵 ×2</kbd>奔跑</span><span><kbd>X</kbd>坐下</span><span><kbd>滾輪</kbd>拉近拉遠</span><span><kbd>Shift</kbd>PVP 時翻滾</span></p>
       <div id="load" role="status"></div>
     </section>
   </main>
@@ -69,6 +72,7 @@
   <script src="party.js" defer></script>
   <script src="totop.js" defer></script>
   <script src="battle/grass.js"></script>
+  <script type="module" src="howto/howto.js"></script>
   <script type="module" src="scenes/app.js"></script>
 </body>
 </html>

@@ -25,3 +25,6 @@
   #how { order: -1; }
 }
 @media (max-height: 460px) { .dojo { --head: 46px; } .dj-head { flex-wrap: nowrap; font-size: 14px; } .dj-head button, .dj-head input { min-height: 36px; padding: 2px 8px; } .dj-head h1 { font-size: 17px; } }
+/* 圖文操作說明（howto/） */
+.dj-help { width: min(62em, calc(100% - 24px)); } .dj-help .ht-g { grid-template-columns: repeat(auto-fill, minmax(min(46%, 10.6em), 1fr)); gap: 10px; } .dj-help .ht-t { padding: 6px 9px 8px; font-size: 15px; } .dj-help .ht-t p { margin: .1em 0 0; } .dj-help > #helpX { position: sticky; bottom: 0; }
+.dj-help .ht ul { margin: 0; padding-left: 0; } .dj-help .ht .ht-k { margin: 10px 0 0; padding: 8px 14px; }

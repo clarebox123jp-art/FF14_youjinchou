@@ -98,3 +98,5 @@
 .ox-dlg-gift { width: min(94vw, 56em); } .ox-dlg-gift .ox-gift { background: #2a1220; }
 .ox-draw { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin: 14px 0; font-size: 1.1em; } .ox-draw[hidden], .ox-draw:empty { display: none; }
 .ox-cash .luck { grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); } .ox-cash .luck li { grid-template-columns: minmax(0, 1fr) auto; } .ox-cash .luck em { grid-column: 2; grid-row: 1; } .ox-gift .due { font-weight: 700; color: #ffe27a; }
+/* 圖文玩法教學（howto/） */
+.ox-how .ht li b { margin-right: .5em; } .ox-try { margin: .2em 0 .8em; }

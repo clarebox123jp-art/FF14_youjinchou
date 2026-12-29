@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="battle/meter.css" />
   <link rel="stylesheet" href="battle/dojo.css" />
   <link rel="stylesheet" href="battle/load.css" />
+<link rel="stylesheet" href="howto/howto.css" />
 </head>
 <!-- 練功場：會員圖鑑個人頁的木樁人打開的視窗（members-dojo.js 用 iframe 載入，網址 battle/dojo.html?m=會員ID） -->
 <body class="dojo">
@@ -32,12 +33,11 @@
     <div class="bt-keys" id="keys"></div>
     <div class="dj-help" id="help" hidden>
       <h2>操作說明</h2>
-      <p class="dj-pc">移動：W A S D 或方向鍵，連按兩次方向鍵是奔跑。攻擊：滑鼠左鍵（或 J），按住 2 秒放開是重擊。技能：1、2、3，魔法按住可以唸完整詠唱。跳：空白鍵。翻滾：Shift，有 0.3 秒無敵。防禦：滑鼠右鍵（或 K）。攻擊和技能都往滑鼠指的地方打。滾輪可以拉近拉遠。按 X 坐下，HP 和 MP 自然恢復的間隔縮短一半。</p>
-      <p class="dj-touch">左半邊按住拖曳就能走，右下角是攻擊和技能，按住可以蓄力或詠唱。</p>
-      <p>右邊三個木樁測傷害，左邊三個會一直扣 HP，用來測治療。治療會自動補 HP 比例最低的。</p>
+      <div data-howto="dojo"></div>
+      <p class="dj-touch">左半邊按住拖曳就能走，右下角是攻擊和技能。</p>
       <div id="sig"></div>
       <p class="dj-pc">手把：PS、Switch、Xbox 都可以，接上後按任一顆鍵就能用。<button type="button" id="padSet">搖桿設定</button></p>
-      <ul id="tips"></ul>
+      <details class="ht-d"><summary>木樁的詳細規則</summary><ul id="tips"></ul></details>
       <p id="noHeal" hidden>這位目前的招式沒有治療。想測治療，可以按上面的「技能教學」，再按「換職業和招式」。</p>
       <button type="button" id="helpX">知道了</button>
     </div>
@@ -54,6 +54,7 @@
   <script src="battle/fx_elements.js" defer></script>
   <script src="battle/lxsfx2.js" defer></script>
   <script src="battle/grass.js" defer></script>
+  <script type="module" src="howto/howto.js"></script>
   <script type="module" src="battle/dojo.js"></script>
 </body>
 </html>

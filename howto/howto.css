@@ -1,0 +1,17 @@
+/* 圖文玩法教學（howto.js）共用的樣式；副本挑戰、練功場、跨年問答、你畫我猜、活動場景都用這一份 */
+.ht-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: .2em 0 1em; border-bottom: 2px solid #b49a68; }
+.ht-tabs button { font: 700 1.08em/1.3 var(--font-display); color: #54483a; background: #efe3c8; border: 1px solid #b49a68; border-bottom: 0; border-radius: 8px 8px 0 0; padding: .5em 1.1em; min-height: 44px; cursor: pointer; }
+.ht-tabs button:hover { background: #f8eed6; } .ht-tabs [aria-selected=true] { background: #a02c22; border-color: #a02c22; color: #fff8ec; }
+.ht h3 { margin: 1.2em 0 .5em; font: 700 1.15rem/1.4 var(--font-display); color: #24466e; } .ht-p > h3:first-child { margin-top: 0; }
+.ht-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ht-c { display: flex; flex-direction: column; min-width: 0; background: #fffaf0; border: 1px solid #c9b07c; border-radius: 10px; overflow: hidden; color: #3a332a; }
+.ht-c img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; background: #e9dabb; border-bottom: 1px solid #c9b07c; }
+.ht-c .ht-b { height: auto; aspect-ratio: 8 / 5; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; place-items: center; background: linear-gradient(#fbf1d8, #ecdcb4); border-bottom: 1px solid #c9b07c; font-size: 3.6em; line-height: 1; } .ht-b img { width: auto; height: 78%; max-width: 80%; aspect-ratio: auto; object-fit: contain; background: none; border: 0; } .ht-b svg { width: 92%; height: 92%; }
+.ht-t { padding: 9px 12px 11px; } .ht-t b { font: 700 1.14em/1.35 var(--font-display); color: #a02c22; margin-right: .5em; } .ht-t p { margin: .25em 0 0; line-height: 1.5; }
+.ht kbd { font: inherit; font-weight: 700; display: inline-block; padding: 0 .5em; margin: 1px 4px 1px 0; border: 1px solid #a58a57; border-bottom-width: 3px; border-radius: 5px; background: #fff; color: #24466e; white-space: nowrap; }
+.ht-k { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; padding: 10px 14px; background: #f6ecd6; border-radius: 8px; list-style: none; }
+.ht-d { margin: 0 0 8px; background: #fffaf0; border: 1px solid #c9b07c; border-radius: 8px; } .ht-d summary { cursor: pointer; padding: .6em 1em; font-weight: 700; color: #a02c22; } .ht-d summary:hover { background: #f6ecd6; } .ht-d > :not(summary) { margin: 0; padding: .2em 1em .9em; line-height: 1.7; } .ht-d > table { padding: 0; }
+.ht :is(button, summary):focus-visible { outline: 3px solid #24466e; outline-offset: 2px; }
+/* 一列一列：左圖右字（窄的地方用） */
+.ht-row .ht-g { grid-template-columns: 1fr; gap: 10px; } .ht-row .ht-c { flex-direction: row; align-items: center; } .ht-row picture { width: 42%; flex: none; } .ht-row .ht-c img { border: 0; } .ht-row .ht-t { flex: 1; min-width: 0; }
+@media (max-width: 640px) { .ht-g { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ht-t { padding: 7px 9px 9px; } .ht-tabs button { flex: 1 1 auto; padding: .4em .6em; } }

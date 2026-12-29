@@ -39,3 +39,5 @@
 .sc-man.pk .sc-tag::before { content: "PVP"; margin-right: .4em; padding: 0 .35em; border-radius: 3px; background: #a3262c; color: #fff; font-size: .8em; }
 @media (max-width: 720px) { .sc-btns { top: 66px; max-width: calc(100% - 32px); } #room .cal-b { font-size: 15px; padding: .3em .7em; } #mini { top: auto; bottom: 122px; } .sc-foot { bottom: 64px; } .sc-acts kbd { display: none; } #walkHint { top: 160px; } .in-scene .vol-wrap { display: none; } #chat { max-height: 96px; } }
 @media (prefers-reduced-motion: reduce) { .sc-card { transition: none; } }
+/* 圖文玩法教學（howto/） */
+.sc-how { margin: 34px 0 12px; text-align: center; } #walkHint span { display: inline-block; margin: 2px 10px; white-space: nowrap; } #walkHint kbd { font: inherit; font-weight: 700; color: #1c1814; background: #ffe9a8; border-radius: 5px; padding: 0 .5em; margin: 0 .35em 0 0; } #walkHint kbd + kbd, #walkHint kbd:not(:first-child) { margin-left: .35em; }

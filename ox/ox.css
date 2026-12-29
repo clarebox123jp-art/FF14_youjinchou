@@ -100,3 +100,7 @@
 .ox-cash .luck { grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); } .ox-cash .luck li { grid-template-columns: minmax(0, 1fr) auto; } .ox-cash .luck em { grid-column: 2; grid-row: 1; } .ox-gift .due { font-weight: 700; color: #ffe27a; }
 /* 圖文玩法教學（howto/） */
 .ox-how .ht li b { margin-right: .5em; } .ox-try { margin: .2em 0 .8em; }
+/* 即時排行的福袋獎金、試玩關選角色 */
+.ox-rank.cash { width: min(18.5em, 44vw); } .ox-rank small { min-width: 5.6em; text-align: right; color: #ffd45a; font-size: .9em; line-height: 1.68; white-space: nowrap; } .ox-rank small[hidden] { display: none; }
+.ox-pick button { padding: 4px 4px 8px; border: 2px solid transparent; border-radius: 8px; background: #f3ead8; min-width: 0; line-height: 1.3; display: grid; justify-items: center; gap: 2px; font: inherit; color: inherit; cursor: pointer; } .ox-pick button:is(:hover, :focus-visible) { outline: 3px solid #b4341f; outline-offset: 1px; }
+.ox-card.dock.trial > :not(#oxQ, .ox-ch) { display: none; } .ox-card.dock.trial { padding: .3em 1em; }

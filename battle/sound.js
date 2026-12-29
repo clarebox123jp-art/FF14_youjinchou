@@ -177,6 +177,8 @@ export function chantBeat(T, n, p) {
   if (!ready()) return; const vol = .5 * (.6 + .4 * p), say = (v, one, pitch) => { try { window.LXSFX2?.fire(ac, out, "mz_chant", { vol: v, one, pitch }); } catch { /* 合成失敗就安靜 */ } };
   say(vol, n, [0, 0, -3, -7][T]); if (T >= 2 && n % 2 === 0) say(vol * .6, n + 2, [0, 0, 9, 5][T]);
 }
+/* 炸彈的引信：平常每秒一聲「答」，最後 3 秒又急又高 */
+export function fuseTick(hot, vol = 1) { tone(hot ? 1480 : 920, hot ? .09 : .12, (hot ? .13 : .1) * vol, "square"); tone(hot ? 2960 : 1840, .05, .05 * vol, "triangle"); }
 export const spark = (p) => tone(880 * 2 ** ([0, 3, 5, 7, 10, 12][Math.floor(Math.random() * 6)] / 12), .35, .05 * p);
 /* 結算的星星，一顆一個音 */
 /* 開戰前的倒數：5～1 各一聲，0 是開打 */

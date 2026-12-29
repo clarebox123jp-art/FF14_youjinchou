@@ -75,7 +75,7 @@ export function createView(cv) {
      { full 人少時全部都畫, zoom(寬, 高) 自己決定放大幾倍, wide 看整個場地, bars 要不要畫血條, name(u) 要不要寫名字, floor 腳步聲的地面, ground(c, T, dt)、things(T) → [{ y, draw }]、top(c, T, dt, cam) } */
   const far = (u) => !!b.crowd && !b.show?.full && u !== b.me, soft = (u) => (u?.ai || u && far(u) ? .4 : 1); let calmT = 0;
   const thin = (t, d) => {      // 回傳 true 就不畫
-    const a = d.src || d.by || d.u; if (!b?.crowd || b.show?.full || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
+    const a = d.src || d.by || d.u; if (b?.show?.away?.(a)) return true; if (!b?.crowd || b.show?.full || a === b.me || d.u === b.me || t === "kill" || t === "land" || t === "ult" || t === "spawn" || t === "big") return false;
     if (t === "hit" && Math.random() < .5 || t === "text" || t === "swing" || t === "buff" || t === "status" || t === "pop") return true; if (t === "cast" || t === "art") return d.slot !== "burst" && T < calmT || (calmT = T + .4, false);
     return sheets.length > 14 || rings.length > 30;
   };
@@ -309,9 +309,12 @@ export function createView(cv) {
   }
   /* 很多人同場：看題目時整個場地都要看得到，打鬥時拉近看自己 */
   function wide(dt) {
-    const vw = cv.clientWidth, vh = cv.clientHeight, all = Math.min(vw / b.W, vh / b.H), z = b.show.zoom ? b.show.zoom(vw, vh) : b.show.wide ? Math.max(all, .5) : Math.max(all, Math.min(vw, vh) / 470), k = cam.on ? 1 - Math.exp(-4 * dt) : 1; cam.on = 1;
+    const vw = cv.clientWidth, vh = cv.clientHeight, F = b.show.frame?.(vw, vh), all = Math.min(vw / b.W, vh / b.H), z = F ? F.z : b.show.zoom ? b.show.zoom(vw, vh) : b.show.wide ? Math.max(all, .5) : Math.max(all, Math.min(vw, vh) / 470), k = cam.on ? 1 - Math.exp(-4 * dt) : 1; cam.on = 1;
     cam.base += (z - cam.base) * k; cam.z = cam.base * zoom.step(dt); cam.w = vw / cam.z; cam.h = vh / cam.z; const f = b.me, at = (t, n, N) => (n >= N ? (N - n) / 2 : Math.max(0, Math.min(N - n, t - n / 2)));
-    home.x += (f.x - home.x) * k; home.y += (f.y - f.h * .5 - home.y) * k; cam.x = at(home.x, cam.w, b.W); cam.y = at(home.y, cam.h, b.H);
+    /* b.show.frame：鏡頭固定對準一塊區域（ox/ 公布答案後）；滾輪拉近時還是跟著自己 */
+    const lock = F && cam.z < cam.base * 1.03; cam.lock = (cam.lock || 0) + ((lock ? 1 : 0) - (cam.lock || 0)) * k;
+    home.x += ((lock ? F.x : f.x) - home.x) * k; home.y += ((lock ? F.y : f.y - f.h * .5) - home.y) * k; const mix = (a, c2) => a + (c2 - a) * cam.lock; cam.x = mix(at(home.x, cam.w, b.W), home.x - cam.w / 2); cam.y = mix(at(home.y, cam.h, b.H), home.y - cam.h / 2);
+    const s = b.show.shake?.(dt); if (s) { cam.x += s[0] / cam.z; cam.y += s[1] / cam.z; }
   }
   /* cam.base 是沒有用滾輪時的倍數；滾輪拉近時鏡頭跟著自己（wheel.js） */
   function camera(dt) {
@@ -344,7 +347,7 @@ export function createView(cv) {
     sigs.ground(b, T); airs.ground(b, T); dk.ground(b, T); F.step(dt); b.tele.forEach(tele); F.paint(true);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
-    const U = b.units.slice().sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...dropped(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b), ...(b.show?.things?.(T) || [])].sort((p, q) => p.y - q.y);
+    const U = b.units.filter((u) => !b.show?.veil?.(u)).sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...dropped(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b), ...(b.show?.things?.(T) || [])].sort((p, q) => p.y - q.y);
     c.fillStyle = "rgba(12,16,8,.34)"; for (const u of U) if (!u.hidden && (u.alive || u.man)) { c.beginPath(); const k = (u.man ? b.size * .85 : u.zoom) * (u.foe?.dragon ? 1 : Math.max(.55, 1 - (u.z || 0) / 160)); c.ellipse(u.x, u.y - 1, u.rad * (u.boss ? 1.5 : 1.15) * k, u.rad * (u.boss ? .5 : .42) * k, 0, 0, 7); c.fill(); }
     if (b.me.alive && !b.me.hidden) { c.strokeStyle = "rgba(255,240,150,.9)"; c.lineWidth = 1.6; c.beginPath(); { const w = b.me.man ? 13 * b.size : b.me.rad * 1.6; c.ellipse(b.me.x, b.me.y - 1, w, w * .44, 0, 0, 7); } c.stroke(); }
     for (const u of U) { while (things[0]?.y <= u.y) things.shift().draw(); const now = T; T = airs.clock(b, u, now); airs.back(u, T); if (u.man) { chant.back(u); drawMan(u); chant.front(u); } else drawFoe(u); T = now; if (u.alive && !u.hidden) { const o = { x: u.x, y: u.y - (u.z || 0) - (u.fly ? 14 : 0), h: Math.min(u.h, 150), w: Math.min(100, u.h * .7), top: u.h * (u.foe?.head || 1) }, st = F.status(u, o, T); FE.status(c, u.boss && st.blind ? { ...st, blind: null } : st, o, T); if (u.sh > 0 && !F.bubble(u, mid(u), T)) { c.strokeStyle = "rgba(170,225,255,.75)"; c.lineWidth = 1.6; c.fillStyle = "rgba(150,210,255,.13)"; c.beginPath(); c.ellipse(u.x, mid(u), u.h * .5 + 6, u.h * .6 + 4, 0, 0, 7); c.fill(); c.stroke(); } } }

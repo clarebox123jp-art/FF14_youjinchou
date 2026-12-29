@@ -20,7 +20,7 @@ export function createWar({ b, men, spot, own, bags, on, say }) {
   for (const u of men) u.war = { cd: { active1: 0, active2: 0, burst: 0 }, have: { fast: false, shell: false }, fast: 0, safe: 0, bomb: 0, got: 0, free: 0, fly: null, wait: 1 + (u.no % 7) * .3 };
   const L = () => men.filter(on), safe = (u) => u.war.safe > b.time, dizzy = (u) => !!u.st.stun || !!u.war.fly, face = (u) => (u.face === 2 ? [u.dir < 0 ? -1 : 1, 0] : u.face === 1 ? [0, -1] : [0, 1]);
   function shove(u, x, y, sec, by) {
-    if (safe(u)) { say("block", { u }); return; } const d = Math.sqrt(x * x + y * y) || 1; u.act = u.dash = u.chg = null; u.sit = false; u.war.fly = { x: x / d, y: y / d, t: 0, sec }; u.st.stun = { t: sec, len: sec }; say("fly", { u, by });
+    if (safe(u)) { say("block", { u }); return; } const d = Math.sqrt(x * x + y * y) || 1; u.act = u.dash = u.chg = null; u.sit = false; u.war.fly = { x: x / d, y: y / d, t: 0, sec, by }; u.st.stun = { t: sec, len: sec }; say("fly", { u, by });
   }
   /* 按下一招；傳回有沒有用出去 */
   function use(u, k) {
@@ -28,7 +28,7 @@ export function createWar({ b, men, spot, own, bags, on, say }) {
     if (k === "fast" || k === "shell") { if (!W.have[k]) return true; W.have[k] = false; if (k === "fast") W.fast = b.time + WAR.fast; else W.safe = Math.max(W.safe, b.time + WAR.safe); say(k, { u }); return true; }
     if (!(k in W.cd)) return false; if (W.cd[k] > b.time) return false; W.cd[k] = b.time + WAR.cd; u.sit = false;
     if (k === "active2") { W.safe = Math.max(W.safe, b.time + WAR.safe); say("shell", { u }); }
-    else if (k === "burst") { for (const o of bags) { o.to = u.no; o.land = Math.min(o.land, b.time + .18); } say("wind", { u, n: bags.length }); }
+    else if (k === "burst") { for (const o of bags) { o.to = u; o.land = Math.min(o.land, b.time + .18); } say("wind", { u, n: bags.length }); }
     else { const [x, y] = face(u); say("ram", { u, x, y, x0: u.x, y0: u.y }); for (const p of L()) { if (p === u) continue; const ax = p.x - u.x, ay = p.y - u.y, f = ax * x + ay * y, s = Math.abs(ax * y - ay * x); if (f > -8 && s <= WAR.lane) shove(p, x, y, WAR.stun, u); } u.act = null; W.dash = { x, y, left: WAR.dash }; }
     return true;
   }
@@ -47,9 +47,9 @@ export function createWar({ b, men, spot, own, bags, on, say }) {
       for (const u of men) {
         const W = u.war; u.swift = W.fast > b.time ? WAR.speed : 1;
         if (W.dash) { const d = Math.min(W.dash.left, WAR.fly * dt); if (dizzy(u) || push(u, W.dash.x, W.dash.y, d) || (W.dash.left -= d) <= 0) W.dash = null; }
-        const F = W.fly; if (F) { F.t += dt; u.st.stun = { t: F.sec, len: F.sec }; u.moving = false; if (push(u, F.x, F.y, WAR.fly * dt) || F.t > 1.2) { W.fly = null; say("crash", { u }); } }
+        const F = W.fly; if (F) { F.t += dt; u.st.stun = { t: F.sec, len: F.sec }; u.moving = false; if (push(u, F.x, F.y, WAR.fly * dt) || F.t > 1.2) { W.fly = null; say("crash", { u, by: F.by, sec: F.sec, x: F.x, y: F.y, X: u.x, Y: u.y }); } }
       }
-      for (const o of bags) if (o.to !== undefined) { const u = men[o.to], x = u.x - o.x, y = u.y - o.y, d = Math.sqrt(x * x + y * y), v = Math.min(d, WAR.pull * dt); if (d > 0) { o.x += x / d * v; o.y += y / d * v; } }
+      for (const o of bags) if (o.to !== undefined) { const u = o.to, x = u.x - o.x, y = u.y - o.y, d = Math.sqrt(x * x + y * y), v = Math.min(d, WAR.pull * dt); if (d > 0) { o.x += x / d * v; o.y += y / d * v; } }
       const P = L();
       for (let i = orbs.length; i--;) {
         const o = orbs[i]; if (b.time < o.land) continue; let w = null, wd = sq(28);

@@ -13,7 +13,7 @@ import { loadGame } from "../battle/load.js";
 import { prepare } from "../battle/cutin.js";
 import { loadIntros, build, MEN, BASE } from "../battle/party.js";
 import { loadPicks, pickOf, classOf } from "../battle/class.js";
-import { unlock, play, countBeep, soundOn } from "../battle/sound.js";
+import { unlock, play, clip, countBeep, fuseTick } from "../battle/sound.js";
 import { loadStage, MAP, MAP4 } from "./stage.js";
 import { wear } from "../battle/arms.js";
 import { MECH } from "./mech.js";
@@ -22,6 +22,7 @@ import { createLine } from "./line.js";
 import { KIT, MORE as ITEMS, WAR as W8 } from "./war.js";
 import { createWarTalk } from "./wartalk.js";
 import { createShow } from "./show.js";
+import { createMusic } from "./music.js";
 import { add, COLS, contest, createBoard, fightAt, fighters, GIFT, joinAt, prizes, rankOf, tied, TIES, num, open as openScore, pack, sorted, table, titles, zero } from "./rank.js";
 import { cashText, chosen, eachText, giftBox, joinText, keep, kept, picked, wan } from "./gift.js";
 import { createNewYear } from "./newyear.js";
@@ -35,12 +36,12 @@ const EMO = ["（歡呼）", "O！是 O！", "X！相信我", "我被騙了…",
 let net = null, user = null, err = null, lobby = null, offLobby = null, R = null, note = "", busy = false, intros = new Map(), loaded = false, P = null, line = null, NY = null, score = {}, board = null, last = {}, ended = 0;
 const LEAD = "小克瑞爾";      // 主辦人
 /* 試玩連結（?demo）點開就直接上場：不登記、不選設定，10 題、15 位練習生。?demo&setup 是有大廳和設定的完整試玩；預演跨年（ny）和邀請連結（room）也照舊 */
-const Q0 = new URLSearchParams(location.search), QUICK = DEMO && !["setup", "ny", "room", "test"].some((k) => Q0.has(k)) || DEMO && Q0.has("quick"); let quickOn = QUICK; const TRIAL = DEMO && Q0.has("war"), QSET = TRIAL ? { trial: true } : { official: true, short: true };      // ?demo&war：福袋爭奪戰試玩，不用答題
+const Q0 = new URLSearchParams(location.search), QUICK = DEMO && !["setup", "ny", "room", "test"].some((k) => Q0.has(k)) || DEMO && (Q0.has("quick") || Q0.has("war")); let quickOn = QUICK; const TRIAL = DEMO && Q0.has("war"), QSET = TRIAL ? { trial: true } : { official: true, short: true };      // ?demo&war：福袋爭奪戰試玩，不用答題
 /* 福袋爭奪戰的開關（使用者 2026-12-29）：主持人決定，預設關閉，記在主持人的瀏覽器；比賽中也能切，下一題生效。換人主持時沿用上一題的設定 */
 let war = (() => { try { return localStorage.getItem("oxWar") === "1"; } catch { return false; } })(); const setWar = (v) => { war = v; if (deck) deck.war = v; try { localStorage.setItem("oxWar", v ? "1" : "0"); } catch { /* 不能存就只用這一次 */ } }, warOn = () => !!(deck?.war ?? line?.cfg.war ?? war);
 const names = () => MEN.map((m) => m[0]), order = (p) => Object.entries(p || {}).map(([uid, x]) => ({ ...x, uid })).sort((a, b) => a.at - b.at || (a.uid < b.uid ? -1 : 1)), isHost = () => !!user && R?.host === user.uid, on = (uid) => !!R?.players[uid]?.on;
 const unit = (n) => { const u = build(n, intros.get(n), STAT, pickOf(n)); return u.code ? u : { ...u, code: "moogle", h: 40 }; };
-const url = (id) => { const u = new URL("ox/index.html", document.baseURI); if (DEMO) u.searchParams.set("demo", ""); const ny = new URLSearchParams(location.search).get("ny"); if (ny) u.searchParams.set("ny", ny); if (id) u.searchParams.set("room", id); return u; }, want = () => (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+const url = (id) => { const u = new URL("ox/index.html", document.baseURI); if (TRIAL) { u.search = "?demo&war"; return u; } if (DEMO) u.searchParams.set("demo", ""); const ny = new URLSearchParams(location.search).get("ny"); if (ny) u.searchParams.set("ny", ny); if (id) u.searchParams.set("room", id); return u; }, want = () => (new URLSearchParams(location.search).get("room") || "").toUpperCase();
 const run = async (f) => { if (busy) return; busy = true; note = ""; try { await f(); } catch (e) { if (!e.show) console.error(e); note = e.show || (denied(e) ? "資料庫不接受這個動作，請重新整理再試。" : "沒有成功，請檢查網路後再試一次。"); } busy = false; paint(); };
 const say = (t) => { note = t; paint(); }, shuffle = (L) => { L = L.slice(); for (let i = L.length; i > 1;) { const j = Math.floor(Math.random() * i--); [L[i], L[j]] = [L[j], L[i]]; } return L; };
 
@@ -49,10 +50,18 @@ async function openAll() {
   paint(); const ready = loadIntros().then((m) => { intros = m; tellUnit(); }); if (QUICK) await ready.catch(() => {}); loadPicks().then(tellUnit);
   try { net = await openNet("ox"); } catch (e) { console.error(e); err = "net"; return paint(); }
   NY = createNewYear(document.body, net.now);
-  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); watchSign(); paint(); if (quickOn) return void quick(); if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
+  net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); watchSign(); paint(); if (quickOn) return void quick(); if (!DEMO && u?.name) try { localStorage.setItem("yjcCalName", u.name); } catch { /* 不能存就算了 */ } if (u && want() && !R) { const go = () => (busy ? setTimeout(go, 60) : !R && run(() => enter(want()))); go(); } });
+}
+let swap = false;      // 按了「換角色」
+/* 試玩關（使用者 2026-12-29：「會員點了就立即用自己角色遊玩」）：這台裝置在網站登記過就直接用那個名字；沒登記過就先點自己的頭像，點完馬上開打，下次記得。只在這個瀏覽器玩，不寫資料庫，也不會改到登記 */
+const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, known = () => [stored("oxTry"), stored("yjcCalName")].find((n) => n === "莫古利" || names().includes(n)) || "";
+function pickMe() {
+  const grid = el("div", "ox-men ox-pick", ...[...names(), "莫古利"].map((n) => { const m = MEN.find((x) => x[0] === n), i = el("i", "ox-spr"), x = btn("", () => { try { localStorage.setItem("oxTry", n); } catch { /* 不能存就只用這一次 */ } unlock(); swap = false; quickOn = true; quick.go = false; paint(); net.join("", n); }); i.setAttribute("aria-hidden", "true"); if (m) wear(i, m[1], "walk", classOf(n, intros.get(n)?.jobs)?.id); else i.style.backgroundImage = "url(battle/men/moogle_walk.webp)"; x.append(i, el("span", "", m ? n : "我不在名單裡")); return x; }));
+  return [el("h2", "", "你是誰？點自己的角色，馬上開打"), grid];
 }
 /* 直接上場：沒登記過就用莫古利 */
 async function quick() {
+  if (TRIAL) { const n = known(); if (!n) { quickOn = false; return paint(); } if (user?.name !== n) return net.join("", n); }
   if (!user) { let n = ""; try { n = localStorage.getItem("yjcCalName") || ""; } catch { /* 沒有就用莫古利 */ } return net.join("", n || "莫古利"); }
   if (!quick.go) { quick.go = true; try { await run(async () => { await create(); for (let i = 0; i < 60 && R && !(isHost() && R.players[user.uid]?.ok); i++) await new Promise((ok) => setTimeout(ok, 50)); if (R) await begin(QSET); }); } finally { quick.go = quickOn = false; paint(); } }
 }
@@ -254,24 +263,33 @@ async function question(n, q, frames) {
   /* 上場的角色還沒全部收到就等一下 */
   for (let i = 0; i < 40 && !cfg.keys.every((k) => r.party[k]); i++) await new Promise((ok) => { r.wake = ok; setTimeout(ok, 150); }); if (R !== r || r.asked !== id) return; cfg.party = cfg.keys.map((k) => r.party[k] || { ...unit("？"), name: "？" }); cfg.map = cfg.o ? MAP4 : MAP;
   line?.stop(); const L = line = createLine({ net, base, room: `rooms/${r.id}`, uid: user.uid, cfg, isHost, here: (u) => on(u) && !!r.players[u].ok, up: () => r.up, hint: (t, ms) => P.hint(t, ms), answer: () => (deck?.n === n ? key(cards()[q]) : (takeOver(), null)), onAnswer: () => { const d = cards()[q]; net.set(`rooms/${r.id}/game/${n}/note`, JSON.stringify({ q, a: d.a, why: d.why, who: d.who, img2: d.img2 })).catch(() => {}); }, redo: () => R === r && r.asked === id && question(n, q, L.frames) }); L.n = n; L.q = q;
-  const b = P.fight({ net: L, on: tell }); b.show = show; show.bind(L.round); chat8.clear(); const w8 = L.round.war, mine8 = L.me >= 0 ? L.round.men[L.me] : null, kit8 = { arts: KIT, more: ITEMS, cd: (k) => w8.left(mine8, k), has: (k) => mine8.war.have[k] }; b.kit = (u) => (w8 && u === mine8 && L.round.ans && u.res.ok && !u.deck && L.round.ph !== "show" ? kit8 : null); if (cfg.trial) board.see("bags"); else if (!q) board.see("right"); card = null; P.go(); L.go(frames); look();
+  const b = P.fight({ net: L, on: tell }); b.show = show; show.bind(L.round, cfg); chat8.clear(); const w8 = L.round.war, mine8 = L.me >= 0 ? L.round.men[L.me] : null, kit8 = { arts: KIT, more: ITEMS, cd: (k) => w8.left(mine8, k), has: (k) => mine8.war.have[k] }; b.kit = (u) => (w8 && u === mine8 && L.round.ans && u.res.ok && !u.deck && L.round.ph !== "show" ? kit8 : null); if (cfg.trial) board.see("bags"); else if (!q) board.see("right"); card = null; P.go(); L.go(frames); look();
   if (cfg.trial) P.hint(matchMedia("(pointer: coarse)").matches ? "拖左下角的搖桿走動，右下角放招" : "WASD 走動，按 1 衝撞、2 無敵、3 招風", 5000); else if (line.cfg.tie) { play("gong", 1); P.hint("前三名同分，加賽！", 3000); } else if (QUICK && !q) P.hint(matchMedia("(pointer: coarse)").matches ? "拖左下角的搖桿，走到你選的答案" : "用 WASD 或方向鍵走到你選的答案，連按兩次方向鍵奔跑", 6000);
 }
 function closeStage() { line?.stop(); line = null; P?.stop(); show.hush(); $("stage").hidden = true; $("oxEnd").hidden = true; document.body.classList.remove("bt-on"); music(false); if (R) R.asked = R.gameN = null; }
 /* 福袋爭奪戰的聲音、字和自動對白 */
 const chat8 = createWarTalk((u, text) => show.say(u, text, 1));
 function warTell(d, S, me) {
-  const { e, u } = d, now = S.b.time, mine = u === me, say8 = (x, ev) => x && chat8.say(x, ev, now, x === me), far = me && u && Math.abs(u.x - me.x) > 420 ? .35 : mine ? 1 : .55, some = Math.random();
-  if (["ram", "wind", "boom", "crash", "block"].includes(e)) show.war(e, d);
-  if (e === "ram") { play("Bpunch", far); if (S.men.some((x) => x.war?.fly && x !== u) || some < .3) say8(u, "ram"); }
-  else if (e === "fly") { if (mine) { play("evade", 1); if (d.by && d.by !== me) P.hint(`被${d.by.name}${d.by.war.bomb || S.men.some((x) => x.war?.fly?.sec > 2) ? "炸飛了" : "撞飛了"}！`, 1400); } if (u.war.fly.sec <= 2) say8(u, "fly"); }
-  else if (e === "crash") { play("blunt", far * .8); if (u.st.stun?.t > 2) say8(u, "boom"); }
-  else if (e === "block") { if (mine) show.pop(u, "無敵！", "#bfe6ff", 18); play("iron", far * .5); }
-  else if (e === "shell") { play("up", far); say8(u, "shell"); } else if (e === "fast") { play("roll", far); say8(u, "fast"); } else if (e === "wind") { play("Bwind", far); if (d.n) say8(u, "wind"); }
-  else if (e === "orbs") { play("light", .4); }
-  else if (e === "orb") { if (d.o === "bomb") { play("ready", far); say8(u, "bomb"); if (mine) P.hint("你頭上有炸彈！快碰別人傳出去", 2600); } else if (mine) { play("up", 1); P.hint(d.o === "fast" ? `存好加速了，按 ${ITEMS.fast.key} 使用` : `存好無敵了，按 ${ITEMS.shell.key} 使用`, 2000); } }
-  else if (e === "pass") { play("sel", far); say8(u, "pass"); if (d.w === me) { play("ready", 1); P.hint(`${u.name}把炸彈傳給你了！快傳出去`, 2400); } else say8(d.w, "bomb"); if (mine) show.pop(u, "傳出去了！", "#a8ffb0", 18); }
-  else if (e === "boom") play("explode", Math.max(.5, far));
+  const { e, u } = d, now = S.b.time, mine = u === me, say8 = (x, ev) => x && chat8.say(x, ev, now, x === me), gap = (x, y) => (me ? Math.hypot(x - me.x, y - me.y) : 320), here = u ? gap(u.x, u.y) : 0, vol = mine ? 1 : Math.max(.12, .62 - here / 900), pan = u && me && !mine ? Math.max(-.6, Math.min(.6, (u.x - me.x) / 420)) : 0, snd = (id, v = 1, g = .06) => play(id, v * vol, g, pan), wav = (f, v, cut) => { if (vol > .3) clip(f, v * vol, cut); };
+  if (e !== "orbs" && e !== "orb" && e !== "fast" && e !== "shell") show.war(e, d);
+  if (e === "ram") { snd("Bpunch"); snd("roll", 1.2); wav("paralysis-thunder.m4a", .7, 420); if (S.men.some((x) => x.war?.fly && x !== u) || Math.random() < .3) say8(u, "ram"); if (mine) show.quake(4); }
+  else if (e === "fly") { snd("evade"); if (mine) { play("wind", 2.2); if (d.by && d.by !== me) P.hint(`被${d.by.name}${u.war.fly.sec > 2 ? "炸飛了" : "撞飛了"}！`, 1400); } if (u.war.fly.sec <= 2) say8(u, "fly"); }
+  else if (e === "crash") { snd("blunt", .9); wav("punch.mp3", .9); if (mine) { play("Bpunch", .8); clip("earthquake.mp3", .5, 350); if (d.sec > 2) setTimeout(() => clip("cantmove.mp3", .5, 900), 260); } show.quake(mine ? 13 : d.by === me ? 7 : here < 200 ? 3 : 0); if (d.sec > 2) say8(u, "boom"); }
+  else if (e === "block") { if (mine) show.pop(u, "無敵！", "#bfe6ff", 18); snd("parry", .8); }
+  else if (e === "shell") { snd("Bsanct", .8); snd("up", .7); say8(u, "shell"); } else if (e === "fast") { wav("powerup.mp3", .9); snd("roll"); say8(u, "fast"); } else if (e === "wind") { snd("Bwind"); snd("wind", 2.2); if (d.n) say8(u, "wind"); }
+  else if (e === "orbs") { play("light", .7); setTimeout(() => play("enter", .4), 850); }
+  else if (e === "orb") { if (d.o === "bomb") { snd("ready"); snd("charge", .8); say8(u, "bomb"); if (mine) P.hint("你頭上有炸彈！快碰別人傳出去", 2600); } else { snd(d.o === "fast" ? "up" : "full", .8); if (mine) P.hint(d.o === "fast" ? `存好加速了，按 ${ITEMS.fast.key} 使用` : `存好無敵了，按 ${ITEMS.shell.key} 使用`, 2000); } }
+  else if (e === "pass") { snd("dodge"); snd("sel"); say8(u, "pass"); if (d.w === me) { play("ready", 1); play("charge", .8); P.hint(`${u.name}把炸彈傳給你了！快傳出去`, 2400); } else say8(d.w, "bomb"); if (mine) show.pop(u, "傳出去了！", "#a8ffb0", 18); }
+  else if (e === "boom") { const v = mine ? 1 : Math.max(.45, 1 - gap(d.x, d.y) / 1100); clip("bomb-explode.mp3", v); play("explode", v, .06, pan); play("Bhell", v * .5); clip("earthquake.mp3", v * .6, 700); show.quake(Math.max(4, 17 - gap(d.x, d.y) / 32)); }
+}
+/* 炸彈的倒數聲（自己或附近的人頭上有炸彈，最後 3 秒變急）、三招冷卻好了的提示、最後 10 秒倒數。每一格看一次 */
+let beat = {}; 
+function warBeat(S, me) {
+  const t = S.b.time; if (beat.S !== S) beat = { S, cd: {}, left: 99 };
+  let near = null; for (const u of S.men) if (u.war?.bomb && (!near || u === me || near !== me && me && Math.hypot(u.x - me.x, u.y - me.y) < Math.hypot(near.x - me.x, near.y - me.y))) near = u;
+  if (near) { const n = near.war.bomb - t, k = n < 3 ? Math.ceil(n * 4) + 100 : Math.ceil(n), v = near === me ? 1 : me ? Math.max(0, .5 - Math.hypot(near.x - me.x, near.y - me.y) / 900) : .2; if (k !== beat.n) { beat.n = k; if (v > .05) fuseTick(n < 3, v); } } else beat.n = null;
+  if (me && S.war.on(me)) for (const k of ["active1", "active2", "burst"]) { const c = S.war.left(me, k) > 0; if (beat.cd[k] && !c) play("ready", .45); beat.cd[k] = c; }
+  const s = Math.ceil(S.left); if (S.ph === "fight" && s <= 10 && s > 0 && s !== beat.left && line.cfg.trial) countBeep(s <= 3 ? 1 : 2); beat.left = s;
 }
 /* 戰鬥引擎和這一題的事件 → 聲音、字、鏡頭 */
 function tell(t, d) {
@@ -291,16 +309,14 @@ function tell(t, d) {
   if (d.k === "mech") { const mine = me && !me.deck && !safe && near; if (d.ph === "start") { if (mine) { P.hint(`${MECH[d.m.k].n}　${d.m.mine && d.m.on.includes(me) ? d.m.mine : d.m.tip}`, 4000); play("gong", .7); } } else { if (mine) P.hint(d.ok ? `${MECH[d.m.k].n}處理成功！` : d.m.k === "bust" ? "死刑沒處理好！" : `${MECH[d.m.k].n}　${d.m.hurt.length} 人沒站好`, 1600); play(d.ok ? "sel" : "Bpunch", mine ? .9 : .25); for (const u of d.m.hurt) show.pop(u, d.m.k === "tower" ? "有空塔！" : d.m.k === "bust" ? (!d.m.share && !d.m.on.includes(u) ? "離紅圈太近！" : "沒撐住！") : "即死！", "#ff6a5a", u === me ? 24 : 16); } }
   if (d.k === "bag") {      // 獎金：自己每撿一個都顯示，別人的字比較小
     const k = d.gold ? "元寶" : "福袋", n = d.gold ? LUCK.gold : LUCK.bag;
-    show.pop(d.u, line.cfg.luck ? `${k} +${n.toLocaleString("en-US")} gil` : k, d.gold ? "#fff0a0" : "#ffd45a", d.u === me ? 18 : 11); if (d.u === me) play("coin", .9); if (d.gold && S.war && Math.random() < .6) chat8.say(d.u, "gold", S.b.time, d.u === me);
+    show.pop(d.u, line.cfg.luck ? `${k} +${n.toLocaleString("en-US")} gil` : k, d.gold ? "#fff0a0" : "#ffd45a", d.u === me ? 18 : 11); if (S.war) show.war("bag", { x: d.x, y: d.y, gold: d.gold }); if (d.u === me) { play("coin", .9); if (d.gold) play("full", .5); } else if (S.war && me?.res.ok && Math.hypot(d.x - me.x, d.y - me.y) < 260) play("coin", .16, .12); if (d.gold && S.war && Math.random() < .6) chat8.say(d.u, "gold", S.b.time, d.u === me);
   }
 }
 
 /* ---------- 舞台上的畫面 ---------- */
-let bgm = null, box8 = null; const fanfare = () => { if (soundOn()) Object.assign(new Audio("battle/snd/mz_win.m4a"), { volume: .5 }).play().catch(() => {}); };
 /* 配樂（使用者 2026-12-28 22:28：開戰後聽到的是各龍王的 BGM）：平常放問答音樂；開戰後，和龍王關在一起的人聽自己那區龍王的曲子（battle/dk8/，和副本挑戰同一批），打倒或時間到就淡回問答音樂。
    答對的人維持問答音樂；主辦人和觀戰的人聽還沒打倒的第一隻龍王。每 0.1 秒看一次現在該放哪一首，中途加入、換題、重新對時都不會放錯 */
-const VOL = { quiz: .28, lord: .3, war: .3 }; let lord = null, tuner = 0;
-const start = (a) => { if (a.paused) a.play().catch(() => {}); };      // 瀏覽器要等玩家按過一下才准出聲，被擋下來就等下一次按
+const VOL = { quiz: .28, lord: .3, war: .3, win: .42 };
 function enemy() {
   const S = line?.round; if (!S || S.mute || line.cfg.tie || R?.state.ph !== "play") return null; const me = line.me >= 0 ? S.men[line.me] : null;
   if (S.ph === "show" && me && !me.deck && !me.res.ok) { const i = S.b.wrong.filter((z) => S.men.some((u) => !u.deck && u.side1 === z)).indexOf(me.side1); return { k: LORDS[(line.cfg.no + i) % LORDS.length], soon: true }; }      // 公布答案時先下載
@@ -309,23 +325,20 @@ function enemy() {
 }
 /* 爭奪戰的音樂是「寶箱怪BGM」（使用者 2026-12-29 指定，取自小英雄大對抗）：開著的時候，撿福袋的人聽這首；打龍王的人照舊聽自己那區龍王的曲子。結尾有一秒空白，提早繞回開頭 */
 const chest = () => { const S = line?.round, m = S && line.me >= 0 ? S.men[line.me] : null; return !!S?.war && !S.mute && R?.state.ph === "play" && ["fight", "rest"].includes(S.ph) && (!m || m.deck ? !S.packs.some((x) => !x.done) : m.res.ok); };
-function tune() {
-  const c = chest(); if (c || box8) { box8 ||= Object.assign(new Audio("ox/war_bgm.mp3"), { loop: true, volume: 0 }); if (box8.currentTime > 110) box8.currentTime = 0; if (c && !box8.on) box8.currentTime = 0; box8.on = c; const v = c ? VOL.war : 0; box8.volume = Math.max(0, Math.min(1, box8.volume + Math.max(-.04, Math.min(.04, v - box8.volume)))); if (c) start(box8); else if (box8.volume < .01) box8.pause(); }
-  const e = enemy(), f = e && `battle/dk8/bgm_${e.k.slice(3)}.m4a`, go = !!e && !e.soon, step = (a, v) => { const was = a.volume; a.volume = Math.max(0, Math.min(1, a.volume + Math.max(-.04, Math.min(.04, v - a.volume)))); if (v) start(a); else if (a.volume < .005 || a.volume === was) a.pause(); };      // iPhone 不能調音量，直接換歌
-  if (f && lord.file !== f && (go || lord.paused)) { lord.file = f; lord.src = f; lord.volume = 0; }
-  if (go && !lord.on) { lord.volume = 0; if (lord.currentTime) lord.currentTime = 0; } lord.on = go;
-  step(lord, go ? VOL.lord : 0); step(bgm, go && !lord.error || c && !box8.error ? 0 : VOL.quiz);
-}
-function music(go) {
-  bgm ||= Object.assign(new Audio("quiz/assets/bgm.mp3"), { loop: true, volume: VOL.quiz }); lord ||= Object.assign(new Audio(), { loop: true, preload: "auto", volume: 0 });
-  clearInterval(tuner); tuner = 0; if (go && soundOn()) { tune(); tuner = setInterval(tune, 100); } else { bgm.pause(); lord.pause(); lord.on = false; if (box8) { box8.pause(); box8.on = false; box8.volume = 0; } }
-}
-for (const k of ["pointerdown", "keydown"]) addEventListener(k, () => { if (tuner) tune(); }, { passive: true });
+/* 頒獎的勝利曲只在頒獎畫面放，放完接回問答音樂。一次只放一首，做法在 music.js */
+let cheer = false; const fanfare = () => { cheer = true; };
+const tunes = createMusic(() => {
+  const quiz = { k: "quiz", vol: VOL.quiz, src: "quiz/assets/bgm.mp3" }; if (cheer && ($("oxEnd").hidden || tunes.ended("win"))) cheer = false;
+  if (cheer) return { k: "win", vol: VOL.win, src: "battle/snd/mz_win.m4a", once: true, fresh: true, or: quiz };
+  if (chest()) return { k: "war", vol: VOL.war, src: "ox/war_bgm.mp3", fresh: true, end: 110, or: quiz };
+  const e = enemy(), d = e && { k: "lord", src: `battle/dk8/bgm_${e.k.slice(3)}.m4a` }; return !e ? quiz : e.soon ? { ...quiz, next: d } : { ...d, vol: VOL.lord, fresh: true, or: quiz };
+});
+const music = (go) => (go ? tunes.on() : tunes.off());
 function makeStage() {
   if (P) return; const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || "");
   P = createPlay({ live: () => !$("stage").hidden && !typing() && !document.querySelector("dialog[open]") && $("oxEnd").hidden, keep: () => typing(), escape: () => { if (document.activeElement === $("oxIn")) { $("oxIn").blur(); return true; } return false; }, start: () => {}, tick });
-  $("snd").onclick = () => { music(soundOn()); $("snd").blur(); };      // 開關音效由 play.js 做，這裡只跟著開關音樂
-  board = createBoard(rows); $("stage").append(board.box);
+  $("snd").onclick = () => { tunes.tick(); $("snd").blur(); };      // 開關音效由 play.js 做，音樂跟著開關
+  board = createBoard(rows, () => !!(line?.cfg.luck)); $("stage").append(board.box);
   $("oxNames").onclick = () => { show.all = !show.all; $("oxNames").textContent = show.all ? "名字：全部" : "名字：自己"; $("oxNames").blur(); }; $("oxLeave").onclick = () => { $("oxLeave").blur(); confirmBox("要離開這個房間嗎？成績會保留到這一場結束。", "離開房間", leave); };
   $("oxSay").onsubmit = (e) => { e.preventDefault(); const t = $("oxIn").value.trim(); $("oxIn").value = ""; $("oxIn").blur(); if (t) talk(t); };
   EMO.forEach((t) => { const x = el("button", "", t); x.type = "button"; x.onclick = () => { talk(t); x.blur(); }; $("oxEmo").append(x); });
@@ -346,15 +359,15 @@ function rows() {
 function look() {
   const S = line.round, ph = S.ph, st = $("stage"), quiz = ["read", "count", "wait", "show", "done"].includes(ph) || ph === "rest", fight = ph === "fight"; show.wide = quiz || S.b.watch || fight && !!(S.men[line.me]?.res.ok || S.men[line.me]?.deck); show.bars = fight; st.classList.toggle("quiz", !fight); st.classList.toggle("ox-watch", !!S.b.watch); st.dataset.ph = ph; board?.now(); paintHost();
 }
-let hudT = 0, shown = 0, picOf = "", cardLow = 0;
+let bossTop = 0, hudT = 0, shown = 0, picOf = "", cardLow = 0;
 function pic(f) { picOf = f || ""; const i = $("oxPic"); i.hidden = !f; if (f) i.src = "ox/q/" + f; else i.removeAttribute("src"); i.onerror = () => { i.hidden = true; $("oxCard").classList.remove("pic"); }; }
 function tick(b) {
-  board.paint(); const S = line?.round; if (!S) return; const C = line.cfg, box = $("oxCard"), ph = S.ph, cam = P.view.cam;
-  if (card !== C) { card = C; $("oxKind").textContent = C.trial ? "試玩" : KIND[C.k] || "題目"; $("oxQ").textContent = C.q; box.className = "ox-card drop" + (C.o ? " four" : "") + (C.img ? " pic" : ""); $("oxOpts").replaceChildren(...(C.o || []).map((t, i) => el("li", "ABCD"[i], el("b", "", "ABCD"[i]), el("span", "", t)))); pic(C.img); $("oxWhy").textContent = ""; $("oxAns").textContent = ""; shown = 0; box.style.setProperty("--len", C.q.length); }
+  board.paint(); const S = line?.round; if (!S) return; const C = line.cfg, box = $("oxCard"), ph = S.ph, cam = P.view.cam; if (S.war) warBeat(S, line.me >= 0 ? S.men[line.me] : null); if (C.trial) put($("oxQ"), ph === "fight" ? `福袋爭奪戰　剩 ${Math.ceil(S.left)} 秒` : C.q);
+  if (card !== C) { card = C; $("oxKind").textContent = C.trial ? "試玩" : KIND[C.k] || "題目"; $("oxQ").textContent = C.q; box.className = "ox-card drop" + (C.o ? " four" : "") + (C.img ? " pic" : "") + (C.trial ? " trial" : ""); $("oxOpts").replaceChildren(...(C.o || []).map((t, i) => el("li", "ABCD"[i], el("b", "", "ABCD"[i]), el("span", "", t)))); pic(C.img); $("oxWhy").textContent = ""; $("oxAns").textContent = ""; shown = 0; box.style.setProperty("--len", C.q.length); }
   const dock = ph === "fight"; box.classList.toggle("dock", dock); box.classList.toggle("told", !!S.ans);
   if (S.ans && !C.trial && !$("oxAns").textContent) { $("oxAns").textContent = S.ans === "O" ? "答案是 ○" : S.ans === "X" ? "答案是 ✕" : `答案是 ${S.ans}　${C.o["ABCD".indexOf(S.ans)]}`; $("oxAns").className = S.ans; for (const x of $("oxOpts").children) x.classList.toggle("yes", x.classList.contains(S.ans)); } const N = R?.note; if (S.ans && N?.q === C.no) put($("oxWhy"), (N.who ? `${N.who}：` : "") + (N.why || "")); if (S.ans && N?.q === C.no && N.img2 && /^[\w-]{1,40}\.webp$/.test(N.img2) && picOf !== N.img2) { pic(N.img2); box.classList.add("pic"); }
   if (!dock) { const w = Math.min(innerWidth * (C.img && innerWidth > innerHeight ? .58 : .94), Math.max(330, Math.min(C.img ? 1040 : 860, (C.img ? 700 : 560) * cam.base * 1.25))); box.style.width = w + "px"; } else box.style.width = "";
-  const low = dock ? 0 : Math.round(box.offsetTop + box.offsetHeight + 8); if (low !== cardLow) { cardLow = low; $("oxHost").style.setProperty("--card", low + "px"); }      // 直拿手機時，主持人的按鈕排在題卡下面
+  const low = dock ? 0 : Math.round(box.offsetTop + box.offsetHeight + 8); { const y = dock ? box.offsetTop + box.offsetHeight + 6 : 0; if (y !== bossTop && innerWidth > innerHeight) { bossTop = y; $("boss").style.top = y ? y + "px" : ""; } } if (low !== cardLow) { cardLow = low; $("oxHost").style.setProperty("--card", low + "px"); }      // 直拿手機時，主持人的按鈕排在題卡下面
   const left = Math.ceil(S.left), big = $("oxNum"); big.hidden = ph !== "count"; if (ph === "count" && left !== shown) { shown = left; big.textContent = left; big.classList.toggle("hot", left <= 3); big.style.animation = "none"; void big.offsetWidth; big.style.animation = ""; countBeep(left > 3 ? 2 : 1); }
   $("oxBar").style.transform = `scaleX(${ph === "read" ? 1 : ph === "count" ? S.left / 10 : 0})`;
   const now = performance.now(); if (now < hudT) return; hudT = now + 200; const of = C.tie ? C.of : R?.of || C.of; put($("oxNo"), C.trial ? (ph === "fight" ? `剩 ${Math.ceil(S.left)} 秒` : "福袋爭奪戰") : C.tie ? `加賽第 ${C.no - of + 1} 題` : `${R?.warm ? "暖身" : ""}第 ${C.no + 1} 題／共 ${of} 題`);
@@ -384,7 +397,7 @@ function finish(n) {
 /* 爭奪戰試玩結束：照撿到的獎金排名 */
 function trialEnd(box, L) {
   const A = sorted(L, "bags"), me = A.findIndex((x) => x.me), li = (x, i) => el("li", (i < 3 ? "top" : "") + (x.me ? " me" : ""), el("b", "", `第 ${i + 1} 名　${x.name}`), el("em", "", `${x.bags.toLocaleString("en-US")} gil`));
-  box.replaceChildren(el("div", "ox-end-in", el("h2", "", "福袋爭奪戰"), el("p", "ox-wait", me >= 0 ? `你撿到 ${A[me].bags.toLocaleString("en-US")} gil，第 ${me + 1} 名！試玩不發獎金。` : "試玩不發獎金。"), el("section", "ox-cash", el("ol", "luck", ...A.map(li))), el("div", "ox-end-b", btn("再玩一次", () => run(() => begin(QSET)), "main"), Object.assign(el("a", "cal-b", "試玩完整版（要答題）"), { href: "ox/index.html?demo" }), btn("離開房間", leave)))); box.hidden = false; $("stage").hidden = false; document.body.classList.add("bt-on"); play("gong", 1); fanfare();
+  box.replaceChildren(el("div", "ox-end-in", el("h2", "", "福袋爭奪戰"), el("p", "ox-wait", me >= 0 ? `你撿到 ${A[me].bags.toLocaleString("en-US")} gil，第 ${me + 1} 名！試玩不發獎金。` : "試玩不發獎金。"), el("section", "ox-cash", el("ol", "luck", ...A.map(li))), el("div", "ox-end-b", btn("再玩一次", () => run(() => begin(QSET)), "main"), btn("換角色", () => { try { localStorage.removeItem("oxTry"); } catch { /* 沒有就算了 */ } swap = true; leave(); }), Object.assign(el("a", "cal-b", "試玩完整版（要答題）"), { href: "ox/index.html?demo" }), btn("離開房間", leave)))); box.hidden = false; $("stage").hidden = false; document.body.classList.add("bt-on"); play("gong", 1); fanfare();
 }
 /* 獎金只在「正式賽」顯示：活動當天由小克瑞爾或管理者按「正式賽開始」（試玩版誰都能按） */
 const mayPrize = () => DEMO || !!party() && (user.name === LEAD || user.admin);
@@ -441,7 +454,7 @@ function chatForm() { const i = el("input"), f = el("form", "ox-row", i, btn("�
 function paint() {
   const box = $("room"), kids = []; if (R && R.state.ph !== "wait") return; if (quickOn && !err) { $("demoNote").hidden = false; return box.replaceChildren(el("p", "ox-lead", "正在準備試玩，馬上開始…")); } const had = document.activeElement?.id === "roomIn", at = had ? $("roomIn").selectionStart : 0;
   if (err === "rules") kids.push(el("p", "", "連線還在準備中，開通後就能玩。現在可以先試玩。")); else if (err) kids.push(el("p", "", err === "gate" ? "連線的鑰匙還沒開通，請會長先到「你畫我猜」登入一次。" : "連不上，請檢查網路後重新整理。"));
-  else if (!net) kids.push(el("p", "", "連線中…")); else if (!user) kids.push(...(net.wait ? waitText(net.wait).map((t) => el("p", "", t)) : [joinForm()])); else if (R) kids.push(...roomView());
+  else if (!net) kids.push(el("p", "", "連線中…")); else if (TRIAL && !R && (swap || !known())) kids.push(...pickMe()); else if (!user) kids.push(...(net.wait ? waitText(net.wait).map((t) => el("p", "", t)) : [joinForm()])); else if (R) kids.push(...roomView());
   else {
     const L = Object.entries(lobby || {}).filter(([, r]) => net.now() - r.at < 15e4 && r.n > 0).sort((a, b) => b[1].at - a[1].at);
     kids.push(el("p", "ox-lead", `你是「${user.name}」。${names().includes(user.name) ? "會用你自己的小人上場。" : "還沒有你的小人，這次先用莫古利上場。"}`), el("div", "ox-rooms", ...(L.length ? L.map(([id, r]) => { const x = btn("", () => run(() => enter(id)), "ox-room"); x.append(el("b", "", r.title), el("span", "", `${r.host} 主持，${r.n} 人，${r.ph === "wait" ? "等候中" : "進行中，可以中途加入"}`)); return x; }) : [el("p", "", "現在沒有開著的房間。")])), el("div", "ox-row", ...(QUICK ? [btn("直接試玩", () => { quickOn = true; paint(); quick(); }, "main")] : []), btn("我來主持，開房間", () => run(create), QUICK ? "" : "main"), ...(mayPrize() && kept() ? [btn("上一場的發獎清單", oldGift)] : []), ...(DEMO ? [] : [Object.assign(el("a", "cal-b", "先試玩"), { href: "ox/index.html?demo" })]), ...(TRIAL ? [] : [Object.assign(el("a", "cal-b", "試玩福袋爭奪戰"), { href: "ox/index.html?demo&war" })])));
@@ -449,5 +462,5 @@ function paint() {
   if (note) kids.push(el("p", "ox-note", note)); $("demoNote").hidden = !DEMO; box.replaceChildren(...kids.filter(Boolean)); const log = box.querySelector(".ox-log"); if (log) { log.id = "roomLog"; log.scrollTop = 1e6; } if (had && $("roomIn")) { $("roomIn").focus(); $("roomIn").setSelectionRange(at, at); }
 }
 addEventListener("pagehide", () => { if (R) net.set(`rooms/${R.id}/players/${user.uid}/on`, false).catch(() => {}); });
-if (new URLSearchParams(location.search).has("test")) window.__ox = { get R() { return R; }, get line() { return line; }, get P() { return P; }, get score() { return score; }, rows, advance, set score(v) { score = v; }, finish, setWar, get box8() { return box8; }, testEnd: async (n) => { await saveScore(n - 1, n, n, score, 1); await net.set(`rooms/${R.id}/state`, { ph: "end", n: R.state.n, q: R.state.q }); }, standing, rivals, wrapUp, draw, rest, spare, clean, allOf, get deck() { return deck; }, goOn, settle, choose, get hold() { return NY.hold; } };
+if (new URLSearchParams(location.search).has("test")) window.__ox = { get R() { return R; }, get line() { return line; }, get P() { return P; }, get score() { return score; }, rows, advance, set score(v) { score = v; }, finish, setWar, tunes, testEnd: async (n) => { await saveScore(n - 1, n, n, score, 1); await net.set(`rooms/${R.id}/state`, { ph: "end", n: R.state.n, q: R.state.q }); }, standing, rivals, wrapUp, draw, rest, spare, clean, allOf, get deck() { return deck; }, goOn, settle, choose, get hold() { return NY.hold; } };
 openAll();

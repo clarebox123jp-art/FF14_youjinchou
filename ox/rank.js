@@ -34,14 +34,15 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 export const num = (v) => (Math.round(v * 10) / 10).toLocaleString("en-US");
 
 /* 右邊的即時排行；data() 回傳 [{ key, name, me, ...成績 }] */
-export function createBoard(data) {
+/* money()：現在是不是有福袋獎金的比賽；有的話，看哪一項排行都在最右邊加上每人撿到的福袋獎金（使用者 2026-12-29） */
+export function createBoard(data, money) {
   let k = "right", shut = innerWidth < 760, next = 0; const ol = el("ol"), sel = el("select"), fold = el("button", ""), box = el("section", "ox-rank", el("div", "ox-rank-h", sel, fold), ol); fold.type = "button"; box.setAttribute("aria-label", "即時排行"); sel.setAttribute("aria-label", "看哪一項");
   sel.append(...COLS.map(([v, n]) => new Option(v === "right" ? "答對排行（獎金）" : n + "排行", v))); sel.onchange = () => { k = sel.value; sel.blur(); next = 0; paint(); }; fold.onclick = () => { shut = !shut; next = 0; paint(); fold.blur(); };
   function paint(now = performance.now()) {
     if (now < next) return; next = now + 300; fold.textContent = shut ? "排行" : "收起"; box.classList.toggle("shut", shut); ol.hidden = sel.hidden = shut; if (shut) return;
-    const L = sorted(data(), k), top = L.slice(0, 10), i = L.findIndex((x) => x.me); if (i > 9) top[9] = L[i]; const max = Math.max(1, L[0]?.[k] || 0), unit = COLS.find((c) => c[0] === k)[2];
-    while (ol.children.length > top.length) ol.lastChild.remove(); while (ol.children.length < top.length) ol.append(el("li", "", el("i"), el("em"), el("span"), el("b")));
-    top.forEach((x, j) => { const li = ol.children[j], [bar, em, name, v] = li.children, r = rankOf(L, x, k); li.className = x.me ? "me" : ""; bar.style.transform = `scaleX(${x[k] / max})`; em.textContent = r; name.textContent = x.name; v.textContent = num(x[k]) + unit; });
+    const L = sorted(data(), k), top = L.slice(0, 10), i = L.findIndex((x) => x.me); if (i > 9) top[9] = L[i]; const cash = k !== "bags" && (!!money?.() || L.some((x) => x.bags > 0)); const max = Math.max(1, L[0]?.[k] || 0), unit = COLS.find((c) => c[0] === k)[2];
+    while (ol.children.length > top.length) ol.lastChild.remove(); while (ol.children.length < top.length) ol.append(el("li", "", el("i"), el("em"), el("span"), el("b"), el("small")));
+    top.forEach((x, j) => { const li = ol.children[j], [bar, em, name, v, gil] = li.children, r = rankOf(L, x, k); li.className = x.me ? "me" : ""; bar.style.transform = `scaleX(${x[k] / max})`; em.textContent = r; name.textContent = x.name; v.textContent = num(x[k]) + unit; gil.hidden = !cash; if (cash) gil.textContent = num(x.bags || 0) + " gil"; }); box.classList.toggle("cash", cash);
   }
   return { box, paint, now() { next = 0; paint(); }, see(v) { k = sel.value = v; next = 0; } };
 }

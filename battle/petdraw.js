@@ -22,7 +22,7 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
     things: (b, T) => b.pets.map((p) => ({ y: where(p, b).y, draw: () => one(p, b, T) })),
     /* 召喚獸和目標之間的光 */
     sky(b, T, dt) {
-      for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34 * b.zoom, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { c.globalAlpha = 1 - k; c.strokeStyle = col; c.lineWidth = W; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + X) / 2, Math.min(y, Y) - 30, X, Y); c.stroke(); } c.restore(); }
+      for (const m of beams) { m.t += dt; const k = m.t / .35; if (k >= 1) continue; const w = where(m.p, b), x = w.x, y = w.y - 34 * b.zoom, X = m.u.x, Y = mid(m.u); c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round"; for (const [W, col] of [[7, m.col + "66"], [2.5, "#fff"]]) { const mx = (x + X) / 2, my = Math.min(y, Y) - 30, l = Math.hypot(X - x, Y - y) || 1, nx = -(Y - y) / l * W * 1.1, ny = (X - x) / l * W * 1.1; c.globalAlpha = 1 - k; c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx + nx, my + ny, X, Y); c.quadraticCurveTo(mx - nx, my - ny, x, y); c.fill(); } c.restore(); }
       for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t > .35) beams.splice(i, 1);
     },
     on: {

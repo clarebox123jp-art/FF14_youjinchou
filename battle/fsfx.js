@@ -1,4 +1,4 @@
-/* 全螢幕爆發特效：繪製器（LXFS）和配方（LXFS_RECIPES），取自小英雄大對抗 skill_fx.js，除了關掉手繪小圖以外沒有修改。第一次放極限爆發前才由 fxplay.js 載入 */
+/* 全螢幕爆發特效：繪製器（LXFS）和配方（LXFS_RECIPES），取自小英雄大對抗 skill_fx.js，除了關掉手繪小圖、地裂、閃電、速度線改成尖的末端和更多分岔以外沒有修改。第一次放極限爆發前才由 fxplay.js 載入 */
 (function(root){
 'use strict';
 var W = 1920, H = 1080;
@@ -140,7 +140,11 @@ L.bolt = function(o, R){
     for(var i = 0; i < bolts.length; i++){
       var b = bolts[i], lt = t - b.t0, d = o.life || 0.35; if(lt < 0 || lt > d) continue;
       var a = (1 - lt / d) * (Math.floor(lt * 30) % 2 ? 1 : 0.6);
-      [[34, 0.18, o.color], [14, 0.5, o.color], [5, 1, '#ffffff']].forEach(function(s){ g.strokeStyle = rgba(s[2], s[1] * a); g.lineWidth = s[0] * (o.thick || 1); path(g, b.pts); g.lineWidth = s[0] * 0.5 * (o.thick || 1); b.br.forEach(function(q){ path(g, q); }); });
+      /* 主幹越往下越細，分岔和再分岔都收成尖點 */
+      var T = root.FXE && root.FXE.taper;
+      if(T && !b.sh){ b.sh = [34, 14, 5].map(function(w0){ var w = w0 * (o.thick || 1) * 1.35, P = T(b.pts, w * 0.55, 0, T(b.pts, w)); b.br.forEach(function(q, qi){ T(q, w * 0.62, 0, P); for(var z = 1; z < 4; z++){ var c = q[z], dx = q[z + 1][0] - c[0], dy = q[z + 1][1] - c[1], sd = (z + qi) % 2 ? 1 : -1; T([c, [c[0] + dx * 0.5 - sd * dy * 0.7, c[1] + dy * 0.6 + sd * dx * 0.5], [c[0] + dx * 0.7 - sd * dy * 1.5, c[1] + dy * 1.5 + sd * dx * 0.6]], w * 0.34, 0, P); } }); return P; }); }
+      if(b.sh) [[0.18, o.color], [0.5, o.color], [1, '#ffffff']].forEach(function(s, k){ g.fillStyle = rgba(s[1], s[0] * a); g.fill(b.sh[k]); });
+      else [[34, 0.18, o.color], [14, 0.5, o.color], [5, 1, '#ffffff']].forEach(function(s){ g.strokeStyle = rgba(s[2], s[1] * a); g.lineWidth = s[0] * (o.thick || 1); path(g, b.pts); g.lineWidth = s[0] * 0.5 * (o.thick || 1); b.br.forEach(function(q){ path(g, q); }); });
       glow(g, b.x, b.ty, 220 * (o.thick || 1), o.color, a * 0.8, true);
     }
     g.restore();
@@ -175,33 +179,19 @@ L.slash = function(o, R){
   };
 };
 
-/* 地裂(帶岩漿/光的裂縫,從中心向外長;線寬沿長度變細) */
+/* 地裂(帶岩漿/光的裂縫,從中心向外長;末端收尖、多層分岔。形狀由 fx_elements.js 的 FXE.crack 產生,每一頁都會先載入) */
 L.crack = function(o, R){
-  var C = [], i, n = o.n || 7, cx = o.x != null ? o.x : W / 2, cy = o.y != null ? o.y : H * 0.78;
-  function grow(x, y, ang, len, depth, w0){
-    var pts = [[x, y]], steps = 7, j, a = ang;
-    for(j = 1; j <= steps; j++){ a = ang + (R() - 0.5) * 0.55; x += Math.cos(a) * len / steps; y += Math.sin(a) * len / steps * (o.flat || 0.35); pts.push([x, y]); }
-    C.push({ pts:pts, d:depth, w0:w0 });
-    if(depth < 2){ var kids = 1 + Math.floor(R() * 2); for(j = 0; j < kids; j++){ var k = 2 + Math.floor(R() * 4); grow(pts[k][0], pts[k][1], ang + (R() < 0.5 ? -1 : 1) * lerp(0.4, 0.9, R()), len * 0.45, depth + 1, w0 * (1 - k / steps) * 0.8); } }
-  }
-  for(i = 0; i < n; i++) grow(cx + (R() - 0.5) * 40, cy, (i / n) * Math.PI * 2 + R() * 0.3, lerp(o.len ? o.len[0] : 500, o.len ? o.len[1] : 900, R()), 0, o.w || 16);
+  var cx = o.x != null ? o.x : W / 2, cy = o.y != null ? o.y : H * 0.78, K = null, sd = R() * 99 + 1;
   return function(g, t){
-    var lt = t - (o.t0 || 0), d = o.dur || 1.6; if(lt < 0 || lt > d) return;
-    var u = lt / d, gp = ease(u / 0.3), a = 1 - easeIn((u - 0.5) / 0.5) * (u > 0.5 ? 1 : 0);
-    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    var lt = t - (o.t0 || 0), d = o.dur || 1.6; if(lt < 0 || lt > d || !root.FXE || !root.FXE.crack) return;
+    if(!K) K = root.FXE.crack(sd, { n:o.n || 7, len:o.len || [500, 900], w:(o.w || 16) * 1.15, flat:o.flat || 0.35, deep:2 });
+    var u = lt / d, gp = Math.min(1, ease(u / 0.3) * 1.02), a = 1 - easeIn((u - 0.5) / 0.5) * (u > 0.5 ? 1 : 0), MUL = [1.6, 3, 0.85, 0.3];
+    g.save(); g.translate(cx, cy);
     for(var pass = 0; pass < 4; pass++){
       g.globalCompositeOperation = pass === 0 ? 'source-over' : 'lighter';
-      for(var i = 0; i < C.length; i++){
-        var c = C[i], show = clamp(gp * 1.4 - c.d * 0.3, 0, 1); if(show <= 0) continue;
-        var m = Math.max(1, Math.floor((c.pts.length - 1) * show));
-        for(var k = 0; k < m; k++){
-          var w = c.w0 * (1 - k / (c.pts.length - 1)) + 1.5;
-          var col = pass === 0 ? rgba(o.dark || '#1a0d05', 0.9 * a) : (pass === 1 ? rgba(o.color, 0.28 * a) : (pass === 2 ? rgba(o.color, 0.9 * a) : rgba('#fff6e0', a)));
-          g.strokeStyle = col; g.lineWidth = w * [1.6, 3.4, 0.8, 0.28][pass];
-          g.beginPath(); g.moveTo(c.pts[k][0], c.pts[k][1]); g.lineTo(c.pts[k + 1][0], c.pts[k + 1][1]); g.stroke();
-          if(pass === 1 && c.d === 0 && k % 2 === 0) glow(g, c.pts[k][0], c.pts[k][1], w * 5, o.color, a * 0.35 * (0.7 + 0.3 * Math.sin(lt * 20 + k)));
-        }
-      }
+      g.fillStyle = pass === 0 ? rgba(o.dark || '#1a0d05', 0.9 * a) : (pass === 1 ? rgba(o.color, 0.28 * a) : (pass === 2 ? rgba(o.color, 0.9 * a) : rgba('#fff6e0', a)));
+      g.fill(K.at(gp, MUL[pass]));
+      if(pass === 1) for(var i = 0; i < K.mains.length; i++){ var m = K.mains[i]; for(var k = 0; k < 7; k += 2) if(m.S[k] <= m.L * gp) glow(g, m.X[k], m.Y[k], m.w * (1 - m.S[k] / m.L) * 5, o.color, a * 0.35 * (0.7 + 0.3 * Math.sin(lt * 20 + k))); }
     }
     g.restore();
   };
@@ -526,7 +516,7 @@ L.streaks = function(o, R){
       var a = (o.alpha || 0.8) * bell(lt / d), x1, y1, x2, y2;
       if(o.radial){ var r = lerp(1300, 120, lt / d); x1 = W / 2 + Math.cos(s.a) * r; y1 = H / 2 + Math.sin(s.a) * r; x2 = W / 2 + Math.cos(s.a) * (r + s.l); y2 = H / 2 + Math.sin(s.a) * (r + s.l); }
       else { var x = (o.rtl ? W + 200 - s.sp * lt : -200 + s.sp * lt); x1 = x; y1 = s.y; x2 = x + (o.rtl ? s.l : -s.l); y2 = s.y; }
-      g.strokeStyle = rgba(s.c, a); g.lineWidth = s.w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.fillStyle = rgba(s.c, a); var sl = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / sl * s.w * 0.75, ny = (x2 - x1) / sl * s.w * 0.75, mx = lerp(x1, x2, 0.3), my = lerp(y1, y2, 0.3); g.beginPath(); g.moveTo(x1, y1); g.lineTo(mx + nx, my + ny); g.lineTo(x2, y2); g.lineTo(mx - nx, my - ny); g.closePath(); g.fill(); // 速度線兩端都尖
     }
     g.restore();
   };

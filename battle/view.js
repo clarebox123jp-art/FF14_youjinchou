@@ -378,7 +378,7 @@ export function createView(cv) {
   function drawRing(r) {
     const p = Math.max(0, Math.min(1, r.t / r.dur)); if (!r.arc && !r.spark && F.ring(r, p)) return; c.save(); c.globalAlpha = 1 - p; c.strokeStyle = r.col; c.lineWidth = r.ground ? 3 : 2.5;
     if (r.arc) { c.globalAlpha = 1 - p * p; c.translate(r.x, r.y); c.rotate(r.a); c.scale(1, r.s); const s = -1.15 + p * .9; c.lineCap = "round"; for (let i = 0; i < 3; i++) { c.lineWidth = (6 - i * 2) * (r.w || 1); c.globalAlpha = (1 - p) * (.35 + i * .3); c.beginPath(); c.arc(0, 0, r.r - i * 2, s, s + 1.5); c.stroke(); } }
-    else if (r.spark) { c.translate(r.x, r.y); for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(r.r * p * .7, 0); c.lineTo(r.r * (.35 + p * .7), 0); c.stroke(); } }
+    else if (r.spark) { c.translate(r.x, r.y); for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); const m = r.r * (.12 + p * .7); c.beginPath(); c.moveTo(r.r * p * .7, 0); c.lineTo(m, 2); c.lineTo(r.r * (.42 + p * .7), 0); c.lineTo(m, -2); c.closePath(); c.fillStyle = r.col; c.fill(); } }
     else { c.beginPath(); c.ellipse(r.x, r.y, r.r * (.25 + p * .75), r.r * (.25 + p * .75) * (r.ground ? .87 : 1), 0, 0, 7); c.stroke(); }
     c.restore();
   }

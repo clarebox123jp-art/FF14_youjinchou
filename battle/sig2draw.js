@@ -46,7 +46,7 @@ export function createMoreDraw(c, put, label, fade, top) {
         if (u.dartSky) { const s = u.dartSky, q = Math.min(1, (b.time - s.t0) / (s.end - s.t0)); for (let i = 0; i < Math.min(5, s.n); i++) turn("dart", u.x + (i - 2) * 22, u.y - u.h - 34 - 90 * Math.sin(q * Math.PI) + i % 2 * 8, 2, .85, T * 10 + i); }
         if (u.darts != null && u === b.me) for (let i = 0; i < C.dart.max; i++) put("dart", u.x + (i - 3) * 13, u.y - u.h - (u.z || 0) - 28, 1.1, i < u.darts ? 1 : .22);
       }
-      if (b.tail) { c.strokeStyle = "rgba(190,250,210,.75)"; c.lineWidth = 2; for (const u of b.units) if (u.alive && u.side === b.tail.side) { c.beginPath(); for (let i = 0; i < 3; i++) { const x = u.x - 26 + ((T * 90 + i * 19) % 52), y = u.y - 12 - i * 18; c.moveTo(x - 9, y); c.quadraticCurveTo(x, y - 5, x + 9, y); } c.stroke(); } }
+      if (b.tail) { c.fillStyle = "rgba(190,250,210,.8)"; for (const u of b.units) if (u.alive && u.side === b.tail.side) { c.beginPath(); for (let i = 0; i < 3; i++) { const x = u.x - 26 + ((T * 90 + i * 19) % 52), y = u.y - 12 - i * 18; c.moveTo(x - 11, y); c.quadraticCurveTo(x, y - 6.5, x + 11, y); c.quadraticCurveTo(x, y - 2.5, x - 11, y); } c.fill(); } }
     },
   };
 }

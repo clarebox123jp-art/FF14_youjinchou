@@ -55,9 +55,10 @@ function bolt(ctx,a,b,o){o=o||{};const q=o.q|0,w=o.w||4,al=o.al==null?1:o.al,C=o
   if(q<2){ctx.globalAlpha=al*.2;ctx.strokeStyle=C[0];ctx.lineWidth=w*4.2;ctx.stroke()}
   ctx.globalAlpha=al*.55;ctx.strokeStyle=C[0];ctx.lineWidth=w*1.9;ctx.stroke();
   ctx.globalAlpha=al;ctx.strokeStyle=C[1];ctx.lineWidth=Math.max(1.2,w*.62);ctx.stroke();
-  if(q<2){const k=q?1:3;for(let j=0;j<k;j++){const i=1+Math.floor(rnd(seed+j*5.3)*(n-2)),sx=BP[i*2],sy=BP[i*2+1],ang=Math.atan2(b.y-a.y,b.x-a.x)+(rnd(seed+j*9.1)-.5)*2.2,len=L*(.1+.14*rnd(seed+j*2.9));
+  if(q<2){const k=q?1:3;for(let j=0;j<k;j++){const i=1+Math.floor(rnd(seed+j*5.3)*(n-2)),sx=BP[i*2],sy=BP[i*2+1],ang=Math.atan2(b.y-a.y,b.x-a.x)+(rnd(seed+j*9.1)-.5)*2.2,len=L*(.14+.16*rnd(seed+j*2.9));
     const ex=sx+Math.cos(ang)*len,ey=sy+Math.sin(ang)*len,mx=(sx+ex)/2+(rnd(seed+j*4.4)-.5)*amp,my=(sy+ey)/2+(rnd(seed+j*6.6)-.5)*amp;
-    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(mx,my);ctx.lineTo(ex,ey);ctx.globalAlpha=al*.4;ctx.strokeStyle=C[0];ctx.lineWidth=w*.9;ctx.stroke();ctx.globalAlpha=al*.8;ctx.strokeStyle=C[1];ctx.lineWidth=Math.max(1,w*.3);ctx.stroke()}
+    if(window.FXE&&FXE.taper){const kx=mx+Math.cos(ang+(j%2?.8:-.8))*len*.45,ky=my+Math.sin(ang+(j%2?.8:-.8))*len*.45,br=k=>FXE.taper([[mx,my],[kx,ky]],w*.7*k,0,FXE.taper([[sx,sy],[mx,my],[ex,ey]],w*1.3*k));ctx.globalAlpha=al*.45;ctx.fillStyle=C[0];ctx.fill(br(1.5));ctx.globalAlpha=al*.9;ctx.fillStyle=C[1];ctx.fill(br(.6))}
+    else{ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(mx,my);ctx.lineTo(ex,ey);ctx.globalAlpha=al*.4;ctx.strokeStyle=C[0];ctx.lineWidth=w*.9;ctx.stroke();ctx.globalAlpha=al*.8;ctx.strokeStyle=C[1];ctx.lineWidth=Math.max(1,w*.3);ctx.stroke()}}
    const g0=glowS(C[0]),g1=glowS('#ffffff'),r=w*5.5;ctx.globalAlpha=al*.8;ctx.drawImage(g0,b.x-r,b.y-r,r*2,r*2);ctx.drawImage(g1,b.x-r*.45,b.y-r*.45,r*.9,r*.9);ctx.globalAlpha=al*.5;ctx.drawImage(g0,a.x-r*.7,a.y-r*.7,r*1.4,r*1.4)}
   ctx.globalCompositeOperation=prev;ctx.restore()}
 

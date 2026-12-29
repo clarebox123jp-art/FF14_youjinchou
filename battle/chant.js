@@ -59,7 +59,7 @@ export function createChant(c) {
     const p = prog(A); if (p < .003) return;
     const s = size(u), h = head(A.T, geo(A.T, u, s), p), C = colOf(A.el), r = (7 + 2 * A.T) * s * (1 + .18 * Math.sin(T * 14));
     c.save(); c.globalCompositeOperation = "lighter"; c.drawImage(dot(C[0]), h.x - r * 2.2, h.y - r * 2.2, r * 4.4, r * 4.4); c.drawImage(dot("255,255,255"), h.x - r, h.y - r, r * 2, r * 2);
-    c.translate(h.x, h.y); c.rotate(T * 2.5); c.strokeStyle = `rgba(${C[1]},.8)`; c.lineWidth = 1.2 * s; c.beginPath(); for (let i = 0; i < 4; i++) { const L = r * (i % 2 ? .7 : 1.2), a = i * Math.PI / 4; c.moveTo(-Math.cos(a) * L, -Math.sin(a) * L); c.lineTo(Math.cos(a) * L, Math.sin(a) * L); } c.stroke(); c.restore();
+    c.translate(h.x, h.y); c.rotate(T * 2.5); c.strokeStyle = `rgba(${C[1]},.8)`; c.lineWidth = 1.2 * s; c.beginPath(); for (let i = 0; i < 4; i++) { const L = r * (i % 2 ? .7 : 1.2), a = i * Math.PI / 4; const x = Math.cos(a), y = Math.sin(a), w = s * 1.1; c.moveTo(-x * L, -y * L); c.lineTo(-y * w, x * w); c.lineTo(x * L, y * L); c.lineTo(y * w, -x * w); c.closePath(); } c.fillStyle = c.strokeStyle; c.fill(); c.restore();
   }
   /* 腳下的魔法陣 */
   function ground(u, A) {
@@ -111,12 +111,12 @@ export function createChant(c) {
       if (q.el === "fire") { const f = 1 + .25 * Math.sin(T * 20 + q.ph); c.moveTo(q.x, q.y - r * 2.4 * f); c.quadraticCurveTo(q.x + r * 1.1, q.y, q.x, q.y + r); c.quadraticCurveTo(q.x - r * 1.1, q.y, q.x, q.y - r * 2.4 * f); c.fill(); }
       else if (q.el === "water") { c.arc(q.x, q.y, r * 1.2, 0, TAU); c.stroke(); }
       else if (q.el === "ice") { c.moveTo(q.x, q.y - r * 1.8); c.lineTo(q.x + r * .8, q.y); c.lineTo(q.x, q.y + r * 1.8); c.lineTo(q.x - r * .8, q.y); c.fill(); }
-      else if (q.el === "thunder") { c.moveTo(q.x - r * 2, q.y - r * 2); c.lineTo(q.x + r * .3, q.y - r * .2); c.lineTo(q.x - r * .6, q.y + r * .4); c.lineTo(q.x + r * 2, q.y + r * 2.2); c.stroke(); }
-      else if (q.el === "wind") { c.arc(q.x, q.y, r * 2.2, q.ph, q.ph + 1.8); c.stroke(); }
+      else if (q.el === "thunder") { window.FXE?.spark ? c.fill(window.FXE.spark(q.x - r * 2, q.y - r * 2, .8, r * 6, r * 1.3, q.ph)) : 0; }
+      else if (q.el === "wind") { c.arc(q.x, q.y, r * 2.2, q.ph, q.ph + 2); c.arc(q.x + Math.cos(q.ph + 1) * r * .5, q.y + Math.sin(q.ph + 1) * r * .5, r * 1.95, q.ph + 2.02, q.ph - .02, true); c.fill(); }
       else if (q.el === "grass") { c.ellipse(q.x, q.y, r * 1.6, r * .7, q.ph + T * 2, 0, TAU); c.fill(); }
       else if (q.el === "earth") c.fillRect(q.x - r * .8, q.y - r * .8, r * 1.6, r * 1.6);
       else if (q.el === "dark") { c.arc(q.x, q.y, r * .9, 0, TAU); c.fill(); }
-      else { const L = r * 2.8 * (.6 + .4 * Math.sin(T * 11 + q.ph * 3)); c.moveTo(q.x - L, q.y); c.lineTo(q.x + L, q.y); c.moveTo(q.x, q.y - L); c.lineTo(q.x, q.y + L); c.stroke(); }
+      else { const L = r * 2.8 * (.6 + .4 * Math.sin(T * 11 + q.ph * 3)); const w = L * .13; c.moveTo(q.x - L, q.y); c.lineTo(q.x - w, q.y - w); c.lineTo(q.x, q.y - L); c.lineTo(q.x + w, q.y - w); c.lineTo(q.x + L, q.y); c.lineTo(q.x + w, q.y + w); c.lineTo(q.x, q.y + L); c.lineTo(q.x - w, q.y + w); c.closePath(); c.fill(); }
     }
     c.restore();
   }
@@ -129,7 +129,7 @@ export function createChant(c) {
       c.globalAlpha = 1 - p; c.strokeStyle = `rgb(${C[1]})`; c.lineWidth = 8 * s * (1 - p) + 1; c.beginPath(); c.ellipse(d.x, d.y, 160 * s * p * w + 10 * s, 70 * s * p * w + 5 * s, 0, 0, TAU); c.stroke(); c.drawImage(dot(C[0]), d.x - 120 * s, cy - 120 * s, 240 * s, 240 * s);
       c.globalAlpha = Math.min(1, (1 - p) * 1.3);
       for (const [x, col, a] of [[W * 2.2, C[0], .45], [W, C[1], .95], [W * .38, "255,255,255", 1]]) { const g = c.createLinearGradient(0, d.y - H, 0, d.y); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.45, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},${a})`); c.fillStyle = g; c.fillRect(d.x - x / 2, d.y - H, x, H); }
-      c.lineWidth = 3 * s; c.strokeStyle = `rgba(${C[1]},${.5 * (1 - p)})`; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * 1.5, L = (90 + 50 * d.T) * s * (.6 + p); c.moveTo(d.x, cy); c.lineTo(d.x + Math.cos(a) * L, cy + Math.sin(a) * L * .6); } c.stroke();
+      c.lineWidth = 3 * s; c.strokeStyle = `rgba(${C[1]},${.5 * (1 - p)})`; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * 1.5, L = (90 + 50 * d.T) * s * (.6 + p); const x = Math.cos(a), y = Math.sin(a) * .6, w = 3.2 * s, m = L * .3; c.moveTo(d.x, cy); c.lineTo(d.x + x * m - y * w, cy + y * m + x * w); c.lineTo(d.x + x * L, cy + y * L); c.lineTo(d.x + x * m + y * w, cy + y * m - x * w); c.closePath(); } c.fillStyle = c.strokeStyle; c.fill();
     }
     c.restore();
   }

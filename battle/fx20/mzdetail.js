@@ -21,6 +21,7 @@ function bits(g,id,x,y,p,q){
  let f=g.createLinearGradient(X,Y,X,20);f.addColorStop(0,c+'00');f.addColorStop(.73,c+'4d');f.addColorStop(1,'#fffada00');g.fillStyle=f;let w=5+8*random(i);g.beginPath();g.moveTo(X,Y);g.lineTo(X+w,0);g.lineTo(X,20);g.lineTo(X-w,0);g.fill()}}
  g.restore()
 }
+const CK=new Map(),ck=(F,r,q)=>{const k=r+'|'+q;let v=CK.get(k);if(!v)CK.set(k,v=F.crack(r+.71,{n:[9,7,5][q],len:[r*.6,r*1.02],w:r*.07,flat:1,deep:q>1?1:2}));return v}
 function floor(g,id,o,p,q){
  if(['nap','firefall','steal','absorb','charm','fairy','wither'].includes(id))return
  const c=tint(id),line=id==='pounce',big=id==='arrival'||id==='burst',r=big?103:Math.min(64,o.r||50)
@@ -40,9 +41,12 @@ function floor(g,id,o,p,q){
   }
   g.restore()
  }
+ /* 地裂：末端尖、會分岔（FXE.crack），沒載到才用原本的折線 */
+ const F=window.FXE,cr=stone&&F&&F.crack?ck(F,Math.round(r),q):null
+ if(cr){const D=cr.at(Math.min(1,p*5+.15));g.save();g.translate(0,3);g.fillStyle='#ffc98566';g.fill(D);g.translate(0,-3);g.fillStyle='#381820';g.fill(D);g.restore()}
  if(stone)for(let i=0;i<[12,7,4][q];i++){
  g.save();g.rotate(i*2.4);let L=(.4+.6*random(i))*r
- g.strokeStyle='#381820';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(L*.44,6);g.lineTo(L*.64,-5);g.lineTo(L,2);g.stroke();g.strokeStyle='#ffac5177';g.lineWidth=1;g.stroke()
+ if(!cr){g.strokeStyle='#381820';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(L*.44,6);g.lineTo(L*.64,-5);g.lineTo(L,2);g.stroke();g.strokeStyle='#ffac5177';g.lineWidth=1;g.stroke()}
  g.globalAlpha*=.64;dust(g,L*(.89+p),-19*p,16+29*p,'#e5b689');g.restore()}
  g.globalCompositeOperation='source-over';g.globalAlpha*=.55*(1-p);g.lineWidth=2+7*(1-p);g.strokeStyle=c;g.beginPath();g.arc(0,0,r*Math.sqrt(p),0,tau);g.stroke()
  g.lineWidth=1.2;g.strokeStyle='#fffce1';g.stroke();dust(g,0,0,r*.88,c)}

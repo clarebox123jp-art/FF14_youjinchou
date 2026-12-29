@@ -132,7 +132,7 @@ function woods(g,id,p,q,o){
  crown(g,o.w*.5,o.h*.88,o.h*.79,o.w*.45,u,p,true)
  g.restore()
  }else if(id==='roots'||id==='strangle'){
- for(let i=0;i<8;i++){let a=i*2.4;line(g,'#382017e0',3,0,0,r*.32*cos(a),r*.15*sin(a),r*.62*cos(a+.36),r*.4*sin(a+.36),r*cos(a),r*.55*sin(a))}
+ const F=window.FXE;if(F&&F.crack){const R0=Math.round(r),k='ck'+R0;let D=cache.get(k);if(!D)cache.set(k,D=F.crack(R0+.37,{n:8,len:[R0*.75,R0*1.05],w:R0*.065,flat:.55,deep:2}));const P=D.at(Math.min(1,p*5));g.save();g.translate(0,2);g.fillStyle='#ffe0ac70';g.fill(P);g.translate(0,-2);g.fillStyle='#382017e8';g.fill(P);g.restore()}
  g.save();g.scale(1,.42);glow(g,0,0,r,'#e6b536',.7);g.restore()
  if(id==='strangle')crown(g,0,7,118,66,u,p,true)
  else root(g,0,7,119,.14*sin(p*5),23,u)

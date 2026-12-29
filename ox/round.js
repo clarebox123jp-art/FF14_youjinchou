@@ -32,6 +32,8 @@ export const PER_MAN = 50, FLAT = .5;
 /* ★ 易傷：每層受傷多幾成、幾秒、最多幾層（每層 25% 是使用者指定，秒數和上限 Claude 訂） */
 export const VULN = { v: .25, t: 20, most: 4 };
 /* ★ 龍王身形放大幾倍（使用者 2026-12-29 19:03：「龍王尺寸放大至150%」）。打得到牠的範圍（rad）跟著身體變大，牠的招式範圍和傷害不變 */
+/* 試玩練習生的遲鈍程度：反應 lag～lag+more 秒、看得到多遠、發呆和走錯方向的機率 */
+export const DULL = { lag: .5, more: 1, see: 420, idle: .12, stray: .12 };
 export const BIG = 1.5;
 export const LORDS = ["dk_fire", "dk_water", "dk_grass", "dk_thunder", "dk_earth", "dk_light", "dk_dark", "dk_star"].filter((k) => FOES[k]);
 const random = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = globalThis.Math.imul(a ^ a >>> 15, 1 | a); t = t + globalThis.Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -52,12 +54,26 @@ export function createRound(cfg, on = () => {}) {
   function spotIn(z) { const [x, y, w, h] = Q[z]; return { x: x + 30 + own() * (w - 60), y: y + 30 + own() * (h - 60) }; }
   function plan(u) { u.pick = cfg.o ? KEYS[Math.floor(own() * 4)] : own() < .5 ? "O" : "X"; u.go = own() * 5; u.turn = own() < .22 ? T.count - 1.5 - own() * 3 : 99; u.goal = spotIn(u.pick); }
   const near = (p, q, r) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < r * r;
-  const goodies = (u) => u.res.ok && !u.deck && u.alive && ["fight", "rest", "done"].includes(ph), war = cfg.war && !cfg.tie ? createWar({ b, men: play, spot: () => spotIn(ans), own, bags, on: goodies, say: (e, d) => say("war", { e, ...d }) }) : null;
+  const goodies = (u) => u.res.ok && !u.deck && u.alive && ["fight", "rest", "done"].includes(ph), war = cfg.war && !cfg.tie ? createWar({ b, men: play, spot: () => spotIn(ans), own, bags, slow: !!cfg.slow, on: goodies, say: (e, d) => say("war", { e, ...d }) }) : null;
   /* 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動 */
   function grab(u) {
+    if (cfg.slow) return dawdle(u);
     const w = war?.goal(u); if (w) return w;
     let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of play) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d && ++n > 1) break; if (n < 2) { g = o; gd = d; } }
     return g;
+  }
+  /* 試玩的練習生像真人一樣遲鈍（使用者 2026-12-29）：福袋落地後才看到，每人反應快慢不同；從附近幾個裡隨便挑，不一定挑最近的；
+     被別人撿走會愣一下，有時發呆、有時走錯方向。傳回 true 是站著不動。正式賽不會走這裡 */
+  function dawdle(u) {
+    const S = u.dull || (u.dull = { lag: DULL.lag + own() * DULL.more, at: b.time + own() * 2.5, go: null, end: 0 }), w = u.war;
+    if (w?.bomb) return b.time < w.got + S.lag ? true : war.goal(u) || true;
+    if (S.go) { if (b.time < S.at) return true; if (b.time < S.end && !near(u, S.go, 14) && (S.go.idle || bags.includes(S.go) || war?.orbs.includes(S.go))) return S.go; S.go = null; S.at = b.time + S.lag * (.4 + own() * .8); }
+    if (b.time < S.at) return true;
+    const r = own(); if (r < DULL.idle) { S.at = b.time + 1 + own() * 2; return true; }
+    if (r < DULL.idle + DULL.stray) { S.go = { ...spotIn(ans), idle: 1 }; S.end = b.time + .8 + own() * 1.2; return S.go; }
+    const L = [...bags, ...(war?.orbs || []).filter((o) => o.k !== "bomb" && !w.have[o.k])].filter((o) => b.time > o.land + S.lag * .5 && near(u, o, DULL.see)).map((o) => ({ o, d: (o.x - u.x) ** 2 + (o.y - u.y) ** 2 })).sort((p, q) => p.d - q.d).slice(0, 4);
+    if (!L.length) { S.go = { ...spotIn(ans), idle: 1 }; S.end = b.time + .6 + own(); return S.go; }
+    S.go = L[Math.floor(own() * L.length)].o; S.at = b.time + S.lag * (.3 + own() * .5); S.end = S.at + 4; return true;
   }
   b.mind = (u) => {
     if (u.deck) return true;

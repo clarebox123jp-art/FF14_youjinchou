@@ -200,7 +200,7 @@ async function ask(n, q) {
     if (keys.length <= !!mc) throw { show: "沒有人可以上場：至少要有一位玩家，或加入練習生。" };
     const S = line?.round, was = new Map(S ? line.cfg.keys.map((k, i) => { const u = S.men[i]; return [k, [Math.round(u.x), Math.round(u.y), Math.round(u.en * 10) / 10, u.ward]]; }) : []);
     const seats = keys.map((k, i) => { if (k === mc) return { bot: 0, mc: 1, x: was.get(k)?.[0] ?? MID, y: was.get(k)?.[1] ?? 238, w: 0 }; const w = was.get(k) || [MID + (i % 2 ? 1 : -1) * (70 + Math.floor(i / 2) % 7 * 62), 360 + Math.floor(i / 14) * 62 + i % 3 * 14, 0, score[k]?.right || 0]; return { bot: k[0] === "b" && k.length < 4 ? 1 : 0, x: w[0], y: w[1], en: w[2], w: q ? w[3] : 0 }; });      // 中途離開再回來的人，免倒下先照答對的題數算
-    await net.set(`${g}/r/${q}/start`, JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31), no: q, of: nowOf(), ...(tie ? { tie } : {}), ...((deck.prize ?? R.prize) || deck.trial ? { luck: 1 } : {}), ...(warOn() ? { war: 1 } : {}), ...(deck.trial ? { trial: 1 } : {}), k: card.k, q: card.q, o: card.o, img: card.img, lv: 5, keys, seats })); await net.set(`rooms/${R.id}/state`, { ph: "play", n, q });
+    await net.set(`${g}/r/${q}/start`, JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31), no: q, of: nowOf(), ...(tie ? { tie } : {}), ...((deck.prize ?? R.prize) || deck.trial ? { luck: 1 } : {}), ...(warOn() ? { war: 1 } : {}), ...(deck.trial ? { trial: 1 } : {}), ...(DEMO ? { slow: 1 } : {}), k: card.k, q: card.q, o: card.o, img: card.img, lv: 5, keys, seats })); await net.set(`rooms/${R.id}/state`, { ph: "play", n, q });
     if (q > 0) net.set(`${g}/r/${q - 1}`, null).catch(() => {});
   } finally { moving = false; }
 }

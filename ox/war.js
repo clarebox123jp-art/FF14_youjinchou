@@ -15,7 +15,7 @@ export const MORE = { fast: { n: "加速", s: `${WAR.fast} 秒`, i: "⚡", key: 
 const ORBS = ["fast", "shell", "bomb"], sq = (x) => x * x;
 
 /* o：{ b 引擎, men, spot() 隨機落點, own 隨機數, bags, on(u) 這個人現在能不能玩, say(k, d) } */
-export function createWar({ b, men, spot, own, bags, on, say }) {
+export function createWar({ b, men, spot, own, bags, on, say, slow }) {
   const orbs = []; let next = WAR.every, room = false;
   for (const u of men) u.war = { cd: { active1: 0, active2: 0, burst: 0 }, have: { fast: false, shell: false }, fast: 0, safe: 0, bomb: 0, got: 0, free: 0, fly: null, wait: 1 + (u.no % 7) * .3 };
   const L = () => men.filter(on), safe = (u) => u.war.safe > b.time, dizzy = (u) => !!u.st.stun || !!u.war.fly, face = (u) => (u.face === 2 ? [u.dir < 0 ? -1 : 1, 0] : u.face === 1 ? [0, -1] : [0, 1]);
@@ -61,7 +61,7 @@ export function createWar({ b, men, spot, own, bags, on, say }) {
         let w = null, wd = sq(WAR.touch); for (const p of P) { if (p === u || p.war.bomb || p.war.free > b.time) continue; const d = sq(p.x - u.x) + sq(p.y - u.y); if (d < wd) { w = p; wd = d; } }
         if (w) { w.war.bomb = W.bomb; w.war.got = b.time; W.bomb = 0; W.free = b.time + WAR.free; say("pass", { u, w }); }
       }
-      for (const u of P) if (u.bot && (u.war.wait -= dt) <= 0) { u.war.wait = .7 + own() * .8; if (!dizzy(u)) brain(u, P); }
+      for (const u of P) if (u.bot && (u.war.wait -= dt) <= 0) { u.war.wait = slow ? 2 + own() * 2.5 : .7 + own() * .8; if (!dizzy(u)) brain(u, P); }
     },
     /* 電腦角色要往哪走：身上有炸彈就去追人，不然看有沒有想撿的球 */
     goal(u) {
@@ -70,7 +70,7 @@ export function createWar({ b, men, spot, own, bags, on, say }) {
     },
   };
   function brain(u, P) {
-    const W = u.war, ok = (k) => W.cd[k] <= b.time, near = P.some((p) => p !== u && p.war.bomb && p.war.bomb - b.time < 2 && sq(p.x - u.x) + sq(p.y - u.y) < sq(WAR.range)), r = own();
+    const W = u.war, ok = (k) => W.cd[k] <= b.time, near = P.some((p) => p !== u && p.war.bomb && p.war.bomb - b.time < 2 && sq(p.x - u.x) + sq(p.y - u.y) < sq(WAR.range)), r = own() * (slow ? 3 : 1);      // 試玩的練習生想得慢、也少用招
     if ((near || W.bomb && W.bomb - b.time < 1.5) && !safe(u)) { if (W.have.shell) return use(u, "shell"); if (ok("active2") && r < .6) return use(u, "active2"); }
     if (W.have.fast && r < .3) return use(u, "fast"); if (ok("burst") && bags.length > 2 && r < .16) return use(u, "burst");
     if (ok("active1") && r < .3) { const [x, y] = face(u); if (P.some((p) => { const ax = p.x - u.x, ay = p.y - u.y, f = ax * x + ay * y; return p !== u && f > 10 && f < 260 && Math.abs(ax * y - ay * x) < WAR.lane; })) use(u, "active1"); }

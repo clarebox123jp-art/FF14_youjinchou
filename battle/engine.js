@@ -3,7 +3,7 @@
    ‧ 雙方都是同一種「單位」，所以隊友、敵人、會員共用同一套傷害、狀態和招式。
    ‧ 數值在 config.js，敵人在 data/foes.js，招式的動作清單（ops）見最下面的 OPS。 */
 import { CFG, hopZ } from "./config.js";
-import { cdUse, mpRate, mpUse, weaken } from "./cost.js";
+import { cdUse } from "./cost.js";
 import { DMath as Math } from "./dmath.js";
 import { AFFIX, FOES, MAPS, TILE } from "./data/foes.js";
 import { createSig } from "./sig.js";
@@ -234,7 +234,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
   /* 回 MP：share 是施放的人精神值的幾成（最少 1 點）。自然回 MP 的加成＝被動 mpUp、巫女的 boon、狀態 mpup 加起來 */
   const gainMp = (x, v) => { if (x.mm) x.mp = Math.min(x.mm, x.mp + v); return v; }, share = (u, v) => Math.max(1, Math.round((u?.d.mnd || 0) * v));
-  const fee = (u, A) => (u.st.quick || u.free1 ? 0 : Math.ceil(mpUse(A, u.mm) * (u.st.cheap ? .5 : 1)));   // 這一招現在要付幾點 MP
+  const fee = (u, A) => (u.st.quick || u.free1 ? 0 : Math.ceil(A.mp * (u.st.cheap ? .5 : 1)));   // 這一招現在要付幾點 MP
   const mpFast = (u) => u.tal.reduce((s, t) => s + (t[0] === "mpUp" || t[0] === "boon" ? t[1] : 0), (u.st.mpup?.v || 0) + (crowd ? 0 : alliesOf(u).reduce((s, x) => s + x.tal.reduce((n, t) => n + (t[0] === "teamMpUp" ? t[1] : 0), 0), 0)));
   /* 爆發能量：造成傷害、受到傷害各自每 energyGap 秒最多算一次 */
   const charge = (u, k, v) => { if (u[k] > b.time) return; u[k] = b.time + CFG.energyGap; u.en = Math.min(CFG.energyMax, u.en + v); };
@@ -571,7 +571,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       else if (k === "Q") { const L = alliesOf(u); on("buff", { L, k: "buff", all: L.length > 1, u }); L.forEach((x) => { for (const k in x.cd) if (x.cd[k] < 9999) x.cd[k] = 0; }); say(u, "冷卻歸零", "#c9a2ff", 1); }
       else if (k === "Z") { const L = v.filter(([, x]) => t || !"hax".includes(x[0])), z = L[Math.floor(rng() * L.length)]; say(u, "抽到「" + z[0] + "」", "#c9a2ff", 1); run(u, z.slice(1), { slot, target: t, at, quiet: 1, el: E, m, wide, fx }); }
       else if (k === "U") who(u, o.t).forEach((x) => { if (!x.grown && !x.post) { x.grown = 1; x.mh = Math.round(x.mh * (1 + v)); say(x, "HP 上限提高", "#8fe07a"); } });
-      else if (k === "W") { say(t, "死亡宣告 " + v, "#b09aff", 1); on("debuff", { u: t, st: "magic", el: el2 }); b.dooms.push({ u, t, end: b.time + v, go: (t) => { if (t.hidden) return; if (t.boss || t.man || t.foe?.dummy || t.afx) { hit(u, t, Math.min(t.hp * o.boss, (u.d.lv || b.foeLv) * o.lv) * m * (o.k || 1), { skill: 1, fixed: 1, ig: 1, slot, ...(flat ? {} : { exact: 1 }) }); addSt(t, "noheal", 2, { src: u }); } else if (flat) hit(u, t, 1, { skill: 1, fixed: 1, slot }); else { const cut = Math.round((t.hp - 1) * (o.k || 1)); record(u, t, cut, { skill: 1, slot }); t.hp -= cut; say(t, "宣告成真", "#b09aff", 1); } } }); }
+      else if (k === "W") { say(t, "死亡宣告 " + v, "#b09aff", 1); on("debuff", { u: t, st: "magic", el: el2 }); b.dooms.push({ u, t, end: b.time + v, go: (t) => { if (t.hidden) return; if (t.boss || t.man || t.foe?.dummy || t.afx) { hit(u, t, Math.min(t.hp * o.boss, (u.d.lv || b.foeLv) * o.lv) * m, { skill: 1, fixed: 1, ig: 1, slot, ...(flat ? {} : { exact: 1 }) }); addSt(t, "noheal", 2, { src: u }); } else if (flat) hit(u, t, 1, { skill: 1, fixed: 1, slot }); else { const cut = Math.round(t.hp - 1); record(u, t, cut, { skill: 1, slot }); t.hp -= cut; say(t, "宣告成真", "#b09aff", 1); } } }); }
       else if (k === "T") { near(u.x, u.y, o.rad || 330, foesOf(u)).forEach((e) => { addSt(e, "taunt", o.r || 1, { src: u, abs: 1, sure: o.sure }); if (o.only) addSt(e, "magic", 0, { sec: secs("taunt", o.r || 1), src: u, sure: 1 }); }); on("taunt", { u, r: o.rad || 330 }); }
       else if (k === "O") who(u, o.t).forEach((x) => { if (x.man) { x.sta = Math.min(x.sm, x.sta + v); x.tired = false; if (human(x)) say(x, "耐力 +" + Math.min(v, x.sm), "#ffe08a"); } });
       else if (k === "I") hurtBy(u, t, v, o, slot);                                                      // 最大 HP 的幾成，固定傷害
@@ -654,7 +654,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     return best;
   }
   /* 實際要放的招式：重現的換成那一招的效果、屬性和特效；MP、冷卻、詠唱仍是自己的 */
-  const played = (u, A) => { const c = A?.mimic && copied(u, A.mimic); if (c) return { ...A, ops: c.solo && !human(u) ? c.solo : c.ops, solo: null, el: c.el, fx: c.fx, mp: c.mp, pct: c.pct, cd: c.solo && !human(u) ? c.cdSolo : c.cd, show: c.n, how: "模仿", ...(u.sig === "mortal" && c.mp > 1 ? { mp: c.mp - 1, ...(c.pct ? { pct: c.pct - .1 } : {}) } : {}) }; const x = scene(u, A)?.A; return x ? { ...A, ops: x.ops, el: x.el, fx: x.fx, show: x.n } : A; };
+  const played = (u, A) => { const c = A?.mimic && copied(u, A.mimic); if (c) return { ...A, ops: c.solo && !human(u) ? c.solo : c.ops, solo: null, el: c.el, fx: c.fx, mp: c.mp, cd: c.solo && !human(u) ? c.cdSolo : c.cd, show: c.n, how: "模仿", ...(u.sig === "mortal" && c.mp > 1 ? { mp: c.mp - 1 } : {}) }; const x = scene(u, A)?.A; return x ? { ...A, ops: x.ops, el: x.el, fx: x.fx, show: x.n } : A; };
   /* 模仿（凡人）：滑鼠指的隊友的招式；沒有指就是隊友最近放過的，再沒有就是第一位有招可學的隊友。k 是 "active" 或 "burst" */
   function copied(u, k) {
     const good = (a) => a?.ops?.length && !a.p && !a.mimic && !a.replay && !a.uses, of = (x) => (k === "burst" ? [x.arts.burst] : [x.arts.active1, x.arts.active2]).find(good), L = alliesOf(u).filter((x) => x !== u && x.man && of(x)), P = pointer(u), p = P && L.filter((x) => dist(x, P) < 40).sort((x, y) => dist(x, P) - dist(y, P))[0]; if (p) return of(p);
@@ -678,7 +678,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     } else {
       if (u.cd[slot] > 0) { on("hint", { u, text: "冷卻中" }); return false; }
       if (b.halt && A.ops.some(([k]) => k === "J")) return false;
-      if (u.mp < fee(u, A)) { on("hint", { u, text: mpUse(A, u.mm) > u.mm ? `MP 上限不夠（要 ${A.mp}）` : "MP 不足" }); return false; }
+      if (u.mp < fee(u, A)) { on("hint", { u, text: A.mp > u.mm ? `MP 上限不夠（要 ${A.mp}）` : "MP 不足" }); return false; }
     }
     const no = orig.ready(u, A.ops, pointer(u)); if (no) { on("hint", { u, text: no }); return false; }
     const offensive = A.ops.every(([k]) => "haxDETGWLFX".includes(k) || MORE[k]?.foe), t = aim(u, reach(A.ops)), at = pointer(u);
@@ -697,7 +697,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     const A = played(u, u.arts[slot]); if (!A) { u.act = null; return; } const now = full && pointer(u); if (now) { at = now; target = aim(u, reach(A.ops)); }   // 唸完放出去時，看滑鼠現在指哪裡
     const S = sig.cast(u, slot, A); reveal(u);
     if (A.solo && !human(u)) S.ops = A.solo;       // 時間暫停會把大家定住，電腦隊友用原本的暈眩
-    if (slot !== "burst") S.ops = weaken(S.ops, mpRate(A, u.mm));   // MP 上限不夠付的強招，效果打折
     u.act = { k: "skill", slot, t: 0, dur: slot === "burst" ? .6 : .38 };
     if (full) on("chantDone", { u, T: full, el: A.el || u.el, n: A.n }); else on("castEnd", { u });
     u.whole = !!u.deck && slot === "burst"; const done = run(u, S.ops, { slot, target, at, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx }); u.whole = false; if (!done) { u.act = null; return; }

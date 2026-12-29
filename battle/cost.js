@@ -37,39 +37,9 @@ function op([k, v, o = {}]) {
   }
 }
 export const mpOf = (ops, least = 0) => Math.max(least, Math.round(ops.reduce((s, x) => s + op(x), 0)));
-/* 一招要花的 MP：算出來超過 10 點的強招多一個 pct：MP 上限還不夠付時花最大 MP 的幾成，夠付以後固定花 mp 點（使用者 2026-12-28：「MP 10以上的技能只要MP足夠放，就不再增加」） */
-export const priceOf = (ops, least) => { const mp = mpOf(ops, least); return mp > M.limit ? { mp, pct: M.share.find(([n]) => mp <= n)[1] } : { mp }; };
-/* 最大 MP 是 mm 的人實際要花幾點（按鈕和個人說明用這個）；還不知道是誰要用時的寫法（轉職選單） */
-export const mpUse = (a, mm) => (a.pct ? Math.max(1, Math.min(a.mp, Math.round(a.pct * mm))) : a.mp);
-export const mpText = (a) => (a.pct ? `${Math.round(a.pct * 100)}%，最多 ${a.mp}` : `${a.mp}`);
-/* 強招的 MP 上限不夠付時，效果也打折（使用者 2026-12-28：「上限不足時用比例算的消耗，效果也要打折」）：剩幾成＝實際扣的 MP ÷ 算出來的點數。
-   mpFull：MP 上限到多少才是完整效果 */
-export const mpRate = (a, mm) => (a.pct ? mpUse(a, mm) / a.mp : 1);
-export const mpFull = (a) => { let m = a.mp; while (mpUse(a, m) < a.mp) m++; return m; };
-/* 把整招的效果打 k 折，傳回新的 ops：傷害、補血、護盾、救起來的 HP、恢復的 MP 和耐力乘 k；有利和不利狀態、無敵、控制、嘲諷、時間暫停的秒數乘 k（狀態的強度不變）。
-   解除狀態、拆有利、拉近、自己付的 HP 不打折。只看招式和 MP 上限，連線的每台電腦算出來都一樣 */
-const less = (st, k) => (!st ? st : Array.isArray(st[0]) ? st.map((x) => less(x, k)) : [st[0], (st[1] ?? 1) * k, ...st.slice(2)]);
-export function weaken(ops, k) {
-  if (k >= 1) return ops;
-  return ops.map(([op, v, o]) => {
-    if (OPS[op]) return [op, v, { ...o, k: (o?.k || 1) * k }];
-    const p = { ...o }; if (p.st) p.st = less(p.st, k);
-    switch (op) {
-      case "H": return [op, v * k, p.rev ? { ...p, rv: (p.of === "m" ? v : .3) * k } : p];
-      case "h": case "a": case "x": case "S": case "R": case "M": case "O": case "U": case "F": case "J": return [op, v * k, p];
-      case "L": return [op, v * k, { ...p, fall: p.fall * k, way: p.way * k, alt: weaken(p.alt, k) }];
-      case "B": return [op, v, { ...p, r: (p.r || 2) * k }];
-      case "A": return [op, v, { ...p, r: (p.r || 2) * k, k }];
-      case "T": return [op, v, { ...p, r: (p.r || 1) * k }];
-      case "D": return [op, less(v, k), p];
-      case "X": return [op, v, { ...p, k }];
-      case "W": return [op, v, { ...p, k, boss: p.boss * k, elite: p.elite * k, cap: p.cap * k }];
-      case "P": return [op, weaken(v, k), p];
-      case "Z": return [op, v.map(([n, ...x]) => [n, ...weaken(x, k)]), p];
-      default: return o ? [op, v, p] : [op, v];
-    }
-  });
-}
+/* 一招要花的 MP：照算出來的點數扣，最多 M.max（初始 MP 上限 20，使用者 2026-12-29：「現在基礎MP20，不會有原本那個MP不足打折的問題」），效果一律完整。
+   raw 是封頂前的點數，冷卻用它算，越強的招式還是越久 */
+export const priceOf = (ops, least) => { const raw = mpOf(ops, least); return { mp: Math.min(M.max, raw), raw }; };
 /* 速度屬性縮短後的冷卻，同樣最短 minCd 秒 */
 export const cdUse = (cd, d) => Math.max(M.minCd, cd * d.cdr);
 export const cdOf = (mp, least = 0) => Math.max(M.minCd, least, mp * M.cd);

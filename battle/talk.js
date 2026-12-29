@@ -6,7 +6,6 @@
      T.mine = (u) => boolean  這台電腦替誰自動發話。連線時一定要改成「自己，房主再加電腦補位的人」，才不會替真人說話
    ‧ 打的字是白色泡泡；自動發話是淡綠色泡泡，紀錄裡標「自動」，讓人看得出不是本人打的
    ‧ 文字一律先過 clean()，只用 textContent 和 canvas 顯示，不能放 HTML */
-import { mpUse } from "./cost.js";
 import { REPLY } from "./data/talk.js";
 import { CTRL, MAX, clean, duo, duoOf, linesOf, roleOf } from "./lines.js";
 export { MAX, clean, linesOf, roleOf };
@@ -76,7 +75,7 @@ export function createTalk({ stage, view, live, release, rng = Math.random }) {
   };
   /* MP 不足：按了放不出來，或 MP 曾經夠用、現在兩招主動都放不起。20 秒內只說一次；剛開打 MP 還沒累積不算 */
   const dry = (u) => { const m = of(u); if (clock > m.dry + 20) { m.dry = clock; plan(u, "nomp", 1, .1); } };
-  const costs = (u) => ["active1", "active2"].map((k) => u.arts?.[k]).filter((a) => a && !a.p && a.mp > 0).map((a) => mpUse(a, u.mm));
+  const costs = (u) => ["active1", "active2"].map((k) => u.arts?.[k]).filter((a) => a && !a.p && a.mp > 0).map((a) => a.mp);
   const level = (u) => {
     const m = of(u), p = u.hp / u.mh; if (!u.alive) { m.low = m.half = false; return; }
     if (p > .65) m.half = false; if (p > .3) m.low = false;

@@ -53,7 +53,7 @@ export function readArt(name, effect, slot, job) {
   // 寫到召喚的招式：場上會出現一隻召喚獸，由牠去打；沒有攻擊的就陪在旁邊 8 秒
   if (!passive && /召喚|召來|喚出/.test(full)) { const k = petOf(full, el || job.el), p = ops.filter((x) => x[0] === "P"); p.forEach((x) => { x[2].pet = k; }); if (!p.length) ops.unshift(["V", k, { sec: 8 }]); }
   // 只有名稱有寫屬性時，也會套用；沒寫就用職業的屬性
-  const free = burst || passive, P = free ? { mp: 0 } : mp != null ? { mp: cap(mp, 0, A.maxMp) } : priceOf(ops, D.mp), wait = cd == null ? cdOf(P.mp, D.cd * CFG.cdMul) : Math.max(CFG.cost.minCd, cap(cd, A.minCd, A.maxCd) * CFG.cdMul);
+  const free = burst || passive, P = free ? { mp: 0 } : mp != null ? { mp: cap(mp, 0, A.maxMp) } : priceOf(ops, D.mp), wait = cd == null ? cdOf(P.raw ?? P.mp, D.cd * CFG.cdMul) : Math.max(CFG.cost.minCd, cap(cd, A.minCd, A.maxCd) * CFG.cdMul);
   return { n: name, d: effect || "", ops, ...P, cd: free ? 0 : wait, el: el || job.el || "", magic: !passive && magic, ...(cast ? { cast } : {}), guess };
 }
 
@@ -182,7 +182,7 @@ function one([k, v, o = {}]) {
   if (k === "H") return `${w}恢復 ${o.of === "m" ? P(v) + " HP" : o.of === "u" ? "HP（主廚最大 HP 的 " + P(v) + "）" : o.of === "a" ? "HP（攻擊力 " + P(v) + "）" : "HP（治療威力 " + P(v) + "）"}${o.rev ? o.one ? "，並讓 1 位倒下的隊友站起來" : `，倒下的也能站起來${o.rv ? `（${P(o.rv)} HP）` : ""}` : ""}${o.over ? "，多出來的變護盾" : ""}`;
   if (k === "M") return `${w}恢復 ${o.of === "s" ? `MP（自己精神值的 ${P(v)}）` : `${o.of === "m" ? P(v) : v} MP`}`;
   if (k === "A") return `${w}各得到 ${v} 種隨機${o.strong ? "強效" : ""}強化（攻擊、加速、持續恢復、減傷或護盾），${S("atkup", o.r)}`;
-  if (k === "X") return { throw: `丟出 3 到 5 枚星鏢，每枚隨機打附近敵人 ${P(DT.hit * (o.k || 1))} 雷屬性傷害；同一個敵人中第 2 枚起，會彈到旁邊的敵人，造成 ${P(DT.ric * (o.k || 1))} 傷害`, sky: `星鏢全部丟上天（至少 2 枚），${+(DT.evT * (o.k || 1)).toFixed(1)} 秒內 ${P(DT.ev)} 閃避攻擊，落下時每枚隨機打附近敵人 ${P(DT.skyHit * (o.k || 1))} 雷屬性傷害（無視護盾），星鏢會回到手上`, laser: `打中的敵人濕身 ${S("wet", DT.wet)}，被星鏢打中就導電，旁邊濕身的敵人也受到 ${P(DT.cond)} 傷害；星鏢補滿 ${DT.max} 枚` }[v];
+  if (k === "X") return { throw: `丟出 3 到 5 枚星鏢，每枚隨機打附近敵人 ${P(DT.hit)} 雷屬性傷害；同一個敵人中第 2 枚起，會彈到旁邊的敵人，造成 ${P(DT.ric * (o.k || 1))} 傷害`, sky: `星鏢全部丟上天（至少 2 枚），${+(DT.evT).toFixed(1)} 秒內 ${P(DT.ev)} 閃避攻擊，落下時每枚隨機打附近敵人 ${P(DT.skyHit * (o.k || 1))} 雷屬性傷害（無視護盾），星鏢會回到手上`, laser: `打中的敵人濕身 ${S("wet", DT.wet)}，被星鏢打中就導電，旁邊濕身的敵人也受到 ${P(DT.cond)} 傷害；星鏢補滿 ${DT.max} 枚` }[v];
   if (k === "Y") return `場上立刻長滿 ${v} 株隨機草藥`;
   if (k === "B" && o.int) return `${w}持續恢復 HP，每 5 秒恢復魔法攻擊力的 ${P(o.v)}，共 ${S("regen", o.r)}`;
   if (k === "B") return `${w}${ST[v]}${v === "atkup" && o.h ? `（傷害和治療都算）+${P(o.v)}` : v === "evade" && o.cap ? ` ${P(o.v)}（只對動作比自己慢的敵人）` : BUFF[v] ? BUFF[v](o.v) : v === "regen" ? `，每秒恢復 ${+((o.v ?? .03) * 100).toFixed(1)}% HP` : o.v != null ? " " + P(o.v) : ""}${o.cap && v === "thorn" ? `（BOSS 一次最多反彈最大 HP 的 ${P(o.cap)}）` : ""}，${S(v, o.r || 2)}`;

@@ -38,8 +38,8 @@ export const chantText = (a, d) => (a.chant ? `按住唸 ${+(CFG.chantTime[a.cha
 const iconOf = (c, slot) => (slot === "passive" ? -1 : c.at * 3 + { active1: 0, active2: 1, burst: 2 }[slot]);
 /* 職業的招式：MP 和冷卻照效果強弱算（cost.js），另外指定 cd 的（陰陽師、時間暫停）照指定；p 是被動招式，不用按 */
 export function classArt(c, slot) {
-  const x = c.arts[slot], main = slot.startsWith("active") && !x.p, { mp, pct } = !main ? { mp: 0 } : x.mp ? { mp: x.mp } : priceOf(x.ops || [], Math.max(2, Math.min(6, x.c)));
-  const a = { n: x.n, ops: x.ops || [], el: c.el, mp, ...(pct ? { pct } : {}), cd: main ? (x.cd ? x.cd * CFG.cdMul : x.cool ?? cdOf(mp, x.c * 3.5 * CFG.cdMul)) : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.replay ? { replay: x.replay } : {}), ...(x.mimic ? { mimic: x.mimic } : {}), ...(x.uses ? { uses: x.uses } : {}), ...(x.doll ? { doll: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
+  const x = c.arts[slot], main = slot.startsWith("active") && !x.p, { mp, raw = mp } = !main ? { mp: 0 } : x.mp ? { mp: x.mp } : priceOf(x.ops || [], Math.max(2, Math.min(6, x.c)));
+  const a = { n: x.n, ops: x.ops || [], el: c.el, mp, cd: main ? (x.cd ? x.cd * CFG.cdMul : x.cool ?? cdOf(raw, x.c * 3.5 * CFG.cdMul)) : 0, magic: slot !== "passive" && !x.p && c.kind === "magic", from: c.n, fx: slot === "passive" || x.p ? "" : `${c.n}|${x.n}`, ...(x.p ? { p: 1 } : {}), ...(x.replay ? { replay: x.replay } : {}), ...(x.mimic ? { mimic: x.mimic } : {}), ...(x.uses ? { uses: x.uses } : {}), ...(x.doll ? { doll: 1 } : {}), ...(x.solo ? { solo: x.solo, cdSolo: x.cdSolo * CFG.cdMul } : {}), icon: iconOf(c, slot) };
   a.text = describe(a, slot); a.chant = tier(a, slot); return a;
 }
 /* 這位會員最常玩的戰鬥職業（沒有就空白） */
@@ -57,8 +57,8 @@ export function slotArt(slot, pick, own, c, job) {
 export function build(name, intro, stats = BASE, pick = {}) {
   const [, code, h] = MEN.find((m) => m[0] === name) || [name, "", 48], id = mainJob(name, intro?.jobs), chosen = CLASSES.has(pick.cls), settled = chosen || CLASSES.has(ASSIGN[name]), c = CLASSES.get(chosen ? pick.cls : firstClass(name, intro?.jobs)), job = settled ? c : { ...c, ...JOBS[id] }, own = readSkills(intro?.skills);
   const arts = Object.fromEntries(SLOTS.map((s) => [s, slotArt(s, pick, own, c, job)]));
-  // 專屬玩法裡和數值有關的兩個：凡人用別人的招式少花 1 MP（強招少 10%）、魔法少女詠唱時間 +50%
-  if (c.id === "mortal") for (const s of ["active1", "active2"]) { const a = arts[s]; if (a.mp > 1 && (a.by === "move" && a.from !== c.n || (a.orig || a.n) === "模仿")) arts[s] = a.pct ? { ...a, pct: a.pct - .1, mp: a.mp - 1 } : { ...a, mp: Math.max(1, a.mp - 1) }; }
+  // 專屬玩法裡和數值有關的兩個：凡人用別人的招式少花 1 MP、魔法少女詠唱時間 +50%
+  if (c.id === "mortal") for (const s of ["active1", "active2"]) { const a = arts[s]; if (a.mp > 1 && (a.by === "move" && a.from !== c.n || (a.orig || a.n) === "模仿")) arts[s] = { ...a, mp: a.mp - 1 }; }
   const d = derive(stats); if (c.id === "mgirl") d.cast *= 1.5;
   return { name, code, h, job: id, cls: c.id, chosen, kind: job.kind, el: job.el, healer: job.healer, tank: c.tags.includes("坦克") || SLOTS.some((s) => arts[s].ops.some(([k]) => k === "T")), heals: c.tags.includes("治療"), snd: soundOf(c.id, settled ? "" : id, job), stats, d, arts };
 }

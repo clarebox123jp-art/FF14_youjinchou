@@ -100,7 +100,7 @@ export function createOrig(b, api) {
     sell(u) { const x = u.inv?.length && u.inv.splice(u.inv.reduce((m, y, i) => (score(u, y.id) < score(u, u.inv[m].id) ? i : m), 0), 1)[0]; say(u, `${x ? `賣掉 ${INVENT[x.id].i}，` : ""}MP +${gainMp(u, share(u, x ? 1 : .6))}`, "#8fc8ff"); },
     mate(u, v, o, c) { const x = mate(u, c.at, o.low); if (x) { on("buff", { L: [x], k: v === "guarded" ? "shield" : "buff", u, st: v }); addSt(x, v, o.r, { v: o.v, src: u, m: c.m }); } },
   };
-  const op = (u, k, v, o, c) => { const m = c.m * (o.k || 1); OP[k]?.(u, v, o, { ...c, m, ctx: { ...c.ctx, m } }); };
+  const op = (u, k, v, o, c) => { const { m } = c; OP[k]?.(u, v, o, { ...c, m, ctx: { ...c.ctx, m } }); };
   function lag(e) { if (e.man) { addSt(e, "slow", .3, { src: null }); return; } if (!e.act) e.rest = Math.max(e.rest || 0, 0) + CFG.control * (e.boss ? CFG.bossControl : 1); say(e, "慢了一步", "#a8d8f0"); }
 
   /* ---------- 受傷前 ---------- */

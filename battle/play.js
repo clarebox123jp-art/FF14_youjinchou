@@ -11,7 +11,6 @@
      P.input、P.release()、P.hint(字)、P.pause(true)、P.stop()、P.home()、P.meter、P.view */
 import { createBattle } from "./engine.js";
 import { CFG } from "./config.js";
-import { mpRate, mpUse } from "./cost.js";
 import { createView } from "./view.js";
 import { foeFile } from "./dragondraw.js";
 import { createGate } from "./ready.js";
@@ -147,7 +146,7 @@ export function createPlay({ live, escape, start = escape, keep = () => false, t
     const inv = b.orig?.top1?.(m);
     for (const k of ["active1", "active2"]) { const A = m.arts[k]; if (A.p || !A.mimic && !A.uses && !(inv && A.ops.some(([x]) => x === "invent"))) continue;   // 模仿、限次數、手上有新發明
       const N = b.now(m, k), ready = inv && A.ops.some(([x]) => x === "invent"), bad = !ready && (!N || N.left === 0 || m.mp < N.mp); pie(hud[k], ready ? 0 : Math.max(0, m.cd[k] || 0)); put(hud[k].x.querySelector("b"), ready ? inv.i + inv.n : N?.A.show ? `模仿 ${N.A.show}` : A.n); put(hud[k].s, ready ? `用掉・${m.inv.length} 件` : !N ? "沒有可學的招" : N.left === 0 ? "這場用完了" : `MP ${N.mp}${N.left ? `・剩 ${N.left} 次` : ""}`); hud[k].x.classList.toggle("lack", bad); (hud[k].own = 1); }
-    for (const k of ["active1", "active2"]) { if (hud[k].own) { hud[k].own = 0; hud[k].was = 1; continue; } if (hud[k].was) { hud[k].was = 0; put(hud[k].x.querySelector("b"), m.arts[k].n); } const A = m.arts[k], S = A.replay && b.scene(m, A), cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick || m.free1 ? 0 : Math.round(mpUse(A, m.mm) * (m.st.cheap ? .5 : 1) * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); if (A.replay) put(hud[k].x.querySelector("b"), S ? `重現 ${S.A.n}` : A.n); put(hud[k].s, A.p ? "自動" : `MP ${mp}${mpRate(A, m.mm) < 1 ? `\u2009(${Math.round(mpRate(A, m.mm) * 100)}%)` : ""}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < mp); }
+    for (const k of ["active1", "active2"]) { if (hud[k].own) { hud[k].own = 0; hud[k].was = 1; continue; } if (hud[k].was) { hud[k].was = 0; put(hud[k].x.querySelector("b"), m.arts[k].n); } const A = m.arts[k], S = A.replay && b.scene(m, A), cd = Math.max(0, m.cd[k] || 0), mp = m.st.quick || m.free1 ? 0 : Math.round(A.mp * (m.st.cheap ? .5 : 1) * (m.tal.find((t) => t[0] === "thrift")?.[1] || 1)); pie(hud[k], A.p ? 0 : cd); if (A.replay) put(hud[k].x.querySelector("b"), S ? `重現 ${S.A.n}` : A.n); put(hud[k].s, A.p ? "自動" : `MP ${mp}`); hud[k].x.classList.toggle("lack", !A.p && m.mp < mp); }
     const full = m.en >= CFG.energyMax; hud.burst.i.style.transform = `scaleY(${1 - Math.max(0, m.en) / CFG.energyMax})`; put(hud.burst.s, full ? "可以放了" : `${Math.max(0, Math.floor(m.en * 10))}%`); hud.burst.x.classList.toggle("full", full);
     }
     { const x = keys.querySelector(".k-t"); x.hidden = !m.alive || !!m.deck || !!b.over; put(x.querySelector("b"), m.sit ? "站起來" : "坐下"); }

@@ -6,7 +6,7 @@
    固定傷害、固定護盾照原文的數字，「等級×50」的上限也照原文；照 HP 幾成算的傷害、做三件新發明，MP 和死亡宣告同一級（16 點，炸彈丟兩次 20 點）。 */
 import { CFG } from "../config.js";
 
-/* 科學發明家的六種新發明（原文 _INVENT_POOL）。need 是電腦挑選時看的情況，見 orig.js */
+/* 科學發明家的六種新發明（原文 _INVENT_POOL），掉在地上讓隊友撿（使用者 2026-12-29）。need 是電腦挑選時看的情況，見 orig.js */
 export const INVENT = {
   heal: { n: "全效治療劑", i: "🧪", ops: [["H", .3, { of: "m", t: "all", rev: 1 }], ["S", 50, { of: "n", t: "all" }]] },
   purify: { n: "淨化血清", i: "🧫", ops: [["H", .5, { of: "m", t: "all" }], ["C", 2, { t: "all" }]] },
@@ -56,8 +56,10 @@ export const OPS = {
   rob: { foe: 1, mp: (v, o, M) => M.state, say: () => "先奪取敵人 1 個有利狀態", role: (add, v, o, m) => add(S, .2 * m) },
   top: { mp: () => 0, say: (v) => `把 HP 最少的隊友的護盾補到 ${v}`, role: (add) => (add(T, .3), add(S, .3)) },
   nimble: { mp: () => 0, say: (v) => `全隊移動速度 +${pct(v)}`, role: (add) => add(S, .1) },
-  invent: { mp: (v, o, M) => M.doom, say: (v, o, h) => `做出 ${v} 件新發明（自動挑現在最需要的，手上最多 3 件），冷卻立刻歸零。手上有發明時，再按這招就用掉 1 件，不用 MP。${Object.values(INVENT).map((x) => `${x.i}${x.n}：${x.ops.map(h.one).join("、")}`).join("。")}`, role: (add, v, o, m) => (add(H, .9 * m), add(S, .9 * m), add(D, .4 * m)) },
-  sell: { mp: () => 0, say: () => "先賣掉 1 件新發明換 MP（自己精神值的 100%；沒有發明就恢復 60%）", role: () => {} },
+  invent: { mp: (v, o, M) => M.doom, say: (v, o, h) => `召喚 ${v} 件新發明（自動挑現在最需要的），掉在自己附近的地板上。任何隊友（包括自己）走過去就會撿起來，立刻發揮效果；敵人不能撿。每件留 ${CFG.gear.last} 秒，地上最多 ${CFG.gear.max} 件，再做就換掉最舊的。${Object.values(INVENT).map((x) => `${x.i}${x.n}：${x.ops.map(h.one).join("、")}`).join("。")}`, role: (add, v, o, m) => (add(H, .9 * m), add(S, .9 * m), add(D, .4 * m)) },
+  sell: { mp: () => 0, say: () => "先回收地上 1 件自己的新發明換 MP（自己精神值的 100%；地上沒有就恢復 60%）", role: () => {} },
+  /* 機械師：召喚機器人來施展這一招，自己變身；數字在 config.js 的 armor。攻擊、減傷是兩個有利狀態 */
+  armor: { mp: (v, o, M) => 2 * M.state, say: (v) => `召喚血紅戰甲機器人來施展這一招，自己也變身成血紅戰甲 ${v * CFG.round} 秒：造成傷害 +${pct(CFG.armor.up)}、受到傷害 -${pct(CFG.armor.dr)}（再放招就重新計時，不會疊加）`, role: (add, v, o, m) => (add(D, .3 * m), add(T, .3 * m)) },
   /* 給其他 1 位隊友（攻擊最高的，或滑鼠指的人）的狀態 */
   mate: { mp: (v, o, M) => M.state * (o.x || 1), say: (v, o, h) => `${o.low ? "HP 最少的隊友" : "攻擊最高的隊友（或滑鼠指的人）"}${h.buff(v, o)}，${o.r * CFG.round} 秒`, role: (add, v, o, m) => add(v === "guarded" ? T : S, .8 * m) },
 };
@@ -69,7 +71,7 @@ export const STATES = {
   shine: ["變身", (v) => `，造成傷害 +${M(v)}`], cheap: ["技能的 MP 減半", () => ""], twin: ["普通攻擊變成兩下", () => "，第二下隨機打附近的敵人"], aegis: ["冥佑", (v) => `，受傷時恢復 HP（治療威力 ${M(v)}，每 1.5 秒最多一次）`],
   nio: ["仁王", () => "，全隊受到的傷害都由自己承受"], guarded: ["有人代擋", () => "，受到的傷害由主廚承受"], solid: ["鐵壁", (v) => `，每次受傷減少自己攻擊力 ${M(v)} 的量`], force: ["反應力場", () => "，被打到時無敵消失，並反擊特技 100% 的傷害 1 次"],
   overload: ["負荷超載", () => "，每次受傷立刻恢復一半，並把受到的傷害累積起來，結束時由附近敵人平均承受"], duet: ["同台演出", () => "，他用技能造成傷害或治療時，偶像歌手跟唱，追加 50%（每 10 秒最多 6 下，極限爆發除外）"],
-  atkmp: ["普通攻擊恢復 MP", () => `（精神值的 ${M(CFG.mpBack.astro)}，每秒最多一次）`], ghoul: ["死靈"], hackup: ["複製攻擊力"], tint: ["屬性轉換"],
+  atkmp: ["普通攻擊恢復 MP", () => `（精神值的 ${M(CFG.mpBack.astro)}，每秒最多一次）`], ghoul: ["死靈"], hackup: ["複製攻擊力"], tint: ["屬性轉換"], armor: ["血紅戰甲", () => `，造成傷害 +${M(CFG.armor.up)}、受到傷害 -${M(CFG.armor.dr)}`],
 };
 
 const paid = (mp, c) => `花 ${mp} MP，每 ${c} 秒最多一次`;
@@ -81,8 +83,8 @@ export const TAL = {
   steady: { say: ([, mp]) => `中了不利狀態時，花 ${mp} MP 直接免疫`, role: (add) => add(T, .5) },
   cover: { say: ([, p, f, flat, x]) => `隊友被單體攻擊打中時，${p < 1 ? pct(p) + " 機率" : ""}上前替他承受${f < 1 ? " " + pct(f) : "全部"}傷害${flat ? `，並用特技的 ${pct(flat)} 減輕` : ""}（自己 HP 剩 15% 以下時不會）${x ? "，承受時同樣可以格擋" : ""}`, role: (add, [, p, f]) => (add(T, .4 + .6 * p * f), add(S, .2)) },
   save: { say: ([, p]) => `用技能時 ${pct(p)} 機率不消耗 MP`, role: (add) => add(S, .3) },
-  keen: { say: ([, v]) => `每用掉 1 件新發明，就幫 HP 最少的隊友補血（治療威力 ${pct(v)}）`, role: (add) => add(H, .6) },
-  spark: { say: ([, p]) => `場上任何人（敵人也算）用技能或極限爆發時，${pct(p)} 機率得到 1 件隨機新發明（手上最多 3 件）。沒有裝「即刻發明」時會自動用掉`, role: (add) => (add(S, .4), add(H, .4)) },
+  keen: { say: ([, v]) => `每有 1 件自己做的新發明被撿起來，就幫 HP 最少的隊友補血（治療威力 ${pct(v)}）`, role: (add) => add(H, .6) },
+  spark: { say: ([, p]) => `場上任何人（敵人也算）用技能或極限爆發時，${pct(p)} 機率召喚 1 件隨機新發明，掉在自己附近的地板上，任何隊友走過去就能撿來用（地上最多 ${CFG.gear.max} 件，滿了就不會再出現）`, role: (add) => (add(S, .4), add(H, .4)) },
   sip: { say: ([, p]) => `造成傷害後 ${pct(p)} 機率恢復 MP（精神值的 ${pct(CFG.mpBack.astro)}，每秒最多一次）`, role: (add) => add(S, .3) },
   avenge: { say: ([, v, mp, c]) => `隊友或自己受傷時（${paid(mp, c)}），立刻用 ${pct(v)} 傷害反擊`, role: (add) => (add(D, .9), add(S, .2)) },
   skillHit: { say: ([, p, s], h) => `招式造成傷害時 ${pct(p)} 機率讓敵人${h.stText(s)}（被打到的暴擊率 +25%）`, role: (add) => (add(D, .3), add(S, .3)) },

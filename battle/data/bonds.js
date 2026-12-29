@@ -6,7 +6,7 @@ export const BONDS = {
   onmyo: { slots: ["passive", "active1", "active2"], why: "「替身」要有朱雀或青龍在場才會代擋，朱雀和青龍也是輪流召喚" },
   dartman: { slots: ["passive", "active1", "active2", "burst"], why: "四招共用「七星鏢匣」的星鏢：閃射和朝天會用掉，雷射會補滿，還會讓星鏢導電" },
   alchboy: { slots: ["passive", "burst"], why: "「神農百寶囊」長出來的草藥，要有「藥童巧手」才採得到" },
-  inventor: { slots: ["passive", "active1", "active2"], why: "「即刻發明」和「發明家的靈感」做出新發明，「發明家的堅持」在用掉發明時補血" },
+  inventor: { slots: ["passive", "active1", "active2"], why: "「即刻發明」和「發明家的靈感」做出新發明，「發明家的堅持」在發明被撿起來時補血" },
   mjj: { slots: ["active1", "active2"], why: "「魔皇鬥氣」累積的加成，由「神魔滅殺」一次用掉" },
 };
 const parse = (v) => String(v || "").split("|")[0].split("."), ACT = ["active1", "active2"];

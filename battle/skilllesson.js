@@ -26,7 +26,8 @@ const HOLD = ["fear", "stun", "freeze", "sleep", "para", "charm", "confuse", "ro
 const gives = (a, L) => any(a, (k, v, o) => k !== "B" && stOf(v, o).some((s) => L.includes(s)));
 /* [種類, 判斷, 什麼時候用] 依重要順序 */
 export const TYPES = [
-  ["新發明", (a) => has(a, ["invent"]), "先按一次做出 3 件新發明，之後每按一次就用掉 1 件，會自動挑現在最需要的。用完再做。"],
+  ["新發明", (a) => has(a, ["invent"]), "開打先放，3 件發明會掉在你附近的地板上，誰走過去就是誰用。戰鬥中記得自己也去撿，地上空了再放。"],
+  ["變身", (a) => has(a, ["armor"]), "放了以後 20 秒內傷害更高、更耐打，趁這段時間上前攻擊；快結束時再放一招，就會重新計時。"],
   ["模仿", (a) => !!a.mimic, "用滑鼠指著隊友再放，就學他的招式；沒有指就學隊友最近放過的。"],
   ["時間倒轉", (a) => has(a, ["rewind"]), "剛受了重傷或有人倒下時用，一場只有一次。"],
   ["許願", (a) => has(a, ["wish"]), "會自動許最需要的願望，10 秒後實現。這段時間不要讓隊友倒下，效果會加倍。"],
@@ -134,8 +135,8 @@ const PROC = [
   [["counter", "bell", "warn", "breeze", "strikeback", "revenge", "ref", "thorn", "teamThorn", "blk", "evade", "teamEvade", "echo"], HITME, { foe: ["goblin", "goblin"] }],
   [["avenge"], "隊友受傷時你會自動反擊。敵人現在會打隊友，靠近一點看看。", { foe: ["goblin", "goblin"], tick: (b, m) => { b.me.mp = b.me.mm; for (const e of foesIn(b)) e.keep = m; } }],
   [["skillHit", "save"], "一直放主動招式，照機率發動。", { key: "active1", tick: (b) => { b.me.mp = b.me.mm; for (const k in b.me.cd) b.me.cd[k] = Math.min(b.me.cd[k], .5); } }],
-  [["keen"], "先按主動招式做出新發明，再按一次用掉 1 件，就會幫隊友補血。", { key: "active1", tick: (b, m) => { b.me.cd = {}; b.me.mp = b.me.mm; weakMate(b, m); } }],
-  [["spark"], "站在旁邊看隊友放招式，照機率得到新發明。", { tick: (b, m) => { b.drill.still = false; m.cd = {}; m.mp = m.mm; if (b.me.inv?.length > 2) b.me.inv.length = 0; }, off: (b) => { b.drill.still = true; } }],
+  [["keen"], "先按主動招式，發明會掉在旁邊的地板上，走過去撿起來，就會幫隊友補血。", { key: "active1", tick: (b, m) => { b.me.cd = {}; b.me.mp = b.me.mm; weakMate(b, m); } }],
+  [["spark"], "站在旁邊看隊友放招式，照機率有新發明掉在你附近的地板上。", { tick: (b, m) => { b.drill.still = false; m.cd = {}; m.mp = m.mm; if (b.gears.length > 5) b.gears = []; }, off: (b) => { b.drill.still = true; } }],
   [["ire", "steady"], "等一下看你中了不利狀態會怎樣。", { tick: (b) => { const u = b.me; u.mp = u.mm; if (!(u.wardT > b.time)) { u.wardT = b.time + 1; delete u.st.slow; b.addSt(u, "slow", 1, {}); } } }],
   [["share", "cover"], "敵人現在會打隊友，看你幫他分擔傷害。", { foe: ["goblin", "goblin"], tick: (b, m) => { for (const e of foesIn(b)) e.keep = m; } }],
   [["pursue"], "隊友打中敵人時，你會跟著追擊。站在旁邊看隊友打。", { tick: (b) => { b.drill.still = false; }, off: (b) => { b.drill.still = true; } }],

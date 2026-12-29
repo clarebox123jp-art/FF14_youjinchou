@@ -214,7 +214,7 @@ export const windup = (cls) => +["bow", "aim"].includes(ARMS[cls]?.fam);
 /* im：要套武器的圖（act 是 atk 而且職業有自己的攻擊圖時，傳 armFile 那張）；圖還沒載入或沒有這個職業就回傳 null */
 export function dress(im, code, act, cls, many) {
   if (!im?.complete || !im.naturalWidth || !HANDS[code] || !ARMS[cls]) return null;
-  const id = `${code}|${act}|${cls}`; if (done.has(id)) { const v = done.get(id); if (many) { done.delete(id); done.set(id, v); } return v; }
+  const id = `${code}|${act}|${cls}${im.suited ? "|甲" : ""}`; if (done.has(id)) { const v = done.get(id); if (many) { done.delete(id); done.set(id, v); } return v; }
   if (many) { const t = performance.now(); if (t < rest) return null; rest = t + 40; }      // 很多人同場（ox/）：一次套一張，還沒套好先用沒拿武器的圖
   const cv = document.createElement("canvas"); cv.width = WIDE; cv.height = HIGH; const c = cv.getContext("2d", { willReadFrequently: true });
   c.drawImage(im, 0, 0, WIDE, HIGH); const d = c.getImageData(0, 0, WIDE, HIGH);

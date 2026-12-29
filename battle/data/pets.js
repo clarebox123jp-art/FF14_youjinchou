@@ -6,6 +6,7 @@ export const PETS = {
   sky_dragon: P("天青龍", "#7cc8ff", 89, 62, 16), supreme_sky_dragon: P("至尊天青龍", "#ffe08a", 89, 78, 18), bats: P("蝙蝠群", "#d07aff", 90, 48, 24),
   fire_fairy: P("火精靈", "#ff8a3c", 90, 46, 16), water_fairy: P("水精靈", "#5cb8ff", 90, 46, 16), ice_fairy: P("冰精靈", "#bfeaff", 90, 46, 16), thunder_fairy: P("雷精靈", "#ffe14a", 90, 46, 16),
   light_fairy: { ...P("光精靈", "#fff3a8", 90, 46, 16), file: "thunder_fairy" }, wind_fairy: { ...P("風精靈", "#7fe0b0", 90, 46, 16), file: "ice_fairy" },
+  redmech: { ...P("血紅戰甲", "#ff5a4a", 91, 70), man: 1 }, // man：大小跟著會員小人（其他召喚獸跟著場地）。 機械師的機器人，自己畫的（tools/redmech.cjs），不是迷宮搬來的
   wraith: P("亡靈", "#b08cff", 90, 48, 12), skeleton: P("骸骨兵", "#e8dcc0", 90, 50), shadow_clone: P("影分身", "#9a7cff", 90, 48), slime_clone: P("史萊姆", "#7ee06a", 88, 42), dog: P("忠犬", "#ffcf8a", 90, 42), lion: P("小獅子", "#ffc24a", 88, 46),
 };
 /* 會員自己寫的召喚技能：照名稱和說明挑一隻，都沒寫到就用屬性 */

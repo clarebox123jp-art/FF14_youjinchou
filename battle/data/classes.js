@@ -15,6 +15,8 @@ const LIST = [
   ["治療輔助", "magic", "miko inventor necro windmage", 1],
   ["魔法", "magic", "magician hacker clown"],
 ];
+/* 選單分組改成召喚系的職業（使用者 2026-12-29）；上面的順序是小圖的順序，不能動，所以另外寫在這裡 */
+const SUMMON = "召喚系", CALLERS = ["mech", "inventor"];
 /* arts.js 是工具產生的迷宮版；使用者 2026-12-29 要「跟小英雄版不一樣的技能都更新改好」，所以這裡照主遊戲的效果蓋過去，規則在 orig.js（說明見 data/orig.js、sr.js 最上面和 read.js）。
    換算：物理職業的「特技」用自己的主要攻擊力；固定數字和「等級×50」照原文；攻擊強化是傷害和治療 +50%（主遊戲的數字） */
 const UP = (r, t, h = 1) => ["B", "atkup", { r, v: .5, ...(h ? { h: 1 } : {}), ...(t ? { t } : {}) }], me = { t: "self" }, all = { t: "all" }, wide = { all: 1, me: 1, rad: 320 };
@@ -25,7 +27,7 @@ const FIX = {
   thief: { s2: [["B", "evade", { r: 2, v: .7, cap: 1, t: "self" }]], bu: [["h", 4.9, {}], ["B", "haste", { r: 2, t: "self" }], ["nab", 1]] },
   chef: { tal: [["in", .8, "low"], ["inEl", .5, "fire"]], s1: [["S", 1.5, { of: "a", t: "self" }], ["mate", "guarded", { r: 2 }], ["B", "dr", { r: 2, v: .3, t: "self" }]], s2: [["H", 1.2, { of: "a", t: "all" }], ["later", [UP(2)], { at: 10, n: "主菜" }], ["later", [["C", 1, all], ["S", 1, { of: "a", t: "all" }]], { at: 20, n: "甜點" }], ["B", "tireless", { r: 2, t: "pick" }]], bu: [["S", 3, { of: "a", t: "self" }], ["T", 1, { r: 2, rad: 480 }], ["S", 1.5, { of: "a", t: "others" }], ["H", .5, { of: "u", t: "all" }]] },
   mortal: { tal: [["save", .4]] },
-  mech: { tal: [["thorn", .2, ["para", 1]]], s1: [["bomb", .05, { at: 10, add: 30 }]], s2: [["x", 1, { n: 4, upto: 6 }]], bu: [["B", "overload", { r: 2 }]] },
+  mech: { tal: [["thorn", .2, ["para", 1]]], s1: [["armor", 2, {}], ["bomb", .05, { at: 10, add: 30 }]], s2: [["armor", 2, {}], ["x", 1, { n: 4, upto: 6 }]], bu: [["armor", 2, {}], ["B", "overload", { r: 2 }]] },
   bard: { tal: [["hitHeal", .6, .1], ["softSong"]], s1: [["D", ["sleep", 2, .6], { all: 1 }]], s2: [["H", .75, { s: 1, t: "all", rev: 1, one: 1 }], ["S", 20, { of: "n", t: "all" }]], bu: [["D", ["sleep", 3], { all: 1, sure: 1, wake: .25 }], ["lull", .1, { n: 3 }]] },
   dancer: { tal: [["onHit", .6, ["weak", 1, null, .25]]], s1: [UP(1), ["B", "cheap", { r: 1 }]], s2: [["D", ["charm", 2], { sure: 1 }]], bu: [UP(2), ["B", "cheap", { r: 2 }], ["E", 99, { all: 1 }], ["D", ["nobuff", 2], { all: 1 }]] },
   sheriff: { tal: [["onLag", .6]], s1: [["D", ["magic", 1, .7], { all: 1 }]], bu: [["D", ["magic", 2], { all: 1, sure: 1 }], ["B", "thorn", { r: 2, v: 1 }]] },
@@ -81,10 +83,10 @@ export const CLASSES = new Map();
 const ALL = LIST.map(([title, kind, ids, healer]) => ({ title, ids: ids.split(" ").map((id) => {
   const h = SR[id] || ARTS[id], a = { passive: { n: h.tal.d.split("：")[0], ops: FIX[id]?.tal || h.tal.ops }, active1: tidy(h.s1, kind, id, "s1"), active2: tidy(h.s2, kind, id, "s2"), burst: tidy(h.bu, kind, id, "bu") };
   for (const [s, k] of [["active1", "s1"], ["active2", "s2"]]) if (PASSIVE[id]?.[k]) a[s] = { ...a[s], p: 1, ops: PASSIVE[id][k] };
-  CLASSES.set(id, { id, n: h.n, title, kind, el: h.el || "", healer: !!healer, arts: a, at: CLASSES.size });
+  CLASSES.set(id, { id, n: h.n, title: CALLERS.includes(id) ? SUMMON : title, kind, el: h.el || "", healer: !!healer, arts: a, at: CLASSES.size });
   return id;
 }) }));
-export const GROUPS = [...new Set(ALL.map((g) => g.title))].map((title) => ({ title, ids: ALL.filter((g) => g.title === title).flatMap((g) => g.ids) }));
+export const GROUPS = [...new Set(ALL.map((g) => g.title)), SUMMON].map((title) => ({ title, ids: [...CLASSES.values()].filter((c) => c.title === title).map((c) => c.id) }));
 
 /* 浮空招式：會飛、二段跳、機關彈簧的 13 位英雄。只能套用招式，不能轉職；at 接在職業後面，圖示在 skills.webp 同樣的位置 */
 export const FLYERS = new Map([...Object.entries(AIR), ...Object.keys(WINGS).map((id) => [id, ARTS[id]])].map(([id, h], i) => {
@@ -100,7 +102,7 @@ const TAGS = [
   ["magic", "魔攻", "lmage astro fmage image tmage dmage onmyo timemage scholar mgirl manga detect astron miko necro windmage magician hacker clown"],
   ["heal", "治療", "priest lmage alchem wood astro pastry beauty idol bard onmyo mgirl paladin vamp alchboy mech miko inventor necro windmage"],
   ["tank", "坦克", "guard paladin strong mech chef puppet"],
-  ["summon", "召喚", "onmyo vamp necro"],
+  ["summon", "召喚", "onmyo vamp necro mech inventor"],
   ["support", "輔助", "wood astro onmyo archer dmage strat dancer idol pastry beauty alchem bard smith timemage scholar mgirl paladin chef astron mech miko inventor necro windmage puppet viking gunner"],
   ["control", "控場", "bard sheriff timemage image lmage dmage tmage manga detect archer dancer magician puppet hacker clown viking gunner"],
 ].map(([id, name, who]) => ({ id, name, has: typeof who === "string" ? ((set) => (c) => set.has(c.id))(new Set(who.split(" "))) : who }));

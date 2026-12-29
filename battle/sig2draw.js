@@ -15,8 +15,16 @@ export const MORE_ART = {
   dart: ["....kqk....", "....kQk....", "....kQk....", "kkkkQQqkkkk", "kqQQQiqqqqk", ".kqQiIiqqk.", "..kqqiqqk..", "..kqQkqqk..", ".kqqk.kqqk.", ".kqk...kqk.", ".kk.....kk."],
   anchor: ["....kkk....", "...ks.sk...", "....ksk....", "..kkksdkk..", "..kssssdk..", "....ksk....", "....ksk....", "kk..ksk..kk", "ksk.ksk.kdk", ".kssksksdk.", "..kksssdk..", "....kkk...."],
   ofuda: [".rrrrrr.", "rccccccr", "rcrrrrcr", "rccrrccr", "rcrrrrcr", "rcrccrcr", "rccrrccr", "rcrccrcr", "rccccccr", ".rrrrrr."],
+  /* 科學發明家掉在地上的六種發明 */
+  g_heal: ["...kkkk...", "...kbbk...", "...kIwk...", "..kkIIkk..", ".kIIIIIIk.", "kIwUUUUUIk", "kUwUUUUuUk", "kUUUUUUuUk", ".kUUUUuuk.", "..kkkkkk.."],
+  g_purify: ["..kkkkkk..", "..kwwwwk..", "...kIIk...", "...kIwk...", "...kIIk...", "...kTTk...", "...kTwk...", "...kTtk...", "...kttk...", "....kk...."],
+  g_boost: ["...kkkk...", ".kkkqqkkk.", ".kqqQQqqk.", "kkqkkkkqkk", "kqQkoYkQqk", "kqQkYokQqk", "kkqkkkkqkk", ".kqqQQqqk.", ".kkkqqkkk.", "...kkkk..."],
+  g_smoke: ["....kkkk..", "...kssdk..", "..kkkkkkk.", ".kVVVVVVVk", ".kVkkVkkVk", ".kVkkVkkVk", ".kVVkVVVVk", ".kVkVkVkVk", ".kVVVVVVvk", "..kkkkkkk."],
+  g_beam: ["............", ".kkkkkkkkkk.", "kssssssskYYk", "kswUUUwskYwk", "kssssssskYYk", ".kkkdskkkkk.", "...kdsk.....", "...kddsk....", "....kddk....", "....kkkk...."],
+  g_field: [".kkkkkkkkk.", "kIIIwIIIIIk", "kIiiiiiiiIk", "kIiiwwwiiIk", "kIiiwwwiiIk", "kIiiiiiiiIk", ".kIiiiiiIk.", ".kIiiiiiIk.", "..kIiiiIk..", "...kIiIk...", "....kkk...."],
   ears: ["..kk....kk..", ".kwwk..kwwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", ".kwpk..kpwk.", "..kwk..kwk..", "...kkkkkk..."],
 };
+const GLOW = { heal: "#ff8a9a", purify: "#8ff0dc", boost: "#ffd35a", smoke: "#c98aff", beam: "#ffe04a", field: "#8fd0ff" };
 export function createMoreDraw(c, put, label, fade, top) {
   const C = CFG.sig2;
   const turn = (k, x, y, s, a, r) => { c.save(); c.translate(x, y); c.rotate(r); put(k, 0, s * 5.5, s, a); c.restore(); };
@@ -32,6 +40,12 @@ export function createMoreDraw(c, put, label, fade, top) {
       for (const g of b.ghosts) L.push({ y: g.y, draw: () => flip("ghost", g.x, g.y - 12 + Math.sin(T * 4 + g.t0 * 9) * 4, 2.6, .82 * fade(b, g, T), g.dir || 1) });
       for (const z of b.bombs) L.push({ y: z.y, draw: () => { const left = z.end - b.time; put("timebomb", z.x, z.y + 6, 3 + (left < 1 ? .4 * Math.abs(Math.sin(T * 16)) : 0)); label(String(Math.max(1, Math.ceil(left))), z.x, z.y - 38, "#ffd27a", 15); } });
       for (const o of b.boxes) L.push({ y: o.y, draw: () => { const t = b.time - o.t0, q = Math.min(1, t * 6), a = Math.min(1, (o.end - b.time) * 3); if (o.k === 0) put("glove", o.x, o.y - 18 * q, 3.2 * q, a); if (o.k === 1) put("popper", o.x, o.y - 30 - 14 * q, 5 * q, a); if (o.k === 2) for (const i of [-1, 0, 1]) put("balloon", o.x + i * 22, o.y - 26 - t * 34 - (i ? 0 : 10), 2.8 * q, a); put("box", o.x, o.y + 4, 3, a); } });
+      /* 地上的發明：從做的人身上拋出來，落地後有光圈和名字，快消失時閃爍 */
+      for (const o of b.gears || []) { const p = Math.min(1, (b.time - o.t0) / .5), y = o.y0 + (o.y - o.y0) * p, I = INVENT[o.id], col = GLOW[o.id]; if (b.show?.veil?.(o.by)) continue; L.push({ y: o.y, draw: () => {
+        const x = o.x0 + (o.x - o.x0) * p, a = o.end - b.time < 4 ? fade(b, { end: Math.min(o.end, b.time + 1) }, T) : 1, up = p < 1 ? Math.sin(p * Math.PI) * 54 : 5 + Math.sin(T * 4 + o.x) * 2.5;
+        if (p === 1) { const r = 17 + Math.sin(T * 5 + o.x) * 1.5; c.save(); c.globalAlpha = .85 * a; c.fillStyle = col + "44"; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.ellipse(o.x, o.y, r, r * .45, 0, 0, 7); c.fill(); c.stroke(); c.restore(); }
+        put("g_" + o.id, x, y - up, 2.3, a); if (p === 1 && !b.crowd) label(I.n, o.x, o.y + 17, col, 11);
+      } }); }
       for (const k of b.cars) if (k.u.alive) L.push({ y: k.y, draw: () => flip("car", k.x, k.y + 2 + (Math.floor(T * 8) % 2), 2.2, 1, -k.dir) });
       for (const z of b.booms) L.push({ y: z.y, draw: () => { const g = c.createRadialGradient(z.x, z.y - 24, 0, z.x, z.y - 24, 24); g.addColorStop(0, "rgba(255,226,122,.7)"); g.addColorStop(1, "rgba(255,226,122,0)"); c.fillStyle = g; c.fillRect(z.x - 24, z.y - 48, 48, 48); turn("dart", z.x, z.y - 24, 3, 1, T * 18); } });
     },
@@ -45,7 +59,6 @@ export function createMoreDraw(c, put, label, fade, top) {
         if (!u.alive || u.hidden) continue;
         if (u.bunny > b.time && u.st.stun) put("ears", u.x, top(u) + 10, 3);
         if (u.dartSky) { const s = u.dartSky, q = Math.min(1, (b.time - s.t0) / (s.end - s.t0)); for (let i = 0; i < Math.min(5, s.n); i++) turn("dart", u.x + (i - 2) * 22, u.y - u.h - 34 - 90 * Math.sin(q * Math.PI) + i % 2 * 8, 2, .85, T * 10 + i); }
-        if (u.inv?.length) { c.save(); c.font = "15px sans-serif"; c.textAlign = "center"; u.inv.forEach((x, i) => c.fillText(INVENT[x.id].i, u.x + (i - (u.inv.length - 1) / 2) * 18, top(u) - 40)); c.restore(); }
         for (const [v, m, col] of [[u.pup, u.mh, "#c8b8ff"], [u.wall, u.mh * 10, "#aaccff"]]) if (v > 0) { const y = top(u) - (col === "#aaccff" ? 16 : 11); c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(u.x - 19, y, 38, 4); c.fillStyle = col; c.fillRect(u.x - 18, y + 1, 36 * Math.min(1, v / m), 2); }
         if (u.darts != null && u === b.me) for (let i = 0; i < C.dart.max; i++) put("dart", u.x + (i - 3) * 13, u.y - u.h - (u.z || 0) - 28, 1.1, i < u.darts ? 1 : .22);
       }

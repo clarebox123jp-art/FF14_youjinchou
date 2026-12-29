@@ -25,6 +25,7 @@ import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
 import { sitTop } from "./data/men.js";
 import { drawStamina, drawSweat } from "./stamina.js";
+import { suit } from "./suit.js";
 import { armFile, dress, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
 
@@ -32,7 +33,7 @@ const COL = { fire: "#ff8a3c", water: "#5cb8ff", ice: "#bfeaff", wind: "#7fe0b0"
 const ONE = { fire: "T01", water: "T03", ice: "T05", wind: "T07", thunder: "T09", earth: "T11", grass: "T13", light: "T15", dark: "T17", "": "B_star" };
 const PJ = { fire: "fire", water: "water", ice: "star", wind: "wind", thunder: "plasma", light: "holy", dark: "moon", grass: "leaf", earth: "bolt", "": "star" };
 const STC = { stun: "T19", freeze: "T20", magic: "T21", charm: "T22", confuse: "T22", sleep: "T19" };
-const TAG = { shine: ["變", "#ffb8f0"], cheap: ["省", "#a8d0ff"], twin: ["雙", "#ffc080"], aegis: ["佑", "#d8c8ff"], nio: ["仁", "#ffd070"], guarded: ["護", "#9cc4ff"], solid: ["壁", "#d8c8a8"], force: ["場", "#9fe8ff"], atkmp: ["魔", "#8fb8ff"], overload: ["載", "#c0c0ff"], duet: ["唱", "#ff9ad8"], ghoul: ["靈", "#aaccff"], hackup: ["駭", "#6cff9c"], tint: ["色", "#ffd0f0"], atkup: ["攻", "#ff9b4a"], haste: ["速", "#6fd8ff"], dr: ["防", "#9cc4ff"], evade: ["閃", "#9fe8c8"], regen: ["癒", "#8fe88f"], invinc: ["無", "#ffe27a"], deathless: ["命", "#ffd0e0"], thorn: ["反", "#e0b0ff"], pure: ["淨", "#fff3c0"], critup: ["暴", "#ffb0a0"], ambush: ["暴", "#ffb0a0"], blood: ["血", "#ff9aa8"], suzaku: ["朱", "#ffb08a"], seiryu: ["青", "#8fe8c8"], fortune: ["福", "#d8c0ff"], quick: ["冷", "#c0b8ff"], weak: ["弱", "#b0a0c8"], frail: ["虛", "#bfe6ff"], vuln: ["破", "#ff7a7a"], nobuff: ["禁", "#c9a0ff"], magic: ["封", "#c9a0ff"], blind: ["盲", "#909090"], sleep: ["睡", "#a0b8ff"], charm: ["魅", "#ff9ad0"], confuse: ["亂", "#ffb8e0"], taunt: ["怒", "#ff6a5a"], root: ["縛", "#a0d070"], slow: ["緩", "#a8d8f0"], para: ["痺", "#ffe14a"], burn: ["燃", "#ff8a3c"], poison: ["毒", "#b070e0"], wet: ["濕", "#5cb8ff"], hide: ["隱", "#cfd8ff"], float: ["浮", "#d9d2ff"], tireless: ["耐", "#ffe08a"], boost: ["疾", "#8ff0ff"], staup: ["氣", "#ffe9a8"], mpup: ["魔", "#8fc8ff"], idle: ["休", "#b8b8c8"], bleed: ["傷", "#ff6a6a"], noheal: ["絕", "#c9a0ff"] };
+const TAG = { shine: ["變", "#ffb8f0"], cheap: ["省", "#a8d0ff"], twin: ["雙", "#ffc080"], aegis: ["佑", "#d8c8ff"], nio: ["仁", "#ffd070"], guarded: ["護", "#9cc4ff"], solid: ["壁", "#d8c8a8"], force: ["場", "#9fe8ff"], atkmp: ["魔", "#8fb8ff"], overload: ["載", "#c0c0ff"], duet: ["唱", "#ff9ad8"], ghoul: ["靈", "#aaccff"], hackup: ["駭", "#6cff9c"], tint: ["色", "#ffd0f0"], armor: ["甲", "#ff6a5a"], atkup: ["攻", "#ff9b4a"], haste: ["速", "#6fd8ff"], dr: ["防", "#9cc4ff"], evade: ["閃", "#9fe8c8"], regen: ["癒", "#8fe88f"], invinc: ["無", "#ffe27a"], deathless: ["命", "#ffd0e0"], thorn: ["反", "#e0b0ff"], pure: ["淨", "#fff3c0"], critup: ["暴", "#ffb0a0"], ambush: ["暴", "#ffb0a0"], blood: ["血", "#ff9aa8"], suzaku: ["朱", "#ffb08a"], seiryu: ["青", "#8fe8c8"], fortune: ["福", "#d8c0ff"], quick: ["冷", "#c0b8ff"], weak: ["弱", "#b0a0c8"], frail: ["虛", "#bfe6ff"], vuln: ["破", "#ff7a7a"], nobuff: ["禁", "#c9a0ff"], magic: ["封", "#c9a0ff"], blind: ["盲", "#909090"], sleep: ["睡", "#a0b8ff"], charm: ["魅", "#ff9ad0"], confuse: ["亂", "#ffb8e0"], taunt: ["怒", "#ff6a5a"], root: ["縛", "#a0d070"], slow: ["緩", "#a8d8f0"], para: ["痺", "#ffe14a"], burn: ["燃", "#ff8a3c"], poison: ["毒", "#b070e0"], wet: ["濕", "#5cb8ff"], hide: ["隱", "#cfd8ff"], float: ["浮", "#d9d2ff"], tireless: ["耐", "#ffe08a"], boost: ["疾", "#8ff0ff"], staup: ["氣", "#ffe9a8"], mpup: ["魔", "#8fc8ff"], idle: ["休", "#b8b8c8"], bleed: ["傷", "#ff6a6a"], noheal: ["絕", "#c9a0ff"] };
 const FE = window.FXE, BOSS20 = { cat: 1, tree: 1 };                     // 有自己一套招式演出的 BOSS
 
 const cache = {};
@@ -52,7 +53,7 @@ export async function preload(party, waves, map, onp, more = []) {
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(ONE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
-  for (const p of party) for (const a of Object.values(p.arts)) for (const [k, v, o] of a.ops) { const L = k === "V" ? [v] : k === "P" && o.pet ? [o.pet] : k === "B" && v === "suzaku" ? ["suzaku", "genbu", "byakko"] : k === "B" && v === "seiryu" ? ["seiryu"] : []; L.forEach((x) => setTimeout(() => img(petFile(x)), 60)); }
+  for (const p of party) for (const a of Object.values(p.arts)) for (const [k, v, o] of a.ops) { const L = k === "V" ? [v] : k === "P" && o.pet ? [o.pet] : k === "B" && v === "suzaku" ? ["suzaku", "genbu", "byakko"] : k === "B" && v === "seiryu" ? ["seiryu"] : k === "armor" ? ["redmech"] : []; L.forEach((x) => setTimeout(() => img(petFile(x)), 60)); }
   for (const [k, , , o] of party.flatMap((p) => [p.arts.passive, p.arts.active1, p.arts.active2]).flatMap((a) => a.ops)) { const n = k === "spring" ? "spring" : k === "gale" ? "wind" : k === "fly" && o === "moon" ? "skymoon" : ""; if (n) setTimeout(() => img(`pj/${n}.webp`), 60); }
   setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
   // 載不到的圖重抓一次，還是不行就算失敗
@@ -99,6 +100,13 @@ export function createView(cv) {
   const say = (id, vol, u, gap) => play(id, vol, gap, Math.max(-.6, Math.min(.6, ((u.x - cam.x) / (cam.w || 1) * 2 - 1) * .6)));
   const mid = (u) => u.y - u.h * .5 - (u.z || 0);
 
+  /* 機械師的招式：不播原本的特效，全部由召喚出來的血紅戰甲機器人施展（使用者 2026-12-29）。亂槍的每一發在 strike，這裡是丟炸彈和負荷超載的能量罩 */
+  const robot = (key) => /^機械師\|/.test(key || ""), botOf = (u) => b.pets.find((p) => p.u === u && p.k === "redmech");
+  function bot(u, slot, t) {
+    const p = botOf(u), v = soft(u); if (!p) return; ring(p.x, p.y, 40, "#ff5a4a", { ground: 1, dur: .4 });
+    if (slot === "burst") { const L = b.units.filter((x) => x.side === u.side && x.man && x.alive && !x.hidden && (!b.crowd || x === u)); shake = Math.max(shake, 7); clip("earthquake.mp3", .5 * v, 900); for (const x of L) { pets.on.petAct({ p, t: x, how: "dome" }); } ring(p.x, p.y, 210, "#ff5a4a", { ground: 1, dur: .7 }); }
+    else if (slot === "active1" && t) { pets.on.petAct({ p, t, how: "bomb", sec: u.arts.active1?.ops.find(([k]) => k === "bomb")?.[2].at }); say("mz_throw", v, u); }
+  }
   let textI = 0;
   const EV = {
     text: ({ x, y, text, color, big, num, el, crit, back, u, name }) => {
@@ -109,6 +117,7 @@ export function createView(cv) {
       if (texts.length > 40) texts.shift(); let up = 0; if (!name) for (const t of texts) if (!t.name && t.t < .3 && Math.abs(t.x - x) < 46 && Math.abs(t.y - (y - up)) < (big || t.big ? 17 : 15)) up = y - t.y + (big || t.big ? 18 : 16);
       texts.push({ x: name ? x : x + (Math.random() - .5) * 8, y: y - up, text, color, big, num, el, crit, back, u, name, i: textI++, t: 0 });
     },
+    gear: ({ u, g }) => { ring(g.x, g.y, 34, "#9fe8ff", { ground: 1, dur: .45 }); say("up", .8 * soft(u), u, .1); play("ready", .5 * soft(u)); },
     hit: ({ u, src, a, crit, back: bk, adv, o, dir }) => {
       const s = b.crowd?.ffa ? u === b.me : u.side === "p", y = mid(u);      // 各打各的：自己被打到才用受傷的樣子
       if (!far(src) || u === b.me) EV.text({ x: u.x, y: u.y - u.h - (u.z || 0), text: (bk && !crit ? "背後 " : "") + a + (crit ? "!" : ""), color: o.dot ? COL[o.el] : s ? "#ff8a7a" : crit ? "#ffcf4a" : adv > 0 ? COL[o.el] : adv < 0 ? "#b8c0cc" : "#ffffff", big: crit || o.skill ? 1 : 0, num: a, back: bk, el: s && !o.dot ? "" : o.el, crit, u });
@@ -123,7 +132,7 @@ export function createView(cv) {
     counter: ({ t }) => { if (!F.swing(t.x, mid(t), -.55, 32, "ice")) rings.push({ arc: 1, x: t.x, y: mid(t), a: -.55, r: 30, col: "#b2f6ff", t: 0, w: 1.4, dur: .22, s: 1 }); say("mz_hblade", .7, t); },
     dodge: ({ u }) => { ring(u.x, u.y - 8, 56, "#83eaff", { dur: .3 }); say("evade", 1, u); if (u === b.me) slow = [.235, .42]; }, tired: ({ u }) => { if (u === b.me) say("evade", .5, u); },
     pop: ({ x, y, el, big }) => ring(x, y, big ? 30 : 15, COL[el] || "#fff", { dur: .2 }),
-    strike: ({ t, el, small, fx: mine }) => { if (hasFx(mine)) return; fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 52 : 75, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
+    strike: ({ u, t, el, small, fx: mine }) => { if (robot(mine)) { const p = botOf(u); if (p) pets.on.petAct({ p, t, how: "shoot" }); say("gun", .8 * soft(u), t, .05); return; } if (hasFx(mine)) return; fx(ONE[el] || ONE[""], t.x, mid(t) - 6, small ? 52 : 75, { dur: .75 }); play(el === "dark" ? "Bdark" : el === "light" ? "Bholy" : el === "thunder" ? "Bbolt" : el === "fire" ? "Bfire" : el === "wind" ? "Bwind" : "Bslash", small ? .6 : .9); },
     area: ({ x, y, r, el, slot, side = "p", fx: mine }) => { if (!F.area("area", x, y, { r, el, life: .7 })) ring(x, y, r, COL[el], { dur: .55, ground: 1 }); if (hasFx(mine)) { shake = Math.max(shake, slot === "burst" ? 7 : 3); return; } if (slot === "burst") fx("B_" + (el || "star"), x, y - 40, r * 2.5, { dur: 1.1 }); else { const L = b.units.filter((e) => e.side !== side && e.alive && !e.hidden && Math.hypot(e.x - x, e.y - y) < r + (e.rad || 0)).slice(0, 8); if (!L.length || !el) fx(el ? ONE[el] : "B_slash", x, y - 40, el ? 220 : r * 2.3, { dur: 1.1 }); else L.forEach((e, i) => fx(ONE[el], e.x, mid(e), Math.max(85, e.h * 1.15), { dur: 1.1, wait: i * .06 })); } play(el === "dark" ? "Bhell" : el === "light" ? "Bsanct" : el === "fire" ? "Bfire" : el === "thunder" ? "Bbolt" : "Bwind"); shake = Math.max(shake, slot === "burst" ? 7 : 3); },
     aid: ({ L, u }) => helped(u, L),
     buff: ({ L, k, all, u, fx: mine }) => { if (hasFx(mine)) { helped(u, L, { heal: "T24", shield: "T26", buff: "T28", revive: "T31" }[k]); L.forEach((x) => ring(x.x, x.y, 26, k === "shield" ? "#9fd8ff" : k === "buff" ? "#ffe08a" : "#a8ff9f", { ground: 1 })); return; } const one = { heal: "T24", shield: "T26", buff: "T28", revive: "T31" }[k]; L.forEach((x) => fx(one, x.x, mid(x), 58)); if (all) ring(u.x, u.y, 130, k === "heal" || k === "revive" ? "#a8ff9f" : k === "shield" ? "#9fd8ff" : "#ffe08a", { ground: 1, dur: .5 }); play(k === "heal" || k === "revive" ? "light" : k === "shield" ? "iron" : "mz_hblade", .8); },
@@ -137,7 +146,7 @@ export function createView(cv) {
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
     cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6 * soft(u)); } if (slot === "burst" && b.crowd) { if (u === b.me) cutIn(cv.parentElement, u.name, art.n); ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", soft(u)); } else if (slot === "burst") { near30 = { u, t: 0 }; flash = .5; hold = CFG.burstHold; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", u.ai ? .6 : 1); } },
-    art: ({ u, slot, art, full, at }) => { const got = aid?.u === u ? aid : null; aid = null; if (hasFx(art.fx)) { playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me, got && { aid: [...got.m.keys()], one: got.one }, at); if (got && !reaches(art.fx)) got.m.forEach((k, x) => k && fx(k, x.x, mid(x), 58)); } if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0, u, name: 1, el: art.el || u.el }); },
+    art: ({ u, slot, art, full, at, t }) => { const got = aid?.u === u ? aid : null; aid = null; if (robot(art.fx)) bot(u, slot, t); else if (hasFx(art.fx)) { playOwn(art.fx, u, art.el || u.el, CFG.chantMul[full] || 1, u !== b.me, got && { aid: [...got.m.keys()], one: got.one }, at); if (got && !reaches(art.fx)) got.m.forEach((k, x) => k && fx(k, x.x, mid(x), 58)); } if (slot !== "burst" && !full) EV.text({ x: u.x, y: u.y - u.h - 18, text: art.n, color: "#ffe9b0", big: 0, u, name: 1, el: art.el || u.el }); },
     summon: ({ u, fx: mine }) => F.area("poof", u.x, u.y - 14, { r: 34, el: u.el, life: .6 }) && hasFx(mine) || fx("T33", u.x, mid(u), 65), taunt: ({ u, r = 200 }) => { ring(u.x, u.y, r, "#ff6a5a", { ground: 1, dur: .5 }); play("Bpunch"); },
     roll: ({ u }) => { play("roll"); if (!F.area("dust", u.x, u.y, { small: 1, life: .45 })) ring(u.x, u.y, 18, "#d8c8a8", { ground: 1 }); }, jump: ({ u }) => say("jump", soft(u), u), guardUp: ({ u }) => cue("def", soft(u)), guard: ({ u, perfect }) => { if (perfect && u === b.me) stop = Math.max(stop, .12); say(perfect ? "parry" : "block", soft(u), u); if (!F.area("guard", u.x + u.dir * 8, mid(u), { big: perfect, life: .4 })) ring(u.x + u.dir * 12, mid(u), perfect ? 40 : 18, "#ffe9a0", { dur: .25 }); }, miss: () => play("dodge", .5),
     shield: ({ u }) => ring(u.x, mid(u), 32, "#9fd8ff"), shieldBreak: ({ u }) => { ring(u.x, mid(u), 44, "#9fd8ff"); FE.hit("ice", u.x, mid(u), {}); },
@@ -198,8 +207,9 @@ export function createView(cv) {
   const tall = (u) => (seat(u) ? sitTop(u.code) * b.size : u.h);
   function drawMan(u) {
     if (u.hidden) return; const sit = seat(u);
-    if (sit) { const m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(sit, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [sit, 0, u.face * 192, flip], paint) : paint()); }
-    const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), raw = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(raw)) return;
+    if (sit) { const worn = u.st.armor && suit(sit, u.code, "sit") || sit, m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(worn, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [worn, 0, u.face * 192, flip], paint) : paint()); }
+    const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), bare = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(bare)) return;
+    const raw = u.st.armor && suit(bare, u.code, bare === pic ? a : "walk") || bare;      // 血紅戰甲：整個人換成戰甲的樣子
     const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
     const flip = dir < 0 && !front, m = b.size, wade = b.show?.wade, paint = (k = 1) => {

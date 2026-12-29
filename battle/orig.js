@@ -1,13 +1,13 @@
 /* 照小英雄大對抗（主遊戲）補回來的規則；名稱、說明、MP、職能分數在 data/orig.js。engine.js 開打時建立一份，在各個時機呼叫。
    op 主動招式的動作（代號三個字以上）、ready 放之前的檢查、guard 受傷前（代擋、仁王、操偶……）、dealt 打中之後、hurt 受傷之後、begin 每場開始、tick 每格。
-   放在單位身上：inv 新發明（最多 3 件）、pup 操偶的 HP、wall 傀儡城牆的 HP、hard 傀儡守護、happy 快樂面具、load 負荷超載累積的傷害、used 每招用過幾次。
+   放在場上：b.gears 地上的新發明 { id 種類, m 倍率, by 做的人, x, y, x0, y0 從哪裡丟出來, t0, end }。放在單位身上：pup 操偶的 HP、wall 傀儡城牆的 HP、hard 傀儡守護、happy 快樂面具、load 負荷超載累積的傷害、used 每招用過幾次。
    一回合＝10 秒；連線時每台電腦算出來要一樣，所以只能用傳進來的 rng、dmath。 */
-import { CFG } from "./config.js";
+import { CFG, hopZ } from "./config.js";
 import { DMath as Math } from "./dmath.js";
 import { INVENT, OPS } from "./data/orig.js";
 
 export function createOrig(b, api) {
-  const { rng, chance, say, tell, luck, live, foesOf, alliesOf, low, dead, dist, near, nearest, hit, heal, shield, revive, addSt, putSt, strip, cleanse, kill, after, on, power, run, strike, gainMp, share, secs, BAD, GOOD, stopped } = api;
+  const { rng, chance, say, tell, luck, live, foesOf, alliesOf, low, dead, dist, near, nearest, hit, heal, shield, revive, addSt, putSt, strip, cleanse, kill, after, on, power, run, strike, gainMp, share, secs, BAD, GOOD, stopped, pets, reachable, fits, W, H } = api, G = CFG.gear; b.gears = [];
   const flat = b.crowd?.flat || 0, R = CFG.round, pickOne = (L) => L[Math.floor(rng() * L.length)], lvOf = (u) => u.d.lv || b.foeLv;
   const yard = (x, u) => !flat || x.pen === u.pen && !x.safe === !u.safe;      // 跨年問答：同一道柵欄裡的人才互相影響
   const pay = (u, k, mp, gap) => { if (u[k] > b.time || u.mp < mp) return false; u.mp -= mp; u[k] = b.time + gap; return true; };
@@ -18,25 +18,42 @@ export function createOrig(b, api) {
   const exact = (u, e, v, slot) => hit(u, e, v, { skill: 1, fixed: 1, ig: 1, slot, ...(flat ? {} : { exact: 1 }) });
 
   /* ---------- 新發明 ---------- */
-  const invents = (u) => ["active1", "active2"].some((k) => u.arts?.[k] && !u.arts[k].p && u.arts[k].ops.some(([x]) => x === "invent"));
   function score(u, id) {
     const L = alliesOf(u), worst = Math.min(...L.map((x) => x.hp / x.mh)), avg = L.reduce((s, x) => s + x.hp / x.mh, 0) / L.length, e = nearest(u, 460), bads = L.reduce((s, x) => s + BAD.filter((k) => x.st[k]).length, 0);
     if (id === "heal") return dead(u).length ? 5 : (1 - worst) * 4; if (id === "purify") return (1 - avg) * 4.5 + bads * .7;
     if (id === "field") return b.tele.some((k) => (k.raid || k.safe) && k.src?.side !== u.side) ? 4 : worst < .5 ? 2.2 : .6;
     if (!e) return 0; return id === "boost" ? (u.st.atkup ? .2 : 1.6) : id === "smoke" ? (e.st.venom ? .3 : 1.4) : 1.5;
   }
-  const first = (u) => u.inv.reduce((m, x) => { const s = score(u, x.id); return !m || s > m.s ? { x, s } : m; }, null);
-  function gain(u, id, m = 1) { u.inv ||= []; if (u.inv.length >= 3) return false; u.inv.push({ id, m }); return true; }
-  function use(u) {
-    if (!u.inv?.length || u.useT > b.time || stopped(u)) return false; const { x } = first(u), I = INVENT[x.id]; u.inv.splice(u.inv.indexOf(x), 1); u.useT = b.time + .5;
-    say(u, `${I.i} ${I.n}！`, "#9fe8ff", 1); on("orb", { a: u, b: u, flash: 1 }); run(u, I.ops, { quiet: 1, el: u.el, m: x.m * (1 + u.d.magic * .01) / (1 + 18 * .01) });
-    for (const t of u.tal) if (t[0] === "keen") { tell(u, "keen"); const l = low(u)[0]; if (l) heal(l, u.d.heal * t[1] * CFG.healMul, { by: u }); }
-    return true;
+  /* 發明掉在做的人附近的地上（使用者 2026-12-29：「召喚出的物品會出現在附近地板，任何隊友都可以撿來用」）。同一個人最多 G.max 件，多的把最舊的換掉 */
+  const mine = (u) => b.gears.filter((g) => g.by === u);
+  function drop(u, id, m = 1) {
+    const L = mine(u); if (L.length >= G.max) b.gears.splice(b.gears.indexOf(L[0]), 1);
+    const ok = b.crowd ? () => true : reachable(u), near1 = (f, k, v) => !f || v < f[0] - 12 === u[k] < f[0] && (v < f[0] - 12 || v > f[1] + 12); let at = null;
+    for (let i = 0; i < 40 && !at; i++) { const a = rng() * Math.PI * 2, d = G.near + rng() * (G.far - G.near), x = u.x + Math.cos(a) * d, y = u.y + Math.sin(a) * d * .7; if (x > 24 && x < W - 24 && y > 40 && y < H - 14 && near1(b.fence, "x", x) && near1(b.fenceY, "y", y) && fits({}, x, y) && ok(x, y) && (i > 25 || b.gears.every((g) => Math.hypot(g.x - x, g.y - y) > 44))) at = { x, y }; }
+    b.gears.push({ ...(at || { x: u.x, y: u.y }), x0: u.x, y0: u.y - u.h * .5, id, m, by: u, t0: b.time, end: b.time + G.last });
   }
-  /* 任何人放技能、爆發：有「靈感」的人有機率得到一件 */
-  function spark() { for (const u of b.units) if (u.man && u.alive) for (const t of u.tal) if (t[0] === "spark" && (u.inv?.length || 0) < 3 && luck(u, t)) { const id = pickOne(Object.keys(INVENT)); gain(u, id); say(u, `💡 靈感：${INVENT[id].i}${INVENT[id].n}`, "#ffe27a", 1); } }
-  /* 電腦操作的發明家：現在有沒有值得用的 */
-  const wantUse = (u) => !!u.inv?.length && invents(u) && (u.inv.length >= 3 || first(u).s > 1.2) && first(u).s > .5;
+  /* 誰撿得到：做的人那一隊、同一道柵欄裡的會員（龍王和敵人不行） */
+  const may = (x, g) => x.man && x.alive && !x.hidden && (x === g.by || x.side === g.by.side && !b.crowd?.ffa && yard(x, g.by));
+  /* 撿起來立刻發揮效果：效果從撿的人身上發出，攻擊用撿的人的攻擊力，治療和護盾的量看做的人的特技 */
+  function take(u, g) {
+    const I = INVENT[g.id], by = g.by; say(u, `${I.i} ${I.n}！`, "#9fe8ff", 1); on("gear", { u, g });
+    run(u, I.ops, { quiet: 1, el: by.el, m: g.m * (1 + by.d.magic * .01) / (1 + 18 * .01) });
+    if (by.alive) for (const t of by.tal) if (t[0] === "keen") { tell(by, "keen"); const l = low(by)[0]; if (l) heal(l, by.d.heal * t[1] * CFG.healMul, { by }); }
+  }
+  function gears() {
+    if (!b.gears.length) return; const got = [];
+    b.gears = b.gears.filter((g) => { if (b.time >= g.end || !b.units.includes(g.by)) return false; if (b.time < g.t0 + G.wait) return true; const u = b.units.find((x) => may(x, g) && hopZ(x) < 20 && Math.hypot(x.x - g.x, x.y - g.y) < G.pick); if (!u) return true; got.push([u, g]); return false; });
+    for (const [u, g] of got) if (u.alive) take(u, g);
+  }
+  /* 電腦隊友要不要去撿：現在用得到，而且沒有別的電腦隊友更近；快消失了就算用處不大也撿 */
+  function wantGear(u) {
+    if (!b.gears.length || u.st.root) return null; const L = b.gears.filter((g) => may(u, g) && dist(u, g) < G.go && score(u, g.id) > (g.end - b.time < 6 ? .5 : 1.1) && !b.units.some((x) => x !== u && x.ai && may(x, g) && !stopped(x) && dist(x, g) < dist(u, g)));
+    return L.sort((p, q) => dist(p, u) - dist(q, u))[0] || null;
+  }
+  /* 任何人放技能、爆發：有「靈感」的人有機率做出一件 */
+  function spark() { for (const u of b.units) if (u.man && u.alive) for (const t of u.tal) if (t[0] === "spark" && mine(u).length < G.max && luck(u, t)) { const id = pickOne(Object.keys(INVENT)); drop(u, id); say(u, `💡 靈感：${INVENT[id].i}${INVENT[id].n}`, "#ffe27a", 1); } }
+  /* 電腦操作的發明家：地上剩不到 2 件才再做 */
+  const wantMake = (u) => mine(u).length < 2;
 
   /* ---------- 主動招式 ---------- */
   const fallen = () => b.units.filter((x) => !x.alive && !x.post).length;
@@ -96,8 +113,10 @@ export function createOrig(b, api) {
     rob(u, v, o, c) { api.loot(u, c.t, "art"); },
     top(u, v) { const x = low(u)[0]; if (x && x.sh < v) shield(x, v - Math.max(0, x.sh), u); },
     nimble(u, v) { alliesOf(u).forEach((x) => { if (x.man && !x.nim) { x.nim = 1; x.mv *= 1 + v; } }); },
-    invent(u, v, o, c) { u.inv ||= []; const L = Object.keys(INVENT).sort((p, q) => score(u, q) - score(u, p)).slice(0, v); for (const id of L) gain(u, id, c.m); say(u, "🔧 " + u.inv.map((x) => INVENT[x.id].i).join(""), "#9fe8ff", 1); },
-    sell(u) { const x = u.inv?.length && u.inv.splice(u.inv.reduce((m, y, i) => (score(u, y.id) < score(u, u.inv[m].id) ? i : m), 0), 1)[0]; say(u, `${x ? `賣掉 ${INVENT[x.id].i}，` : ""}MP +${gainMp(u, share(u, x ? 1 : .6))}`, "#8fc8ff"); },
+    invent(u, v, o, c) { const L = Object.keys(INVENT).sort((p, q) => score(u, q) - score(u, p)).slice(0, v); for (const id of L) drop(u, id, c.m); say(u, "🔧 " + L.map((id) => INVENT[id].i).join(""), "#9fe8ff", 1); },
+    sell(u) { const x = mine(u).reduce((m, g) => (!m || score(u, g.id) < score(u, m.id) ? g : m), null); if (x) b.gears.splice(b.gears.indexOf(x), 1); say(u, `${x ? `回收 ${INVENT[x.id].i}，` : ""}MP +${gainMp(u, share(u, x ? 1 : .6))}`, "#8fc8ff"); },
+    /* 機械師：召喚血紅戰甲機器人，自己也穿上戰甲；再放招就重新計時，不疊加 */
+    armor(u, v) { const sec = v * R; if (addSt(u, "armor", v, { src: u })) pets.call(u, "redmech", sec); },
     mate(u, v, o, c) { const x = mate(u, c.at, o.low); if (x) { on("buff", { L: [x], k: v === "guarded" ? "shield" : "buff", u, st: v }); addSt(x, v, o.r, { v: o.v, src: u, m: c.m }); } },
   };
   const op = (u, k, v, o, c) => { const { m } = c; OP[k]?.(u, v, o, { ...c, m, ctx: { ...c.ctx, m } }); };
@@ -107,7 +126,7 @@ export function createOrig(b, api) {
   /* x 替別人承受 v；自己的減傷照算，不會因此倒下 */
   function soak(x, v, less = 0, block) {
     for (const t of x.tal) { if (t[0] === "in" && !t[2]) v *= t[1]; if (block && t[0] === "blk" && luck(x, t)) { v *= 1 - t[2]; say(x, "格擋", "#9cf"); } }
-    if (x.st.dr) v *= 1 - (x.st.dr.v ?? .3); if (x.st.solid) less += x.d.magic * x.st.solid.v; if (x.st.invinc || x.st.ghoul) v = 0; v = Math.max(0, v - less);
+    if (x.st.dr) v *= 1 - (x.st.dr.v ?? .3); if (x.st.armor) v *= 1 - CFG.armor.dr; if (x.st.solid) less += x.d.magic * x.st.solid.v; if (x.st.invinc || x.st.ghoul) v = 0; v = Math.max(0, v - less);
     if (x.pup > 0) { const s = Math.min(x.pup, v); x.pup -= s; v -= s; } if (x.sh > 0) { const s = Math.min(x.sh, v); x.sh -= s; v -= s; }
     const h = x.hp; x.hp = Math.max(1, Math.round(x.hp - v)); api.note(x, "taken", h - x.hp); api.note(x, "cover", h - x.hp); if (!(x.sayT > b.time)) { x.sayT = b.time + .6; say(x, "代擋 " + Math.round(h - x.hp), "#9eeaff"); }
   }
@@ -175,15 +194,14 @@ export function createOrig(b, api) {
   /* 警長：敵人要出招前鳴槍；回傳 true 表示他放棄這一招 */
   function scared(e) { for (const x of live(e.side === "p" ? "e" : "p")) if (x.man && !stopped(x) && yard(x, e)) for (const t of x.tal) if (t[0] === "warn" && pay(x, "warnT", t[2], t[3])) { tell(x, "warn"); on("mark", { x: e.x, y: e.y, r: 50, col: "#ffe27a", snd: "gun" }); if (chance(t[1])) { say(e, "🔫 嚇得放棄了", "#ffe27a", 1); return true; } say(e, "🔫 沒嚇到", "#cccccc"); } return false; }
   function tick() {
+    gears();
     if (b.time >= snapT) { snapT = b.time + R; old = cur; cur = b.crowd && !flat ? null : new Map(b.units.filter((x) => x.man || x.alive).map((x) => [x, { hp: x.hp, mp: x.mp, sh: x.sh, alive: x.alive, st: Object.fromEntries(Object.entries(x.st).map(([k, s]) => [k, { ...s }])) }])); }
     for (const u of b.units) {
       if (u.pup === undefined && u.man) u.pup = hasDoll(u) ? u.mh * dollOf(u) : null;   // 練功場沒有開場，直接給操偶
       if (u.load && !b.units.some((x) => x.st.overload?.src === u)) { const L = u.alive ? near(u.x, u.y, 460, foesOf(u)) : [], v = u.load; u.load = 0; if (L.length) { say(u, "⚙️ 負荷釋放！", "#aaaaff", 1); on("area", { x: u.x, y: u.y, r: 300, el: u.el, side: u.side }); L.forEach((e) => exact(u, e, v / L.length, "burst")); } }
-      if (u.man && u.alive && u.inv?.length && !invents(u) && first(u).s > (u.inv.length >= 3 ? .5 : 1.2)) use(u);
     }
   }
   /* 狀態時間到：死靈倒下 */
   const expired = (u, k, s) => { if (k === "ghoul" && b.drill) u.hp = u.mh; else if (k === "ghoul") { say(u, "👻 散去…", "#aaaacc", 1); kill(u, null); } };
-  const top1 = (u) => (u.inv?.length ? INVENT[first(u).x.id] : null);   // 下一件會用掉的發明（按鈕顯示）
-  return b.orig = { top1, risen, undying, wraith, walled, op, ready, guard, hurt, dealt, begin, tick, expired, fell, use, spark, wantUse, invents, scared, mend, sing, pay, OPS };
+  return b.orig = { risen, undying, wraith, walled, op, ready, guard, hurt, dealt, begin, tick, expired, fell, spark, wantMake, wantGear, scared, mend, sing, pay, OPS };
 }

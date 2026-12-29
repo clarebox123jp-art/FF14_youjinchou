@@ -15,8 +15,13 @@ export const MIDY = 480, FENCEY = [470, 490], QUAD = { A: [96, 300, 564, 168], B
 export const zonesOf = (cfg) => (cfg.o ? QUAD : ZONE), zoneAt = (cfg, x, y) => (cfg.o ? (y < MIDY ? (x < MID ? "A" : "B") : x < MID ? "C" : "D") : x < MID ? "O" : "X");
 export const T = { count: 10, show: 2.6, fight: 60, party: 8, rest: 3, back: 10 };      // 倒數（使用者指定 10 秒）、公布、打鬥上限、全對時的福袋雨、收場、倒下多久自己站起來
 /* 活動分（使用者 2026-12-28 選定的表）：答對 10、撿寶一題最多 5、打倒龍王全區 4、個人表現 0～3。答錯最多 7 分，一定比答對少 */
-export const PT = { right: 10, clear: 4, bag: 1, gold: 2, bags: 5 };
-export const points = (r) => (r.ok ? PT.right : (r.clear ? PT.clear : 0) + (r.perf || 0)) + globalThis.Math.min(PT.bags, r.bags);
+export const PT = { right: 10, clear: 4 };
+/* ★ 福袋怎麼掉（使用者 2026-12-29：「每3秒掉3個(在地上不會消失直到下一題開始沒撿的會消失)，掉落最多持續60秒，或對面龍王戰提早打完就提早停止掉落」）：全場合計，every 秒掉 n 個，最多 max 個。
+   全部答對的那一題沒有龍王戰，改成 T.party 秒內下完 rain 個（Claude 訂） */
+export const DROP = { every: 3, n: 3, max: 60, rain: 30 };
+/* ★ 福袋獎金（使用者 2026-12-29：「福袋改成額外獎金 而非加分」）：一個福袋、一個元寶各多少 gil（使用者選定 1,000 和 3,000，不設每人上限）。改金額改這一行和 ox/index.html 的說明；暖身場不計（cfg.luck） */
+export const LUCK = { bag: 1000, gold: 3000 };
+export const points = (r) => (r.ok ? PT.right : (r.clear ? PT.clear : 0) + (r.perf || 0));
 /* 打龍王的規則（使用者 2026-12-28 指定）：答錯區只出龍王，HP＝那一區的人數 × 50；玩家打中一下是 1 × 招式倍率，四捨五入（最少 1）；
    龍王打到玩家每下扣 50%（使用者 2026-12-28 21:29 從 20% 改），站錯機制即死；可以急救或用技能復活；每答對一題得到 1 層免倒下，快倒下時用掉 1 層。
    防禦、迴避、耐力、自動恢復、減傷、代擋、急救、光球都和幻想副本挑戰一樣（使用者 2026-12-28 21:29）。倒下太久自己站起來由 Claude 訂，效果和被急救一樣（HP 10%、虛弱） */
@@ -31,7 +36,7 @@ export const readTime = (q, o) => (o ? globalThis.Math.min(12, 3.5 + (q.length +
    cfg：{ seed, no 第幾題（從 0）, map, q 題目文字, o 四選一的選項, lv, seats [{ bot, x, y, en 爆發能量, w 免倒下幾層 }], party 同順序的角色 } */
 export function createRound(cfg, on = () => {}) {
   const rng = random(cfg.seed), own = random(cfg.seed ^ 0x5bd1e995), n0 = cfg.seats.length, read = readTime(cfg.q, cfg.o), Q = zonesOf(cfg), KEYS = Object.keys(Q);
-  let mute = false, tick = 0, ph = "read", t = 0, ans = null, boss = null, packs = [], limit = 0, bagT = 0; let final = null; const marks = new Map(), want = {}, bags = [];
+  let mute = false, tick = 0, ph = "read", t = 0, ans = null, boss = null, packs = [], limit = 0, bagT = 0, fell = 0; let final = null; const marks = new Map(), want = {}, bags = [];
   const b = createBattle({ map: cfg.map, party: cfg.party, foeLv: cfg.lv || 5, rng, on: (k, d) => { if (!mute) on(k, d); }, crowd: { size: 1.15, foe: .62, at: cfg.seats.map((s) => [s.x, s.y]), flat: FLAT } });
   b.units = b.units.filter((u) => u.man); const men = b.units.slice(), say = (k, d = {}) => { if (!mute) on("ox", { k, ...d }); };
   b.waves = null; b.peace = true; b.skySaid = 1;
@@ -41,17 +46,21 @@ export function createRound(cfg, on = () => {}) {
   function spotIn(z) { const [x, y, w, h] = Q[z]; return { x: x + 30 + own() * (w - 60), y: y + 30 + own() * (h - 60) }; }
   function plan(u) { u.pick = cfg.o ? KEYS[Math.floor(own() * 4)] : own() < .5 ? "O" : "X"; u.go = own() * 5; u.turn = own() < .22 ? T.count - 1.5 - own() * 3 : 99; u.goal = spotIn(u.pick); }
   const near = (p, q, r) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < r * r;
+  /* 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動 */
+  function grab(u) {
+    let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of play) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d && ++n > 1) break; if (n < 2) { g = o; gd = d; } }
+    return g;
+  }
   b.mind = (u) => {
     if (u.deck) return true;
     if (b.peace) {
+      if (ph === "rest" || ph === "done") return u.bot && u.res.ok && grab(u) || true;
       if (!u.bot || ph !== "read" && ph !== "count") return true;
       if (ph === "count" && t > u.turn) { u.turn = 99; u.pick = cfg.o ? KEYS[(KEYS.indexOf(u.pick) + 1 + Math.floor(own() * 3)) % 4] : u.pick === "O" ? "X" : "O"; u.goal = spotIn(u.pick); }
       return (ph === "read" ? t : t + read) < u.go || near(u, u.goal, 14) ? true : u.goal;
     }
     if (!u.safe) return packs.find((k) => k.z === u.side1)?.mech?.goal(u) || null;
-    // 接福袋：一個福袋最多兩個電腦去搶，其他的在自己那一區散開走動
-    let g = null, gd = 1e9; for (const o of bags) { if (b.time < o.land - .6) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d >= gd) continue; let n = 0; for (const p of play) if (p !== u && p.safe && p.alive && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < d) n++; if (n < 2) { g = o; gd = d; } }
-    if (g) return g;
+    const g = grab(u); if (g) return g;
     if (side(u) !== side(u.goal || (u.goal = spotIn(ans))) || near(u, u.goal, 14) && own() < .02) u.goal = spotIn(ans);
     return near(u, u.goal, 14) ? true : u.goal;
   };
@@ -89,13 +98,16 @@ export function createRound(cfg, on = () => {}) {
       if (!k.boss.alive) { k.done = true; k.mech.stop(); for (const u of bad()) if (u.side1 === k.z) u.res.clear = true; say("clear", { z: k.z }); if (packs.every((q) => q.done)) return rest(); }
     }
     if (t >= limit) { if (n) say("timeup"); rest(); }
-    /* 福袋落在答對的那一邊；全部答對時下得更多 */
-    if (play.length > n && t < limit - 3 && (bagT -= DT) <= 0) { const k = play.length - n; bagT = Math.max(.25, (n ? 8 : 6) / (k + 1)); const p = spotIn(b.right); bags.push({ ...p, gold: own() < .3 ? 1 : 0, t0: b.time, land: b.time + .9, end: b.time + 7 }); }
-    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time >= o.end) { bags.splice(i, 1); continue; } if (b.time < o.land) continue; let w = null; for (const u of play) if (u.safe && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { w.res.bags += o.gold ? PT.gold : PT.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
+    /* 福袋落在答對的那一邊 */
+    const most = n ? DROP.max : DROP.rain; if (play.length > n && fell < most && ph === "fight" && (bagT -= DT) <= 0) { bagT += n ? DROP.every : (T.party - 1) / (most / DROP.n); for (let i = 0; i < DROP.n; i++, fell++) bags.push({ ...spotIn(b.right), gold: own() < .3 ? 1 : 0, land: b.time + .9 + i * .15 }); }
+  }
+  /* 撿福袋：答對的人才能撿。打完以後到下一題開始前，地上剩的還可以撿 */
+  function gather() {
+    for (let i = bags.length; i--;) { const o = bags[i]; if (b.time < o.land) continue; let w = null; for (const u of play) if (u.res.ok && u.alive && near(u, o, 26) && (!w || (u.x - o.x) ** 2 + (u.y - o.y) ** 2 < (w.x - o.x) ** 2 + (w.y - o.y) ** 2)) w = u; if (w) { if (cfg.luck) w.res.bags += o.gold ? LUCK.gold : LUCK.bag; bags.splice(i, 1); say("bag", { u: w, gold: o.gold, x: o.x, y: o.y }); } }
   }
   function rest() {
     for (const k of packs) k.mech?.stop();
-    b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); bags.length = 0; b.drops.length = 0; b.dropIn = []; b.peace = true;
+    b.units = b.units.filter((u) => u.man || !u.alive); b.tele = []; b.zones = []; b.proj = b.proj.filter((p) => p.src.man); b.drops.length = 0; b.dropIn = []; b.peace = true;
     for (const u of men) { if (!u.alive) b.revive(u, .5); u.hp = u.mh; u.safe = true; u.chg = null; } phase("rest");
   }
   /* 誰都不能過柵欄（有些招式會瞬間移動） */
@@ -126,7 +138,7 @@ export function createRound(cfg, on = () => {}) {
       if (f) readFrame(f); t += DT; tick++;
       for (const k in want) { const w = want[k], u = men[k]; if (u.ai || b.act(u, w.key) || (w.t -= DT) <= 0) delete want[k]; }
       if (mc) mc.en = mc.ai ? 0 : CFG.energyMax;      // 斷線由電腦代管時，不放極限爆發
-      b.step(DT); wall();
+      b.step(DT); wall(); if (bags.length) gather();
       if (ph === "read" && t >= read) phase("count"); else if (ph === "count" && t >= T.count) { shut(); phase("wait"); } else if (ph === "show" && t >= T.show) cfg.tie ? rest() : fight(); else if (ph === "fight") battle(); else if (ph === "rest" && t >= T.rest) { b.fence = b.fenceY = null; for (const u of play) u.pen = null; final = result(); phase("done"); }     // 收場以後還能自由走動，等下一題
       if (tick % 240 === 0) { marks.set(tick, hash()); marks.delete(tick - 240 * 10); }
     },

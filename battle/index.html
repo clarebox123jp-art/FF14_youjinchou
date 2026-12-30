@@ -50,7 +50,7 @@
   <main class="bt" id="lobby">
     <header><h1>幻想副本挑戰</h1>
     <p>帶著自己的小人和自創技能上場，試招式、打小怪、挑戰 BOSS。這裡是練習，不給經驗值。</p></header>
-    <div class="bt-go"><div class="bt-seg" id="seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">玩法教學</button><button type="button" class="cal-b" id="padSet">搖桿設定</button><button type="button" class="cal-b" id="teach">技能教學</button><button type="button" class="cal-b" id="drill" hidden>龍王練習</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
+    <div class="bt-go"><div class="bt-seg" id="seg" role="group" aria-label="點小人時要選誰"><button type="button" id="pickMe" aria-pressed="true">選自己</button><button type="button" id="pickAlly" aria-pressed="false">選隊友</button></div><button type="button" class="cal-b" id="toHow">玩法教學</button><button type="button" class="cal-b" id="padSet">搖桿設定</button><button type="button" class="cal-b" id="gameSet">遊戲設定</button><button type="button" class="cal-b" id="teach">技能教學</button><button type="button" class="cal-b" id="drill" hidden>龍王練習</button><button type="button" class="cal-b main" id="go">開始練習</button></div>
 
     <section class="bt-box" aria-labelledby="h0"><h2 id="h0">玩法</h2>
       <div class="bt-roles" id="roles" role="radiogroup" aria-labelledby="h0">
@@ -79,7 +79,7 @@
         <tr><th scope="row"><kbd>連按兩次方向鍵</kbd></th><td><b>奔跑</b></td><td>同一個方向快速按兩次，第二次按住就會一直跑，換方向也不會停，全部放開才停。W A S D 也一樣。跑步會用耐力。</td></tr>
         <tr><th scope="row"><kbd>滑鼠左鍵</kbd> 或 <kbd>J</kbd></th><td><b>攻擊</b></td><td>滑鼠點哪裡就往哪裡打，點到敵人就打他。連按三下會接踢擊，跳起來也能打。</td></tr>
         <tr><th scope="row"><kbd>左鍵按住 2 秒</kbd></th><td><b>重擊</b></td><td>蓄滿再放開，可以邊走邊蓄。近戰掃開周圍一圈並擊退，遠程和魔法貫穿路徑上的敵人。會用耐力。</td></tr>
-        <tr><th scope="row"><kbd>1</kbd> 或 <kbd>2</kbd></th><td><b>主動技能</b></td><td>往滑鼠現在指的地方放，範圍招式以那裡為中心，太遠就落在打得到的最遠處。指著隊友就補那一位。會用 MP，MP 不夠時圖示會整個變紅。魔法按住唸完，效果和範圍變大。</td></tr>
+        <tr><th scope="row"><kbd>1</kbd> 或 <kbd>2</kbd></th><td><b>主動技能</b></td><td>往滑鼠現在指的地方放，範圍招式以那裡為中心，太遠就落在打得到的最遠處。指著隊友就補那一位。會用 MP，MP 不夠時圖示會整個變紅。魔法按住唸完，效果和範圍變大，唸的時候可以移動範圍招式的目標圓圈。</td></tr>
         <tr><th scope="row"><kbd>3</kbd></th><td><b>極限爆發</b></td><td>能量滿了才能放：每秒自動回 1%，打中敵人和被打各加 0.5%（每秒最多一次）。魔法一樣可以按住唸。同一時間只能有一個人放，別人正在放時會幫你排隊，下一個就是你。</td></tr>
         <tr><th scope="row"><kbd>空白鍵</kbd></th><td><b>跳</b></td><td>躲橘黃色的地面攻擊。</td></tr>
         <tr><th scope="row"><kbd>Shift</kbd> 或 <kbd>L</kbd></th><td><b>翻滾</b></td><td>有 0.3 秒無敵，這段時間打不到你。快被打到才翻是完美閃避，敵人會慢下來一瞬間。</td></tr>
@@ -96,7 +96,7 @@
         <details class="ht-d"><summary>職能分數</summary><p>系統看目前的四招算出坦克、治療、輸出、輔助各幾分，最高 99 分。顯示最高的那一種，第二種夠接近就一起顯示。換招式就會重算，只是參考，不影響戰鬥。</p></details>
         <details class="ht-d"><summary>最愛和技能組</summary><p>按「轉職／換招式」，招式下面的「♡ 加到最愛」會把它收進「最愛」分頁，要換招時直接從那裡挑。「技能組」最多存 5 套，每套記住職業、四招和能力配點，可以自己取名字，在角色卡或自己的圖鑑按一下就整套換掉。能力配點要用本人登記過的裝置才能一起換。對戰中不會變，下一場才用新的。</p></details>
         <details class="ht-d"><summary>專屬玩法</summary><p>每個幻想職業都有一個特別的玩法。按角色卡上的「?」，或在對戰中按暫停就能看。</p></details>
-        <details class="ht-d"><summary>完整詠唱</summary><p>按住時腳底下有讀條，讀條走滿、頭上的符文全部亮起就是唸完了。小法術 2 秒、中法術 4 秒、終極法術 6 秒，效果是 1.5、2、3 倍。智力越高唸越快，最多縮短一半。提早放開就是一般施放；翻滾會取消；被重重打到會中斷，有護盾就不怕。唸完的技能冷卻比較久。</p></details>
+        <details class="ht-d"><summary>完整詠唱</summary><p>按住時腳底下有讀條，讀條走滿、頭上的符文全部亮起就是唸完了。小法術 2 秒、中法術 4 秒、終極法術 6 秒，效果是 1.5、2、3 倍。智力越高唸越快，最多縮短一半。範圍招式會畫出目標圓圈：實線是現在放開打得到的範圍，虛線是唸滿的範圍。唸的時候移動滑鼠、推手把右類比，或在手機上按著招式鈕拖曳，圓圈就會跟著移動。「遊戲設定」可以勾選唸滿後先維持著，放開按鍵才施展並消耗 MP。提早放開就是一般施放；翻滾會取消；被重重打到會中斷，有護盾就不怕。唸完的技能冷卻比較久。</p></details>
         <details class="ht-d"><summary>耐力</summary><p>最大值 100，耐力屬性超過 5 之後每多 1 點加 1。角色右邊的黃色弧線，用掉時才出現，快用完會變紅。跑、跳、翻滾、防禦、重擊會用掉，停下來就會恢復。用完要喘口氣，那時只能慢慢走，但還是可以攻擊和放招。</p></details>
         <details class="ht-d"><summary>光球</summary><p>開打後每 30 秒，紅色 HP、藍色 MP、黃色耐力光球各一顆從天上降落，位置隨機，10 秒沒人吃就消失。走過去就吃到，一顆只能一個人吃：HP 恢復 25%、MP 恢復 50%、耐力恢復 50%。龍王也能搶，效果是 HP 光球減傷 25% 10 秒、MP 光球讓所有招式剩下的冷卻減半、耐力光球讓移動和攻擊速度加 50% 10 秒。</p></details>
         <details class="ht-d"><summary>自動發話</summary><p>左下角可以打開。打開後，你的角色會看戰況自己說話，話的內容跟著會員的介紹、對白和喜好走。電腦隊友說不說話也在那裡切換。綠色泡泡和「自動」標籤是自動說的台詞，不是本人當下說的；白色泡泡才是玩家打的字。台詞可以自己改：選好角色後按「戰鬥對白」看每個情境會說什麼，本人在會員列表的「✎ 編輯圖鑑」裡修改。</p></details>

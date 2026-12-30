@@ -8,6 +8,8 @@ const C = {
   heavy: { img: "heavy", t: "重擊", key: "左鍵按住 2 秒", k: "heavy", x: "蓄滿再放開，震開或貫穿敵人。會用耐力。" },
   skill: { img: "skill", t: "主動技能", key: "1|2", k: "active1 active2", x: "往滑鼠指的地方放。會用 MP。", tx: "自動選該打、該補的人。會用 MP。" },
   chant: { img: "chant", t: "完整詠唱", key: "按住 1、2、3", x: "魔法按住唸完，效果 1.5～3 倍。" },
+  castaim: { img: "castaim", t: "移動目標圓圈", key: "詠唱中移動滑鼠", x: "一邊唸，一邊把範圍招式移到想打的地方。", tx: "按著招式鈕拖曳，或推手把右類比。" },
+  keep: { img: "keep", t: "唸滿等放開", key: "遊戲設定", x: "勾選後唸滿會維持著，放開才施展扣 MP。" },
   burst: { img: "burst", t: "極限爆發", key: "3", k: "burst", x: "能量滿了才能放。" },
   jump: { img: "jump", t: "跳", key: "空白鍵", k: "jump", x: "躲橘黃色的地面攻擊。" },
   roll: { img: "roll", t: "翻滾", key: "Shift|L", k: "roll", x: "有 0.3 秒無敵，快被打到時翻。" },
@@ -15,7 +17,7 @@ const C = {
   rescue: { img: "rescue", t: "急救", key: "F", k: "rescue", x: "站在倒下的隊友旁，不動 5 秒救起來。" },
   sit: { img: "sit", t: "坐下", key: "X", x: "HP 和 MP 恢復加快一倍。" },
 };
-const MOVE = [C.walk, C.run, C.jump, C.roll, C.guard, C.sit], HIT = [C.atk, C.aim, C.heavy, C.skill, C.chant, C.burst];
+const MOVE = [C.walk, C.run, C.jump, C.roll, C.guard, C.sit], HIT = [C.atk, C.aim, C.heavy, C.skill, C.chant, C.castaim, C.keep, C.burst];
 const KEYS = [["T", "換鎖定"], ["滾輪", "拉近拉遠"], ["Enter", "說話"], ["Esc", "暫停"]];
 /* 屬性相剋：水→火→草→土→風→水 */
 const EL = [["水", "#3f86d8"], ["火", "#d8502c"], ["草", "#4c9a3c"], ["土", "#a57a36"], ["風", "#37a392"]], at = (i, r) => { const a = (i / 5) * 2 * Math.PI - Math.PI / 2; return [80 + r * Math.cos(a), 52 + r * .92 * Math.sin(a)]; };
@@ -38,7 +40,7 @@ export const GUIDES = {
   ox: { tabs: [
     { n: "怎麼玩", groups: [{ cards: [
       { img: "ox_side", t: "1　前 15 題選 ○ ✕", x: "10 秒內走到你的答案那一邊。" }, { img: "ox_four", t: "2　後 15 題四選一", x: "走到 A、B、C、D 其中一區。" }, { img: "ox_bag", t: "3　答對撿福袋", x: "走過去就撿。福袋 1,000、元寶 3,000 gil。" }, { img: "claw", t: "4　答錯打龍王", x: "60 秒內和同區的人一起打倒牠。" }] },
-    { t: "操作（和幻想副本挑戰一樣）", cards: [C.walk, C.run, C.roll, C.jump, C.guard, C.atk, { ...C.skill, key: "1|2|3", k: "active1 active2 burst", t: "放招式", x: "3 是極限爆發，能量滿了才能放。", tx: "爆發要能量滿了才能放。" }, C.rescue], keys: [["X", "坐下"], ["滾輪", "拉近拉遠"], ["Enter", "說話"]] }] },
+    { t: "操作（和幻想副本挑戰一樣）", cards: [C.walk, C.run, C.roll, C.jump, C.guard, C.atk, { ...C.skill, key: "1|2|3", k: "active1 active2 burst", t: "放招式", x: "3 是極限爆發，能量滿了才能放。", tx: "爆發要能量滿了才能放。" }, C.castaim, C.keep, C.rescue], keys: [["X", "坐下"], ["滾輪", "拉近拉遠"], ["Enter", "說話"]] }] },
     { n: "龍王機制", groups: [{ t: "龍王讀條時照著站，站錯就倒下（鋼鐵、月環是扣血加易傷）", cards: [
       { img: "m_iron", t: "鋼鐵", x: "橘色大圓：離開。站錯扣 50% HP 加易傷。" }, { img: "m_donut", t: "月環", x: "中間有洞：躲進去。站錯扣 50% HP 加易傷。" }, { img: "m_stack", t: "分攤", x: "黃色箭頭往中間擠：到那個人身邊集合。" }, { img: "m_spread", t: "散開", x: "粉紅圈：和別人拉開，圈不要疊到人。" }, { img: "m_knock", t: "擊退", x: "滿地箭頭：先往反方向站，別撞到尖刺。" }, { img: "m_tether", t: "連線", x: "橘色鎖鏈：和連著的人拉遠，扯斷它。" }, { img: "m_tower", t: "踩塔", x: "光柱：每座塔都要有人站，變藍色就對了。" }, { img: "m_bust", t: "死刑", x: "被點名的人舉盾。只有坦克能靠近分攤，別人靠近即死。" }] }] },
     { n: "福袋爭奪戰", groups: [{ t: "主辦人開啟時，撿福袋的人改用這三招", cards: [

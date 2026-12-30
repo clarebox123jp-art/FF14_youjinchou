@@ -38,7 +38,7 @@ export function createPvp(cfg, free, on = () => {}, wet = null) {
   function readFrame(f) {
     for (const s of f.split(";")) {
       const c = s[0]; if (c === "-" || c === "+") { const u = men[seatNo(s[1])]; if (u && !u.bot) { gone(u, c === "-"); delete want[u.no]; } continue; }
-      const u = men[seatNo(c)], v = s.slice(1); if (!u || u.ai || u.gone || !valid(v)) continue; const d = decode(v), a = d.aim && { ...d.aim, x: d.aim.x / AIM, y: d.aim.y / AIM }; Object.assign(u.input, { x: d.x, y: d.y, guard: d.guard, atk: d.atk, hold: d.hold, aim: a }); for (const k of d.keys) press(u, k);
+      const u = men[seatNo(c)], v = s.slice(1); if (!u || u.ai || u.gone || !valid(v)) continue; const d = decode(v), a = d.aim && { ...d.aim, x: d.aim.x / AIM, y: d.aim.y / AIM }; Object.assign(u.input, { x: d.x, y: d.y, guard: d.guard, atk: d.atk, hold: d.hold, keep: d.keep, aim: a }); for (const k of d.keys) press(u, k);
     }
   }
   function hash() { const f = new Float64Array(2), v = new Uint32Array(f.buffer); let h = 2166136261; for (const u of b.units) { f[0] = u.x + u.y * 1024; f[1] = u.hp + (u.mp || 0) * 4096; for (const x of v) h = globalThis.Math.imul(h ^ x, 16777619); } return (h >>> 0).toString(36); }

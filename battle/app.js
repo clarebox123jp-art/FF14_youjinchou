@@ -16,6 +16,7 @@ import { createOnline } from "./online.js";
 import { createLesson } from "./dragonlesson.js";
 import { createTeach, artList, KIND, TEACH_FOES } from "./skilllesson.js";
 import { openPadSet } from "./padset.js";
+import { openGameSet } from "./gameset.js";
 import { how as using, keyOf, onHow, sayKeys } from "./keyname.js";
 import { DRAGONS, DRAGON_KEYS, PARTS, ROWS, SIG_HOW } from "./data/dragons.js";
 import { loadPicks, pickOf, classOf, classIcon, openPicker, signIn, fromText, skillIcon, sigBox, roleOf } from "./class.js";
@@ -164,7 +165,7 @@ function askTeach() {
   if (!me) return start();
   lessons.skill.ask({ unit: unit(me), onStart: () => start("teach"), onLater: () => $("teach").focus({ preventScroll: true }), onChange: () => openPicker({ name: me, intro: intros.get(me), onChange: () => { paintMen(); paintCard(); } }).addEventListener("close", askTeach) });
 }
-$("teach").onclick = askTeach; $("padSet").onclick = $("ovPad").onclick = () => openPadSet(isD() || b?.me.foe ? "dragon" : "man"); onHow(paintDragon); $("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
+$("gameSet").onclick = () => openGameSet(() => $("gameSet").focus({ preventScroll: true })); $("teach").onclick = askTeach; $("padSet").onclick = $("ovPad").onclick = () => openPadSet(isD() || b?.me.foe ? "dragon" : "man"); onHow(paintDragon); $("go").onclick = () => start(); $("drill").onclick = () => start(true); $("toHow").onclick = () => { $("how").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); $("how").focus({ preventScroll: true }); }; $("pause").onclick = () => pause(true); $("ov1").onclick = () => (line ? (b.over ? leave() : pause(false)) : P.paused ? pause(false) : begin()); $("ov2").onclick = () => begin(); $("ov3").onclick = leave;
 
 addEventListener("blur", () => { if (!$("stage").hidden && !line) pause(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && !$("stage").hidden && !line) pause(true); });

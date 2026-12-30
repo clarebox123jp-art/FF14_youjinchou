@@ -56,7 +56,7 @@ export const tag = (set, id) => { const c = codeOf(set, id); return c ? c.split(
 /* 推到底 1 秒才開始跑，跑起來後放鬆一點還會繼續跑（迷宮的規則，畫面上的搖桿也用這個） */
 export function runner() { let t = 0, run = false; return (m) => { const now = performance.now(); if (run) { if (m > .9) return true; run = false; t = 0; return false; } if (m <= .985) { t = 0; return false; } if (!t) t = now; return (run = now - t >= 1000); }; }
 
-/* g：{ stage, dragon(), down(k), up(k), move(x, y, 要不要跑), stick(x, y), turn(方向), free(), start() } */
+/* g：{ stage, dragon(), down(k), up(k), move(x, y, 要不要跑), tilt(x, y) 傳回 true 就不當成換鎖定, stick(x, y), turn(方向), free(), start() } */
 export function createPad(g) {
   const sent = new Set(), used = {}, run = runner(); let raf = 0, stick = false;
   const send = (k, on) => { if (on === sent.has(k)) return; on ? sent.add(k) : sent.delete(k); if (k === "next") { if (on) g.next(); } else if (k === "free") { if (on) g.free(); } else on ? g.down(k) : g.up(k); };
@@ -89,6 +89,7 @@ export function createPad(g) {
     const rd = g.stage.querySelector(".bt-rd:not([hidden]) button:not([hidden])"); if (rd && edge(cf)) { D.lat = B.slice(); rd.click(); return; }     // 準備確認
     fight(B, P);
     if (m > .22) { const k = Math.min(1, (m - .22) / .7) / m; g.move(ax * k, ay * k, run(m)); } else { run(0); g.move(0, 0, false); }
+    if (g.tilt?.(r > .2 ? rx : 0, r > .2 ? ry : 0)) { stick = true; return; }      // 詠唱中：右類比推目標圓圈，不換鎖定
     if (r > .6) { g.stick(rx / r, ry / r, !stick); stick = true; } else if (stick) { stick = false; g.stick(0, 0); }
   }
   function lost() { D.has = false; D.on = false; D.cap?.cb("手把拔掉了。"); D.cap = null; D.lay = undefined; allUp(); cancelAnimationFrame(raf); if (how() === "pad") setHow("key"); hints(g.stage); g.say("手把拔掉了"); }

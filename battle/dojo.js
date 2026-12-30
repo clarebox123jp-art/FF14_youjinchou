@@ -3,6 +3,7 @@
    ‧ 由 members-dojo.js 用 iframe 打開；音樂由外面那頁換，這裡只有音效
    ‧ 操作、對戰迴圈、血條、統計面板在 play.js，和幻想副本挑戰共用 */
 import { openPadSet } from "./padset.js";
+import { openGameSet } from "./gameset.js";
 import { POSTS, FOES } from "./data/foes.js";
 import { loadIntros, build, MEN, CFG, BASE } from "./party.js";
 import { preload } from "./view.js";
@@ -71,7 +72,7 @@ const music = (flip) => { $("bgm").textContent = outer.music(flip) ? "音樂：�
 $("hpForm").onsubmit = (e) => { e.preventDefault(); setHp($("hp").value); hint(`木樁 HP 改成 ${hp}`); back(); };
 $("hp").onchange = () => { $("hp").value = whole($("hp").value); };
 $("how").onclick = () => help($("help").hidden); $("helpX").onclick = () => help(false);
-$("padSet").onclick = () => openPadSet(); $("teach").onclick = () => (teach.live ? (free(), back()) : askTeach()); $("exit").onclick = close; $("snd").onclick = back;
+$("padSet").onclick = () => openPadSet(); $("gameSet").onclick = () => openGameSet(); $("teach").onclick = () => (teach.live ? (free(), back()) : askTeach()); $("exit").onclick = close; $("snd").onclick = back;
 $("zero").onclick = () => { meter.zero(); back(); };
 if (outer) { $("bgm").hidden = false; music(false); $("bgm").onclick = () => { music(true); back(); }; }
 

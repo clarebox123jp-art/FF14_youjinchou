@@ -65,7 +65,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   const alliesOf = (u) => crowd && u.side === "p" && !u.whole ? nearby(u) : live(u.side).filter((x) => !(x.mend > 0));   // 修復中的木樁不用補血
   const near = (x, y, r, list) => list.filter((u) => Math.hypot(u.x - x, u.y - y) <= r + u.rad);
   /* 用手把（或按 T）鎖定了對象，就先打他；對象用位置傳，連線時每台電腦算出來才會一樣 */
-  const locked = (u, r) => { const p = u.man && human(u) && input(u).aim; if (!p) return null; const t = foesOf(u).reduce((m, x) => { const d = Math.hypot(x.x - p.x, x.y - p.y); return d < 44 && !x.hidden && (!m || d < m[1]) ? [x, d] : m; }, null)?.[0]; return t && dist(u, t) - t.rad < r && can(u, t) ? t : null; };
+  const locked = (u, r, p = u.man && human(u) && input(u).aim) => { if (!p) return null; const t = foesOf(u).reduce((m, x) => { const d = Math.hypot(x.x - p.x, x.y - p.y); return d < 44 && !x.hidden && (!m || d < m[1]) ? [x, d] : m; }, null)?.[0]; return t && dist(u, t) - t.rad < r && can(u, t) ? t : null; };
   const can = (u, e) => !u.man || air.reach(u, e);      // 近戰會員打不到天上的敵人，挑目標時跳過
   /* 滑鼠指的位置（input.aim.free）：普攻和招式朝這裡、以這裡為中心。指到敵人就是那個敵人，超出射程就落在射程內最近的地方 */
   const pointer = (u) => { const p = u.man && human(u) && input(u).aim; return p && p.free ? { x: p.x, y: p.y } : null; };
@@ -695,9 +695,25 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
   /* 隊友要不要把招式唸完：只唸終極法術、一次一個人唸，有人快倒下時先放出去（原作的判斷） */
   const calm = (u, T) => T === 3 && !live(u.side).some((x) => x !== u && x.act?.T === 3 && x.act.hold) && alliesOf(u).every((x) => x.hp > x.mh * .45) && !dead(u).length;
+  /* 一定要指著一個敵人才放得出來的招：滑鼠指著空地時改打開始唸時的目標，不讓整段詠唱白費 */
+  const lone = (ops) => !ops.some(([k, , o]) => "hxaG".includes(k) || MORE[k]?.foe === 2 || o?.all) && ops.some(([k]) => "WLFDE".includes(k) || MORE[k]?.foe === 1);
+  /* 詠唱中可以一直改目標（使用者 2026-12-30）：看滑鼠、搖桿、鎖定現在指哪裡，都沒有就用開始唸時選的 */
+  const steer = (u, A, c, p = u.man && human(u) ? input(u).aim : null) => { if (!p) return { at: c.at, target: c.target }; const at = p.free ? { x: p.x, y: p.y } : null, e = locked(u, reach(A.ops), p); return { at, target: e || (at && !lone(A.ops) ? null : c.target) }; };
+  /* 正在唸的招式現在放開會打在哪裡：{ x, y, r 一般施放的半徑, wide 唸滿放大幾倍, far 離自己最遠多遠, full 唸滿了, el }；不是能指定位置的範圍招式就是 null。中心和半徑要跟 run、orig.js 的算法一樣。p 是畫面這一刻的瞄準（連線時比 u.input 新） */
+  function casting(u, p) {
+    const c = u.act, A = u.alive && c?.k === "cast" && c.T && c.hold && played(u, u.arts[c.slot]); if (!A?.ops) return null;
+    const { at, target } = steer(u, A, c, p), R = reach(A.ops), far = Math.min(R, 460), good = target?.alive ? target : null, t = good || (at ? ahead(u, at, R) : nearest(u, R)), P = at && (good || within(u, at, far)); let best = null;
+    const put = (m, r) => { if (!best || r > best.r) best = { x: m.x, y: m.y, r }; };
+    const scan = (ops) => { for (const [k, v, o = {}] of ops) {
+      if (o.self) continue; const mid = o.me ? P || u : P || t || u;
+      if (k === "later") scan(v); else if (k === "a") put(mid, o.rad ? clamp(o.rad, 60, 480) : 150); else if (k === "D" && o.all && !o.far) put(mid, o.rad || 200); else if (k === "E" && o.all && o.rad) put(mid, o.rad); else if (k === "G") put(mid, 220);
+      else if (k === "x") P ? put(P, o.rng ? 260 : 200) : put(u, o.rng || 300); else if (k === "worsen") put(P || u, 320); else if (k === "grudge" || MORE[k]?.foe && o.all) put(P || t || u, o.rad || 260);
+    } }; scan(human(u) || !A.solo ? A.ops : A.solo);
+    return best && { ...best, wide: CFG.chantArea[c.T] || 1, far, full: c.t >= c.need, el: A.el || u.el, act: c };
+  }
   /* full：唸完的等級，0 是一般施放 */
   function release(u, slot, target, full = 0, at = null) {
-    const A = played(u, u.arts[slot]); if (!A) { u.act = null; return; } const now = full && pointer(u); if (now) { at = now; target = aim(u, reach(A.ops)); }   // 唸完放出去時，看滑鼠現在指哪裡
+    const A = played(u, u.arts[slot]); if (!A) { u.act = null; return; }
     const S = sig.cast(u, slot, A); reveal(u);
     if (A.solo && !human(u)) S.ops = A.solo;       // 時間暫停會把大家定住，電腦隊友用原本的暈眩
     u.act = { k: "skill", slot, t: 0, dur: slot === "burst" ? .6 : .38 };
@@ -754,8 +770,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       A.t += dt;
       if (A.k === "roll") move(u, A.x * CFG.rollDist / A.dur * dt, A.y * CFG.rollDist / A.dur * dt);
       if (A.k === "atk" && !A.done && A.t >= A.at) { A.done = 1; A.go(); }
-      if (A.k === "cast" && A.T && self && I.hold !== A.slot) A.hold = false;
-      if (A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = Math.max(u.comboT || 0, b.time + .55); if (A.k === "cast" || A.k === "ready") release(u, A.slot, A.target, A.hold ? A.T : 0, A.at); }
+      if (A.k === "cast" && A.T && self && I.hold !== A.slot) { if (A.hold && A.t >= A.need) A.let = 1; else A.hold = false; }
+      const wait = A.k === "cast" && A.T && A.hold && self && I.keep && !A.let;      // 設定「唱滿後等放開」：唸滿先維持著，放開按鍵才施展、扣 MP
+      if (wait && !A.full && A.t >= A.need) { A.full = 1; on("chantReady", { u }); }
+      if (!wait && A.t >= (A.hold ? A.need : A.dur) && u.act === A) { u.act = null; if (A.k === "atk") u.comboT = Math.max(u.comboT || 0, b.time + .55); if (A.k === "cast" || A.k === "ready") { const q = played(u, u.arts[A.slot]), c = A.T && q?.ops ? steer(u, q, A) : A; if (A.T && c.at) look(u, c.at); release(u, A.slot, c.target, A.hold ? A.T : 0, c.at); } }
     }
     if (road && self !== true && u.ai) [x, y] = road.slip(u, x, y, b.time);
     const len = Math.hypot(x, y), X0 = u.x, Y0 = u.y; u.moving = false;
@@ -1025,6 +1043,6 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 連線對戰：humans 是由人操作的單位編號（龍王是 "d"，第二隻是 "e"），其他由電腦操作；b.me 由外面指定，只影響畫面 */
   const lords = () => b.units.filter((u) => u.foe?.dragon), seat = (k) => (k === "d" ? lords()[0] : k === "e" ? lords()[1] : b.units[k]?.man ? b.units[k] : undefined);
   const drive = (k, on) => { const u = seat(k); if (!u) return; u.ai = !on; if (!on) u.sit = false; u.input = on ? { x: 0, y: 0, aim: null, guard: false, atk: false, hold: null } : null; if (!on) b.line = b.line.filter((x) => x !== u); };
-  Object.assign(b, { scene, saving, saved, revive, end, seat, drive, stride, slide: move, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: () => { sig.begin(); orig.begin(); }, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
+  Object.assign(b, { scene, casting, saving, saved, revive, end, seat, drive, stride, slide: move, dropNow: drops.fall, step, hit, heal, addSt, run, addFoe, addPost, refill, downed, fresh: () => { sig.begin(); orig.begin(); }, finish: sig.done, start(waves) { b.waves = waves; b.wave = 0; spawnWave(); }, inside, act, press: Object.fromEntries([...Object.keys(PRESS), ...DRAGON_KEYS.map((x) => x.k)].map((k) => [k, () => act(b.me, k)])) });
   return b;
 }

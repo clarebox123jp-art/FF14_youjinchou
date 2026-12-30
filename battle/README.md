@@ -33,6 +33,8 @@
 | `flora.js`、`data/flora.js`、`grass.js` | 地圖草木：隨風搖、走過撥開、站在樹石後面時半透明蓋住；`map/fl_*.webp` 和位置表由 `tools/flora.py` 從地圖切出來，換地圖後要重跑（多邊形寫在裡面），再跑 `tools/pack.py`。`grass.js` 是小英雄迷宮的草葉互動原檔 |
 | `data/scenes.js` | 活動場景的名單和載入（`loadScene`），圖在 `../scenes/`，說明見 `../scenes/README.md` |
 | `chant.js`、`fx/runes.webp` | 詠唱特效和蓄力圈（由小英雄的詠唱系統改寫）；讀條在腳底下（`bar`），唱滿才消失 |
+| `castaim.js` | 詠唱時的目標圓圈：`createCastRing` 畫圈，`createSteer` 處理手把右類比和觸控拖曳（滑鼠直接用 `aiming()`） |
+| `gameset.js` | 「遊戲設定」視窗，存在 localStorage 的 `gameset`；四個遊戲共用，`setButton` 加在音效鈕旁邊 |
 | `skills.webp` | 51 個職業和 13 位浮空英雄的技能圖示（1152×1536，一列 12 格），一職一組三格（主動一、主動二、極限爆發），順序照 `data/classes.js`。原圖來自小英雄迷宮；被動在迷宮沒有圖，畫面用 ✨ |
 | `fxplay.js`、`data/fx.js` | 每一招專屬特效的播放和對照表（301 招技能、174 招極限爆發） |
 | `fsfx.js` | 全螢幕爆發的繪製器和配方，取自小英雄 |
@@ -48,7 +50,7 @@
 - `fx_elements.js`、`lxsfx2.js` 取自小英雄；`fx_elements.js` 多了地面裂痕 `FXE.crack`（末端尖、會分岔），土系命中、`fsfx.js` 的地裂和 `fx20/mzboss.js` 的巨木靈都用它。
 - 蓄力：按住攻擊 `heavyShow` 秒後停在舉武器、拉弓的姿勢（`arms.js` 的 `windup`），移動速度乘 `heavyMove`（減半），隊友也一樣。
 - 重擊：近戰掃開自己周圍一圈並擊退（`heavyArea`、`heavyPush`；大塊頭只退四成，頭目不退），遠程和魔法直線貫穿路徑上的敵人（`heavyReach`）。
-- 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantDone`、`castEnd`。
+- 重擊、完整詠唱：倍率和秒數在 `config.js`（`heavy…`、`chant…`）。詠唱基礎 2、4、6 秒（會長訂的），智力和加速合計最多縮短到 `chantLeast`（一半）。操作的一方每格給 `b.input.atk`（有沒有按住攻擊）和 `b.input.hold`（按住的技能欄位，沒有就 `null`）；`b.input.keep`（遊戲設定「唸滿後等我放開」）打勾時，唸滿會一直維持，`hold` 放開才施展扣 MP。唸的時候每格都看 `b.input.aim`，`b.casting(u, 瞄準)` 傳回現在放開會打在哪裡（中心、半徑、唸滿放大幾倍），改 `run` 的範圍算法時這裡要一起改；測試 `tools/castaim.mjs`。連線時 `keep` 和 `hold` 一起送（`sync.js`、`ox/wire.js`）。`b.press.active1()` 等照舊。招式的 `chant` 是 1～3 級，0 不能詠唱。事件多了 `charged`、`heavy`、`chantReady`（唸滿了，等放開）、`chantDone`、`castEnd`。
 - 手感（取自小英雄迷宮，數值都在 `config.js`）：完美防禦反擊（`counterMul`）、完美閃避（`dodgeTime`）、屬性相剋（`beats`、`elUp`、`elDown`，只算會員打敵人）、耐力（`sta…`，只有自己操作的人會扣）。慢動作由畫面決定：每格把時間乘上 `view.pace(dt)`。事件多了 `counter`、`dodge`、`tired`，`hit` 多了 `adv`（1 剋、-1 被剋）。
 - 動作音效照小英雄迷宮（`sound.js` 的 `FILES`、`VOL`、`CUE`、`SKILL`）：跳、走路、舉盾、擋下、完美防禦、翻滾、完美閃避、重擊、蓄滿、詠唱、爆發、受傷、爆擊、打倒、復活、BOSS 登場和大招、按鈕。幻想副本挑戰和練功場共用。
 - 龍王的龍息只放一聲自己屬性的聲音（`dragondraw.js` 的 `BREATH`），落地的拳擊聲不放。很長的檔案要淡出，不然會蓋住後面的招式：吼叫 1.9 秒（`sound.js` 的 `CUT`）、招牌技的地震 1.6 秒。檢查用 `tools/dksnd.cjs`。

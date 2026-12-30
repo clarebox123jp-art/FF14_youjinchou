@@ -17,6 +17,7 @@ function tw53File(name){
 import { clip, cue, skillHit, play, step as footstep } from "./sound.js";
 import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
+import { createCastRing } from "./castaim.js";
 import { createPetDraw, petFile } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
@@ -67,7 +68,7 @@ export async function preload(party, waves, map, onp, more = []) {
 import { zoom } from "./wheel.js";
 export function createView(cv) {
   const c = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const F = createFx20(c, { still }), chant = createChant(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all, on) => { if (sheets.length > 40) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all, on, dx: on ? x - on.x : 0, dy: on ? y - on.y : 0 }); } });
+  const F = createFx20(c, { still }), chant = createChant(c), castRing = createCastRing(c), own = createFx({ host: document.getElementById("fsfx"), sheet: (k, x, y, w, s, all, on) => { if (sheets.length > 40) sheets.shift(); sheets.push({ k, i: img(`fx/${k}.webp`), x, y, w, t: 0, dur: s, all, on, dx: on ? x - on.x : 0, dy: on ? y - on.y : 0 }); } });
   const playOwn = (key, u, el, mul = 1, quiet, got, at) => own.play(key, { u, el, quiet, ...got, pals: () => b.units.filter((e) => e.side === u.side && e.alive && !e.hidden), foes: () => at ? near(u, at, mul) : b.units.filter((e) => e.side !== u.side && e.alive && !e.hidden && Math.hypot(e.x - u.x, e.y - u.y) < 460 * mul).sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y)) });
   let aid = null;                                                                // 這一招幫到了誰：自己的特效要放在他們身上
   const helped = (u, L, one) => { if (aid?.u !== u) aid = { u, m: new Map(), one: [] }; for (const x of L) if (!aid.m.get(x)) aid.m.set(x, one); if (L.length < b.units.filter((x) => x.side === u.side && x.alive && !x.hidden).length && aid.one.every((x) => x === u)) aid.one = L; };
@@ -156,6 +157,7 @@ export function createView(cv) {
     chain: ({ a, b: d }) => { FE.chain([{ x: a.x, y: mid(a) }, { x: d.x, y: mid(d) }], { w: 5 }); play("Bbolt", .6); },
     charged: ({ u }) => { ring(u.x, mid(u), 46, "#ffe066", { dur: .4 }); if (u === b.me) { chant.full(); EV.text({ x: u.x, y: u.y - u.h - 22, text: "蓄力完成！放開", color: "#ffe066", big: 0 }); } },
     heavy: ({ u }) => { stop = .1; shake = Math.max(shake, 9); const v = soft(u); say(u.kind === "melee" ? "blunt" : "hit", v, u); cue("heavy", v); say(u.kind === "melee" ? "wind" : u.kind === "magic" ? "magic" : "light", 1.6 * v, u); EV.text({ x: u.x, y: u.y - u.h - 16, text: "重擊！", color: "#ffb347", big: 1 }); },
+    chantReady: ({ u }) => { if (u === b.me) { chant.full(); EV.text({ x: u.x, y: u.y - u.h - 22, text: "唸滿了！放開施展", color: "#ffe066", big: 0 }); } },
     chantDone: (d) => { chant.done(d); shake = Math.max(shake, [0, 4, 7, 12][d.T]); if (d.T === 3) stop = .12; },
     castEnd: ({ broken, u }) => { if (broken && u === b.me) chant.broken(); },
     cast: ({ u, magic, slot, art, T: tier }) => { if (magic && !tier) { play("mz_chant", .6 * soft(u)); } if (slot === "burst" && b.crowd) { if (u === b.me) cutIn(cv.parentElement, u.name, art.n); ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", soft(u)); } else if (slot === "burst") { near30 = { u, t: 0 }; flash = .5; hold = CFG.burstHold; if (u.side === "p" && !cutIn(cv.parentElement, u.name, art.n)) banner = { text: art.n, who: u.name, t: 0 }; ring(u.x, u.y, 60, COL[art.el || u.el], { ground: 1, dur: .6 }); clip("tw53/burst.mp3", u.ai ? .6 : 1); } },
@@ -373,7 +375,7 @@ export function createView(cv) {
     if (ok(m)) { const S = SCENES[b.map]?.hd ? m.naturalWidth / b.W : 0; if (S) { const x = Math.max(0, cam.x - 8), y = Math.max(0, cam.y - 8), w = Math.min(b.W - x, cam.w + 24), h = Math.min(b.H - y, cam.h + 24); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(m, x * S, y * S, w * S, h * S, x, y, w, h); } else c.drawImage(m, 0, 0, b.W, b.H); }      // 場景的底圖很大又細，只畫看得到的地方並且要平滑
     flora.ground(b, m, cam, T, dt); b.show?.ground?.(c, T, dt); c.imageSmoothingEnabled = false;
     for (const k of b.zones) { if (F.pool(k, T)) continue; c.fillStyle = `rgba(150,90,190,${.18 + .1 * Math.sin(T * 4)})`; c.strokeStyle = "rgba(200,140,240,.8)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(k.x, k.y, k.r, k.r / 1.15, 0, 0, 7); c.fill(); c.stroke(); }
-    sigs.ground(b, T); airs.ground(b, T); dk.ground(b, T); F.step(dt); b.tele.forEach(tele); F.paint(true);
+    sigs.ground(b, T); airs.ground(b, T); dk.ground(b, T); F.step(dt); b.tele.forEach(tele); F.paint(true); castRing(b, T, dt);
     rings.forEach((r) => { r.t += dt; if (r.ground) drawRing(r); });
     sheets.forEach((s) => { if (ok(s.i) || s.t < 0) s.t += dt; else if ((s.late = (s.late || 0) + dt) > 1.2) s.t = s.dur; }); // 圖還沒下載好就等一下，太久就不播
     const U = b.units.filter((u) => !b.show?.veil?.(u)).sort((p, q) => p.y - q.y), things = [...sigs.things(b, T), ...dropped(b, T), ...airs.things(b, T), ...pets.things(b, T), ...flora.things(b), ...(b.show?.things?.(T) || [])].sort((p, q) => p.y - q.y);

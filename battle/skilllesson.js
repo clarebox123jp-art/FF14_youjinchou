@@ -203,7 +203,7 @@ function steps(b) {
     const foe = P.includes("嘲諷") || P.includes("舉起來丟") || P.includes("浮空") ? ["goblin", "goblin"] : P.includes("範圍傷害") || P.includes("控場") ? ["dummy", "dummy", "dummy"] : ["dummy"];
     return make({ t: title, n: name, key: slot, foe, x: `${a.text}。${T.slice(0, 2).map((x) => `【${x[0]}】${x[2]}`).join("")}${cost}`, need: 1, go: set, again: set, tick: () => { if (slot === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => t === "art" && d.u === u && d.slot === slot, off: ready });
   };
-  const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, pic: "chant", x: `按住唸完再放開。「${S[long].n}」${chantText(S[long], u.d)}，範圍也變大。提早放開就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
+  const long = SLOTS.slice(1).find((s) => S[s].chant && !S[s].p), chant = long && make({ t: "完整詠唱", n: "詠唱", key: long, hold: 1, pic: "chant", x: `按住唸完再放開。「${S[long].n}」${chantText(S[long], u.d)}，範圍也變大，唸的時候還能用${how() === "key" ? "滑鼠" : how() === "pad" ? "右類比" : "拖曳"}移動目標圓圈。提早放開就是一般施放。`, need: 1, go: () => { if (long === "burst") u.en = CFG.energyMax; if (typesOf(S[long]).some((x) => x[0] === "治療")) hurt(); }, tick: () => { if (long === "burst" && !u.act) u.en = CFG.energyMax; }, on: (t, d) => mine(t, d, "chantDone") });
 
   /* 專屬玩法 */
   const G = SIGS[u.sig], I = sigOf(u.sig); let sig = null;

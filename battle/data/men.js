@@ -14,9 +14,10 @@ export const MEN = [
 const MORE = [
   ["埃米爾", "emil", 49], ["太太郎", "taitailang", 31],
 ];
+/* 莫古利：每位會員都能選，排在自己的造型後面（使用者 2026-12-31）。沒有武器、沒有坐姿圖；身高和問答、場景 PVP 裡「還沒有小人的人」用的莫古利相同 */
 const KEY = "yjcLooks", first = new Map(MEN.map((m) => [m[0], [...m]]));
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const looksOf = (name) => (first.has(name) ? [first.get(name), ...MORE.filter((m) => m[0] === name)] : []);
+export const looksOf = (name) => (first.has(name) ? [first.get(name), ...MORE.filter((m) => m[0] === name), [name, "moogle", 40]] : []);
 /* 現在是第幾套（從 0 算） */
 export const lookAt = (name) => Math.max(0, looksOf(name).findIndex((m) => m[1] === MEN.find((x) => x[0] === name)?.[1]));
 const use = (name, code) => { const row = MEN.find((m) => m[0] === name), to = looksOf(name).find((m) => m[1] === code); if (row && to) row.splice(0, 3, ...to); };

@@ -51,20 +51,18 @@ export function playFight(card, name) {
   now = { hero, code, tick: 0 }; run();
 }
 /* 小人下方的兩個按鈕
-   ‧ 更換造型：按一次換下一套，最後一套再按回到第一套（造型名單在 battle/data/men.js）；只有一套時按了會說明
+   ‧ 更換造型：按一次換下一套，最後一套再按回到第一套（造型名單在 battle/data/men.js，最後一套一律是莫古利）
    ‧ 新造型申請：交給 members-edit.js 開申請視窗（members-apply.js）。還沒有小人的會員只放這一個，排在對話泡泡下面 */
 export function placeLook(card, name) {
   if (card.querySelector(".look-bar")) return;
-  const lane = card.querySelector(":scope > .walk-lane"), n = looksOf(name).length, bar = document.createElement("div");
+  const lane = card.querySelector(":scope > .walk-lane"), L = looksOf(name), n = L.length, bar = document.createElement("div");
   const button = (text) => { const b = document.createElement("button"); b.type = "button"; b.className = "look-go"; b.append(text); bar.append(b); return b; };
   bar.className = lane ? "look-bar" : "look-bar alone";
   if (lane && n) {
     const b = button("更換造型"), at = document.createElement("small"); b.append(at);
-    const show = (i) => { at.textContent = `${i + 1}／${n}`; b.setAttribute("aria-label", `更換造型，現在是第 ${i + 1} 套，共 ${n} 套`); };
+    const show = (i) => { const moogle = L[i][1] === "moogle" ? "莫古利 " : ""; at.textContent = `${moogle}${i + 1}／${n}`; b.setAttribute("aria-label", `更換造型，現在是${moogle}第 ${i + 1} 套，共 ${n} 套`); };
     show(lookAt(name));
-    let back = 0;
     b.onclick = () => {
-      if (n < 2) { at.textContent = "目前只有 1 套"; clearTimeout(back); back = setTimeout(() => show(0), 2500); return; }
       const i = nextLook(name), tick = now?.tick || 0; show(i); playFight(card, name); if (now) { now.tick = tick; draw(); }
     };
   }

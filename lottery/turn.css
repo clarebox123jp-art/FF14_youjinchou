@@ -125,3 +125,12 @@ td .gil,.tot .gil{font-size:1.14em;font-weight:400;color:#6a470c}
 #play .hd small{white-space:nowrap;flex:none}#ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){#tools button{font-size:14px;padding:4px 2px}}
 @media(max-width:600px){#tw th:first-child,#tw td:first-child{display:none}#tw th:nth-child(3),#tw td:nth-child(3){width:56px}#tw th:nth-child(4),#tw td:nth-child(4){width:80px}#tw th:last-child,#tw td:last-child{width:92px}}
+/* 抽獎機兩旁的小人。圖每格 192，取中間 100×126 */
+.crew{position:absolute;top:0;bottom:0;margin:0;padding:0;list-style:none;display:grid;place-content:center;pointer-events:none;z-index:1}#crewL{left:0}#crewR{right:0}
+.crew li{position:relative;display:grid;justify-items:center;width:var(--w);height:calc(var(--w)*1.42);align-content:end;line-height:1.15;text-align:center;text-shadow:0 0 4px #0b1020,0 1px 3px #0b1020}
+.crew i{--k:calc(var(--w)*.74/100);display:block;width:calc(100*var(--k));height:calc(126*var(--k));background-size:calc(768*var(--k)) calc(576*var(--k));background-position:calc(-238*var(--k)) calc(-60*var(--k));image-rendering:pixelated;filter:drop-shadow(0 3px 3px #0008)}
+.crew b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(9px,calc(var(--w)*.17),16px)}
+.crew small{font-size:clamp(9px,calc(var(--w)*.14),13px);color:#a9efbd;white-space:nowrap}
+.crew .no i,.crew .off i{filter:grayscale(1) brightness(.9);opacity:.65}.crew .no b,.crew .off b{color:#c9ccd6}.crew .no small,.crew .off small{color:#ffb3a8}
+.crew .sw{position:absolute;top:0;right:12%;width:calc(var(--w)*.24);height:calc(var(--w)*.24);margin:0}
+.crew .go i{animation:hop .4s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-14%)}}

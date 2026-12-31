@@ -6,9 +6,11 @@
        game/1/deck   開始時就洗好的球，第 i 顆屬於名單第 i 位；只有主辦人那台讀得到，寫了就不能改
        game/1/r/<i>/start  名單第 i 位的結果，只有主辦人那台能寫，寫了就不能改。所以重新整理、斷線、改網頁都不能重抽
        in/<uid>      玩家按下「轉動」的通知，主辦人那台確認身分後才公布結果
+   ‧ 主辦人核對名單時就先開好房間（state 是 wait，還沒有 game），玩家一進來就登記在 players，抽獎機兩旁看得到誰還沒進入
    ‧ lobby 的 n 固定是 0，問答大廳不會列出來。主辦人那台另外留一份底，房間不見時會照原樣補回去 */
 import { openNet, DEMO, TS, denied } from "../draw/net.js";
 import { checkName, waitText } from "../calendar/member.js";
+import { MEN } from "../battle/data/men.js";
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), HOSTING = Q.has("host"), LEAD = "小克瑞爾", TAG = "福引抽獎";
 const COL = ["金", "紅", "藍", "白"], IN = "youjincho-turn-in", BACK = "youjincho-turn-back", BOX = "youjincho-garapon-inbox", PZ = "youjincho-turn-pz";
@@ -24,7 +26,7 @@ const okId = (s) => /^[A-Z0-9]{5}$/.test(s || "") ? s : "";
 
 let net = null, user = null, err = null, id = okId(Q.get("room")), up = true;
 let C = null, host = "", players = {}, res = {}, shown = {}, deck = null;      // res：資料庫裡的結果；shown：畫面上已經揭曉的
-let offs = [], offIn = null, asks = {}, live = false, sent = false, queue = [], now = -1, last = null, arm = -1, joined = false, ended = false, lobby = {};
+let offs = [], offIn = null, asks = {}, live = false, sent = false, queue = [], now = -1, last = null, arm = -1, joined = false, ended = false, lobby = {}, hostSeen = false, beat = 0;
 const boss = () => HOSTING && !!user && (DEMO || user.admin || user.name === LEAD), mine = () => !!user && host === user.uid, R = () => `rooms/${id}`;
 const meIdx = () => { if (!C || !user) return -1; const i = C.names.indexOf(user.name); return i >= 0 ? i : C.names.findIndex((n) => key(n) === key(user.name)); };
 const here = (i) => Object.values(players).some((p) => p.on && key(p.name) === key(C.names[i]));
@@ -34,11 +36,11 @@ async function boot() {
   try { net = await openNet("ox"); } catch (e) { console.error(e); err = "net"; return paint(); }
   net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; leaveRoom(); if (u) { if (id) enter(); else if (!HOSTING) net.on("lobby", (v) => { lobby = v || {}; paint(); }); } paint(); });
 }
-function leaveRoom() { offs.forEach((f) => f?.()); offs = []; offIn?.(); offIn = null; C = null; host = ""; players = {}; res = {}; shown = {}; deck = null; asks = {}; live = joined = sent = ended = false; queue = []; now = -1; last = null; }
+function leaveRoom() { offs.forEach((f) => f?.()); offs = []; offIn?.(); offIn = null; C = null; host = ""; players = {}; res = {}; shown = {}; deck = null; asks = {}; live = joined = sent = ended = hostSeen = false; queue = []; now = -1; last = null; clearInterval(beat); beat = 0; }
 function enter() {
   const bad = (e) => { console.error(e); if (denied(e)) { err = "net"; paint(); } }, my = id;
   const on = (p, f) => offs.push(net.on(`${R()}/${p}`, (v) => { if (my === id) f(v); }, bad));
-  on("host", (v) => { host = v || ""; if (host) join(); else joined = false; hostWork(); paint(); });
+  on("host", (v) => { hostSeen = true; host = v || ""; if (!mine()) { clearInterval(beat); beat = 0; } if (host) join(); else joined = false; hostWork(); paint(); });
   on("players", (v) => { players = v || {}; serve(); paint(); });
   on("game/1/score", (v) => {
     const n = v ? JSON.parse(v) : null;
@@ -63,12 +65,11 @@ function results(v) {
 }
 
 /* ---------- 主辦人那台 ---------- */
-let beat = 0;
-const ring = () => net.set(`lobby/${id}`, { title: `${TAG}：${C.title}`.slice(0, 30), host: user.name, n: 0, ph: "play", at: TS }).catch(console.error);
+const ring = () => net.set(`lobby/${id}`, { title: `${TAG}：${C?.title || $("ti").value || TAG}`.slice(0, 30), host: user.name, n: 0, ph: C ? "play" : "wait", at: TS }).catch(console.error);
 async function hostWork() {
-  if (!mine() || !C || offIn) return; const c = C;
+  if (!mine()) return; if (!beat) { ring(); beat = setInterval(() => { if (mine()) ring(); }, 6e4); }
+  if (!C || offIn) return; const c = C; ring();
   offIn = net.on(`${R()}/in`, (v) => { asks = v || {}; serve(); }, console.error);
-  clearInterval(beat); ring(); beat = setInterval(() => { if (mine() && C) ring(); }, 6e4);
   const d = await net.get(`${R()}/game/1/deck`).catch(() => null); if (C === c && d) { deck = JSON.parse(d); serve(); paint(); }
 }
 const proof = {};      // 已確認這台裝置真的持有這個遊戲 ID
@@ -89,10 +90,20 @@ async function write(i, gm) {
   catch (e) { if (!denied(e)) { console.error(e); say("這一筆沒有送出去，請檢查網路後再試一次。"); } }
   busy.delete(i);
 }
+const me = () => ({ name: user.name, at: Math.floor(net.now()), on: true, ok: true });
 async function open(cfg, order, old = {}) {
-  const room = { host: user.uid, set: { title: cfg.title.slice(0, 30) || TAG, n: cfg.names.length, gap: 0, mc: false, bots: 0 }, players: { [user.uid]: { name: user.name, at: Math.floor(net.now()), on: true, ok: true } }, state: { ph: "play", n: 1, q: 0 },
-    game: { 1: { score: JSON.stringify(cfg), deck: JSON.stringify(order), ...(Object.keys(old).length ? { r: Object.fromEntries(Object.entries(old).map(([i, r]) => [i, { start: JSON.stringify(r) }])) } : {}) } } };
-  joined = true; await net.set(R(), room);
+  const set = { title: cfg.title.slice(0, 30) || TAG, n: cfg.names.length, gap: 0, mc: false, bots: 0 }, state = { ph: "play", n: 1, q: 0 }, score = JSON.stringify(cfg), cards = JSON.stringify(order), h = await net.get(`${R()}/host`);
+  if (h && h !== user.uid) throw { code: "permission" };
+  joined = true;
+  if (h) return net.update({ [`${R()}/set`]: set, [`${R()}/state`]: state, [`${R()}/game/1/score`]: score, [`${R()}/game/1/deck`]: cards });      // 核對名單時已經開好房間
+  await net.set(R(), { host: user.uid, set, players: { [user.uid]: me() }, state, game: { 1: { score, deck: cards, ...(Object.keys(old).length ? { r: Object.fromEntries(Object.entries(old).map(([i, r]) => [i, { start: JSON.stringify(r) }])) } : {}) } } });
+}
+/* 核對名單時先開房間，玩家才能登記「已進入」 */
+let opening = false;
+async function prep() {
+  if (opening || !hostSeen || host || C || !up) return; opening = true; joined = true;
+  try { await net.set(R(), { host: user.uid, set: { title: TAG, n: 1, gap: 0, mc: false, bots: 0 }, players: { [user.uid]: me() }, state: { ph: "wait", n: 0, q: 0 } }); } catch (e) { joined = false; console.error(e); await wait(5000); }
+  opening = false;
 }
 const say2 = (b, t, f) => { if (b.dataset.ok) { clearTimeout(+b.dataset.ok); delete b.dataset.ok; b.textContent = b.dataset.t; f(); return; } b.dataset.t = b.textContent; b.textContent = t; b.dataset.ok = setTimeout(() => { delete b.dataset.ok; b.textContent = b.dataset.t; }, 4000); };
 
@@ -103,7 +114,7 @@ const list = () => { const s = new Map(); for (const n of $("names").value.split
 function prizes(n) { let room = n; const pz = [0, 1, 2].map((c) => { const k = Math.min(room, whole($("k" + c).value)); room -= k; return { c, n: $("n" + c).value.trim(), g: parse($("g" + c).value), k }; }); pz.push({ c: 3, n: $("n3").value.trim(), g: parse($("g3").value), k: room }); return pz; }
 function count() {
   const n = list().length, pz = prizes(n); $("k3").textContent = pz[3].k; const cut = [0, 1, 2].some((c) => pz[c].k < whole($("k" + c).value));
-  $("info").textContent = !n ? "名單還是空的。" : n > 100 ? `名單有 ${n} 位，最多 100 位。` : `${n} 位、${n} 顆球：${pz.filter((p) => p.k).map((p) => `${COL[p.c]} ${p.k}`).join("、")}` + (cut ? "。人數比獎品少，每人都有獎，多的獎品會留下。" : ""); $("begin").disabled = !n || n > 100;
+  $("info").textContent = !n ? "名單還是空的。" : n > 100 ? `名單有 ${n} 位，最多 100 位。` : `${n} 位、${n} 顆球：${pz.filter((p) => p.k).map((p) => `${COL[p.c]} ${p.k}`).join("、")}` + (cut ? "。人數比獎品少，每人都有獎，多的獎品會留下。" : ""); $("begin").disabled = !n || n > 100; crew();
 }
 function fillSetup(o) {
   const p = o.pz || read(PZ) || [{ n: "商城任選", g: 0, k: 5 }, { n: "", g: 0, k: 0 }, { n: "", g: 0, k: 0 }, { n: "", g: 5e4 }];
@@ -126,7 +137,7 @@ $("begin").onclick = async () => {
   try {
     if (!keepIn(BACK, { id, run: cfg.run, cfg, order, res: {}, uid: user.uid })) throw { show: "這個瀏覽器存不下備份，請先清出空間或換一個瀏覽器。" };
     keepIn(PZ, pz.map((p, i) => ({ ...p, k: i < 3 ? cfg.want[i] : 0 }))); history.replaceState(null, "", url(true)); if (!offs.length) enter(); await open(cfg, order);
-  } catch (e) { console.error(e); joined = false; say(e.show || (denied(e) ? "這個房間代碼已經有人在用，請重新整理再開一次。" : "沒有成功，請檢查網路後再按一次。")); }
+  } catch (e) { console.error(e); keepIn(BACK, { ...read(BACK), done: 1 }); say(e.show || (denied(e) ? "這個房間代碼已經有人在用，請重新整理再開一次。" : "沒有成功，請檢查網路後再按一次。")); }
   $("begin").disabled = false; paint();
 };
 const url = (h) => { const u = new URL("turn.html", location.href); if (DEMO) u.searchParams.set("demo", ""); if (h) u.searchParams.set("host", ""); if (id) u.searchParams.set("room", id); return u.href.replace(/=(&|$)/g, "$1"); };
@@ -134,7 +145,7 @@ const url = (h) => { const u = new URL("turn.html", location.href); if (DEMO) u.
 let healing = null;
 const heal = () => (healing ||= (async () => {
   const b = read(BACK); if (C || host || b.uid !== user.uid || b.done) return false;
-  try { if (await net.get(`${R()}/host`)) return true; await open(b.cfg, b.order, b.res); return true; } catch (e) { console.error(e); return false; }
+  try { if (await net.get(`${R()}/host`)) return !!(await net.get(`${R()}/game/1/score`)); await open(b.cfg, b.order, b.res); return true; } catch (e) { console.error(e); return false; }
 })());
 
 /* ---------- 聲音 ---------- */
@@ -199,13 +210,14 @@ function box() {
       try { const w = !DEMO && n !== warned && await checkName(n).catch(() => null); if (w) { warned = w.full ? "" : n; if (w.full) { $("jn").value = w.full; warned = w.full; } say(w.text); return; } await net.join(c, n); try { if (!DEMO) localStorage.setItem("yjcCalName", n); } catch { /* 不能存就算了 */ } } catch (x) { console.error(x); say(x.show || (denied(x) ? "通行碼不正確，請再確認一次。" : "沒有成功，請檢查網路後再試一次。")); } finally { b.disabled = false; } }; }
 }
 function paint(hot = -1) {
-  const setup = boss() && !C && !host && !err; if (setup && id && !ready && read(BACK)?.id === id) heal().then((ok) => { if (!ok) { setupOnce(); paint(); } }); else if (setup) setupOnce();
+  const setup = boss() && !C && (!host || mine()) && !err; if (setup && id && !ready && read(BACK)?.id === id) heal().then((ok) => { if (!ok) { setupOnce(); paint(); } }); else if (setup) setupOnce();
+  if (setup && ready) { if (!id) { id = newId(); history.replaceState(null, "", url(true)); } if (!offs.length) enter(); prep(); }
   document.body.classList.toggle("host", boss()); $("one").hidden = !HOSTING; $("boxp").hidden = !!C || setup && ready; $("setup").hidden = !setup || !ready; $("play").hidden = !C; $("show").hidden = !C; if (!$("boxp").hidden) box();
   const m = meIdx(), done = C && Object.keys(shown).length === C.names.length, mineR = shown[m]; let pre = "", who = "", p = null;
-  if (!C) { pre = "每人轉一次，球數和人數相同"; who = setup ? "核對名單" : "等待開始"; }
+  if (!C) { const L = setup && ready ? list() : [], k = L.filter((n) => at(n) === "in").length; pre = setup ? `已進入 ${k} / ${L.length} 人${k < L.length ? "，灰色的還沒進入" : "，可以開始了"}` : host && user ? "你已經進場了，請留在這一頁" : "每人轉一次，球數和人數相同"; who = setup ? "核對名單" : "等待開始"; }
   else if (now >= 0) { pre = now === m ? "你的抽選器轉動中" : "轉動中"; who = C.names[now]; }
   else if (hot >= 0) { p = C.pz[shown[hot].b]; pre = hot === m ? "你抽到了" : p.c < 3 ? "恭喜！" : `${COL[p.c]}珠`; who = C.names[hot]; }
-  else if (running && last) return board();
+  else if (running && last) { board(); return crew(); }
   else if (mineR) { p = C.pz[mineR.b]; pre = `${done ? "全部抽完了。" : ""}你抽到的是${COL[p.c]}珠`; who = C.names[m]; }
   else if (done) { pre = `${C.names.length} 位都抽完了`; who = "恭喜大家！"; }
   else if (m >= 0) { pre = sent ? "已送出，等主辦人那台開獎，不用重按" : "你有一次機會"; who = sent ? "轉動中…" : C.names[m]; }
@@ -215,7 +227,18 @@ function paint(hot = -1) {
   if (C && hot < 0 && now < 0 && !running && mineR && !$("balls").firstChild) $("balls").innerHTML = `<i class="ball b${C.pz[mineR.b].c}" style="left:50%;top:82%"></i>`;
   const can = !!C && live && up && m >= 0 && !res[m] && !sent; $("spin").hidden = !can; $("mach").disabled = !can; $("mach").classList.toggle("idle", can);
   const cnt = C ? C.pz.map((x, i) => ({ ...x, k: x.k - Object.values(shown).filter((r) => r.b === i).length, all: x.k })).filter((x) => x.all) : []; $("left").innerHTML = C && !can ? "還剩　" + cnt.map((x) => `<span><i class="sw b${x.c}"></i>${x.k} 顆</span>`).join("") : "";
-  board();
+  board(); crew();
+}
+/* 抽獎機兩旁的小人：彩色是已進入，灰色是還沒進入，轉完後頭上有抽到的珠子 */
+const at = (n) => { let s = "no"; for (const p of Object.values(players)) if (key(p.name) === key(n)) { if (p.on) return "in"; s = "off"; } return s; };
+let crewKey = "";
+function crew() {
+  const L = C ? C.names : boss() && ready ? list().slice(0, 100) : Object.entries(players).filter(([u, p]) => p.on && u !== host).map(([, p]) => p.name), W = $("mw").clientWidth, H = $("mw").clientHeight, side = (W - Math.min(W, H)) / 2, half = Math.ceil(L.length / 2);
+  const st = L.map((n, i) => { const r = C && shown[i], a = at(n); return [n, a, r ? C.pz[r.b].c : "", now === i ? 1 : 0]; }), k = JSON.stringify([st, W, H]); if (k === crewKey) return; crewKey = k;
+  let w = 0, cols = 1; for (let c = 1; c <= 10; c++) { const x = Math.min(side / c, H / Math.ceil(half / c) / 1.42, 112); if (x > w) { w = x; cols = c; } } w = Math.floor(w);
+  $("crewL").style.cssText = $("crewR").style.cssText = `--w:${w}px;grid-template-columns:repeat(${cols},${w}px);width:${side}px`;
+  const one = ([n, a, b, g]) => { const m = MEN.find((x) => x[0] === n) || MEN.find((x) => key(x[0]) === key(n)); return `<li class="${a}${g ? " go" : ""}" title="${esc(n)}"><i style="background-image:url(../battle/men/${m ? m[1] : "moogle"}_walk.webp)"></i>${b === "" ? "" : `<u class="sw b${b}"></u>`}<b>${esc(n)}</b><small>${b !== "" ? COL[b] + "珠" : a === "in" ? "已進入" : a === "off" ? "離線" : "還沒進入"}</small></li>`; };
+  $("crewL").innerHTML = st.slice(0, half).map(one).join(""); $("crewR").innerHTML = st.slice(half).map(one).join("");
 }
 function board() {
   if (!C) return; const n = C.names.length, m = meIdx(), g = mine(), k = Object.keys(shown).length; $("ttl").textContent = C.title; $("prog").textContent = `已轉 ${k} / ${n} 人`; $("tools").hidden = !g; $("redo").hidden = false;
@@ -230,7 +253,7 @@ const press = async () => { const m = meIdx(); if ($("spin").hidden || sent || !
 $("spin").onclick = $("mach").onclick = press;
 $("board").onclick = (e) => { const b = e.target.closest("button"); if (!b || !mine()) return; const i = +b.dataset.i; if (arm === i) { arm = -1; write(i, 1); } else { arm = i; clearTimeout(board.t); board.t = setTimeout(() => { arm = -1; board(); }, 4000); } board(); };
 $("off").onclick = () => { const L = C.names.map((_, i) => i).filter((i) => !res[i] && !here(i)); if (!L.length) return say("還沒轉的人都在場。要代轉請點名字。"); say(""); say2($("off"), `再按一次，代轉 ${L.length} 位`, async () => { for (const i of L) if (!here(i)) await write(i, 1); }); };
-$("redo").onclick = () => say2($("redo"), Object.keys(res).length ? "結果會全部作廢，再按一次" : "再按一次重設", async () => { try { const c = C; offIn?.(); offIn = null; clearInterval(beat); keepIn(BACK, { ...read(BACK), done: 1 }); ready = true; fillSetup(c); await net.set(R(), null); joined = false; host = ""; C = null; say("已作廢，改好後再按開始。"); paint(); } catch (e) { console.error(e); say("沒有成功，請檢查網路後再試一次。"); } });
+$("redo").onclick = () => say2($("redo"), Object.keys(res).length ? "結果會全部作廢，再按一次" : "再按一次重設", async () => { try { const c = C; offIn?.(); offIn = null; clearInterval(beat); beat = 0; keepIn(BACK, { ...read(BACK), done: 1 }); ready = true; fillSetup(c); await net.set(R(), null); say("已作廢，改好後再按開始。"); paint(); } catch (e) { console.error(e); say("沒有成功，請檢查網路後再試一次。"); } });
 $("link").onclick = async () => { try { await navigator.clipboard.writeText(url(false)); say("已複製給玩家的連結，可以貼到 DC。"); } catch { say(url(false)); } };
 
 /* ---------- 得獎名單 ---------- */
@@ -249,6 +272,6 @@ $("keep").onclick = () => {
   const L = rows(), w = C.names.length - L.length; if (!L.length) return; const go = () => { const h = { id: "t" + C.run, name: C.title, date: C.date, rows: L.map((r) => ({ n: r.n, g: r.p.g, b: [r.p.c], it: r.p.n ? [r.p.n + "×1"] : [] })) }, box = (read(BOX) || []).filter((x) => x.id !== h.id); $("cmsg").textContent = keepIn(BOX, [...box, h]) ? `已存成「${C.title}」，在第一型的「總表記錄」可以看到。` : "這個瀏覽器存不下記錄，請先複製名單文字。"; };
   if (w) say2($("keep"), `還有 ${w} 位沒轉，仍要存`, go); else go();
 };
-new ResizeObserver(() => board()).observe($("board"));
-addEventListener("pagehide", () => { if (C && joined && !mine()) net.set(`${R()}/players/${user.uid}/on`, false).catch(() => {}); });
+new ResizeObserver(() => board()).observe($("board")); new ResizeObserver(() => crew()).observe($("mw"));
+addEventListener("pagehide", () => { if (joined && user && !mine()) net.set(`${R()}/players/${user.uid}/on`, false).catch(() => {}); });
 paint(); boot();

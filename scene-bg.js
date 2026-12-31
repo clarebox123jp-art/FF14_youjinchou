@@ -132,7 +132,7 @@
   }
   let seen = false;
   function frame(now, force) {
-    if (dead || !cur) return;
+    if (dead || !cur || W < 2) return;                    // 背景被藏起來時（遊戲舞台打開）不畫
     if (!force && now - last < (Math.abs(goal - prog) > 0.0002 || fade < 1 ? 5 : 30)) return;   // 沒在捲動時降到約 30 格，省電
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!seen) { read(); goal = prog = mid = len ? pos / len : 0; seen = true; }

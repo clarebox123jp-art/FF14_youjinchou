@@ -20,7 +20,9 @@ const BGM_VOLUME   = 0.45;             // 背景音樂音量 0~1
    - 不會自動出聲（瀏覽器會擋自動播放，也比較不惱人）
    - 使用者按一下才開始，狀態會記住，換頁後沿用
 ------------------------------------------------------------ */
-const bgm = new Audio(BGM_SRC);
+const bgm = new Audio();
+bgm.preload = localStorage.getItem("musicOn") === "true" ? "auto" : "none";   // 音樂關著就不下載，按下播放才開始抓
+bgm.src = BGM_SRC;
 bgm.loop = true;
 bgm.volume = BGM_VOLUME;
 

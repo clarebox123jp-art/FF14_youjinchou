@@ -64,6 +64,7 @@ async function worker() {
   return false;
 }
 async function pack({ say, ask, bar, again }) {
+  if (!location.href.startsWith(base.href)) return;      // 整包只有 battle/ 底下的網頁用得到（service worker 的範圍）；跨年問答、場景 PVP 不用等，直接載入
   const all = (await list()).map(([f, size, hash]) => ({ f, size, hash, url: `${here(f)}?btpack=${hash}` })); if (!await worker()) return;
   const cache = await caches.open(CACHE), stored = new Set((await cache.keys()).map((r) => r.url)), todo = all.filter((x) => !stored.has(x.url)), sum = (L) => L.reduce((s, x) => s + x.size, 0), total = sum(all), left = sum(todo);
   if (left) {

@@ -33,6 +33,7 @@ export function createShow(names) {
     away(u) { return veil > .5 && !!my && !!u && u !== R?.b.me && !u.deck && ((u.man ? u.side1 : u.pen) || my) !== my; },
     /* 四選一：上下相鄰那一區的人和龍王不畫 */
     veil(u) { return veil > .5 && R?.Q === QUAD && my && (u.man ? !u.deck && u.side1 !== my : u.pen && u.pen !== my); },
+    hush() { talk.clear(); pops = []; },
     name(u) { return u === R?.b.me || this.all || u.talking > T; },
     say(u, text, auto = 0) { if (u) { const k = u.name + u.no, o = talk.get(k); if (auto && o && !o.auto && T - o.t < 5) return; u.talking = T + 5; talk.set(k, { no: u.no, text, auto, t: auto ? T - 2 : T }); } }, pop(u, text, col = "#ffe27a", size = 22) { pops.push({ u, text, col, size, t: T }); },
     ground(c, t, dt) {

@@ -41,6 +41,7 @@
     "卡比": ["kabi", 44, 17],
     "Nana·b": ["nana", 44, 18],
     "蒼響": ["cangxiang", 44, 17],
+    "朝霧煦": ["asagiri", 44, 17],
     "吼希": ["hoshi", 49, 11],
   };
   const seen = new IntersectionObserver((entries) => {

@@ -58,8 +58,8 @@ export const OPS = {
   nimble: { mp: () => 0, say: (v) => `全隊移動速度 +${pct(v)}`, role: (add) => add(S, .1) },
   invent: { mp: (v, o, M) => M.doom, say: (v, o, h) => `召喚 ${v} 件新發明（自動挑現在最需要的），掉在自己附近的地板上。任何隊友（包括自己）走過去就會撿起來，立刻發揮效果；敵人不能撿。每件留 ${CFG.gear.last} 秒，地上最多 ${CFG.gear.max} 件，再做就換掉最舊的。${Object.values(INVENT).map((x) => `${x.i}${x.n}：${x.ops.map(h.one).join("、")}`).join("。")}`, role: (add, v, o, m) => (add(H, .9 * m), add(S, .9 * m), add(D, .4 * m)) },
   gift: { mp: () => 0, say: (v, o, h) => `一次召喚六種新發明各 1 件，平均分給隊友（自己以外），不用撿，馬上生效；沒有隊友時全部自己用。${Object.values(INVENT).map((x) => `${x.i}${x.n}：${x.ops.map(h.one).join("、")}`).join("。")}`, role: (add, v, o, m) => (add(H, 1.4 * m), add(S, 1.4 * m), add(D, .6 * m)) },
-  /* 機械師：召喚機器人來施展這一招，自己變身；數字在 config.js 的 armor。攻擊、減傷是兩個有利狀態 */
-  armor: { mp: (v, o, M) => 2 * M.state, say: (v) => `召喚血紅戰甲機器人來施展這一招，自己也變身成血紅戰甲 ${v * CFG.round} 秒：造成傷害 +${pct(CFG.armor.up)}、受到傷害 -${pct(CFG.armor.dr)}。機器人每 ${CFG.armor.cd} 秒才能召喚一次，冷卻中照樣能放招，只是不會召喚和變身，MP 少 ${CFG.armor.mp}`, role: (add, v, o, m) => (add(D, .3 * m), add(T, .3 * m)) },
+  /* 機械師：召喚血紅戰甲來施展這一招，在場時普攻也由牠打（引擎的 mate）；數字在 config.js 的 armor。攻擊、減傷是兩個有利狀態 */
+  armor: { mp: (v, o, M) => 2 * M.state, say: (v) => `召喚血紅戰甲來施展這一招，在場 ${v * CFG.round} 秒：普攻、重擊、招式都由戰甲出手，自己只要走位；這段時間造成傷害 +${pct(CFG.armor.up)}、受到傷害 -${pct(CFG.armor.dr)}。戰甲每 ${CFG.armor.cd} 秒才能召喚一次，冷卻中照樣能放招，只是改由自己出手、沒有加成，MP 少 ${CFG.armor.mp}`, role: (add, v, o, m) => (add(D, .3 * m), add(T, .3 * m)) },
   /* 給其他 1 位隊友（攻擊最高的，或滑鼠指的人）的狀態 */
   mate: { mp: (v, o, M) => M.state * (o.x || 1), say: (v, o, h) => `${o.low ? "HP 最少的隊友" : "攻擊最高的隊友（或滑鼠指的人）"}${h.buff(v, o)}，${o.r * CFG.round} 秒`, role: (add, v, o, m) => add(v === "guarded" ? T : S, .8 * m) },
 };

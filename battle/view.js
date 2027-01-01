@@ -18,7 +18,7 @@ import { clip, cue, skillHit, play, step as footstep } from "./sound.js";
 import { ELN } from "./engine.js";
 import { createChant } from "./chant.js";
 import { createCastRing } from "./castaim.js";
-import { createPetDraw, petFile } from "./petdraw.js";
+import { createPetDraw, petFiles } from "./petdraw.js";
 import { createDragonDraw, dragonFiles, foeFile, isDragon, mapFile } from "./dragondraw.js";
 import { createSigDraw } from "./sigdraw.js";
 import * as mark from "./status.js";
@@ -26,7 +26,6 @@ import { createDropDraw } from "./dropdraw.js";
 import { createAirDraw } from "./airdraw.js";
 import { sitTop } from "./data/men.js";
 import { drawStamina, drawSweat } from "./stamina.js";
-import { suit } from "./suit.js";
 import { armFile, dress, thrown, windup } from "./arms.js";
 import { createFx, filesOf, hasFx, reaches, warm } from "./fxplay.js";
 
@@ -54,7 +53,7 @@ export async function preload(party, waves, map, onp, more = []) {
   // 特效圖比較大：這場會用到的先在背景下載，不擋開場
   const later = new Set(["T19", "T24", "T26", "T28", "T30"]);
   for (const p of party) for (const s of ["active1", "active2", "burst"]) if (hasFx(p.arts[s].fx)) { filesOf(p.arts[s].fx, p.arts[s].el || p.el).forEach((k) => later.add(k)); setTimeout(() => warm(p.arts[s].fx, p.arts[s].el || p.el), 300); } else { const el = p.arts[s].el || p.el || ""; for (const [k] of p.arts[s].ops) { if ("hxP".includes(k)) later.add(ONE[el]); if (k === "a") later.add(ONE[el]); } if (s === "burst") later.add("B_" + (el || "star")); }
-  for (const p of party) for (const a of Object.values(p.arts)) for (const [k, v, o] of a.ops) { const L = k === "V" ? [v] : k === "P" && o.pet ? [o.pet] : k === "B" && v === "suzaku" ? ["suzaku", "genbu", "byakko"] : k === "B" && v === "seiryu" ? ["seiryu"] : k === "armor" ? ["redmech"] : []; L.forEach((x) => setTimeout(() => img(petFile(x)), 60)); }
+  for (const p of party) for (const a of Object.values(p.arts)) for (const [k, v, o] of a.ops) { const L = k === "V" ? [v] : k === "P" && o.pet ? [o.pet] : k === "B" && v === "suzaku" ? ["suzaku", "genbu", "byakko"] : k === "B" && v === "seiryu" ? ["seiryu"] : k === "armor" ? ["redmech"] : []; L.flatMap(petFiles).forEach((f) => setTimeout(() => img(f), 60)); }
   for (const [k, , , o] of party.flatMap((p) => [p.arts.passive, p.arts.active1, p.arts.active2]).flatMap((a) => a.ops)) { const n = k === "spring" ? "spring" : k === "gale" ? "wind" : k === "fly" && o === "moon" ? "skymoon" : ""; if (n) setTimeout(() => img(`pj/${n}.webp`), 60); }
   setTimeout(() => later.forEach((k) => img(`fx/${k}.webp`)), 50);
   // 載不到的圖重抓一次，還是不行就算失敗
@@ -199,7 +198,7 @@ export function createView(cv) {
   const airs = createAirDraw(c, { img, ring, say, play, mid, still, label: (...a) => label(...a), kick: (v) => { shake = Math.max(shake, v); }, chain: (L) => FE.chain(L, { w: 5 }) }); Object.assign(EV, airs.on);
   /* ---------- 小人與敵人 ---------- */
   function manPose(u) {
-    const A = u.act, f = u.face, loop = (n, s) => Math.floor(T * s) % n;
+    const bot = b.pets.some((p) => p.u === u && p.k === "redmech"), A = u.act?.bot ? null : u.act, f = u.face, loop = (n, s) => Math.floor(T * s) % n;
     if (b.over === "win" && u.alive) return ["win", 1, loop(4, 6), 1];
     if (!u.alive) return ["hit", 2, Math.min(3, Math.floor((b.time - u.deadT) / .14)), u.dir];
     if (u.st.freeze) return ["hit", 1, 0, u.dir];
@@ -213,7 +212,7 @@ export function createView(cv) {
     if (A?.k === "skill") return ["atk", A.slot === "burst" || u.kind !== "melee" ? 2 : 1, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), u.dir];
     if (u.hurt > .02) return ["hit", 0, u.hurt > .12 ? 0 : 2, u.dir];
     if (u.guard) return ["hit", 0, 1, u.dir];
-    if (u.chg?.t >= CFG.heavyShow) return ["atk", 0, windup(u.sig), u.dir];      // 蓄力：停在舉起武器、拉滿弓的那一格
+    if (u.chg?.t >= CFG.heavyShow && !bot) return ["atk", 0, windup(u.sig), u.dir];      // 蓄力：停在舉起武器、拉滿弓的那一格
     if (u.moving) return [u.moving, f, Math.floor(u.walk / (u.moving === "run" ? 17 : 13)) % 4, u.dir];
     return ["walk", f, 1, u.dir];
   }
@@ -222,9 +221,8 @@ export function createView(cv) {
   const tall = (u) => (seat(u) ? sitTop(u.code) * b.size : u.h);
   function drawMan(u) {
     if (u.hidden) return; const sit = seat(u);
-    if (sit) { const worn = u.st.armor && suit(sit, u.code, "sit") || sit, m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(worn, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [worn, 0, u.face * 192, flip], paint) : paint()); }
-    const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), bare = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(bare)) return;
-    const raw = u.st.armor && suit(bare, u.code, bare === pic ? a : "walk") || bare;      // 血紅戰甲：整個人換成戰甲的樣子
+    if (sit) { const m = b.size, flip = u.face === 2 && u.dir < 0, wade = b.show?.wade, paint = (k = 1) => { c.save(); c.globalAlpha *= k; c.translate(u.x, u.y); if (flip) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(sit, 0, u.face * 192, 192, 192, -48 * m, -91 * m, 96 * m, 96 * m); c.restore(); }; return void (wade ? wade(c, u, T, [sit, 0, u.face * 192, flip], paint) : paint()); }
+    const [a, row, col, dir] = manPose(u), pic = img(a === "atk" && armFile(u.code, u.sig) || `men/${u.code}_${a}.webp`), raw = ok(pic) || !b.crowd ? pic : img(`men/${u.code}_walk.webp`); if (!ok(raw)) return;
     const i = far(u) && a !== "walk" && a !== "run" && a !== "atk" ? raw : dress(raw, u.code, a === "atk" && u.act?.toss ? "toss" : a, u.sig, b.crowd) || raw;      // 手上的武器跟著職業
     const front = (a === "walk" || a === "run" || a === "jump" || a === "chant") && row < 2 || (a === "hit" && row === 1) || (a === "win" && row < 2);
     const flip = dir < 0 && !front, m = b.size, wade = b.show?.wade, paint = (k = 1) => {

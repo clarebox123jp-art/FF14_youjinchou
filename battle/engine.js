@@ -234,7 +234,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   }
   /* 回 MP：share 是施放的人精神值的幾成（最少 1 點）。自然回 MP 的加成＝被動 mpUp、巫女的 boon、狀態 mpup 加起來 */
   const gainMp = (x, v) => { if (x.mm) x.mp = Math.min(x.mm, x.mp + v); return v; }, share = (u, v) => Math.max(1, Math.round((u?.d.mnd || 0) * v));
-  /* 機械師：機器人還在冷卻，這一招不會召喚，就不收變身那部分的 MP（剛剛才召喚的那一刻照收） */
+  /* 機械師：機器人還在冷卻，這一招不會召喚，就不收那兩個有利狀態的 MP（剛剛才召喚的那一刻照收） */
   const plain = (u, A) => (u.armT > b.time && u.armT < b.time + CFG.armor.cd - .001 && A.ops?.some(([k]) => k === "armor") ? CFG.armor.mp : 0);
   const fee = (u, A) => (u.st.quick || u.free1 ? 0 : Math.ceil((A.mp - plain(u, A)) * (u.st.cheap ? .5 : 1)));   // 這一招現在要付幾點 MP
   const mpFast = (u) => u.tal.reduce((s, t) => s + (t[0] === "mpUp" || t[0] === "boon" ? t[1] : 0), (u.st.mpup?.v || 0) + (crowd ? 0 : alliesOf(u).reduce((s, x) => s + x.tal.reduce((n, t) => n + (t[0] === "teamMpUp" ? t[1] : 0), 0), 0)));
@@ -606,8 +606,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
 
   /* 飛行物 */
   function shoot(u, t, amt, o = {}) {
-    const y = u.y - (u.fly ? u.h : 0), d = dist(u, t) || 1, a = o.a ?? Math.atan2(t.y - u.y, t.x - u.x), sp = o.sp || 430;
-    b.proj.push({ x: u.x + Math.cos(a) * 14, y: u.y + Math.sin(a) * 8, z: u.h * .45, a, sp, src: u, t: o.a === undefined ? t : null, side: u.st.charm ? u.side : other(u), life: o.a === undefined ? 1.4 : o.life || 1.3, amt, o, el: o.el || u.el, big: o.big, img: o.img, r: o.big ? 14 : 9, d, y0: y, z0: u.h * .45, arc: u.sig === "archer" && !!t && u.lock === t });
+    const s = o.from || u, y = s.y - (u.fly ? u.h : 0), d = dist(s, t) || 1, a = o.a ?? Math.atan2(t.y - s.y, t.x - s.x), sp = o.sp || 430;
+    b.proj.push({ x: s.x + Math.cos(a) * 14, y: s.y + Math.sin(a) * 8, z: u.h * .45, a, sp, src: u, t: o.a === undefined ? t : null, side: u.st.charm ? u.side : other(u), life: o.a === undefined ? 1.4 : o.life || 1.3, amt, o, el: o.el || u.el, big: o.big, img: o.img, r: o.big ? 14 : 9, d, y0: y, z0: u.h * .45, arc: u.sig === "archer" && !!t && u.lock === t });
   }
 
   /* ---------- 會員操作（隊友的 AI 也走這裡） ---------- */
@@ -620,6 +620,8 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
   /* 天狗的步伐：每 10 秒快一點、少耗一點耐力。pace[1] 每次幾成、[2] 上限、[3] 耐力 */
   const pace = (u, k) => { const t = u.tal.find((t) => t[0] === "pace"); return !t ? 1 : k === 2 ? t[3] : 1 + Math.min(t[2], t[1] * Math.floor(b.time / CFG.every)); };
   const busy = (u) => stopped(u) || u.st.idle || u.act || u.dash || u.hurt > .1;
+  /* 機械師的血紅戰甲在場：普攻、重擊、招式都由戰甲出手，機械師自己照樣走動（使用者 2027-01-01）。回傳戰甲，沒有就是 null */
+  const mate = (u) => b.pets.find((p) => p.u === u && p.k === "redmech" && b.time < p.end) || null;
   const RANGE = { melee: 34, ranged: 270, magic: 250 };
   function look(u, p) { const x = p.x - u.x, y = p.y - u.y; u.dir = Math.sign(x) || u.dir; u.face = Math.abs(y) > Math.abs(x) * 1.4 ? (y < 0 ? 1 : 0) : 2; }
   function aim(u, r) { const p = pointer(u); if (p) { look(u, p); return locked(u, r); } const t = nearest(u, r); if (t) { u.dir = Math.sign(t.x - u.x) || u.dir; u.face = Math.abs(t.y - u.y) > Math.abs(t.x - u.x) * 1.4 ? (t.y < u.y ? 1 : 0) : 2; } return t; }
@@ -630,7 +632,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     reveal(u); if (!heavy && sig.dartAtk(u)) return true;
     const P = pointer(u), pa = P && angle(u, P), locked = sig.lockOn(u, RANGE[u.kind] + 14); if (locked) { u.dir = Math.sign(locked.x - u.x) || u.dir; u.face = Math.abs(locked.y - u.y) > Math.abs(locked.x - u.x) * 1.4 ? (locked.y < u.y ? 1 : 0) : 2; }
     const t = locked || aim(u, heavy && u.kind === "melee" ? CFG.heavyArea : range(u) + (heavy ? 60 : 14)), i = heavy ? 3 : u.comboT > b.time ? u.combo % 3 : 0, dur = (heavy ? .52 : (i === 2 ? .42 : .3) * CFG.atkGap) / u.d.aspd * (u.st.haste ? .75 : 1) * (u.st.slow ? 1.3 : 1) * (orig.wraith(u) ? .5 : 1);
-    u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * (heavy ? .45 : .35), free: heavy ? 1e9 : dur * CFG.atkFree, toss: !!CFG.toss[u.sig] };
+    u.guard = false; u.combo = i + 1; u.act = { k: "atk", i, t: 0, dur, at: dur * (heavy ? .45 : .35), free: heavy ? 1e9 : dur * CFG.atkFree, toss: !!CFG.toss[u.sig], bot: mate(u), to: t || P || { x: u.x + u.dir * 99, y: u.y } };
     if (!heavy) { u.atkT = b.time + dur; u.comboT = u.atkT + .55; }   // 揮完可以先走動、防禦，下一下要等 atkT
     if (heavy) { u.chg = null; on("heavy", { u }); }
     u.act.go = () => {
@@ -641,10 +643,10 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
         on("swing", { u, i, hit: L.length, heavy, a: pa });
         L.forEach((e) => hit(u, e, amt, { type, el, heavy, fin: heavy || i === 2, kb: heavy ? (u.spin > b.time ? 0 : CFG.heavyPush) : sig.spear(u, e, i) || (i === 2 ? 110 : 40) }));
       } else {
-        const e = t?.alive ? t : null, a = e ? heavy ? Math.atan2(e.y - u.y, e.x - u.x) : undefined : pa !== null ? pa : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
+        const e = t?.alive ? t : null, bot = mate(u), a = e ? heavy ? Math.atan2(e.y - (bot || u).y, e.x - (bot || u).x) : undefined : pa !== null ? pa : u.face === 2 ? (u.dir > 0 ? 0 : Math.PI) : u.face ? -Math.PI / 2 : Math.PI / 2;
         on("shoot", { u, i, heavy });
         const toss = CFG.toss[u.sig], far = !heavy && !e && toss?.aim && P ? clamp(dist(u, P), 40, 300) : 300;      // 拋的東西落在滑鼠點的地方
-        shoot(u, e || { x: u.x, y: u.y }, amt * 1.05, { toss: toss && u.sig, len: far, a, type, el, fin: heavy || i === 2, heavy, big: heavy, pierce: heavy, sp: heavy ? 640 : 0, kb: heavy ? 60 : 30, life: heavy ? CFG.heavyReach / 640 : far / 430 });
+        shoot(u, e || { x: u.x, y: u.y }, amt * 1.05, { from: bot, img: bot && "fire", toss: toss && u.sig, len: far, a, type, el, fin: heavy || i === 2, heavy, big: heavy, pierce: heavy, sp: heavy ? 640 : 0, kb: heavy ? 60 : 30, life: heavy ? CFG.heavyReach / 640 : far / 430 });
       }
     };
     return true;
@@ -688,7 +690,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (offensive && !t && !(at && nearest(u, reach(A.ops)))) { on("hint", { u, text: nobody(u) }); return false; }
     u.guard = false; u.chg = null;
     const T = A.chant || 0, cast = (A.cast ?? (A.magic ? (slot === "burst" ? CFG.castBurst : CFG.castMagic) : .18)) * u.d.cast * (u.st.haste ? .8 : 1);
-    u.act = { k: A.magic || T ? "cast" : "ready", slot, t: 0, dur: Math.max(.1, cast), target: t, at, T, n: A.n, el: A.el || u.el, hold: T > 0 && (!(u.ai || b.auto) || calm(u, T)), need: T ? CFG.chantTime[T] * Math.max(CFG.chantLeast * (u.sig === "mgirl" ? 1.5 : 1), u.d.cast * (u.st.haste ? .7 : 1)) : 0 };
+    u.act = { k: A.magic || T ? "cast" : "ready", bot: mate(u), to: t || at, slot, t: 0, dur: Math.max(.1, cast), target: t, at, T, n: A.n, el: A.el || u.el, hold: T > 0 && (!(u.ai || b.auto) || calm(u, T)), need: T ? CFG.chantTime[T] * Math.max(CFG.chantLeast * (u.sig === "mgirl" ? 1.5 : 1), u.d.cast * (u.st.haste ? .7 : 1)) : 0 };
     if (slot === "burst" && !crowd) b.burstT = b.time + CFG.burstGap;
     on("cast", { u, slot, art: A, dur: u.act.dur, magic: A.magic, T });
     return true;
@@ -718,7 +720,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
     if (A.solo && !human(u)) S.ops = A.solo;       // 時間暫停會把大家定住，電腦隊友用原本的暈眩
     u.act = { k: "skill", slot, t: 0, dur: slot === "burst" ? .6 : .38 };
     if (full) on("chantDone", { u, T: full, el: A.el || u.el, n: A.n }); else on("castEnd", { u });
-    u.whole = !!u.deck && slot === "burst"; const done = run(u, S.ops, { slot, target, at, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx }); u.whole = false; if (!done) { u.act = null; return; }
+    u.whole = !!u.deck && slot === "burst"; const done = run(u, S.ops, { slot, target, at, el: A.el || "", m: CFG.chantMul[full] || 1, wide: CFG.chantArea[full] || 1, fx: A.fx }); u.whole = false; if (!done) { u.act = null; return; } if (u.act) { u.act.bot = mate(u); u.act.to = target || at; }
     if (A.show) say(u, `${A.how || "重現"}「${A.show}」！`, "#ffe27a", 1);
     if (slot !== "burst") { b.shots = b.shots.filter((x) => b.time - x.t <= 60); (u.shot ||= {})[slot] = null; if (!A.replay) b.shots.push(u.shot[slot] = { side: u.side, by: u, t: b.time, dmg: 0, A: A.mimic ? { ...A, mimic: null } : u.arts[slot] }); }
     (u.used ||= {})[slot] = (u.used[slot] || 0) + 1; orig.spark(); if (slot === "burst") orig.mend(u, 1e9);
@@ -740,7 +742,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
 
   /* 現在能走多快（每秒），不能走是 0。stride 也給連線的預先移動用（lead.js），所以只能讀、不能改狀態 */
   const pace1 = (u) => u.mv * (u.guard ? CFG.guardMove : u.chg?.t >= CFG.heavyShow ? CFG.heavyMove : u.tired ? CFG.tiredMove : 1) * (u.st.haste ? 1.25 : 1) * (u.st.boost ? 2 : 1) * pace(u, 1) * (1 + sprint(u)) * (u.st.slow ? .6 : 1) * (1 - frail(u)) * (u.hurt > .1 ? .3 : 1) * sig.speed(u) * (crowd?.wet && !(u.z > 0) && crowd.wet(u.x, u.y) ? .55 : 1) * (u.swift || 1) * (u.grown2 || 1) * (orig.wraith(u) ? 2 : 1);      // swift：頁面自己加的移動倍率（ox/war.js 的加速球）
-  const walks = (u) => !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0) && !u.dash;
+  const walks = (u) => !stopped(u) && !u.st.root && (!u.act || u.act.k === "skill" || u.act.k === "atk" && u.z > 0 || u.act.bot) && !u.dash;
   const stride = (u) => (!u.alive || u.hidden || u.held || b.over || b.halt && b.halt.u !== u ? 0 : u.foe?.dragon ? (u.act || stopped(u) || u.st.root ? 0 : dragons.pace(u)) : walks(u) ? pace1(u) : 0);
   function man(u, dt) {
     if (!u.alive) { u.sit = false; return; }
@@ -781,7 +783,7 @@ export function createBattle({ map = "s07", party, foeLv = 1, on = () => {}, rng
       const m = Math.min(1, len) * pace1(u);
       move(u, x / len * m * dt, y / len * m * dt); sig.push(u, x / len * m * dt, y / len * m * dt); if (road && u.ai) road.step(u, x, y, m * dt, Math.hypot(u.x - X0, u.y - Y0), dt, b.time);
       u.moving = m > 100 * (u.swift || 1) && !u.tired ? "run" : "walk"; if (u.moving === "run") drain(u, CFG.staRun * dt, .4); u.walk += m * dt;
-      if (!u.act) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
+      if (!u.act || u.act.bot) { if (Math.abs(x) > Math.abs(y) * .7) { u.face = 2; u.dir = Math.sign(x); } else u.face = y < 0 ? 1 : 0; }
     }
   }
 

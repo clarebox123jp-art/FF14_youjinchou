@@ -1,11 +1,26 @@
 /* 召喚獸的畫面（規則在 pets.js）：本體、剩餘時間條、衝過去打／補血／代擋的動作。本體只跟著召喚者，隊友身邊不畫（使用者 2026-12-29） */
 import { PETS } from "./data/pets.js";
 const S = 96, DUR = .5;
-export const petFile = (k) => `pet/${PETS[k].file || k}.webp`;
+export const petFile = (k, act) => `pet/${PETS[k].file || k}${act ? "_" + act : ""}.webp`;
+export const petFiles = (k) => (PETS[k].man ? PETS[k].man.map((a) => petFile(k, a)) : [petFile(k)]);
 export function createPetDraw(c, { img, ring, text, say, mid, still }) {
   const ok = (i) => i?.complete && i.naturalWidth, beams = [], shows = [];      // shows：機械師的機器人正在做的事（亂槍、丟炸彈、能量罩）
   const size = (p, b) => (PETS[p.k].man ? b.size : b.zoom), muzzle = (p, dir, b) => ({ x: p.x + dir * PETS[p.k].h * .42 * size(p, b), y: p.y - PETS[p.k].h * .42 * size(p, b) * (p.self ? .75 : 1) });
   const sprite = (k, row, col, x, foot, h, a = 1) => { const i = img(petFile(k)); if (!ok(i)) return; const z = h / S; c.save(); c.globalAlpha *= a; c.imageSmoothingEnabled = h < 30; c.drawImage(i, col * S, row * S, S, S, x - h / 2, foot - PETS[k].base * z, h, h); c.restore(); };
+  /* 血紅戰甲的動作 [圖, 列, 格, 方向]：機械師的普攻、重擊、招式都由牠做。攻擊圖三列：火焰拳、光束、全力爆發 */
+  const pose = (p, T) => {
+    const u = p.u, A = u.act?.bot === p ? u.act : null, s = shows.findLast((s) => s.p === p && s.t < .45), run = Math.hypot(p.vx, p.vy || 0), dir = Math.sign((A?.to || s?.u || p).x - p.x) || (Math.abs(p.vx) > 14 ? Math.sign(p.vx) : u.dir);
+    if (A?.k === "atk") return ["atk", A.i === 3 ? 2 : A.i === 2 ? 1 : 0, A.t < A.at ? Math.min(1, Math.floor(A.t / A.at * 2)) : Math.min(3, 2 + Math.floor((A.t - A.at) / (A.dur - A.at) * 2)), dir];
+    if (A?.k === "skill") return ["atk", A.slot === "burst" ? 2 : A.slot === "active2" ? 1 : 0, Math.min(3, 1 + Math.floor(A.t / A.dur * 3)), dir];
+    if (s) return ["atk", s.how === "dome" ? 2 : s.how === "shoot" ? 1 : 0, s.t < .15 ? 2 : 3, dir];
+    if (A) return ["chant", 2, Math.floor(T * 8) % 4, dir];
+    if (u.chg?.t >= .25) return ["atk", 2, 0, dir];
+    return [run > 100 ? "run" : "walk", run > 14 ? Math.abs(p.vy || 0) > Math.abs(p.vx) * 1.4 ? (p.vy < 0 ? 1 : 0) : 2 : u.face, run > 14 ? Math.floor(T * 9) % 4 : 1, dir];
+  };
+  const mech = (p, x, foot, h, a, T) => {
+    const [act, row, col, dir] = pose(p, T), pic = img(petFile(p.k, act)), i = ok(pic) ? pic : img(petFile(p.k, "walk")); if (!ok(i)) return; const S = i.naturalWidth / 4;
+    c.save(); c.globalAlpha *= a; c.translate(x, foot); if (dir < 0 && (row === 2 || act === "atk")) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(i, col * S, row * S, S, S, -h / 2, -h * PETS[p.k].base / 96, h, h); c.restore();
+  };
   /* 現在畫在哪裡：平常在召喚者旁邊，做動作時去目標那裡再回來 */
   const where = (p, b) => {
     const g = p.go; if (!g) return { x: p.x, y: p.y, k: 0 }; const q = Math.min(1, (b.time - g.t0) / DUR), k = Math.sin(Math.min(1, q * 1.1) * Math.PI) ** .7 || 0, d = g.how === "heal" ? .72 : 1, side = p.x < g.t.x ? -1 : 1, X = g.t.x + side * (g.how === "guard" ? 0 : 24), Y = g.t.y + (g.how === "guard" ? 4 : 2);
@@ -16,7 +31,7 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
     const go = Math.abs(p.vx) > 14 || w.k > .05, aimed = shows.findLast((s) => s.p === p && s.t < .5), dir = aimed && Math.sign(aimed.u.x - p.x) || w.dir || Math.sign(p.vx) || p.u.dir, row = go || aimed || p.u.act ? (dir > 0 ? 3 : 2) : 0, a = left < 2 ? .6 + .4 * Math.sin(T * 12) : 1;
     c.fillStyle = "rgba(12,16,8,.32)"; c.beginPath(); c.ellipse(w.x, w.y, 14 * b.zoom, 5 * b.zoom, 0, 0, 7); c.fill();
     const g = c.createRadialGradient(w.x, foot - h * .45, 2, w.x, foot - h * .45, h * .7); g.addColorStop(0, D.col + (w.k ? "88" : "44")); g.addColorStop(1, D.col + "00"); c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(w.x - h, foot - h * 1.3, h * 2, h * 2); c.restore();
-    sprite(p.k, row, Math.floor(T * (go ? 9 : 5)) % 4, w.x, foot, h, a);
+    if (D.man) mech(p, w.x, foot, h, a, T); else sprite(p.k, row, Math.floor(T * (go ? 9 : 5)) % 4, w.x, foot, h, a);
     if (p.all > 3) { c.fillStyle = "rgba(20,12,8,.8)"; c.fillRect(w.x - 15, w.y + 5, 30, 4); c.fillStyle = D.col; c.fillRect(w.x - 14, w.y + 6, 28 * Math.max(0, Math.min(1, left / p.all)), 2); }
   }
   return {
@@ -43,7 +58,7 @@ export function createPetDraw(c, { img, ring, text, say, mid, still }) {
       for (let i = beams.length - 1; i >= 0; i--) if (beams[i].t > .35) beams.splice(i, 1);
     },
     on: {
-      petIn: ({ p }) => { ring(p.x, p.y, 44, PETS[p.k].col, { ground: 1, dur: .5 }); text({ x: p.x, y: p.y - 62, text: PETS[p.k].n, color: PETS[p.k].col, big: 1 }); say("up", .8, p.u, .2); },
+      petIn: ({ p }) => { ring(p.x, p.y, 44, PETS[p.k].col, { ground: 1, dur: .5 }); text({ x: p.x, y: p.y - (PETS[p.k].man ? 96 : 62), text: PETS[p.k].n, color: PETS[p.k].col, big: 1 }); say("up", .8, p.u, .2); },
       petOut: ({ p }) => ring(p.x, p.y - 20, 30, PETS[p.k].col, { dur: .3 }),
       petAct: ({ p, t, how, sec = 10 }) => { if (how === "shoot" || how === "bomb" || how === "dome") { if (shows.length < 40) shows.push({ p, u: t, how, sec, t: 0 }); return; } const col = PETS[p.k].col; if (how === "heal") { beams.push({ p, u: t, t: 0, col }); ring(t.x, t.y, 26, col, { ground: 1, dur: .4 }); } else if (how === "guard") ring(t.x, mid(t), 40, col, { dur: .35 }); else if (how === "hit") ring(t.x, mid(t), 26, col, { spark: 1, dur: .25 }); },
     },

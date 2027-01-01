@@ -13,6 +13,7 @@ import { DRAGONS } from "./data/dragons.js";
 import { CLASSES } from "./data/classes.js";
 import { roleTags } from "./role.js";
 import { looksOf } from "./data/men.js";
+import { createHost } from "../growth/host.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((x) => x || x === 0)); return e; };
 const btn = (n, f, cls = "") => { const x = el("button", "cal-b " + cls, n); x.type = "button"; x.onclick = f; return x; };
@@ -27,11 +28,16 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
   const say = (t) => { note = t; paint(); }, order = (p) => Object.entries(p || {}).map(([uid, x]) => ({ ...x, uid })).sort((a, b) => a.at - b.at || (a.uid < b.uid ? -1 : 1)), isHost = () => R?.host === user?.uid;
   const run = async (f) => { if (busy) return; busy = true; note = ""; try { await f(); } catch (e) { if (!e.show) console.error(e); note = e.show || (denied(e) ? "資料庫不接受這個動作，請重新整理再試。" : "沒有成功，請檢查網路後再試一次。"); } busy = false; paint(); };
 
+  /* 會長主持時先設定經驗值再開始（../growth/host.js）。r.people 是這一場操作過角色的人：uid → 名字，中途接手的也算 */
+  const xpHost = createHost({ game: "battle", net: () => net, demo: DEMO, user: () => user, changed: () => { if (R?.people?.has(user?.uid)) xpHost.join(xpKey(R.played)); paint(); } }), xpKey = (n) => `battle_${R.id}_${n}`;
+  const played = (r, n, uid) => { if (!uid || r !== R || r.played !== n || r.people.has(uid)) return; r.people.set(uid, r.players[uid]?.name || ""); if (uid === user.uid) xpHost.join(xpKey(n)); };
+  function endXp(n) { const r = R; if (r.played !== n || !r.people) return; r.xpBox = xpHost.finish(xpKey(n), [...r.people].filter(([u, name]) => name && Math.abs(r.ok[u] || 0) === n).map(([uid, name]) => ({ uid, name }))); }
+
   /* ---------- 登記和房間列表 ---------- */
   async function open() {
     paint(); if (net) return;
     try { net = await openNet("battle"); } catch (e) { console.error(e); err = "net"; return paint(); }
-    net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; watch(); paint(); if (u && want() && !R) enter(want()); });
+    net.onUser((u, e) => { user = u; err = e ? (e.gate ? "gate" : "net") : null; xpHost.login(); watch(); paint(); if (u && want() && !R) enter(want()); });
   }
   function watch() {
     offLobby?.(); offLobby = null; if (!user) return;
@@ -72,7 +78,7 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     on("set", (v) => { if (v) { r.set = v; paint(); share(); } }); on("host", (v) => { r.host = v; r.match?.host(); paint(); });
     on("players", (v) => { if (!v || !v[user.uid]) return out(v ? "你已經離開房間。" : "房間已經關閉。"); r.players = v; paint(); share(); });
     on("seats", (v) => { const was = r.seats; r.seats = v || {}; if (isHost() && r.state.ph === "wait") refill(was); tellLook(); paint(); share(); }); on("ok", (v) => { r.ok = v || {}; });
-    on("state", (v) => { if (!v) return; const was = r.state; r.state = v; if (v.ph !== "wait" && r.played !== v.n) match(v.n); else if (v.ph === "wait" && was.ph !== "wait") share(); if (v.ph === "wait") tellLook(); paint(); });
+    on("state", (v) => { if (!v) return; const was = r.state; r.state = v; if (v.ph !== "wait" && r.played !== v.n) { r.people = new Map(); r.xpBox = null; match(v.n); } else if (v.ph === "wait" && was.ph !== "wait") endXp(v.n); if (v.ph === "wait" && was.ph !== "wait") share(); if (v.ph === "wait") tellLook(); paint(); });
     r.offs.push(net.onAdd(`${p}/chat`, 20, (_, v) => { if (R === r && r.match && v.u !== user.uid && v.at > r.t0) talk.hear(r.match.unit(v.s), v.t, v.a); }));
     if (full) await sit1(open);     // 候補滿了但還有空位：直接坐下
     const t = setInterval(() => R === r && sweep(), 500), t2 = setInterval(share, 6e4); r.offs.push(() => clearInterval(t), () => clearInterval(t2));
@@ -123,13 +129,14 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     const n = (R.state.n || 0) + 1, p = `rooms/${R.id}`, at = Object.fromEntries([...lords.map((k) => [k, k]), ...men.map((k, i) => ["s" + i, k])]), human = Object.fromEntries(Object.entries(at).filter(([, k]) => s[k].u && R.players[s[k].u]?.on).map(([f, k]) => [f, s[k].u]));     // at：場上第幾位 → 房間的座位（中間有空位時往前補）
     if (!Object.keys(human).length) throw { show: "至少要有一個人坐下來才能開打。" };
     const start = JSON.stringify({ seed: Math.floor(Math.random() * 2 ** 31), dk: lords.length > 1 ? lords.map((k) => s[k].who) : s.d.who, lv: R.set.lv, party, human, at });
-    if (n > 1) await net.set(`${p}/game/${n - 1}`, null).catch(() => {}); await net.set(`${p}/game/${n}/start`, start); await net.set(`${p}/state`, { ph: "play", n }); share();
+    const xp = await xpHost.begin(xpKey(n), `幻想副本挑戰「${R.set.title}」`);
+    try { if (n > 1) await net.set(`${p}/game/${n - 1}`, null).catch(() => {}); await net.set(`${p}/game/${n}/start`, start); await net.set(`${p}/state`, { ph: "play", n }); } catch (e) { xpHost.cancel(xp); throw e; } share();
   }
 
   /* ---------- 一場對戰 ---------- */
   async function match(n) {
     const r = R, p = `rooms/${r.id}/game/${n}`; r.played = n; r.match?.stop(); let cfg; try { cfg = JSON.parse(await net.get(p + "/start")); } catch (e) { console.error(e); return say("讀不到這一場的資料，請重新整理。"); } if (R !== r) return;
-    const mine = KS.find((k) => cfg.human[k] === user.uid), line = createLine(r, p, n, cfg, mine); r.match = line;
+    const mine = KS.find((k) => cfg.human[k] === user.uid), line = createLine(r, p, n, cfg, mine); r.match = line; for (const u of Object.values(cfg.human)) played(r, n, u);
     const okGo = await play({ dk: cfg.dk, lv: cfg.lv, party: cfg.party, watch: !mine }, line); if (!okGo || R !== r || r.match !== line) { if (r.match === line) { line.stop(); r.match = null; } return; }
     line.go(); net.set(`rooms/${r.id}/ok/${user.uid}`, n).catch((e) => console.error(e));
   }
@@ -142,7 +149,7 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     const redo = () => { if (stop || R !== r || performance.now() - (r.redo ?? -1e4) < 8000) return; r.redo = performance.now(); hint("重新接回對戰…", 2000); match(n); };
     /* 每個位子現在是誰的、是不是真人在操作（照收到的格子更新，房主換人時接得上）；own 只有開打時有真人的位子 */
     const own = Object.fromEntries(Object.entries(cfg.human).map(([k, u]) => [seatNo(k), u])), live = Object.fromEntries(Object.keys(own).map((s) => [s, true])), awayT = {}, nameOf = (u) => r.players[u]?.name || "玩家";
-    const track = (f) => { for (const t of f.split(";")) if (t[1] === "@") own[t[0]] = t.slice(2); else if (t[1] === "+" || t[1] === "-") { live[t[0]] = t[1] === "+"; if (t[1] === "-") awayT[t[0]] = performance.now(); } };
+    const track = (f) => { for (const t of f.split(";")) if (t[1] === "@") { own[t[0]] = t.slice(2); played(r, n, own[t[0]]); } else if (t[1] === "+" || t[1] === "-") { live[t[0]] = t[1] === "+"; if (t[1] === "-") awayT[t[0]] = performance.now(); } };
     /* 這個電腦位子能不能給候補接手：斷線不到 20 秒的先保留給原本的人 */
     const open = (s, since) => { const x = S.b.seat(s), u = own[s]; return !!x?.ai && (x.alive || x.man) && (!u || !r.players[u] || r.ok[u] === -n || performance.now() - (since ?? 0) > AWAY); };
     /* 播到換人的那一格：輪到自己就開始操作，自己的位子給了別人就改成觀戰 */
@@ -235,9 +242,9 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     else if (!user) kids.push(...(net.wait ? waitText(net.wait).map((t) => el("p", "", t)) : [joinForm()]));
     else if (!R) {
       const L = Object.entries(lobby || {}).filter(([, r]) => net.now() - r.at < 15e4 && r.n > 0).sort((a, b) => b[1].at - a[1].at);
-      kids.push(el("p", "", `你是「${user.name}」。最多 2 人當龍王、8 人組隊，另外 10 人可以觀戰候補，空的位子由電腦補。`), el("div", "on-rooms", ...(L.length ? L.map(([id, r]) => { const x = btn("", () => run(() => enter(id)), "on-room"); x.append(el("b", "", r.title), el("span", "", r.s === undefined ? `${r.host} 開的房間，${r.n} 人` : `${r.host} 開的房間，上場 ${r.s} 人，觀戰候補 ${Math.max(0, r.n - r.s)} 人`), el("em", "", r.ph === "wait" ? "等人中" : "對戰中")); return x; }) : [el("p", "", lobby ? "現在沒有房間。開一間，把邀請連結貼到 Discord。" : "讀取中…")])), el("div", "cal-bs", btn("開房間", () => run(create), "main")));
+      kids.push(el("p", "", `你是「${user.name}」。最多 2 人當龍王、8 人組隊，另外 10 人可以觀戰候補，空的位子由電腦補。`), el("div", "on-rooms", ...(L.length ? L.map(([id, r]) => { const x = btn("", () => run(() => enter(id)), "on-room"); x.append(el("b", "", r.title), el("span", "", r.s === undefined ? `${r.host} 開的房間，${r.n} 人` : `${r.host} 開的房間，上場 ${r.s} 人，觀戰候補 ${Math.max(0, r.n - r.s)} 人`), el("em", "", r.ph === "wait" ? "等人中" : "對戰中")); return x; }) : [el("p", "", lobby ? "現在沒有房間。開一間，把邀請連結貼到 Discord。" : "讀取中…")])), el("div", "cal-bs", btn("開房間", () => run(create), "main"), xpHost.loginBtn(btn, say) || ""));
     } else kids.push(...room());
-    const msg = el("p", "on-note", note); msg.setAttribute("role", "status"); const keep = document.activeElement?.dataset?.f; box.replaceChildren(top, ...kids, msg); if (keep) box.querySelector(`[data-f="${keep}"]`)?.focus({ preventScroll: true });
+    const msg = el("p", "on-note", note); msg.setAttribute("role", "status"); const keep = document.activeElement?.dataset?.f; xpHost.keep(() => box.replaceChildren(top, ...kids.filter(Boolean), msg)); if (keep) box.querySelector(`[data-f="${keep}"]`)?.focus({ preventScroll: true });
   }
   const jobLine = (n) => { const j = jobOf(n); return [el("div", "on-job", j.icon(), j.n), el("div", "", roleTags(j.roles, 1))]; };
   function choose(k, s, mine) {
@@ -275,11 +282,11 @@ export function createOnline({ box, names, unit, lvOf, face, dragon, ready, play
     const men = MEN.filter((k) => R.seats[k]).length, lords = ["d", "e"].filter((k) => R.seats[k]).length, only = el("input"); only.type = "checkbox"; only.checked = meIn?.q === 0; only.dataset.f = "only"; only.onchange = () => run(() => net.set(`rooms/${R.id}/players/${user.uid}/q`, only.checked ? 0 : TS));
     const waitBox = el("div", "on-wt", el("b", "", `觀戰候補（${line.length + looking.length}/${WAITERS}）`), line.length ? el("ol", "", ...line.map((p) => el("li", p.uid === user.uid ? "me" : "", p.name))) : el("p", "", "現在沒有人排候補。"), looking.length > 0 && el("p", "", `只觀戰：${looking.map((p) => p.name).join("、")}`), el("p", "", "上場的人退出時，照這個順序接手。對戰中正在觀戰的人，也可以自己選一個電腦角色直接接手。"), !my && el("label", "", only, "我只觀戰，不接手"));
     const lv = el("input"); lv.type = "number"; lv.min = 5; lv.max = 99; lv.value = R.set.lv; lv.disabled = !host || !wait; lv.dataset.f = "lv"; lv.onchange = () => run(() => net.set(`rooms/${R.id}/set/lv`, Math.max(5, Math.min(99, parseInt(lv.value, 10) || 5))));
-    return [el("p", "", el("b", "", R.set.title), `　房主：${R.players[R.host]?.name || ""}`), el("p", "", `這一場 ${men} 位勇者對 ${lords} 隻龍王。最多 8 位勇者、2 隻龍王${host ? "；空位可以加電腦，或等朋友坐下" : ""}。${lords > 1 && men < 5 ? "兩隻龍王很強，建議 5 位以上勇者。" : ""}`), el("ul", "on-seats on-lords", card("d"), card("e")), el("ul", "on-seats on-men", ...MEN.map(card)), waitBox,
+    return [wait && R.xpBox, el("p", "", el("b", "", R.set.title), `　房主：${R.players[R.host]?.name || ""}`), el("p", "", `這一場 ${men} 位勇者對 ${lords} 隻龍王。最多 8 位勇者、2 隻龍王${host ? "；空位可以加電腦，或等朋友坐下" : ""}。${lords > 1 && men < 5 ? "兩隻龍王很強，建議 5 位以上勇者。" : ""}`), el("ul", "on-seats on-lords", card("d"), card("e")), el("ul", "on-seats on-men", ...MEN.map(card)), waitBox,
       el("label", "bt-lv", el("span", "", "龍王等級"), lv, el("span", "", host ? "" : "由房主決定")),
-      el("div", "cal-bs", wait ? host && btn("開始對戰", () => run(begin), "main") : !R.match && btn("回到對戰", again, "main"), !(host && wait) && el("p", "on-wait", wait ? (my ? "坐好了，等房主開始。" : "選一個位子坐下，或排候補觀戰。") : "對戰中…"), btn("離開房間", () => run(leave))), invite()].filter(Boolean);
+      wait && xpHost.setup(host), el("div", "cal-bs", wait ? host && btn("開始對戰", () => run(begin), "main") : !R.match && btn("回到對戰", again, "main"), !(host && wait) && el("p", "on-wait", wait ? (my ? "坐好了，等房主開始。" : "選一個位子坐下，或排候補觀戰。") : "對戰中…"), btn("離開房間", () => run(leave))), invite()].filter(Boolean);
   }
-  return { open, paint: () => R && paint(), get room() { return !!R; }, get playing() { return !!R?.match; }, /* 對戰中按離開：退出這一場，回到房間；位子由候補接手，沒有候補就由電腦代打 */ quit };
+  return { open, paint: () => R && paint(), get room() { return !!R; }, get playing() { return !!R?.match; }, get hosted() { return !!R?.played && xpHost.has(xpKey(R.played)); }, /* 對戰中按離開：退出這一場，回到房間；位子由候補接手，沒有候補就由電腦代打 */ quit };
   function quit() {
     const r = R; if (!r) return; r.match?.stop(); r.match = null; const p = `rooms/${r.id}`, n = r.state.n, set = (k, v) => net.set(`${p}/${k}`, v).catch((e) => console.error(e));
     if (r.state.ph !== "wait") {

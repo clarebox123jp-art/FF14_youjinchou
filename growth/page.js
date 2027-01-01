@@ -5,6 +5,7 @@ import { checkName, waitText } from "../calendar/member.js";
 import { HP_PER_VIT, MAX_LV, MIN_LV, MP_PER_MND, POINTS, STATS, need, statsOf } from "./level.js";
 import { DEMO, allGrowth, growthDb, openEvents } from "./data.js";
 import { badge, bar, btn, fmt, h, openSpend, xpInput } from "./ui.js";
+import { HOST, withHost } from "./host.js";
 
 const $ = (id) => document.getElementById(id), GM = new URLSearchParams(location.search).has("gm");
 const QUIZ = [["p1", "第1期"], ["p2", "第2期"]];      // 知識王新增一期時，這裡也加一行
@@ -24,10 +25,11 @@ $("rule").append(...[
 ].map((t) => h("li", {}, t)));
 
 /* ---- 進行中的主辦場 ---- */
+const GO = { quiz: () => "quiz/index.html", ...Object.fromEntries(["draw", "ox", "battle"].map((g) => [g, (room) => `${g}/index.html?room=${room}`])) };     // 參加的連結；場次的 key 是「遊戲_房號…」
 async function drawOpen() {
   try {
     const list = await openEvents();
-    $("open").replaceChildren(...(list.length ? list.map((e) => h("p", {}, badge(e), ` ${e.title}　`, h("a", { href: e.game === "quiz" ? "quiz/index.html" : e.game === "draw" ? "draw/index.html?room=" + e.key.slice(5) : "events.html", className: "gw-b" }, "去參加"))) : [h("p", {}, "目前沒有。會長開場後會出現在這裡。")]));
+    $("open").replaceChildren(...(list.length ? list.map((e) => h("p", {}, badge(e), ` ${e.title}　`, GO[e.game] && h("a", { href: GO[e.game](e.key.split("_")[1]), className: "gw-b" }, "去參加"))) : [h("p", {}, "目前沒有。會長開場後會出現在這裡。")]));
   } catch (e) { console.error(e); $("open").replaceChildren(h("p", {}, "讀不到資料，請檢查網路後重新整理。")); }
 }
 /* ---- 全會員等級 ---- */
@@ -80,18 +82,22 @@ async function drawGm() {
     const m = h("p", { className: "gw-msg", role: "status" }), slot = h("div"), open = e.state === "open", xpE = xpInput(e.xp);
     const show = async () => {
       slot.textContent = "讀取中…"; let joined; try { joined = await db.joins(e.id); } catch (x) { slot.textContent = seen(x); return; }
-      const p = picker(await names([...joined, ...e.names]), joined, e.names), give = btn(open ? "結束並發經驗值" : "補發給選取的人", () => work(give, m, async () => {
+      const first = open ? withHost(joined) : joined, p = picker(await names([...first, ...e.names]), first, e.names), give = btn(open ? "結束並發經驗值" : "補發給選取的人", () => work(give, m, async () => {
         if (!p.value.length) return "還沒有選人。"; const got = await db.award(e.id, p.value, open ? xpE.get() : 0); note = `「${e.title}」發給 ${got.length} 人：${got.join("、")}。`; await again();
       }), "main"), no = open && btn("取消這一場", () => { if (!no.dataset.sure) { no.dataset.sure = 1; no.textContent = "確定取消？"; return; } work(no, m, async () => { await db.cancel(e.id); await again(); }); });
       const keep = btn("儲存經驗值", () => work(keep, m, async () => { const v = xpE.get(); await db.setXp(e.id, v); drawOpen(); return `這一場改成每人 ${fmt(v)} 經驗值。`; }));
-      slot.replaceChildren(open ? h("div", { className: "gw-form gw-xp" }, field("每人經驗值（發之前可以改）", xpE.el), keep) : "", h("p", {}, h("small", {}, `已選好玩完簽到的 ${joined.filter((n) => !e.names.includes(n)).length} 人，發之前可以增減。`)), p.el, h("div", { className: "gw-bs" }, no, give), m);
+      slot.replaceChildren(open ? h("div", { className: "gw-form gw-xp" }, field("每人經驗值（發之前可以改）", xpE.el), keep) : "", h("p", {}, h("small", {}, `已選好簽到的 ${joined.filter((n) => !e.names.includes(n)).length} 人${open ? `和會長（${HOST}）` : ""}，發之前可以增減。`)), p.el, h("div", { className: "gw-bs" }, no, give), m);
     };
     if (open) show();
     const each = e.game === "adjust" ? "" : `每人 ${fmt(e.xp)} 經驗值，`;
     return h("div", { className: "gw-ev" }, h("p", {}, h("b", {}, e.title), " ", h("small", {}, `${when(e.at)}，${open ? e.ends > Date.now() ? "進行中" : "時間到，還沒發經驗值" : `${each}發給 ${e.names.length} 人`}`)), slot, !open && e.game !== "adjust" && h("div", {}, btn("看名單、補發", (x) => { x.target.hidden = true; show(); })));
   };
-  /* 其他活動直接發 */
-  const title = h("input", { type: "text", maxLength: 60, placeholder: "例：會長藏寶團" }), xpO = xpInput(), other = picker(await names(), []), sure = btn("發經驗值", () => work(sure, msg2, async () => {
+  /* 其他活動（不在網頁上玩的）：先設定經驗值再開始，結束後選人發 */
+  const titleS = h("input", { type: "text", maxLength: 60, placeholder: "例：會長藏寶團" }), xpS = xpInput(), msgS = h("p", { className: "gw-msg", role: "status" }), go = btn("活動開始", () => work(go, msgS, async () => {
+    const t = titleS.value.trim(); if (!t) return "請填活動名稱。"; const v = xpS.get(); await db.openEvent({ game: "other", key: "other", title: t, xp: v, hours: 12 }); note = `「${t}」開始了，每人 ${fmt(v)} 經驗值。活動結束後，在下面選參加的人再發。`; await again();
+  }), "main");
+  /* 已經結束的活動直接發 */
+  const title = h("input", { type: "text", maxLength: 60, placeholder: "例：會長藏寶團" }), xpO = xpInput(), other = picker(await names([HOST]), [HOST]), sure = btn("發經驗值", () => work(sure, msg2, async () => {
     if (!title.value.trim()) return "請填活動名稱。"; if (!other.value.length) return "還沒有選人。";
     const xp = xpO.get(), id = await db.openEvent({ game: "other", key: "other", title: title.value.trim(), xp }), got = await db.award(id, other.value); note = `「${title.value.trim()}」發給 ${got.length} 人：${got.join("、")}。`; await again();
   }), "main"), msg2 = h("p", { className: "gw-msg", role: "status" });
@@ -105,10 +111,11 @@ async function drawGm() {
     await db.adjust(n, { xp: v, reset: reset.checked, why: why.value.trim() }); note = `${n}調整好了。`; await again();
   }), "main");
   const pending = list.filter((e) => e.state === "open"), past = list.filter((e) => e.state !== "open");
-  box.replaceChildren(...[note && h("p", { className: "gw-note", role: "status" }, note), h("p", {}, "你畫我猜：", h("a", { href: "draw/index.html" }, "開房間"), "時勾選「會長主辦場」並填經驗值，結束時會自動發給參加的人，不用在這裡操作。"),
+  box.replaceChildren(...[note && h("p", { className: "gw-note", role: "status" }, note), h("p", {}, h("a", { href: "draw/index.html" }, "你畫我猜"), "、", h("a", { href: "ox/index.html" }, "跨年問答"), "、", h("a", { href: "battle/index.html" }, "副本連線對戰"), "：用管理者帳號開房間，在開始按鈕旁邊填每人經驗值，再按開始。結束時會自動發給參加的人和會長，不用在這裡操作。"),
     h("h3", {}, "開知識王主辦場"), h("div", { className: "gw-form" }, field("題目", set), field("開放時間", hours), field("每人經驗值", xpQ.el), openQ), msg,
+    h("h3", {}, "開其他活動"), h("div", { className: "gw-form" }, field("活動名稱", titleS), field("每人經驗值", xpS.el), go), msgS,
     pending.length > 0 && h("h3", {}, "等著發經驗值"), ...pending.map(card),
-    h("details", {}, h("summary", {}, "其他會長主辦活動，直接發"), h("div", { className: "gw-form" }, field("活動名稱", title), field("每人經驗值", xpO.el)), other.el, h("div", { className: "gw-bs" }, sure), msg2),
+    h("details", {}, h("summary", {}, "已經結束的活動，直接發"), h("div", { className: "gw-form" }, field("活動名稱", title), field("每人經驗值", xpO.el)), other.el, h("div", { className: "gw-bs" }, sure), msg2),
     h("details", {}, h("summary", {}, "調整一位會員、能力點重置"), h("div", { className: "gw-form" }, field("完整 ID", who), read, field("總經驗值", xp), field("原因", why)), h("label", {}, reset, " 能力點重置（收回已分配的點數，讓本人重新分配）"), h("div", { className: "gw-bs" }, fix), msg3),
     h("details", {}, h("summary", {}, `最近的紀錄（${past.length} 筆）`), ...past.map(card))].filter(Boolean)); note = "";
 }

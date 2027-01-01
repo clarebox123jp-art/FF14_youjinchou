@@ -8,6 +8,7 @@ import { Scene, LAY, CROWD } from "./scene.js";
 import { checkName, waitText } from "../calendar/member.js";
 import { growthDb } from "../growth/data.js";
 import { badge, resultBox, xpInput } from "../growth/ui.js";
+import { withHost, xpSetup } from "../growth/host.js";
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, p = {}, ...kids) => { const { data, ...rest } = p, e = Object.assign(document.createElement(tag), rest); for (const k in data) e.setAttribute(k, data[k]); e.append(...kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false)); return e; };
@@ -81,7 +82,7 @@ function settings(cur, own) {
   const secs = range(...G.SECS, 5, s.secs, "秒"), total = range(...G.TOTAL, 1, s.total, "題"), max = range(2, G.SEATS, 1, s.max, "人"); note();
   const hint = h("input", { type: "checkbox", checked: s.hint }), refOn = h("input", { type: "checkbox", checked: G.hasRef(s) });
   const gmOn = h("input", { type: "checkbox", checked: cur ? !!evOf(R?.id) : true }), gmXp = xpInput(cur && evOf(R?.id)?.xp || undefined);     // 只有管理者看得到
-  const xpF = field("每人經驗值（主辦場）", gmXp.el); gmOn.onchange = () => { xpF.hidden = !gmOn.checked; }; gmOn.onchange();
+  const xpF = field("每人經驗值（主辦場）", gmXp.el); gmOn.onchange = () => { xpF.hidden = !gmOn.checked; }; if (!cur) { const v = xpForm().get(); gmOn.checked = !!v; if (v) gmXp.el.value = v; } gmOn.onchange();
   const picks = BANKS.map((x) => { const i = h("input", { type: "checkbox", value: x.id, checked: s.banks.includes(x.id), onchange: () => count() }); return { i, el: h("label", { title: x.note, className: x.when ? "wide" : "" }, i, h("b", {}, x.name), h("small", {}, `${x.words.length} 題${x.when ? `・${x.when}` : ""}`)) }; });
   const chosen = () => picks.filter((p) => p.i.checked).map((p) => p.i.value), few = h("small", { className: "dg-few" }), listBtn = btn("", () => { const kids = [...dlg.childNodes], back = () => { dlg.replaceChildren(...kids); dlg.classList.replace("dg-wl", "dg-set"); count(); }; wordsDlg({ list, banks: chosen(), total: +total.i.value, back, done: (v) => { list = v; back(); } }); });
   const count = () => { const n = G.wordPool({ banks: chosen() }, list).length; listBtn.textContent = `題目清單：${n} 題（可新增、刪除）`; few.textContent = fewText(n, +total.i.value); };
@@ -92,12 +93,13 @@ function settings(cur, own) {
     if (G.wordPool(v, list).length < 3) throw fail("題目至少要有三題，請新增幾題或加選其他題庫。");
     if (cur && G.order(R?.players).length > v.max) throw fail("人數上限不能比房裡的人少。");
     const xp = user.admin && gmOn.checked ? gmXp.get() : 0;     // 0：練習場
+    if (user.admin) { xpForm().set(xp); xpForm().get(); }
     if (list.own.length) banks.push("own"); if (!refOn.checked) banks.push(G.NOREF);
     store("yjcDrawSet", JSON.stringify({ ...v, banks: banks.filter((x) => x !== "own") })); const o = G.packList(list);
     if (cur) { await net.update({ [`rooms/${R.id}/set`]: v, [`rooms/${R.id}/own`]: o }); if (user.admin) await host(R.id, v.title, xp); } else await create(v, o, xp);
     dlg.close();
   }); } }, field("房間名稱", title), h("div", { className: "cal-2" }, field("每題作畫時間", secs.el), field("題數", total.el), field("人數上限", max.el)), about,
-    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), h("div", { className: "dg-lists" }, listBtn, few), h("div", { className: "dg-chks" }, user.admin && h("label", { className: "dg-chk" }, gmOn, "會長主辦場：每場結束時自動發經驗值給參加的人"), user.admin && xpF, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), h("label", { className: "dg-chk" }, refOn, "作畫參考：畫家的左邊會出現參考圖（只有遊戲內容的題目有）")), h("small", {}, "參考圖取自 ", h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "FF14 灰機 wiki"), "（CC BY-NC-SA 3.0）和公會相簿，© SQUARE ENIX。"), msg, h("div", { className: "cal-bs" }, b)));
+    h("fieldset", { className: "dg-banks" }, h("legend", {}, "題庫（可以選好幾個）"), picks.map((p) => p.el)), h("div", { className: "dg-lists" }, listBtn, few), h("div", { className: "dg-chks" }, user.admin && h("label", { className: "dg-chk" }, gmOn, "會長主辦場：每場結束時自動發經驗值給參加的人和會長"), user.admin && xpF, h("label", { className: "dg-chk" }, hint, "時間過半後提示一到兩個字"), h("label", { className: "dg-chk" }, refOn, "作畫參考：畫家的左邊會出現參考圖（只有遊戲內容的題目有）")), h("small", {}, "參考圖取自 ", h("a", { href: "https://ff14.huijiwiki.com/", target: "_blank", rel: "noopener" }, "FF14 灰機 wiki"), "（CC BY-NC-SA 3.0）和公會相簿，© SQUARE ENIX。"), msg, h("div", { className: "cal-bs" }, b)));
   dlg.classList.add("dg-set");
 }
 /* ---- 題目清單：房主增刪這間房的題目（只有房主打得開） ---- */
@@ -149,19 +151,26 @@ async function watchHosted() {
   offGrow?.(); offGrow = null; if (DEMO || !user) return;
   try { grow ||= await growthDb(() => user); offGrow?.(); offGrow = grow.watchOpen((v) => { hosted = v; drawLobby(); if (R) { keepEv(); draw(); } }); } catch (e) { console.error(e); }
 }
+/* 開始按鈕旁邊的經驗值設定：管理者當房主時才有，按開始時照這裡的數字。資料庫的數字有變才蓋掉欄位，免得下一場自動開好時，把正在改的設定洗掉 */
+let form = null, formEv = 0, making = null; function xpForm() {
+  if (form) return form; form = xpSetup();
+  form.el.addEventListener("change", () => { const r = R, e = r && evOf(r.id); if (!e || !isHost()) return; let v; try { v = form.get(); } catch { return; } if (v && v !== e.xp) grow.setXp(e.id, v).catch((x) => console.error(x)); });     // 改了數字，大家看到的標示馬上跟著變
+  return form;
+}
+function xpRow() { if (DEMO || !user?.admin || !isHost()) return null; const e = evOf(R.id), k = e ? e.xp : formEv; if (k !== formEv) { formEv = k; xpForm().set(e.xp); } return xpForm().el; }
 let spare = null;     // 開好但還沒開始玩的那一場，離開時要收掉
 async function host(rid, title, xp) {
   const ev = evOf(rid); if (xp && !ev) { spare = await grow.openEvent({ game: "draw", key: "draw_" + rid, title: `你畫我猜「${title}」`, xp }); } else if (xp) { if (xp !== ev.xp) await grow.setXp(ev.id, xp); } else if (ev) { await grow.cancel(ev.id); spare = null; }
 }
-/* 記住目前這一場是哪一筆：開始作畫後就固定，結束時才不會認成下一場 */
-function keepEv() { const r = R, p = r.state.ph; if (["pick", "draw", "show"].includes(p)) { r.played ||= p !== "pick"; r.ev = hosted.find((e) => e.id === r.ev?.id) || r.ev || evOf(r.id); if (r.ev && spare === r.ev.id) spare = null; } else if (p === "wait") { r.ev = null; r.played = false; r.xpBox = null; } }
+/* 記住目前這一場是哪一筆：開始作畫後就固定（第一題還在選題目時，會長按開始前取消的那一筆可能晚一點才消失），結束時才不會認成下一場 */
+function keepEv() { const r = R, p = r.state.ph; if (["pick", "draw", "show"].includes(p)) { r.played ||= p !== "pick"; r.ev = r.played ? hosted.find((e) => e.id === r.ev?.id) || r.ev || evOf(r.id) : evOf(r.id) || null; if (r.ev && spare === r.ev.id) spare = null; } else if (p === "wait") { r.ev = null; r.played = false; r.xpBox = null; } }
 function finishXp() {
   const r = R, ev = r.ev; if (r.xpBox || !r.played) return; r.played = false; r.ev = null;
   if (!ev) return void (r.xpBox = DEMO ? null : badge(null));
   r.xpBox = resultBox(grow, user.name, ev.id); if (!user.admin) return;
   const did = new Set((r.state.log || []).concat(Object.values(r.turns).flatMap((t) => Object.keys(t.ok || {})))), seats = G.order(r.players).filter((p) => p.on || did.has(p.uid));
   /* 房間裡的名字是各自的瀏覽器寫的，發之前先核對那台裝置真的持有這個 ID */
-  net.holders(seats).then((real) => { if (real.length < seats.length && R === r) toast(`有 ${seats.length - real.length} 人的名字和登記的裝置不符，沒有發經驗值。`); return grow.award(ev.id, real.map((p) => p.name)); }).then((got) => { if (R === r) toast(`經驗值發給 ${got.length} 人了。`); }, (e) => { console.error(e); toast("經驗值沒有發成功，請到「會員成長」頁補發。"); })
+  making = net.holders(seats).then((real) => { if (real.length < seats.length && R === r) toast(`有 ${seats.length - real.length} 人的名字和登記的裝置不符，沒有發經驗值。`); return grow.award(ev.id, withHost(real.map((p) => p.name))); }).then((got) => { if (R === r) toast(`經驗值發給 ${got.length} 人了（含會長）。`); }, (e) => { console.error(e); toast("經驗值沒有發成功，請到「會員成長」頁補發。"); })
     .then(() => R === r && grow.openEvent({ game: "draw", key: "draw_" + r.id, title: ev.title, xp: ev.xp }).then((id) => { spare = id; })).catch((e) => console.error(e));     // 同一間房的下一場也是主辦場
 }
 
@@ -253,7 +262,13 @@ const row60 = () => shareRow();
 
 async function start() {
   if (G.order(R.players).filter((p) => p.on).length < 2) return toast("至少要兩個人才能開始。");
-  const p = `rooms/${R.id}`; if (R.state.ph === "end") await again();
+  const r = R, p = `rooms/${r.id}`;
+  if (xpRow()) {     // 會長主持：照設定欄的經驗值開場；上一場還在發的話先等它發完
+    if (start.busy) return; start.busy = true;
+    try { await making; if (R !== r) return; await host(r.id, r.set.title, xpForm().get()); } catch (e) { if (!e.show) console.error(e); return toast(e.show || "經驗值沒有設定成功，所以還沒開始。請檢查網路後再按一次。"); } finally { start.busy = false; }
+    if (R !== r) return;
+  }
+  if (R.state.ph === "end") await again();
   await net.set(p + "/state", nextTurn({ ph: "wait", n: 0, total: R.set.total })).catch((e) => { console.error(e); toast("沒有開始成功，請再按一次。"); });
 }
 async function again() {
@@ -379,15 +394,15 @@ function draw() {
 /* 畫板上的說明紙：等人、選題、結算 */
 let sheetKey = "";
 function sheet() {
-  const s = R.state, r = R, on = G.order(r.players).filter((p) => p.on), key = JSON.stringify([s.ph, s.n, on.length, r.host, r.set, r.opts, r.chosen, s.ph === "end" && [r.turns, Object.keys(r.words).length, !!r.xpBox], evOf(r.id)?.xp]); if (key === sheetKey) return; sheetKey = key;
-  const box = $("sheet"), put = (...k) => { box.hidden = false; box.replaceChildren(...k.filter(Boolean)); }, by = r.players[s.by]?.name || "";
-  if (s.ph === "wait") return put(h("h2", {}, r.set.title), !DEMO && badge(evOf(r.id)), h("p", {}, `每題 ${r.set.secs} 秒，共 ${r.set.total} 題`), h("p", { className: "dg-sm" }, `題庫：${G.bankNames(r.set)}。作畫參考：${G.hasRef(r.set) ? "開" : "關"}`), h("p", {}, on.length < 2 ? "再等一個人就能開始。按「邀請」把連結傳給大家。" : `${on.length} 個人到了。`),
+  const s = R.state, r = R, on = G.order(r.players).filter((p) => p.on), key = JSON.stringify([s.ph, s.n, on.length, r.host, r.set, r.opts, r.chosen, s.ph === "end" && [r.turns, Object.keys(r.words).length, !!r.xpBox], evOf(r.id)?.id, evOf(r.id)?.xp, user?.admin]); if (key === sheetKey) return; sheetKey = key;
+  const box = $("sheet"), put = (...k) => { box.hidden = false; const f = () => box.replaceChildren(...k.filter(Boolean)); form ? form.keep(f) : f(); }, by = r.players[s.by]?.name || "";
+  if (s.ph === "wait") return put(h("h2", {}, r.set.title), !DEMO && !xpRow() && badge(evOf(r.id)), h("p", {}, `每題 ${r.set.secs} 秒，共 ${r.set.total} 題`), h("p", { className: "dg-sm" }, `題庫：${G.bankNames(r.set)}。作畫參考：${G.hasRef(r.set) ? "開" : "關"}`), h("p", {}, on.length < 2 ? "再等一個人就能開始。按「邀請」把連結傳給大家。" : `${on.length} 個人到了。`), xpRow(),
     isHost() ? h("div", { className: "cal-bs" }, btn("開始上課", start, "main"), btn("改設定", async () => settings(r.set, await net.get(`rooms/${r.id}/own`)))) : h("p", { className: "dg-sm" }, `等${r.players[r.host]?.name || "房主"}按開始。`), h("p", { className: "dg-sm" }, "點地板或用方向鍵可以走動。"));
   if (s.ph === "pick") return isBy() ? put(h("h2", {}, "選一個來畫"), h("div", { className: "dg-opts" }, (r.opts || []).map((x) => h("button", { type: "button", disabled: r.chosen, onclick: () => choose(x) }, x.w, h("small", {}, G.bankName(x.c)))))) : put(h("h2", {}, `${by}正在選題目`), h("p", {}, "準備好你的靈感。"));
   if (s.ph === "end") {
     const l = G.ranking(r.players, G.scores(r.turns, s.log)).filter((p) => p.pts || p.on), best = G.bestTurns(r.turns, s.log);
     return put(h("h2", {}, l[0]?.pts ? `${some(l.filter((p) => p.rank === 1).map((p) => p.name), 3)}第一名！` : "下課了"), h("ol", { className: "dg-pod" }, l.slice(0, 5).map((p) => h("li", {}, h("i", {}, p.rank), h("b", {}, p.name), h("span", {}, `${p.pts} 分`)))), r.xpBox,
-      best.length > 0 && h("p", { className: "dg-sm" }, "最受歡迎的畫：" + best.slice(0, 2).map((b) => `${r.players[b.by]?.name || "已離開的人"}的「${r.words[b.n]?.w || "？"}」（${b.like} 個讚）`).join("、")), isHost() ? h("div", { className: "cal-bs" }, btn("再來一場", start, "main"), btn("回到等候", () => again().catch(() => toast("沒有成功，請再按一次。")))) : h("p", { className: "dg-sm" }, "等房主開下一場，也可以往下看大家的作品。"));
+      best.length > 0 && h("p", { className: "dg-sm" }, "最受歡迎的畫：" + best.slice(0, 2).map((b) => `${r.players[b.by]?.name || "已離開的人"}的「${r.words[b.n]?.w || "？"}」（${b.like} 個讚）`).join("、")), xpRow(), isHost() ? h("div", { className: "cal-bs" }, btn("再來一場", start, "main"), btn("回到等候", () => again().catch(() => toast("沒有成功，請再按一次。")))) : h("p", { className: "dg-sm" }, "等房主開下一場，也可以往下看大家的作品。"));
   }
   box.hidden = true; box.replaceChildren();
 }

@@ -1,5 +1,5 @@
 /* 會員成長的共用畫面：小遊戲、會員頁、會員成長頁都用這一份。
-   小遊戲接「會長主辦場」的方法（之後的新遊戲照做就好）：
+   ★ 新遊戲要接「會長主持時先設定經驗值再開始」，直接用 host.js 的 createHost（ox、battle 都是）。下面是底層的作法：
      import { growthDb } from "../growth/data.js"; import { badge, resultBox } from "../growth/ui.js";
      const grow = await growthDb(() => user);                       // user 來自 calendar/member.js
      管理者開場：const id = await grow.openEvent({ game: "battle", key: "battle_房號", title: "戰鬥：房名", xp: 會長填的經驗值 });   // 欄位用 xpInput()

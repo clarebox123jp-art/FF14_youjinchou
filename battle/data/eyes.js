@@ -38,6 +38,7 @@ export const EYES = {
   "朔雪緋璃": [["main", "members/shuoxue.webp", 0.4545, 0.505, 0.1577], ["shuoxue-shiho", "members/shuoxue-shiho.webp", 0.38, 0.2275, 0.1022]],
   "格子": [["main", "members/kakuko.webp", 0.6765, 0.3515, 0.1371], ["kakuko-card1", "members/kakuko-card1.webp", 0.4435, 0.4415, 0.1187]],
   "蒼響": [["main", "members/cangxiang.webp", 0.52, 0.517, 0.13]],
+  "朝霧煦": [["main", "members/asagiri.webp", 0.57, 0.518, 0.113]],
   "卡比": [["main", "members/kabi.webp", 0.5376, 0.2405, 0.0861]],
   "Nana·b": [["main", "members/nana.webp", 0.47, 0.238, 0.078], ["nana-2", "members/nana-2.webp"]],
 };

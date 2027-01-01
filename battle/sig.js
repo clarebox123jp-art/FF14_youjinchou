@@ -96,9 +96,8 @@ export function createSig(b, api) {
     if (src?.sig === "scholar" && b.reacts) k *= 1 + .1 * Math.min(5, b.reacts);
     return k * more.mul(src, u, o);
   }
-  /* 式神代擋、機械師反彈：回傳 true 表示完全沒受傷 */
+  /* 機械師反彈：回傳 true 表示完全沒受傷 */
   function block(src, u, amt) {
-    if (u.sig === "onmyo" && (u.st.suzaku || u.st.seiryu) && chance(C.proxy)) { say(u, "🪶 式神代擋！", "#ffcf6a"); mark(u.x, u.y, 40, "#ffcf6a"); const s = u.st.suzaku || u.st.seiryu; pets.act(s.src, u.st.suzaku ? "suzaku" : "seiryu", u, "guard"); return true; }
     if (u.sig === "mech" && u.guard && dist(src, u) >= 100) { over(u, "🛡️ 反彈！", "#9fe8ff"); mark(u.x, u.y, 44, "#9fe8ff", "parry"); on("orb", { a: u, b: src, col: "#9fe8ff" }); after(.12, () => hit(u, src, amt, { fixed: 1 })); return true; }
     return false;
   }

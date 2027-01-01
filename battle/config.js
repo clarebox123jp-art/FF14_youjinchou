@@ -95,11 +95,12 @@ export const CFG = {
     bomber: { spin: 9, up: 34, aim: 1, boom: [60, 0.5], pop: "bomb" }, alchem: { spin: 11, up: 30, aim: 1, pop: "flask" },
     dartman: { spin: 24 }, dancer: { spin: 20 },
   },
+  shiki: { heal: 1.5, hit: 3 }, // 朱雀補血、青龍追擊：每位隊友幾秒最多一次。幻境迷宮是 1.5、1；青龍在官網放寬到 3 秒，因為官網陰陽師要壓強度（使用者 2026-12-27）
   basic: { onmyo: 0.3 }, // 普通攻擊的倍率。陰陽師是全能型，每秒傷害壓到純輸出職業的一半左右（使用者 2026-12-27）
   sig: {
     rest: 8,                                         // 打木樁：停手幾秒算打完一場
     skyFirst: 8, skyEvery: 30, skyLast: 12, nightUp: 0.3, // 入夜、下雨：開戰後第幾秒開始、多久一次、每次多久；夜裡傷害和速度加成（迷宮）
-    fourthCd: 3, ambush: 2, proxy: 0.6, float: 1.7, blink: 5, lock: 430,  // 第 4 斬、暗殺倍率、式神代擋、飄浮時間倍率、瞬移、鎖定最遠距離
+    fourthCd: 3, ambush: 2, float: 1.7, blink: 5, lock: 430,  // 第 4 斬、暗殺倍率、飄浮時間倍率、瞬移、鎖定最遠距離
     suck: 0.2, backR: 150, backCd: 0.8,              // 吸血鬼吸血、武士反擊（多近、隔幾秒）（迷宮）
     lift: 5, toss: 880, bell: 160, tree: 10,         // 舉起、丟出的速度、金鐘震波半徑、小樹（迷宮）
     holy: 0.4, lull: 0.75, lullTime: 10, charm: 20, sing: 0.4, singTime: 3, freeze: 0.4, shot: 10, // 重擊效果和鳴槍（迷宮）
